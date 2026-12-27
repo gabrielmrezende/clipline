@@ -558,9 +558,13 @@ def fotos_por_escolher(momentos: list[Momento]) -> list[int]:
     return [i for i, m in enumerate(momentos, 1) if m.tipo == "foto" and not m.descartar and m.candidatas and not m.escolhas]
 
 
-def pergunta_fotos(numero: int, titulo: str, momentos: list[Momento], folhas: dict[int, Path], contexto: Path | None = None) -> Pergunta:
+def pergunta_fotos(
+    numero: int, titulo: str, momentos: list[Momento], folhas: dict[int, Path], contexto: Path | None = None,
+    segunda: bool = True,
+) -> Pergunta:
+    """`segunda`: a busca conferida ainda pode procurar mais uma vez, com termos novos, o que não serviu."""
     if _busca_conferida():
-        return _pergunta_conferida(numero, titulo, momentos, folhas, contexto)
+        return _pergunta_conferida(numero, titulo, momentos, folhas, contexto, segunda)
     itens = []
     for posicao in fotos_por_escolher(momentos):
         m = momentos[posicao - 1]
@@ -589,11 +593,13 @@ def _ativos(momentos: list[Momento]) -> dict[int, Momento]:
 
 
 def _pergunta_conferida(
-    numero: int, titulo: str, momentos: list[Momento], folhas: dict[int, Path], contexto: Path | None,
+    numero: int, titulo: str, momentos: list[Momento], folhas: dict[int, Path], contexto: Path | None, segunda: bool,
 ) -> Pergunta:
     ativos = _ativos(momentos)
-    tarefa, resposta, dados = escolha.texto_das_fotos(numero, titulo, ativos, folhas, f"{date.today():%m/%Y}")
-    rodada = "-2" if any(m.rodada for m in ativos.values()) else ""
+    ultima = any(m.rodada for m in ativos.values())
+    tarefa, resposta, dados = escolha.texto_das_fotos(
+        numero, titulo, ativos, folhas, f"{date.today():%m/%Y}", segunda and not ultima)
+    rodada = "-2" if ultima else ""
     imagens = tuple(folhas[p] for p in ativos if folhas[p].is_file())
     return Pergunta(f"{numero:02d}-fotos{rodada}", _pedido(tarefa, resposta, (), dados, contexto), imagens)
 
@@ -628,9 +634,9 @@ def conferir_fotos(dados: dict, momentos: list[Momento]) -> list[str]:
     return problemas
 
 
-def aplicar_fotos(dados: dict, momentos: list[Momento]) -> list[Momento]:
+def aplicar_fotos(dados: dict, momentos: list[Momento], segunda: bool = True) -> list[Momento]:
     if _busca_conferida():
-        escolha.aplicar_escolhas(dados, _ativos(momentos))
+        escolha.aplicar_escolhas(dados, _ativos(momentos), segunda)
         return momentos
     for posicao in fotos_por_escolher(momentos):
         m, valor = momentos[posicao - 1], dados["escolhas"][str(posicao)]

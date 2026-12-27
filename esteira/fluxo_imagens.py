@@ -134,6 +134,7 @@ def _guardar_achados(corte: Corte, destino: Path, momentos: list[Momento], achad
     alertas = []
     for posicao, achado in achados.items():
         m = momentos[posicao - 1]
+        recusa = m.motivo if m.rodada else ""  # por que nenhuma da primeira procura serviu
         folha = pasta_de_trabalho(destino) / "candidatas" / f"{corte.numero:02d}-{posicao}.jpg"
         montar_folha(f"Corte {corte.numero:02d} · momento {posicao} · {m.nome}", achado.candidatas, achado.miniaturas, folha)
         m.candidatas = [asdict(replace(c, descricao_inteira="")) for c in achado.candidatas]
@@ -147,7 +148,10 @@ def _guardar_achados(corte: Corte, destino: Path, momentos: list[Momento], achad
                 alertas.append(quem.aviso)
         if config.atual().imagens_busca == "conferida":
             _guardar_miniaturas(folha.parent, folha.stem, achado.miniaturas)
-        if m.pendente:
+        if recusa and not achado.candidatas:  # quem escolhe já deu a resposta: não há o que esperar do serviço ocupado
+            m.pendente, m.motivo = "", recusa
+            alertas.append(f"momento {posicao} sem candidata ({recusa.removeprefix(SEM_IMAGEM)})")
+        elif m.pendente:
             alertas.append(f"momento {posicao} ficou para depois ({m.pendente})")
         elif not achado.candidatas:
             m.motivo = f"{SEM_IMAGEM}{achado.motivo}" if achado.identidade or m.quem or m.o_que or m.buscas else ""

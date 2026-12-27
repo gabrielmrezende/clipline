@@ -61,6 +61,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `[imagens] disposicao = "dividida"`: a foto em cima e quem fala embaixo. `recorte = "assunto"`: o recorte procura o rosto
   ou o assunto da foto.
 - Quando o serviço de fotos está ocupado, a esteira espera, tenta de novo e marca o momento como pendente.
+- O `fazer` diz na primeira linha o que vai acontecer com as fotos e como liberar. O instalador e o `init` perguntam uma
+  vez, para canal novo, se as de licença livre podem entrar sozinhas; o Enter vale não. Sem a permissão, a proposta sai numa
+  procura só, e o último olhar vem depois do ok.
+- "Nenhuma foto serve" é resposta final: o corte sai sem imagem ali, em vez de pedir para rodar de novo. A segunda procura
+  não traz de volta uma foto recusada.
 - `[automatico] olhar`: o agente olha doze quadros do corte pronto e tira a imagem que não combina com a fala.
 
 ### Som

@@ -121,10 +121,14 @@ def _o_que_mostrar(m: Momento) -> str:
     return cena or f"a cena: {'; '.join(m.buscas) or m.busca}"
 
 
+NOVOS_TERMOS = " e, se a coisa puder ser\nachada com outras palavras, dê até 2 `buscas` novas"
+
+
 def texto_das_fotos(
-    numero: int, titulo: str, momentos: dict[int, Momento], folhas: dict[int, Path], hoje: str
+    numero: int, titulo: str, momentos: dict[int, Momento], folhas: dict[int, Path], hoje: str, segunda: bool = True
 ) -> tuple[str, str, str]:
-    """(tarefa, formato da resposta, dados) da pergunta. `hoje`: o mês, para julgar se uma foto é antiga."""
+    """(tarefa, formato da resposta, dados) da pergunta. `hoje`: o mês, para julgar se uma foto é antiga. `segunda`: se
+    nada servir, ainda há uma procura com termos novos."""
     itens = [
         f'Momento {p} ({m.nome}), fala: "{m.fala}"\nprecisa mostrar: {_o_que_mostrar(m)}\nfolha: {folhas[p].name}\n'
         + "\n".join(_candidata(k, c) for k, c in enumerate(m.candidatas, 1))
@@ -152,11 +156,12 @@ encontram, a foto não serve.
 Em `onde`, a caixa do assunto na primeira foto: [esquerda, topo, direita, base], de 0 a 1. É o que não pode ficar fora
 do quadro vertical; se o assunto ocupa a foto toda, [0, 0, 1, 1].
 
-Se nenhuma servir, deixe `escolhas` vazia, diga o `motivo` em uma frase para o dono do canal e, se a coisa puder ser
-achada com outras palavras, dê até 2 `buscas` novas. Nenhuma foto é melhor que a foto errada."""
-    resposta = """{"fotos": {"1": {"escolhas": [3, 1], "vejo": "prédio branco com duas torres e duas cúpulas, de dia",
-   "combina": "é o Congresso Nacional, de que a fala trata", "onde": [0.1, 0.2, 0.9, 0.8]},
-  "2": {"escolhas": [], "motivo": "só há fotos do logotipo", "buscas": ["Banco Central sede Brasília"]}}}"""
+Se nenhuma servir, deixe `escolhas` vazia e diga o `motivo` em uma frase para o dono do canal\
+{NOVOS_TERMOS if segunda else ""}. Nenhuma foto é melhor que a foto errada."""
+    novos = ', "buscas": ["Banco Central sede Brasília"]' if segunda else ""
+    resposta = f"""{{"fotos": {{"1": {{"escolhas": [3, 1], "vejo": "prédio branco com duas torres e duas cúpulas, de dia",
+   "combina": "é o Congresso Nacional, de que a fala trata", "onde": [0.1, 0.2, 0.9, 0.8]}},
+  "2": {{"escolhas": [], "motivo": "só há fotos do logotipo"{novos}}}}}}}"""
     return tarefa, resposta, "\n\n".join(itens)
 
 
@@ -212,7 +217,8 @@ def conferir_escolhas(dados: dict, momentos: dict[int, Momento]) -> list[str]:
     return problemas
 
 
-def aplicar_escolhas(dados: dict, momentos: dict[int, Momento]) -> None:
+def aplicar_escolhas(dados: dict, momentos: dict[int, Momento], segunda: bool = True) -> None:
+    """"Nenhuma serve" é resposta final: o corte sai sem imagem ali. `segunda`: antes disso, uma procura com termos novos."""
     for p, m in momentos.items():
         r = dados["fotos"][str(p)]
         numeros = [n for n in r["escolhas"] if not m.quem or m.candidatas[n - 1].get("prova")]
@@ -226,17 +232,19 @@ def aplicar_escolhas(dados: dict, momentos: dict[int, Momento]) -> None:
             continue
         novas = [" ".join(b.split()) for b in r.get("buscas") or [] if isinstance(b, str) and b.strip()]
         novas = [b for b in novas if b.lower() not in {a.lower() for a in m.buscas}][:2]
-        if novas and not m.quem and m.rodada == 0:  # a segunda e última procura, com as palavras novas
-            m.buscas, m.rodada, m.candidatas = novas, 1, []
-            continue
-        if m.faltou:  # quem faltou responder pode ter a foto: fica para o próximo `fazer`, e não "sem imagem"
-            m.pendente, m.candidatas = m.faltou, []
+        if segunda and novas and not m.quem and m.rodada == 0:  # a segunda e última procura, com as palavras novas
+            m.recusadas = [str(c.get("pagina") or "") for c in m.candidatas]
+            m.buscas, m.rodada, m.candidatas, m.motivo = novas, 1, [], _por_que(_frase(r, "motivo"))
             continue
         _sem_foto(m, _frase(r, "motivo"))
 
 
+def _por_que(motivo: str) -> str:
+    return f"{SEM_IMAGEM}{motivo.rstrip('.')}"
+
+
 def _sem_foto(m: Momento, motivo: str) -> None:
-    m.descartar, m.escolhas, m.motivo = True, [], f"{SEM_IMAGEM}{motivo.rstrip('.')}"
+    m.descartar, m.escolhas, m.motivo = True, [], _por_que(motivo)
 
 
 # --- o último olhar ----------------------------------------------------------------------------------------------

@@ -53,6 +53,7 @@ class Momento:
     aviso: str = ""  # o que o dono precisa conferir (nome corrigido pela identidade)
     vejo: str = ""  # o que quem escolheu viu na foto
     rodada: int = 0  # quantas vezes já se procurou com termos novos
+    recusadas: list[str] = field(default_factory=list)  # páginas das fotos que quem escolhe já viu e não quis
     olhada: bool = False  # o quadro pronto já passou pelo último olhar
     faltou: str = ""  # a fonte que não respondeu, embora outras tenham trazido candidatas
     pendente: str = ""  # por que a busca ficou para depois (serviço ocupado); o próximo `fazer` procura de novo
@@ -60,7 +61,7 @@ class Momento:
 
 
 # O que a busca e a escolha das fotos escrevem no momento: vem da esteira, e some quando a busca muda.
-LISTAS_DA_BUSCA = ("candidatas", "url", "bytes", "resumidas")
+LISTAS_DA_BUSCA = ("candidatas", "url", "bytes", "resumidas", "recusadas")
 O_QUE_MOSTRAR = ("quem", "o_que", "contexto", "buscas")
 RESULTADO_DA_BUSCA = {
     "identidade": "", "aviso": "", "vejo": "", "rodada": 0, "olhada": False, "faltou": "", "pendente": "",
