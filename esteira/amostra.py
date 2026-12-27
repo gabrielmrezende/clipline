@@ -20,6 +20,7 @@ from esteira.transcrever import carregar_glossario, ler_palavras
 
 DURACAO = 4.0
 QUADRO = 1.6  # s; o gancho e a legenda estão na tela
+PALAVRA_PARADA = 0.25  # s; numa palavra mais curta o destaque mal chega e já sai
 PASTA, FOLHA = "estilos", "estilos.jpg"
 LARGURA, ALTURA = 405, 720  # cada quadro da folha
 
@@ -107,17 +108,24 @@ def gerar(
     video = Path(json.loads((episodio / "episodio.json").read_text("utf-8"))["video"])
     destino = caminhos.garantir_escrita(trabalho / PASTA, base_extra=episodio)
     destino.mkdir(exist_ok=True)
-    videos = {}
+    videos, quadro = {}, QUADRO
     for estilo in estilos:
         avisar(f"Desenhando o estilo {estilo}")
         saida = destino / f"{estilo}.mp4"
-        renderizar_final(_receita_da_amostra(episodio, corte, receita, video, estilo), video, None, destino, saida)
-        videos[estilo] = saida
+        da_amostra = _receita_da_amostra(episodio, corte, receita, video, estilo)
+        renderizar_final(da_amostra, video, None, destino, saida)
+        videos[estilo], quadro = saida, _quadro_da_folha(da_amostra.legenda)
     folha = None
     if len(videos) > 1:
         folha = destino / FOLHA
-        desenhar_folha(videos, folha)
+        desenhar_folha(videos, folha, quadro)
     return Amostra(folha, videos)
+
+
+def _quadro_da_folha(legenda: Sequence[Cue]) -> float:
+    """Um instante no meio de uma palavra: entre duas, o destaque está andando e o quadro parado parece defeito."""
+    meios = [(a + b) / 2 for c in legenda for a, b in c.palavras or () if b - a >= PALAVRA_PARADA and QUADRO - 0.8 < (a + b) / 2 < QUADRO + 0.8]
+    return min(meios, key=lambda t: abs(t - QUADRO), default=QUADRO)
 
 
 def desenhar_folha(videos: dict[str, Path], saida: Path, quadro: float = QUADRO) -> None:
