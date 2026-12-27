@@ -1,9 +1,10 @@
 import re
 import shutil
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
 
-from esteira import audiograma, config, fala, foto_em_cima, gancho, legenda_animada, lugar_da_legenda
+from esteira import audiograma, config, fala, foto_em_cima, gancho, legenda_animada, lugar_da_legenda, palavrao
 from esteira.aparencia import Visual, resolver
 from esteira.caminhos import FONTES
 from esteira.enquadrar import TrechoVoz
@@ -26,6 +27,8 @@ from esteira.receita import ImagemNoVideo, Musica, Receita, duracao_principal
 from esteira.volume import filtro_do_acerto, filtro_por_pessoa, ganho_que_falta, nivelar
 
 ZOOM_IMAGEM = 1.08
+ENTRADA_SUAVE = 0.2  # segundos da imagem aparecendo e sumindo, com [imagens] entrada = "suave"
+DESLIZE = 0.3  # e subindo até o lugar, com "desliza"
 TRANSICAO_ENCERRAMENTO = 0.5
 FADE_MUSICA_ENTRADA = 0.5
 FADE_MUSICA_SAIDA = 1.5
@@ -215,7 +218,7 @@ def _filtro_cartao(cartao: int, logo: int | None, tem_audio: bool, duracao: floa
     return partes
 
 
-def _filtro_imagem(entrada: int, saida: str, ordem: int, imagem: ImagemNoVideo) -> str:
+def _filtro_imagem(entrada: int, saida: str, ordem: int, imagem: ImagemNoVideo, suave: bool = False) -> str:
     """Imagem em 1080x1920 (cobre a tela sem distorcer), com zoom lento: aproxima na posição par, afasta na ímpar.
 
     `out_range=tv`: o JPEG chega em faixa cheia; sem converter para a faixa do vídeo, o overlay desbota o corte inteiro."""
@@ -229,14 +232,40 @@ def _filtro_imagem(entrada: int, saida: str, ordem: int, imagem: ImagemNoVideo) 
             f",perspective=x0='{x0}':y0='{y0}':x1='{x1}':y1='{y0}':x2='{x0}':y2='{y1}':x3='{x1}':y3='{y1}'"
             ":interpolation=cubic:eval=frame"
         )
-    return filtro + f",setsar=1,format=yuv420p,setpts=PTS-STARTPTS+{imagem.inicio:.3f}/TB[{saida}]"
+    if suave:
+        some = max(0.0, imagem.fim - imagem.inicio - ENTRADA_SUAVE)
+        filtro += (f",format=yuva420p,fade=t=in:st=0:d={ENTRADA_SUAVE}:alpha=1"
+                   f",fade=t=out:st={some:.3f}:d={ENTRADA_SUAVE}:alpha=1")
+    return filtro + f",setsar=1,format={'yuva420p' if suave else 'yuv420p'},setpts=PTS-STARTPTS+{imagem.inicio:.3f}/TB[{saida}]"
 
 
-def _filtro_musica(entrada: int, musica: Musica, duracao: float) -> list[str]:
+def _lugar_da_imagem(imagem: ImagemNoVideo, entrada: str) -> str:
+    """A posição no `overlay`. "desliza": sobe da borda de baixo, freando, e fica."""
+    if entrada != "desliza":
+        return ""
+    return f"y='H*pow(max(0,1-(t-{imagem.inicio:.3f})/{DESLIZE}),3)':"
+
+
+def _comeco_da_musica(musica: Musica, imagens: Sequence[ImagemNoVideo], duracao: float) -> float:
+    """Quanto da música pular para um tempo forte cair na primeira imagem do corte, com [musica] na_batida. 0: a música não
+    tem batida clara ou o corte não tem imagem."""
+    from esteira.estudio import ritmo  # o numpy só entra com a chave ligada
+
+    alvo = next((i.inicio for i in imagens if 0 < i.inicio < duracao), None)
+    if alvo is None:
+        return 0.0
+    try:
+        fortes = ritmo.da_musica(Path(musica.arquivo)).fortes
+    except (ErroMidia, OSError):
+        return 0.0
+    return next((round(f - alvo, 3) for f in fortes if f >= alvo), 0.0)
+
+
+def _filtro_musica(entrada: int, musica: Musica, duracao: float, comeco: float = 0.0) -> list[str]:
     saida_fade = max(0.0, duracao - FADE_MUSICA_SAIDA)
     return [
         "[aprin]asplit=2[voz][controle]",
-        f"[{entrada}:a]atrim=duration={duracao:.3f},asetpts=PTS-STARTPTS,aresample=44100,"
+        f"[{entrada}:a]atrim={f'start={comeco:.3f}:' if comeco else ''}duration={duracao:.3f},asetpts=PTS-STARTPTS,aresample=44100,"
         f"aformat=channel_layouts=stereo,volume={musica.volume_db:.1f}dB,"
         f"afade=t=in:st=0:d={FADE_MUSICA_ENTRADA},afade=t=out:st={saida_fade:.3f}:d={FADE_MUSICA_SAIDA}[musica]",
         "[musica][controle]sidechaincompress=threshold=0.05:ratio=4:attack=20:release=300[abafada]",
@@ -359,6 +388,10 @@ def renderizar_final(
     `vozes` (quem fala quando, no tempo do episódio) iguala o volume das pessoas."""
     video, saida = Path(video).resolve(), Path(saida).resolve()
     imagens = sorted(imagens, key=lambda i: i.inicio)
+    cobre_palavrao = config.atual().legenda_palavrao
+    calados = palavrao.instantes(receita.legenda, fala.idioma()) if cobre_palavrao == "som" else []
+    if cobre_palavrao:  # só no vídeo: a receita e a transcrição continuam com a fala como ela é
+        receita = replace(receita, legenda=palavrao.na_legenda(receita.legenda, fala.idioma()))
     origem = sondar(video)
     fim = sondar(cartao) if receita.encerramento else None
     faixas = receita.faixas
@@ -391,6 +424,9 @@ def renderizar_final(
     if curva:
         partes.append(filtro_por_pessoa("abruto", "anivelado", curva))
     voz = "anivelado" if curva else "abruto"
+    if calados:
+        partes.append(palavrao.filtro_do_silencio(voz, "acalado", calados))
+        voz = "acalado"
     if lufs is not None:
         partes.append(filtro_voz_normalizada(voz, "aprin", lufs))
     elif curva or lados:  # quem subiu ou foi somado pode ter picos maiores: sem o loudnorm, o limitador segura
@@ -409,6 +445,8 @@ def renderizar_final(
         partes, "vprin", segmentos, Fonte(origem.largura, origem.altura), resolver(ajustes).altura, visual.cor.replace("#", "0x"))
     titulo = audiograma.titulo_dos_planos(receita.planos)
     texto_do_gancho = "" if titulo else gancho_do_corte(receita, visual)  # o título já diz o mesmo, o corte todo
+    if cobre_palavrao:
+        texto_do_gancho = palavrao.no_texto(texto_do_gancho, fala.idioma())
     cobertos = [(i.inicio, i.fim) for i in imagens if not foto_em_cima.e_dividida(i)]
     arranjo = lugar_da_legenda.do_corte(
         telas_do_corte(receita, visual, fala.idioma(), cobertos, divididos), visual, video, segmentos,
@@ -437,9 +475,9 @@ def renderizar_final(
     for ordem, imagem in enumerate(cheias):
         arquivo = (Path(pasta) / imagem.arquivo).resolve()
         entradas.append(["-loop", "1", "-framerate", "30", "-t", f"{imagem.fim - imagem.inicio:.3f}", "-i", str(arquivo)])
-        partes.append(_filtro_imagem(len(entradas) - 1, f"img{ordem}", ordem, imagem))
+        partes.append(_filtro_imagem(len(entradas) - 1, f"img{ordem}", ordem, imagem, ajustes.imagens_entrada == "suave"))
         partes.append(
-            f"[{rotulo_video}][img{ordem}]overlay=enable='between(t,{imagem.inicio:.3f},{imagem.fim:.3f})'"
+            f"[{rotulo_video}][img{ordem}]overlay={_lugar_da_imagem(imagem, ajustes.imagens_entrada)}enable='between(t,{imagem.inicio:.3f},{imagem.fim:.3f})'"
             f":eof_action=pass[vi{ordem}]"
         )
         rotulo_video = f"vi{ordem}"
@@ -460,8 +498,9 @@ def renderizar_final(
     rotulo_audio = "aprin"
     if receita.musica:
         entradas.append(["-stream_loop", "-1", "-i", str(Path(receita.musica.arquivo).resolve())])
-        partes += _filtro_musica(len(entradas) - 1, receita.musica, duracao_principal(receita))
-        do_som += _filtro_musica(1, receita.musica, duracao_principal(receita))
+        comeco = _comeco_da_musica(receita.musica, imagens, duracao_principal(receita)) if ajustes.musica_na_batida else 0.0
+        partes += _filtro_musica(len(entradas) - 1, receita.musica, duracao_principal(receita), comeco)
+        do_som += _filtro_musica(1, receita.musica, duracao_principal(receita), comeco)
         rotulo_audio = "amix"
     else:
         alertas.append("sem música")

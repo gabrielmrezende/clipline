@@ -521,6 +521,12 @@ def _traduzir(args) -> int:
     return CODIGOS_DO_FAZER.get(r.estado, 1)
 
 
+def _kit(args) -> int:
+    from esteira import kit
+
+    return kit.do_terminal(args)
+
+
 def _refazer(args) -> int:
     """Muda um corte que o `fazer` deixou pronto. O que a pessoa já mudou, aprovou ou agendou fica como está."""
     from esteira import ajustes, motor
@@ -969,6 +975,13 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--motor", choices=["claude", "codex", "sessao"])
     c.add_argument("--modelo")
     c.set_defaults(funcao=_traduzir)
+
+    c = comandos.add_parser("kit", help="títulos, descrição, capítulos, frases e carrossel do episódio inteiro, a partir da fala")
+    c.add_argument("pasta")
+    c.add_argument("--json", action="store_true")
+    c.add_argument("--motor", choices=["claude", "codex", "sessao"])
+    c.add_argument("--modelo")
+    c.set_defaults(funcao=_kit)
 
     c = comandos.add_parser("estilos", help="os estilos prontos de legenda e gancho, e uma amostra de cada um no seu vídeo")
     c.add_argument("--amostra", metavar="PASTA", help="a pasta de um episódio ou de um corte já preparado")

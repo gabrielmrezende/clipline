@@ -13,6 +13,14 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - Narração por computador, na sua máquina, em fase experimental. O vídeo avisa que a voz é de computador.
 - `clipline fazer --estilo impacto`: a aparência dos cortes daquele episódio. Sem a opção, vale a do canal, como antes.
 
+### Cortes
+- `clipline kit "<pasta>"`: títulos, descrição, capítulos com o tempo, frases para citar, perguntas e carrossel do episódio inteiro.
+  Cada frase citada é conferida contra a fala. Nada é publicado.
+- `[legenda] palavrao`: palavrão com asteriscos na legenda ou, com `"som"`, também calado na voz. Desligado por padrão.
+- `[imagens] entrada`: a imagem aparece suave ou deslizando. Canal já configurado continua com o corte seco.
+- `[enquadramento] aproximacao = "forte"`: 25% de zoom nas pausas da fala, em vez de 12%.
+- `[musica] na_batida`: a batida forte da música cai na primeira imagem do corte.
+
 ### Fazer sozinho
 - `clipline fazer <link, arquivo ou pasta>`: do vídeo aos cortes prontos sem nenhuma pergunta no caminho. O Claude Code
   ou o Codex escolhem os trechos, as imagens e os textos; a esteira confere cada resposta, ajusta as pontas para a

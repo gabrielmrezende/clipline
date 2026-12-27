@@ -1,5 +1,5 @@
 """As ferramentas do servidor MCP que levam um vídeo até os cortes prontos: `fazer`, `andamento`, `ler_pergunta`,
-`responder`, `refazer`, `traduzir` e `ver_corte`.
+`responder`, `refazer`, `traduzir`, `kit` e `ver_corte`.
 
 Com elas a conversa inteira cabe num aplicativo sem terminal: o agente pede, acompanha, vê as folhas de fotos e de
 quadros (elas chegam como imagem) e responde. Quem julga é o próprio agente da conversa (motor `sessao`).
@@ -346,6 +346,12 @@ class Producao:
         return self._comecar(argumentos + (["--video"] if video else []))
 
     @protegida
+    def kit(self, episodio: Annotated[str, Field(description="Nome da pasta do episódio.")]) -> dict:
+        """O material de publicação do episódio inteiro, num arquivo de texto: títulos, descrição, capítulos com o tempo, frases
+        para citar, perguntas e carrossel. Quem escreve é você, nas perguntas que vêm em andamento. Nada é publicado."""
+        return self._comecar(["kit", str(self._escrita(self._pasta(episodio))), "--motor=sessao", "--json"])
+
+    @protegida
     def ver_corte(self, episodio: Annotated[str, Field(description="Nome da pasta do episódio.")],
                   numero: Annotated[int, Field(description="Número do corte.", ge=1)]) -> list:
         """Olha um corte pronto: doze quadros do vídeo com a fala de cada um, as imagens que estão nele e o que a conferência
@@ -378,6 +384,7 @@ FERRAMENTAS_DE_PRODUCAO = (
     ("responder", False, True),
     ("refazer", False, True),
     ("traduzir", False, True),
+    ("kit", False, True),
     ("ver_corte", True, False),
 )
 

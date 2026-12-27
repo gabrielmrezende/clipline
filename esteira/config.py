@@ -64,6 +64,7 @@ class Config:
     gancho_cartao: str = "papel"
     legenda_segunda_escuta: bool = True  # ouve cada corte de novo e pergunta ao agente onde as escutas não combinam
     legenda_corrigir_nomes: bool = False  # troca o nome próprio que a transcrição errou, se outra fonte confirmar
+    legenda_palavrao: str = ""  # "legenda": sai com asteriscos; "som": a voz também cala naquele instante (palavrao.py)
     # Áudio: normalizar a voz para o mesmo volume percebido em todos os cortes
     normalizar_voz: bool = False
     voz_lufs: float = -14.0
@@ -85,6 +86,8 @@ class Config:
     enquadramento_achar_quem_fala: bool = False  # pela boca e pela voz; no quadro cheio, vale sempre
     imagens_disposicao: str = "cheia"  # "cheia" (cobre a tela, como sempre) ou "dividida" (em cima, com quem fala embaixo)
     enquadramento_quadro: str = "faixa"  # "faixa" (1080x1036 sobre o desfoque, como sempre) ou "cheio" (a tela inteira)
+    enquadramento_aproximacao: str = "leve"  # a troca de zoom na câmera parada: "leve" (12%, como sempre) ou "forte" (25%)
+    musica_na_batida: bool = False  # a música entra adiantada o bastante para a batida cair na primeira imagem do corte
     extras: dict = field(default_factory=dict, compare=False)
     escritas: frozenset = field(default=frozenset(), compare=False)  # campos que o clipline.toml traz escritos
     # Entrada e idiomas (docs/entrada-e-idiomas.md)
@@ -94,6 +97,7 @@ class Config:
     imagens_busca: str = "simples"
     # "inteira": foto deitada inteira sobre ela mesma desfocada, como sempre. "assunto": corta em volta do assunto
     imagens_recorte: str = "inteira"
+    imagens_entrada: str = "corte"  # como a imagem de tela cheia aparece: "corte" (seco, como sempre), "suave" ou "desliza"
     # Automático ([automatico], docs/automatico.md): o que o dono autoriza de uma vez para o `clipline fazer`.
     # Tudo desligado sem a seção: nada é baixado nem gasto sem um clique.
     auto_canais: tuple = ()  # IDs do YouTube (UC...) de onde o `fazer` baixa sem perguntar
@@ -129,7 +133,7 @@ SECOES = {
     ("legenda", "altura"): "legenda_altura", ("legenda", "tamanho"): "legenda_tamanho",
     ("legenda", "enfase"): "legenda_enfase", ("legenda", "quebra"): "legenda_quebra",
     ("legenda", "sobre_imagens"): "legenda_sobre_imagens", ("legenda", "corrigir_nomes"): "legenda_corrigir_nomes",
-    ("legenda", "queimada"): "legenda_queimada",
+    ("legenda", "queimada"): "legenda_queimada", ("legenda", "palavrao"): "legenda_palavrao",
     ("legenda", "segunda_escuta"): "legenda_segunda_escuta",
     ("visual", "estilo"): "visual_estilo", ("gancho", "ligado"): "gancho_ligado", ("gancho", "cartao"): "gancho_cartao",
     ("voz", "normalizar"): "normalizar_voz", ("voz", "lufs"): "voz_lufs",
@@ -141,6 +145,8 @@ SECOES = {
     ("enquadramento", "tela_dividida"): "enquadramento_tela_dividida",
     ("enquadramento", "achar_quem_fala"): "enquadramento_achar_quem_fala",
     ("enquadramento", "quadro"): "enquadramento_quadro",
+    ("enquadramento", "aproximacao"): "enquadramento_aproximacao", ("musica", "na_batida"): "musica_na_batida",
+    ("imagens", "entrada"): "imagens_entrada",
 }
 SECOES.update({("transcricao", "idioma"): "transcricao_idioma", ("imagens", "licencas"): "imagens_licencas"})
 SECOES.update({("imagens", "disposicao"): "imagens_disposicao", ("imagens", "busca"): "imagens_busca", ("imagens", "recorte"): "imagens_recorte"})
@@ -229,6 +235,9 @@ def _validar_aparencia(config: Config) -> None:
     um_destes("[visual] estilo", config.visual_estilo, aparencia.ESTILOS)
     um_destes("[legenda] quebra", config.legenda_quebra, aparencia.QUEBRAS)
     um_destes("[legenda] queimada", config.legenda_queimada or "?", aparencia.QUEIMADAS)
+    um_destes("[legenda] palavrao", config.legenda_palavrao, ("legenda", "som"))
+    um_destes("[imagens] entrada", config.imagens_entrada or "?", ("corte", "suave", "desliza"))
+    um_destes("[enquadramento] aproximacao", config.enquadramento_aproximacao or "?", ("leve", "forte"))
     um_destes("[gancho] cartao", config.gancho_cartao or "?", aparencia.CARTOES)
     if not aparencia.TAMANHO_MINIMO <= config.legenda_tamanho <= aparencia.TAMANHO_MAXIMO:
         raise ErroConfig(f"clipline.toml: [legenda] tamanho vai de {aparencia.TAMANHO_MINIMO} a "

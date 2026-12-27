@@ -32,6 +32,7 @@ maxima = 120
 # queimada = "cobrir"              # vídeo que já vem com legenda na imagem: "cobrir" desfoca a original e põe a sua no
                                    # lugar; "desviar" deixa as duas, longe uma da outra; "original" deixa só a que já vinha
 # quebra = "simples"               # "equilibrada": não deixa palavra sozinha nem termina a tela em artigo ou preposição
+# palavrao = "legenda"             # palavrão com asteriscos na legenda; "som" = a voz também cala naquele instante
 # corrigir_nomes = false           # true: nome próprio que a transcrição errou sai certo na legenda, depois de confirmado
 # segunda_escuta = true            # ouve cada corte de novo e acerta a fala que a transcrição errou; false = desliga
                                    # no glossário, no título ou na descrição do vídeo, ou na Wikipédia
@@ -60,6 +61,7 @@ licencas = ["cc0", "dominio-publico", "cc-by", "cc-by-sa"]   # licenças aceitas
 disposicao = "cheia"               # "dividida": a foto fica em cima e quem fala continua embaixo
 # busca = "conferida"              # confirma quem é a pessoa, procura em mais fontes e olha o quadro pronto
 # recorte = "assunto"              # a foto enche a tela em volta do rosto ou do objeto
+# entrada = "suave"                # a imagem de tela cheia aparece em 0,2 s; "desliza" = sobe de baixo; sem a chave, seca
 #   sem estas duas: um termo no Wikimedia ("simples") e a foto deitada inteira sobre o desfoque ("inteira")
 
 [pastas]
@@ -98,6 +100,11 @@ quadro = "faixa"                   # "cheio": quem fala ocupa a tela inteira, co
 achar_quem_fala = false            # true: na "faixa", segue quem fala pela boca e pela voz (no "cheio", vale sempre)
 suave = false                      # true: dentro de cada plano, o recorte acompanha o rosto de quem fala
 tela_dividida = false              # true: diálogo rápido entre duas pessoas na mesma cena sai empilhado
+
+# aproximacao = "forte"            # câmera parada: aproxima 25% numa pausa da fala; sem a chave, 12% ("leve")
+
+# [musica]
+# na_batida = true                 # a batida da música cai na primeira imagem do corte
 
 [automatico]                       # o que `clipline fazer` pode fazer sem perguntar; ver docs/automatico.md
 canais = []                        # IDs dos seus canais no YouTube (UC...): baixa os vídeos deles sem perguntar

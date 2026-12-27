@@ -171,6 +171,7 @@ quadro = "cheio"                   # quem fala ocupa a tela inteira; "faixa" = u
 disposicao = "dividida"            # a foto em cima e quem fala embaixo; "cheia" = a foto cobre a tela
 busca = "conferida"                # só usa foto de pessoa com a identidade confirmada, e procura em mais lugares
 recorte = "assunto"                # a foto enche a tela em volta do rosto ou do objeto, quando ele cabe inteiro
+entrada = "suave"                  # a imagem de tela cheia aparece em 0,2 s; "desliza" = sobe de baixo; "corte" = seca
 
 [duracao]
 minima = {_numero(canal.duracao_minima)}                        # segundos; o validar recusa cortes fora da faixa

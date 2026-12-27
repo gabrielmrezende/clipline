@@ -21,6 +21,7 @@ from esteira.quadro import (
 )
 
 APROXIMAR = 1.12
+APROXIMAR_FORTE = 1.25  # [enquadramento] aproximacao = "forte"
 DIFERENCA_MINIMA = 1.06  # menos que isso, a troca parece um engasgo e não uma escolha
 ROSTO_MAXIMO = 780  # px da tela: mais perto que isso incomoda
 CAMERA_PARADA = 8.0  # s
@@ -121,7 +122,7 @@ def _a_outra_distancia(
 
 def alternar_zoom(
     planos: list[Plano], amostras: dict[str, list[Amostra]], frases: Sequence[float], fonte: Fonte, topo_da_legenda: int,
-    silencios: Sequence[tuple[float, float]] = (),
+    silencios: Sequence[tuple[float, float]] = (), vezes: float = APROXIMAR,
 ) -> list[Plano]:
     """Quebra o plano longo de uma pessoa só: numa pausa da fala o recorte aproxima, na outra volta. Onde a fonte não tem
     definição para aproximar, ele afasta; onde nada disso dá (o rosto já enche o quadro), o recorte respira devagar."""
@@ -137,8 +138,10 @@ def alternar_zoom(
             pedaco = replace(plano, inicio=a, fim=b)
             if pedacos and pedacos[-1].zoom == plano.zoom:
                 vistos = [v for v in amostras.get(rostos[0].pessoa, []) if a <= v.tempo < b]
-                pedaco = (_a_outra_distancia(pedaco, APROXIMAR, fonte, vistos, topo_da_legenda)
-                          or _a_outra_distancia(pedaco, 1 / APROXIMAR, fonte, vistos, topo_da_legenda))
+                # Onde a troca forte não cabe (o rosto sairia do quadro, a imagem borraria), vale a leve.
+                pedaco = next(filter(None, (
+                    _a_outra_distancia(pedaco, v, fonte, vistos, topo_da_legenda)
+                    for v in dict.fromkeys((vezes, APROXIMAR, 1 / vezes, 1 / APROXIMAR)))), None)
                 if pedaco is None:  # não dá para mudar aqui: continua como estava
                     pedacos[-1] = replace(pedacos[-1], fim=b)
                     continue

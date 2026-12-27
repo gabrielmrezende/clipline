@@ -140,6 +140,7 @@ Um corte só pode ter outra aparência: peça em Refazer ("muda o estilo para im
 | `altura` | inteiro | `1530` | Onde a legenda começa, em pixels do topo (a tela tem 1920; duas linhas ocupam 180). Os aplicativos cobrem a partir de uns 1500: ver [`conferencia.md`](conferencia.md) |
 | `corrigir_nomes` | sim/não | `false` | `true`: no `fazer`, o nome próprio que a transcrição errou sai certo na legenda, depois de confirmado em outra fonte. O `clipline init` já cria canal novo com `true`. Ver [`automatico.md`](automatico.md#nomes-que-a-transcrição-errou) |
 | `segunda_escuta` | sim/não | `true` | No `fazer`, ouve de novo só o trecho de cada corte e pergunta ao agente o que a pessoa disse onde as escutas não combinam. Mais 15 a 30 segundos por minuto de corte na placa de vídeo. `false`: a legenda fica só com a primeira transcrição. Ver [automatico.md](automatico.md#fala-que-a-transcrição-errou). |
+| `palavrao` | texto | sem a chave | `"legenda"`: o palavrão sai com asteriscos na legenda e no gancho (`p***a`). `"som"`: a voz também cala naquele instante. A transcrição e a receita continuam com a fala como ela é |
 
 ### `[gancho]`
 
@@ -177,6 +178,7 @@ aviso.
 | `licencas` | lista | as quatro | Licenças aceitas nas fotos: `cc0`, `dominio-publico`, `cc-by`, `cc-by-sa` ([mais](entrada-e-idiomas.md)) |
 | `busca` | texto | `"simples"` | `"simples"`: um termo no Wikimedia Commons. `"conferida"`: confirma quem é a pessoa antes de usar foto dela, procura em mais fontes e pede um último olhar no quadro pronto ([como funciona](operacao.md#busca-conferida)) |
 | `recorte` | texto | `"inteira"` | `"inteira"`: foto deitada aparece inteira sobre ela mesma desfocada. `"assunto"`: a foto enche a tela em volta do rosto ou do objeto; se ele não cabe inteiro, fica como na `"inteira"` |
+| `entrada` | texto | `"corte"` | Como a imagem de tela cheia aparece: `"corte"` (seca), `"suave"` (0,2 segundo) ou `"desliza"` (sobe de baixo) |
 
 O `init` cria o canal novo com `"conferida"` e `"assunto"`. Quem já usava o Clipline continua com a busca e o quadro de
 antes até escrever as duas chaves no `clipline.toml`.
@@ -230,6 +232,13 @@ Onde a pessoa fica na tela. Explicação, medidas e limites em [`enquadramento.m
 | `achar_quem_fala` | sim/não | `false` | `true`: na faixa, mostra quem está falando, achado pela boca e pela voz. Sem certeza, mostra todos. No `"cheio"`, vale sempre |
 | `suave` | sim/não | `false` | `true`: na faixa, o recorte acompanha o rosto de quem fala |
 | `tela_dividida` | sim/não | `false` | `true`: na faixa, diálogo rápido entre duas pessoas da mesma cena sai empilhado |
+| `aproximacao` | texto | `"leve"` | No quadro cheio, quanto a câmera parada aproxima numa pausa da fala: `"leve"` (12%) ou `"forte"` (25%, onde o rosto e a definição permitem) |
+
+### `[musica]`
+
+| Chave | Tipo | Padrão | O que faz |
+|---|---|---|---|
+| `na_batida` | sim/não | `false` | `true`: a música começa num ponto em que a batida forte cai na primeira imagem do corte. Música sem batida clara começa do início |
 
 ### `[imagens]`
 

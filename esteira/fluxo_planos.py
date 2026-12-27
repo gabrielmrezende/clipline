@@ -35,7 +35,7 @@ from esteira.quadro import (
     plano_com_titulo, plano_de_cartao, plano_em_pe, seguir_na_faixa,
 )
 from esteira.quem_fala import NAO_SEI, Fala, como_vozes, juntar_trocas_rapidas
-from esteira.ritmo import alternar_zoom, fins_de_frase, pausas, planos_em_pe
+from esteira.ritmo import APROXIMAR, APROXIMAR_FORTE, alternar_zoom, fins_de_frase, pausas, planos_em_pe
 from esteira.transcrever import ler_palavras
 from esteira.vozes import ErroVozes, ler_vozes
 
@@ -381,7 +381,9 @@ def planejar_episodio(
                     elif dinamico:
                         planos = enquadramento_dinamico(planos, cenas, trechos, pessoas, vistos, fonte, ajustes, video)
                     if cheio:
-                        planos = alternar_zoom(planos, vistos, frases, fonte, legenda, silencios)
+                        planos = alternar_zoom(
+                            planos, vistos, frases, fonte, legenda, silencios,
+                            APROXIMAR_FORTE if config.atual().enquadramento_aproximacao == "forte" else APROXIMAR)
                     elif pela_boca and fonte.em_pe:
                         planos = [plano_em_pe(corte.inicio, corte.fim)]
                     elif pela_boca:
