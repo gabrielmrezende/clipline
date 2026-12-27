@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from esteira import autoria, caminhos, config, fala, julgamento, mudar_visual, pedidos_visuais, tiradas, tirar
+from esteira import autoria, caminhos, config, fala, julgamento, mudar_visual, pedidos_visuais, tiradas, tirar, versao_anterior
 from esteira.aparencia import ALTURA_MAXIMA, ALTURA_MINIMA, ESTILOS, LEGENDAS, TAMANHO_MAXIMO, TAMANHO_MINIMO, resolver
 from esteira.agente import ErroAgente
 from esteira.cartao import GANCHO_MAXIMO
@@ -327,6 +327,7 @@ def aplicar(
         corte = _corte(pasta, numero)
         destino = pasta_do_corte(pasta, corte)
         with trava(caminhos.garantir_escrita(pasta / TRAVA, base_extra=pasta), IDADE_DA_TRAVA):
+            versao_anterior.recuperar(pasta)
             motivo = autoria.por_que_nao_refazer(destino, numero)
             if motivo and not dono:
                 raise ErroAjuste(f"o corte {numero} {motivo}. Para mudar assim mesmo, use o painel")

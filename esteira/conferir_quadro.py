@@ -20,7 +20,7 @@ from esteira.na_tela import NaTela, janelas, onde_aparece
 from esteira.nitidez import largura_das_bordas
 from esteira.planos import Plano
 from esteira.quadro import (
-    FOLGA_DA_LEGENDA, FUNDO_LIMPO, INTEIRO, PRINCIPAL, SANGRIA, Fonte, area_do_grupo, area_do_plano, disposicao, plano_inteiro,
+    ALTURA, FOLGA_DA_LEGENDA, FUNDO_LIMPO, INTEIRO, PRINCIPAL, SANGRIA, Fonte, area_do_grupo, area_do_plano, disposicao, plano_inteiro,
     rostos_do_plano, seguir_na_faixa,
 )
 
@@ -116,6 +116,21 @@ def rostos_cortados(
         elif partidos:
             vizinhos.append(Defeito(VIZINHO, plano.inicio, partidos[0], no_corte))
     return (1 - len(defeitos) / com_rosto if com_rosto else 1.0), defeitos + vizinhos
+
+
+def tamanho_de_quem_fala(
+    quem: QuemOnde, segmentos: list[Segmento], fonte: Fonte, topo: int, coberto: Callable[[float], bool]
+) -> float | None:
+    """A altura média do rosto de quem fala, em fração da tela, nos momentos em que a câmera do episódio o mostra. Fora da
+    tela conta zero. None: não se sabe quem fala, ou a câmera nunca mostra."""
+    alturas = []
+    for no_corte, tempo, plano in momentos(segmentos):
+        pessoa = quem.falando(tempo)
+        lugar = quem.lugar(pessoa, tempo) if pessoa and not coberto(no_corte) else None
+        if lugar is not None:
+            visto = onde_aparece(lugar, janelas(plano, tempo, fonte, topo))
+            alturas.append((visto.caixa[3] - visto.caixa[1]) / ALTURA if visto is not None else 0.0)
+    return sum(alturas) / len(alturas) if alturas else None
 
 
 def velocidade(plano: Plano, de: float, ate: float, fonte: Fonte, topo: int) -> tuple[float, float]:

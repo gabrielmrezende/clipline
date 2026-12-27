@@ -79,6 +79,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `clipline conferir-corte`: mede o corte pronto (formato, volume, tela preta ou parada, rosto, legenda, pontas da frase,
   palavras perdidas, começo, ritmo e créditos) e diz o segundo e o conserto. O `fazer` confere cada corte e conserta
   sozinho o que sabe, no máximo duas vezes. Ver `docs/conferencia.md`.
+- Um conserto automático nunca piora o corte: a versão de antes fica guardada inteira, as duas são comparadas e a melhor
+  fica. Se a luz cai no meio, o corte volta ao que era na próxima vez que o episódio, ou o painel, é aberto.
+- O conserto do enquadramento mantém na tela quem mais fala em cada plano. O rosto do vizinho cortado na borda é só aviso.
 - `[legenda] altura` no `clipline.toml`: sobe ou desce a legenda. O padrão continua 1530.
 - `THIRD_PARTY_NOTICES.md` com o que foi adaptado de outros projetos.
 

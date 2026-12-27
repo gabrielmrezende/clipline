@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from esteira import config, render, wikimedia
+from esteira import config, render, versao_anterior, wikimedia
 from esteira import rede as modulo_rede
 from esteira.caminhos import CONTEXTO, MUSICAS, EscritaProibida
 from esteira.fuso import ErroFuso
@@ -83,6 +83,8 @@ def criar_app(
     config_ia: Path = config_imagens.ARQUIVO,
     fazer: dict | None = None,
 ) -> FastAPI:
+    for corte in versao_anterior.recuperar_todos(cortes):  # antes das trocas: a cópia inteira já as desfaz
+        print(f"Conserto interrompido desfeito: {corte}")
     for corte in recuperar_trechos_interrompidos(cortes):
         print(f"Troca de trecho interrompida desfeita: {corte}")
     for corte in recuperar_trocas_interrompidas(cortes):

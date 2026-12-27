@@ -200,6 +200,17 @@ def test_rosto_na_beirada_da_imagem_do_episodio_foi_a_camera_que_cortou():
     assert _cortados(quem, plano) == (1.0, [])
 
 
+def test_tamanho_do_rosto_de_quem_fala():
+    """Decide entre duas versões iguais no resto: a tela cheia mostra a pessoa maior que a imagem inteira."""
+    quem = _quem(P1=(0.5, 0.4, 0.12, 0.3), P2=(0.9, 0.4, 0.12, 0.3))
+    def medir(plano, de=quem):
+        return cq.tamanho_de_quem_fala(de, [(0, 10, plano)], FONTE, TOPO, lambda t: False)
+    inteira = Plano(0, 10, 0.5, 0.5, 1.0, None, [{"quadro": INTEIRO, "area": [0.01, 0.01, 0.99, 0.99]}])
+    assert medir(_cheio(0.5)) == pytest.approx(0.3 * 1.03, abs=0.01) and medir(inteira) < 0.12
+    assert medir(_cheio(0.9, pessoa="P2")) == 0.0  # mostra quem está calado: conta como nada
+    assert medir(_cheio(0.5), QuemOnde([Fala(0, 10, None, 0.2)], quem.lugares, [0.0])) is None  # sem saber quem fala
+
+
 def test_vizinho_cortado_nao_muda_o_plano():
     quem = _quem(P1=(0.5, 0.4, 0.12, 0.3), P2=(0.65, 0.4, 0.1, 0.25))
     assert planos_ruins([_cheio(0.5)], {"defeitos_do_quadro": [], "vizinhos_cortados": [[0.0, "P2", 5.4]]}, quem) == {}

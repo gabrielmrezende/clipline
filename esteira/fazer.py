@@ -20,7 +20,7 @@ from pathlib import Path
 
 from esteira import (
     assunto, autoria, caminhos, certeza, config, diagnostico, entrada, escolha, escolha_dos_cortes, fala, julgamento,
-    motor as motores, nomes, preparar, recomecos,
+    motor as motores, nomes, preparar, recomecos, versao_anterior,
 )
 from esteira.agente import ErroAgente
 from esteira.citacoes import ASPAS_DUPLAS
@@ -341,6 +341,14 @@ class Andamento:
             atual["avisos"] += [a for a in avisos or [] if a not in atual["avisos"]]
             self.gravar()
 
+    def trocar_avisos(self, corte: Corte, velhos: list[str], novos: list[str]) -> None:
+        """Os avisos da montagem que foi descartada saem; entram os da que ficou."""
+        with self._vez:
+            atual = self.dados["cortes"].get(str(corte.numero))
+            if atual is not None:
+                atual["avisos"] = [a for a in atual["avisos"] if a not in velhos or a in novos]
+        self.corte(corte, FAZENDO, novos)
+
     def conferencia(self, corte: Corte, passou: bool) -> None:
         self.dados["cortes"][str(corte.numero)]["conferencia"] = "passou" if passou else "não passou"
         self.gravar()
@@ -475,6 +483,7 @@ class Rodada:
     pedidos: list[Pendente] = field(default_factory=list)
     nomes_certos: dict[int, list[nomes.Par]] = field(default_factory=dict)  # os trocados na legenda, por corte
     suspeitos: dict[int, list[str]] = field(default_factory=dict)  # os que ficam para a pessoa conferir
+    da_montagem: dict[int, list[str]] = field(default_factory=dict)  # os alertas do vídeo que está na pasta, por corte
 
     def destino(self, corte: Corte) -> Path:
         return pasta_do_corte(self.pasta, corte)
@@ -486,6 +495,11 @@ class Rodada:
 
     def cortes_aprovados(self) -> list[Corte]:
         return ler_aprovados(self.pasta)
+
+    def trocar_alertas(self, corte: Corte, alertas: list[str]) -> None:
+        """Há um vídeo novo na pasta: os alertas da montagem anterior deixam de valer."""
+        self.andamento.trocar_avisos(corte, self.da_montagem.get(corte.numero, []), alertas)
+        self.da_montagem[corte.numero] = list(alertas)
 
     def marcar(self, corte: Corte, *nomes: str) -> None:
         autoria.registrar(self.destino(corte), *nomes, base=self.pasta)
@@ -923,7 +937,7 @@ def _montar_cortes(r: Rodada, cortes: list[Corte]) -> None:
                 r.andamento.corte(c, ERRO, [f"não deu para montar ({resultado.removeprefix('erro: ')})"])
                 continue
             r.marcar(c, CORTE_MP4)
-            r.andamento.corte(c, FAZENDO, _alertas(resultado))
+            r.trocar_alertas(c, _alertas(resultado))
         if r.deps.conferir is not None:
             r.andamento.passo("conferir", f"corte {posicao} de {len(cortes)}")
             try:
@@ -970,6 +984,8 @@ def _olhar_cortes(r: Rodada, cortes: list[Corte]) -> None:
 
 
 def _rodar(r: Rodada) -> Resultado:
+    for nome in versao_anterior.recuperar(r.pasta):
+        r.andamento.dizer(f"O conserto de {nome} parou no meio da outra vez: voltei ao vídeo de antes")
     _transcricao(r)
     _escolher_cortes(r)
     todos = ler_aprovados(r.pasta)

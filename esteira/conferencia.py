@@ -39,7 +39,7 @@ from esteira.transcrever import ler_palavras
 
 ARQUIVO = "conferencia.json"
 FOLHA = "conferencia.jpg"
-VERSAO = 3
+VERSAO = 4
 OK, AVISO, FALHA, PULADO = "ok", "aviso", "falha", "pulado"
 
 LARGURA, ALTURA, FPS = 1080, 1920, 30
@@ -700,7 +700,9 @@ def conferir_corte(
         rapidez, rapidos = conferir_quadro.recortes_rapidos(segmentos, fonte, topo)
         bordas = conferir_quadro.medir_bordas(video, {t: c for t, c in caixas.items() if not _dentro(t, cobertos)}, segmentos)
         borrados = [Defeito(conferir_quadro.BORRADO, plano.inicio, "", t) for t, plano, b in bordas if b > BORDA_BORRADA]
+        tamanho = conferir_quadro.tamanho_de_quem_fala(vistos[0], segmentos, fonte, topo, lambda t: _dentro(t, cobertos))
         relatorio.medidas |= {
+            "rosto_de_quem_fala": tamanho if tamanho is None else round(tamanho, 3),
             "rostos_inteiros": round(parte, 3), "rapidez": round(rapidez, 2), "bordas": [round(b, 1) for _, _, b in bordas],
             "defeitos_do_quadro": [[d.motivo, d.plano, d.pessoa, round(d.tempo, 2)] for d in cortados + rapidos + borrados
                                    if d.motivo != conferir_quadro.VIZINHO]}

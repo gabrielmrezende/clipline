@@ -15,7 +15,7 @@ folha com 8 quadros, `trabalho/conferencia.jpg`, com os pontos ruins marcados em
 | Imagem | tela preta de 0,4 s ou mais, parada por 10 s | parada por 3 s |
 | Rosto | sai pela borda em mais de 20% dos quadros com rosto | aparece em menos da metade do vídeo |
 | Quem fala | está na tela em menos de 90% da fala, ou some por mais de 1,5 s seguidos com a câmera do episódio mostrando essa pessoa | não dá para saber quem fala |
-| Enquadramento | rosto cortado pela borda em mais de 5% dos momentos ou por mais de 1 s seguido; recorte que anda mais de 0,7 tela por segundo; rosto borrado num plano que a esteira pode afastar | rosto borrado porque o episódio tem pouca definição |
+| Enquadramento | o rosto de quem o plano mostra, ou de quem fala, cortado pela borda em mais de 5% dos momentos ou por mais de 1 s seguido; recorte que anda mais de 0,7 tela por segundo; rosto borrado num plano que a esteira pode afastar | rosto de quem está ao lado pela metade na borda; rosto borrado porque o episódio tem pouca definição |
 | Legenda | encosta na borda da tela ou cobre mais de 3% do rosto | fica atrás do nome e do texto que os aplicativos mostram |
 | Contraste | uma tela com contraste abaixo de 3 entre a letra e o que está em volta | abaixo de 4,5 |
 | Fala sem legenda | qualquer trecho de 0,25 s ou mais | só a foto esconde a legenda e o canal não pediu `sobre_imagens` |
@@ -46,8 +46,21 @@ No `fazer`, uma falha com conserto conhecido é refeita e conferida de novo, no 
 - fala coberta pela música: baixa a música 4 dB;
 - ponta no meio da frase: encaixa na frase inteira;
 - quem fala fora da tela, rosto cortado, borrado ou debaixo da legenda, recorte que corre: só naquele plano, volta à faixa em
-  cima da pessoa certa ou, se nem assim ela cabe, mostra a imagem inteira. Só com `quadro = "cheio"` ou `achar_quem_fala =
+  cima de quem mais fala nele ou, se nem assim a pessoa cabe, mostra a imagem inteira. Só com `quadro = "cheio"` ou `achar_quem_fala =
   true`, e nunca num enquadramento que você mudou à mão.
+
+Todo conserto é uma tentativa. Antes de mexer, a esteira guarda o corte inteiro (vídeo, planos, receita, legenda, imagens e
+post); depois, confere a versão nova e fica com a melhor. Decide o primeiro ponto em que as duas são diferentes:
+
+1. menos falhas que estragam o corte: formato, tela preta, som, ponta no meio da frase, quem fala fora da tela, fala sem
+   legenda;
+2. menos falhas das outras;
+3. menos segundos sem mostrar direito quem fala;
+4. menos avisos;
+5. o rosto de quem fala maior na tela.
+
+Se nada muda, fica a de antes. O que uma das duas não conseguiu medir não conta em nenhuma. A versão descartada não deixa
+arquivo nem aviso. Se a luz cai no meio, o corte volta ao que era na próxima vez que o episódio, ou o painel, é aberto.
 
 O que sobrar aparece nos avisos do corte, com o que você pode pedir em Refazer. Aviso não gera montagem nova.
 

@@ -253,7 +253,8 @@ flowchart TB
 | `conferencia.py` | Conferência do corte pronto: o que dá para medir no corte.mp4 antes de a pessoa abrir. |
 | `conferir_quadro.py` | O enquadramento do corte pronto: rosto inteiro na tela, recorte que anda devagar e rosto nítido. |
 | `config.py` | Configuração do canal: `clipline.toml` na raiz do repositório (ao lado de pyproject.toml). |
-| `consertos.py` | O laço de conferir e consertar: no máximo duas rodadas por corte, só com o que a esteira sabe fazer sem julgar. |
+| `consertos.py` | O laço de conferir e consertar: no máximo duas rodadas por corte, só com o que a esteira sabe fazer sem julgar. Compara as duas versões e fica com a melhor. |
+| `versao_anterior.py` | A cópia inteira do corte antes de um conserto, para voltar atrás sem sobras, também depois de uma queda. |
 | `contrato.py` | Contrato dos arquivos que o Claude Code (ou uma pessoa) escreve para a esteira. |
 | `creditos.py` | O crédito das fotos que estão no vídeo, escrito nos três textos do post.md. |
 | `diagnostico.py` | `esteira doctor` (o ambiente está pronto?) e `esteira status` (em que etapa está cada corte?). |
