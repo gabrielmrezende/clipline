@@ -372,7 +372,8 @@ function Controles({ ritmo, dados, doCalendario, aoMudar }: { ritmo: Ritmo; dado
   const t = textos().programar;
   const id = useId();
   // A lista de fusos está em inglês ("America/New_York"); o servidor manda a cidade em português.
-  const cidade = lerIdioma() === "pt" ? dados.fuso : dados.fuso_id.split("/").pop()!.replace(/_/g, " ");
+  // Brasília tem o mesmo nome nas duas línguas, e não é a cidade que dá nome ao fuso dela.
+  const cidade = lerIdioma() === "pt" || dados.fuso_id === "America/Sao_Paulo" ? dados.fuso : dados.fuso_id.split("/").pop()!.replace(/_/g, " ");
   return (
     <div className="prog-controles">
       <div>
