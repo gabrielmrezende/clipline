@@ -124,7 +124,7 @@ def conferir(linha: Linha, pasta: Path, duracoes: Mapping[str, float] | None = N
             problemas.append(Problema(AVISO, item.id, "o texto entra na área que os aplicativos cobrem com botões"))
         if not item.texto.strip():
             problemas.append(Problema(ERRO, item.id, "está sem texto"))
-        elif item.palavras and " ".join(p.texto for p in item.palavras).split() != item.texto.split():
+        elif item.palavras and "".join("".join(p.texto.split()) for p in item.palavras) != "".join(item.texto.split()):
             problemas.append(Problema(ERRO, item.id, "as palavras marcadas não são as do texto"))
     for de, ate in buracos(linha):
         problemas.append(Problema(ERRO, "", f"sem imagem de {de / linha.fps:.1f} a {ate / linha.fps:.1f} s"))

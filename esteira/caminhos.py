@@ -29,8 +29,9 @@ LOGO_PADRAO = "Logos/logo.png"  # relativa à pasta de identidade
 # Para onde o `baixar` grava os vídeos vindos de um link. Opcional e fora de PASTAS_PADRAO: o `init` não a cria,
 # porque só existe para quem baixa por link.
 ENTRADA_PADRAO = "0 - Entrada"
+ESTUDIO_PADRAO = "4 - Estudio"  # os vídeos feitos no Estúdio (esteira/estudio); também só existe para quem usa
 SOBREPOSICAO_GERADA = Path("assets") / "encerramento.png"  # sem [identidade] sobreposicao: ver sobreposicao_do_canal
-CHAVES_PASTAS = ("raiz", *PASTAS_PADRAO, "entrada")
+CHAVES_PASTAS = ("raiz", *PASTAS_PADRAO, "entrada", "estudio")
 CHAVES_IDENTIDADE = ("encerramentos", "logo", "sobreposicao")
 
 
@@ -50,6 +51,7 @@ class Pastas:
     logo: Path
     sobreposicao: Path | None  # None: nada por cima do encerramento
     entrada: Path | None = None  # vídeos baixados por link (`baixar`); o resolver sempre preenche
+    estudio: Path | None = None  # projetos do Estúdio; o resolver sempre preenche
 
 
 def _secao(dados: Mapping, nome: str, aceitas: tuple[str, ...]) -> Mapping:
@@ -117,7 +119,7 @@ def resolver(dados: Mapping, ambiente: Mapping[str, str], automacao: Path = AUTO
 
     def pasta(chave: str) -> Path:
         if chave not in pastas:
-            return raiz / (ENTRADA_PADRAO if chave == "entrada" else PASTAS_PADRAO[chave])
+            return raiz / {"entrada": ENTRADA_PADRAO, "estudio": ESTUDIO_PADRAO, **PASTAS_PADRAO}[chave]
         return _juntar(raiz, _texto("pastas", chave, pastas[chave]))
 
     cortes, programas, pasta_identidade = pasta("cortes"), pasta("programas"), pasta("identidade")
@@ -142,6 +144,7 @@ def resolver(dados: Mapping, ambiente: Mapping[str, str], automacao: Path = AUTO
         logo=logo,
         sobreposicao=_sobreposicao(identidade, pasta_identidade, automacao),
         entrada=pasta("entrada"),
+        estudio=pasta("estudio"),
     )
 
 

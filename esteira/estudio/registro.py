@@ -15,6 +15,7 @@ from esteira.caminhos import AUTOMACAO
 PASTA = AUTOMACAO / "estudio" / "skills"
 COMUNS = "comuns.toml"
 TIPOS_DE_ENTRADA = ("video", "imagem", "audio", "texto")
+MEDIDAS = ("fala", "silencios", "cenas", "rostos", "ritmo", "volume")
 TIPOS_DE_PARAMETRO = ("numero", "escolha", "sim_nao", "texto", "cor", "lista")
 IDIOMAS = ("pt", "en")
 CATEGORIAS = ("conversa", "venda", "cinema", "narracao", "texto", "comparacao")
@@ -35,6 +36,7 @@ class Entrada:
     maximo: int
     nome: Mapping[str, str]
     ajuda: Mapping[str, str]
+    medir: tuple[str, ...] = ()  # o que se mede de cada arquivo daqui (analise.MEDIDAS)
 
 
 @dataclass(frozen=True)
@@ -203,8 +205,11 @@ def ler_skill(pasta: Path) -> Skill:
         minimo, maximo = int(e.get("minimo", 1)), int(e.get("maximo", 1))
         if not 0 <= minimo <= maximo or maximo < 1:
             raise ErroSkill(f"{lugar}: minimo e maximo não combinam")
+        medir = tuple(e.get("medir", ()))
+        if not set(medir) <= set(MEDIDAS):
+            raise ErroSkill(f"{lugar}.medir: use alguns destes: {', '.join(MEDIDAS)}")
         entradas.append(Entrada(str(e.get("papel", "")), tipos, minimo, maximo, _dois_idiomas(e, "nome", lugar),
-                                _dois_idiomas(e, "ajuda", lugar, False)))
+                                _dois_idiomas(e, "ajuda", lugar, False), medir))
     if not entradas or len({e.papel for e in entradas}) != len(entradas) or not all(e.papel for e in entradas):
         raise ErroSkill(f"{onde}.entradas: cada entrada precisa de um papel diferente")
     comuns = _ler_toml(pasta.parent / COMUNS).get("parametros", {}) if dados.get("comuns") else {}

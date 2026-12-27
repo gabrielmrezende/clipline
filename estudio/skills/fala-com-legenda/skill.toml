@@ -1,0 +1,92 @@
+id = "fala-com-legenda"
+versao = 1
+categoria = "conversa"
+montagem = "fala"
+formatos = ["9:16", "1:1", "16:9", "4:5"]
+combina_com = ["cortes-de-podcast", "anuncio-de-criador"]
+precisa = ["transcricao"]
+nome = { pt = "Fala com legenda viva", en = "Talking video with live captions" }
+descricao = { pt = "Tira as pausas, aproxima nas palavras fortes e escreve a fala na tela, no tempo certo.", en = "Cuts the pauses, moves in on the strong words and writes the speech on screen, in time." }
+resultado = { pt = "Um vídeo de até dez minutos, pronto para postar.", en = "A video of up to ten minutes, ready to post." }
+regras = "Uma pessoa falando. O começo precisa fazer sentido sozinho: nada de 'como eu disse' ou 'oi, gente' antes do assunto."
+comuns = ["duracao_maxima", "legenda", "legenda_modo", "palavras_por_tela", "cor_de_destaque", "cor", "musica", "volume_da_musica", "efeitos", "barra"]
+
+[[entradas]]
+papel = "principal"
+tipos = ["video"]
+medir = ["fala", "silencios", "rostos", "volume"]
+nome = { pt = "Vídeo com fala", en = "Video with speech" }
+ajuda = { pt = "Uma pessoa falando para a câmera.", en = "One person talking to the camera." }
+
+[[entradas]]
+papel = "musica"
+tipos = ["audio"]
+minimo = 0
+medir = ["ritmo", "volume"]
+nome = { pt = "Música", en = "Music" }
+ajuda = { pt = "Opcional. Use só música que você pode usar.", en = "Optional. Only use music you have the rights to." }
+
+[parametros.corta_pausas]
+tipo = "sim_nao"
+padrao = true
+grupo = "ritmo"
+nome = { pt = "Cortar pausas e hesitações", en = "Cut pauses and fillers" }
+
+[parametros.zoom]
+tipo = "numero"
+minimo = 0
+maximo = 0.4
+passo = 0.02
+padrao = 0.16
+grupo = "imagem"
+nome = { pt = "Aproximação nas palavras fortes", en = "Zoom on strong words" }
+
+[parametros.camera_viva]
+tipo = "sim_nao"
+padrao = true
+grupo = "imagem"
+nome = { pt = "Câmera sempre em leve movimento", en = "Camera always drifting slightly" }
+
+[parametros.mostra_gancho]
+tipo = "sim_nao"
+padrao = true
+grupo = "texto"
+nome = { pt = "Título nos primeiros segundos", en = "Title in the first seconds" }
+
+[parametros.gancho]
+tipo = "texto"
+padrao = ""
+grupo = "texto"
+nome = { pt = "Texto do título", en = "Title text" }
+ajuda = { pt = "Vazio: a proposta escreve um, tirado da fala.", en = "Empty: the proposal writes one from the speech." }
+
+[parametros.estilo_do_gancho]
+tipo = "escolha"
+padrao = "titulo"
+grupo = "texto"
+nome = { pt = "Estilo do título", en = "Title style" }
+opcoes = [
+  { id = "titulo", nome = { pt = "Título grande", en = "Big title" } },
+  { id = "impacto", nome = { pt = "Impacto", en = "Impact" } },
+  { id = "faixa", nome = { pt = "Faixa escura", en = "Dark strip" } },
+]
+
+[presets.energia]
+nome = { pt = "Energia", en = "Energy" }
+descricao = { pt = "Poucas palavras por tela, aproximação forte e efeitos.", en = "Few words per screen, strong zoom and effects." }
+valores = { legenda = "impacto", palavras_por_tela = 3, zoom = 0.22, cor = "vibrante", efeitos = true, barra = true }
+
+[presets.conversa]
+nome = { pt = "Conversa", en = "Conversation" }
+descricao = { pt = "Caixa que segue a palavra, câmera calma e cor natural.", en = "Box that follows the word, calm camera and natural color." }
+valores = { legenda = "caixa", palavras_por_tela = 5, zoom = 0.12, cor = "natural", efeitos = false, cor_de_destaque = "#7C5CFF" }
+
+[presets.aula]
+nome = { pt = "Aula", en = "Lesson" }
+descricao = { pt = "Legenda discreta em frases inteiras, sem aproximação.", en = "Clean captions in full sentences, no zoom." }
+valores = { legenda = "limpo", palavras_por_tela = 8, legenda_modo = "karaoke", zoom = 0, camera_viva = false, efeitos = false, cor = "claro", duracao_maxima = 180, cor_de_destaque = "#FFFFFF" }
+
+[presets.cinema]
+nome = { pt = "Cinema", en = "Cinema" }
+descricao = { pt = "Uma palavra por vez, cor de filme e música baixa.", en = "One word at a time, film color and low music." }
+valores = { legenda = "impacto", palavras_por_tela = 1, legenda_modo = "uma_a_uma", zoom = 0.14, cor = "cinema", musica = "inspirador", efeitos = false, estilo_do_gancho = "impacto", cor_de_destaque = "#FFFFFF" }

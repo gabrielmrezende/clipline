@@ -33,6 +33,7 @@ class Mudanca:
     de: int = 0  # tirar_trecho: na timeline
     ate: int = 0
     fontes: tuple[tuple[str, int, int], ...] = ()  # tirar_trecho: (arquivo, de_us, ate_us) que saíram
+    era: dict = field(default_factory=dict)  # como o item estava: é por aqui que ele é achado numa proposta nova
     quando: str = ""
 
 
@@ -142,6 +143,36 @@ def _onde_estao(linha: Linha, fontes: tuple[tuple[str, int, int], ...]) -> list[
                 if ate > de:
                     trechos.append((de, ate))
     return sorted(set(trechos))
+
+
+def _retrato(item: Item) -> dict:
+    """O que identifica o item para a pessoa: as palavras do texto, ou o ponto da gravação."""
+    if isinstance(item, Texto):
+        return {"texto": item.texto, "inicio": item.inicio}
+    return {"arquivo": item.arquivo, "entrada_us": item.entrada_us, "inicio": item.inicio}
+
+
+def _reencontrar(linha: Linha, mudanca: Mudanca) -> Mudanca:
+    """Numa proposta refeita, o número do item pode ser de outro trecho. Vale o retrato: o mesmo texto, ou a mesma
+    gravação perto do mesmo ponto."""
+    if not mudanca.era or mudanca.faz not in ("mudar", "tirar", "dividir"):
+        return mudanca
+    era, achado = mudanca.era, linha.achar(mudanca.id)
+    candidatos = []
+    for _, item in linha.itens("texto" if "texto" in era else ""):
+        if "texto" in era:
+            igual = item.texto == era["texto"]
+        else:
+            igual = not isinstance(item, Texto) and item.arquivo == era["arquivo"] and abs(item.entrada_us - era["entrada_us"]) < 400_000
+        if igual:
+            candidatos.append(item)
+    if achado and achado[1] in candidatos:
+        return mudanca
+    if candidatos:
+        return replace(mudanca, id=min(candidatos, key=lambda i: abs(i.inicio - era["inicio"])).id)
+    if achado and not isinstance(achado[1], Texto) and "texto" not in era and not era["arquivo"]:
+        return mudanca  # uma cor lisa ou um enfeite: o nome basta
+    raise ErroMudanca(f"o item mudado antes ({era.get('texto') or era.get('arquivo') or mudanca.id}) não está mais na proposta")
 
 
 # --- aplicar uma mudança --------------------------------------------------------------------------------------------
@@ -292,7 +323,7 @@ class Historico:
         linha, perdidas = proposta, []
         for mudanca in self.feitas:
             try:
-                linha = aplicar(linha, mudanca)
+                linha = aplicar(linha, _reencontrar(linha, mudanca))
             except ErroMudanca as erro:
                 perdidas.append(str(erro))
         return linha, perdidas
@@ -301,6 +332,8 @@ class Historico:
         """Aplica em cima de `linha` (a atual) e guarda. Uma mudança nova encerra o que estava desfeito."""
         if mudanca.faz == "tirar_trecho" and not mudanca.fontes:
             mudanca = replace(mudanca, fontes=fontes_do_trecho(linha, mudanca.de, mudanca.ate))
+        if mudanca.faz in ("mudar", "tirar", "dividir") and (achado := linha.achar(mudanca.id)):
+            mudanca = replace(mudanca, era=_retrato(achado[1]))
         nova = aplicar(linha, mudanca)
         carimbo = datetime.now().astimezone().isoformat(timespec="seconds")
         self.feitas.append(replace(mudanca, quando=mudanca.quando or carimbo))

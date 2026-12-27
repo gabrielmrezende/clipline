@@ -3,6 +3,7 @@
 import json
 from dataclasses import replace
 
+import numpy as np
 import pytest
 
 from esteira.estudio import operacoes, registro
@@ -143,12 +144,23 @@ def test_o_corte_da_pessoa_e_achado_pela_gravacao_numa_proposta_nova():
     assert [(i.inicio, i.fim) for i in nova.trilhas[0].itens] == [(0, 20), (20, 50), (50, 270)]
 
 
+def test_numa_proposta_refeita_a_mudanca_vai_para_o_mesmo_trecho_e_nao_para_o_mesmo_numero():
+    historico = Historico()
+    historico.fazer(_linha(), Mudanca("mudar", "t1", campos={"estilo": "caixa"}))
+    velho = _linha().trilhas[1].itens[0]
+    outra = _linha().com_trilha(Trilha("t", "texto", "legenda", (
+        Texto("t1", 0, 9, texto="frase nova"), replace(velho, id="t2"))))
+    nova, perdidas = historico.sobre(outra)
+    assert perdidas == []
+    assert nova.achar("t1")[1].estilo == "impacto" and nova.achar("t2")[1].estilo == "caixa"
+
+
 def test_mudanca_que_nao_cabe_mais_e_contada_e_continua_guardada(tmp_path):
     historico = Historico()
     historico.fazer(_linha(), Mudanca("mudar", "t1", campos={"estilo": "caixa"}))
     sem_texto = _linha().com_trilha(Trilha("t", "texto", "legenda", ()))
     nova, perdidas = historico.sobre(sem_texto)
-    assert nova == sem_texto and len(perdidas) == 1 and "t1" in perdidas[0]
+    assert nova == sem_texto and len(perdidas) == 1 and "um dois três" in perdidas[0]
     operacoes.gravar(historico, tmp_path / "mudancas.json")
     assert operacoes.ler(tmp_path / "mudancas.json").feitas == historico.feitas
     assert operacoes.ler(tmp_path / "nada.json").feitas == []
@@ -233,3 +245,15 @@ def test_erro_no_arquivo_da_skill_diz_o_campo(tmp_path, de, para, campo):
     assert de in SKILL
     with pytest.raises(registro.ErroSkill, match=campo):
         registro.ler_skill(_pasta(tmp_path, SKILL.replace(de, para, 1)) / "exemplo")
+
+
+def test_a_cor_vibrante_realca_o_produto_e_poupa_a_pele():
+    from esteira.estudio.cor import tratar
+
+    def forca(cor):
+        return max(cor) - min(cor)
+
+    pele, azul = np.float32([[0.78, 0.57, 0.46]]), np.float32([[0.30, 0.42, 0.60]])
+    ganho_da_pele = forca(tratar(pele, "vibrante")[0]) / forca(pele[0])
+    ganho_do_azul = forca(tratar(azul, "vibrante")[0]) / forca(azul[0])
+    assert ganho_da_pele < 1.12 < 1.2 < ganho_do_azul

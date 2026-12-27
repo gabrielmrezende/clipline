@@ -30,7 +30,7 @@ TRATAMENTOS = {t.nome: t for t in (
                vinheta=0.22, grao=0.012),
     Tratamento("quente", "luz de fim de tarde", 0.10, 1.05, (0.012, 0.0, -0.010), (0.050, 0.018, -0.040), vinheta=0.12),
     Tratamento("frio", "luz fria e limpa", 0.12, 0.92, (-0.014, 0.0, 0.030), (-0.022, 0.004, 0.030), vinheta=0.12),
-    Tratamento("vibrante", "cores fortes, para produto e viagem", 0.18, 1.32),
+    Tratamento("vibrante", "cores fortes, para produto e viagem", 0.13, 1.45),
     Tratamento("claro", "fundo limpo e luminoso", 0.04, 1.03, claro=0.08),
     Tratamento("filme", "desbotado, com o preto lavado", -0.04, 0.80, (0.010, 0.006, 0.020), (0.030, 0.018, -0.020), 0.055,
                vinheta=0.18, grao=0.028),
@@ -40,16 +40,34 @@ TRATAMENTOS = {t.nome: t for t in (
 )}
 
 
+def _realce(rgb: np.ndarray, saturacao: float) -> np.ndarray:
+    """Quanto afastar cada cor do cinza. Acima de 1, a cor que já é forte ganha pouco, e o tom de pele quase nada:
+    o rosto de ninguém fica vermelho porque o produto precisava de cor."""
+    if saturacao <= 1:
+        return np.float32(saturacao)
+    maior, menor = rgb.max(axis=-1), rgb.min(axis=-1)
+    faixa = np.maximum(maior - menor, 1e-4)
+    vermelho, verde, azul = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    matiz = np.where(vermelho >= maior, 60 * (verde - azul) / faixa, 180.0)  # só importa entre o vermelho e o amarelo
+    pele = np.clip(1 - np.abs(matiz - 20) / 28, 0, 1)
+    ganho = (saturacao - 1) * (1 - 0.7 * faixa / np.maximum(maior, 1e-4)) * (1 - 0.85 * np.minimum(1, pele * 1.6))
+    return (1 + ganho)[..., None].astype(np.float32)
+
+
 def tratar(rgb: np.ndarray, nome: str, forca: float = 1.0) -> np.ndarray:
     """`rgb` de 0 a 1 (float32). Força 0 devolve a imagem igual."""
     if not nome or forca <= 0:
         return rgb
     t = TRATAMENTOS[nome]
     luma = (rgb @ _LUMA)[..., None]
-    cor = luma + (rgb - luma) * t.saturacao
+    cor = luma + (rgb - luma) * _realce(rgb, t.saturacao)
     if t.contraste:
         curva = cor * cor * (3 - 2 * cor)  # a curva em S segura as pontas: nada estoura
-        cor = cor + (np.where((cor > 0) & (cor < 1), curva, cor) - cor) * (t.contraste * 2.2)
+        # O contraste é da luz, e não de cada canal: em cada canal, ele também empurraria a cor da pele.
+        forca_da_curva = np.float32(t.contraste * 2.2)
+        por_canal = np.where((cor > 0) & (cor < 1), curva, cor) - cor
+        da_luz = luma * luma * (3 - 2 * luma) - luma
+        cor = cor + (0.35 * por_canal + 0.65 * da_luz) * forca_da_curva
     escuro, claro = (1 - luma) ** 2, luma ** 1.5
     cor = cor + escuro * np.float32(t.sombras) + claro * np.float32(t.luzes)
     if t.claro:

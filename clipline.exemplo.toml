@@ -66,6 +66,7 @@ programas = "1 - Programas"        # episódios gravados; a esteira só lê
 cortes = "2 - Cortes"              # saída; a esteira só grava aqui e no próprio repositório
 identidade = "3 - Identidade"      # logo e vídeos de encerramento
 # entrada = "0 - Entrada"          # vídeos baixados por link com `baixar` (só existe se você baixar)
+# estudio = "4 - Estudio"          # projetos do Clipline Estúdio (só existe no primeiro vídeo)
 
 [identidade]
 # Relativos à pasta de identidade (ou absolutos).

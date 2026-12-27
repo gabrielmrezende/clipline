@@ -56,7 +56,7 @@ class Estilo:
 
 
 ESTILOS: dict[str, Estilo] = {
-    "impacto": Estilo("Anton-Regular.ttf", 0.115, 1.14, 0.01, 0.36, True, contorno=0.075, sombra=0.5, cresce=0.12, linhas=2,
+    "impacto": Estilo("Anton-Regular.ttf", 0.115, 1.14, 0.01, 0.40, True, contorno=0.075, sombra=0.5, cresce=0.07, linhas=2,
                       descricao="letra alta com contorno, para gancho e fala forte"),
     "caixa": Estilo("Montserrat-ExtraBold.ttf", 0.062, 1.42, 0, 0.36, contorno=0.09, sombra=0.35, fundo="palavra", linhas=2,
                     descricao="caixa colorida que segue a palavra falada"),
@@ -197,6 +197,22 @@ def _palavras_do_texto(texto: str) -> list[list[str]]:
     return saida
 
 
+def _donas(item: Texto) -> list[int] | None:
+    """De que palavra falada é cada pedaço do texto, quando os dois não são divididos igual (japonês e chinês)."""
+    pedacos = [p for paragrafo in _palavras_do_texto(item.texto) for p in paragrafo]
+    faladas = ["".join(p.texto.split()) for p in item.palavras]
+    if not faladas or len(pedacos) == len(faladas) or sum(map(len, pedacos)) != sum(map(len, faladas)):
+        return None
+    donas, k, ate, posicao = [], 0, len(faladas[0]), 0
+    for pedaco in pedacos:
+        while posicao >= ate and k + 1 < len(faladas):
+            k += 1
+            ate += len(faladas[k])
+        donas.append(k)
+        posicao += len(pedaco)
+    return donas
+
+
 def _medir(texto: str, arquivo: str, corpo: int, entre_letras: float) -> float:
     fonte = _fonte(fonte_para(texto, arquivo), corpo)
     return fonte.getlength(texto) + entre_letras * corpo * max(0, len(texto) - 1)
@@ -270,13 +286,13 @@ def dispor(item: Texto, largura: int, altura: int, idioma: str = "pt") -> Dispos
     subida = _altura_da_maiuscula(estilo.fonte, corpo)
     alto = passo * (len(linhas) - 1) + subida
     base = y + (h - alto) / 2 + subida
-    saida, medidas, indice = [], [], 0
+    saida, medidas, indice, donas = [], [], 0, _donas(item)
     for n, (palavras, larguras) in enumerate(linhas):
         total = sum(larguras) + espaco * (len(palavras) - 1)
         inicio = {"centro": x + (w - total) / 2, "esquerda": float(x), "direita": x + w - total}[item.alinhar]
         medidas.append((inicio, base + n * passo, total))
         for palavra, tamanho in zip(palavras, larguras):
-            saida.append(Palavra(palavra, inicio + tamanho / 2, base + n * passo, tamanho, n, indice))
+            saida.append(Palavra(palavra, inicio + tamanho / 2, base + n * passo, tamanho, n, donas[indice] if donas else indice))
             inicio += tamanho + espaco
             indice += 1
     return Disposicao(tuple(saida), corpo, tuple(medidas), (x + w / 2, y + h / 2))
