@@ -473,7 +473,7 @@ def _fazer(args) -> int:
     ajustes = config.atual()
     escolhido = motor.Motor(motor.escolher(args.motor or "", ajustes.auto_motor), args.modelo or ajustes.auto_modelo)
     opcoes = fazer.Opcoes(args.quadro or "", args.numero, args.convidado or "", args.quantos, args.pessoas, args.fotos_livres,
-                          sobre=args.sobre)
+                          sobre=args.sobre, mais=args.mais)
     avisar = (lambda texto: print(texto, file=sys.stderr, flush=True)) if args.json else (lambda texto: print(texto, flush=True))
     comecou = time.monotonic()
     resultado = fazer.fazer(args.alvo, escolhido, opcoes, avisar=avisar)
@@ -482,11 +482,42 @@ def _fazer(args) -> int:
         print(json.dumps({
             "estado": resultado.estado, "mensagem": resultado.mensagem,
             "pasta": str(resultado.pasta) if resultado.pasta else None, "cortes": resultado.cortes,
-            "perguntas": [{"pedido": str(p.pedido), "resposta": str(p.resposta)} for p in resultado.pedidos],
+            "perguntas": [_como_dado(p) for p in resultado.pedidos],
         }, ensure_ascii=False, indent=2))
         return CODIGOS_DO_FAZER.get(resultado.estado, 1)
     _mostrar_resultado(resultado)
     return CODIGOS_DO_FAZER.get(resultado.estado, 1)
+
+
+def _traduzir(args) -> int:
+    """A legenda dos cortes prontos em outro idioma. O corte.mp4 não muda."""
+    from esteira import motor, traduzir
+
+    pasta = garantir_escrita(Path(args.pasta))
+    padrao = config.atual()
+    escolhido = motor.Motor(motor.escolher(args.motor or "", padrao.auto_motor), args.modelo or padrao.auto_modelo)
+    avisar = (lambda texto: print(texto, file=sys.stderr, flush=True)) if args.json else (lambda texto: print(texto, flush=True))
+    try:
+        r = traduzir.traduzir(pasta, args.para, escolhido, {args.numero} if args.numero else None, args.video, avisar)
+    except traduzir.ErroTraducao as erro:
+        r = traduzir.Resultado("erro", str(erro))
+    if args.json:
+        print(json.dumps({
+            "estado": r.estado, "mensagem": r.mensagem, "pasta": str(pasta), "arquivos": [str(a) for a in r.arquivos], "avisos": r.avisos,
+            "perguntas": [{"pedido": str(p.pedido), "resposta": str(p.resposta)} for p in r.pedidos],
+        }, ensure_ascii=False, indent=2))
+        return CODIGOS_DO_FAZER.get(r.estado, 1)
+    if r.estado == "erro":
+        print(f"Erro: {r.mensagem}", file=sys.stderr)
+        return 1
+    print(r.mensagem)
+    for linha in [*(f"  {a}" for a in r.arquivos), *(f"  {a}" for a in r.avisos)]:
+        print(linha)
+    for p in r.pedidos:
+        print(f"  {p.pedido}\n    -> {p.resposta.name}")
+    if r.pedidos:
+        print("Depois rode de novo o mesmo comando.")
+    return CODIGOS_DO_FAZER.get(r.estado, 1)
 
 
 def _refazer(args) -> int:
@@ -524,7 +555,7 @@ def _refazer(args) -> int:
     if args.json:
         print(json.dumps({
             "estado": resultado.estado, "mensagem": resultado.mensagem, "pasta": str(pasta), "avisos": resultado.avisos,
-            "perguntas": [{"pedido": str(p.pedido), "resposta": str(p.resposta)} for p in resultado.pedidos],
+            "perguntas": [_como_dado(p) for p in resultado.pedidos],
         }, ensure_ascii=False, indent=2))
         return CODIGOS_DO_FAZER.get(resultado.estado, 1)
     for aviso in resultado.avisos:
@@ -646,10 +677,16 @@ def _aprender_estilo(args) -> int:
     return 0
 
 
+def _como_dado(pendente) -> dict:
+    motivo = {"motivo": pendente.motivo} if pendente.motivo else {}
+    return {"pedido": str(pendente.pedido), "resposta": str(pendente.resposta), **motivo}
+
+
 def _mostrar_resultado(resultado) -> None:
     print()
     for numero, corte in sorted(resultado.cortes.items()):
-        print(f"{numero:02d} {corte['titulo']}: {corte['estado']}")
+        estado = "precisa de revisão" if corte.get("revisao") and corte["estado"] == "pronto" else corte["estado"]
+        print(f"{numero:02d} {corte['titulo']}: {estado}")
         for aviso in corte["avisos"]:
             print(f"     {aviso}")
     if resultado.estado not in CODIGOS_DO_FAZER:
@@ -881,7 +918,10 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--quadro", help="nome do quadro (padrão: o de [automatico] quadro)")
     c.add_argument("--numero", type=_positivo, help="número do episódio (padrão: o próximo do quadro)")
     c.add_argument("--convidado", help="quem ou o que dá nome à pasta (padrão: o título do vídeo)")
-    c.add_argument("--quantos", type=_positivo, help="quantos cortes (padrão: 8 a 10)")
+    conta = c.add_mutually_exclusive_group()
+    conta.add_argument("--quantos", type=_positivo, help="quantos cortes (padrão: 8 a 10)")
+    conta.add_argument("--mais", type=_positivo, metavar="N",
+                       help="mais N cortes num episódio que já tem os dele; os que existem não mudam")
     c.add_argument("--sobre", metavar="ASSUNTO", help='só trechos sobre isto: "impostos e pão" ("" volta aos melhores trechos)')
     c.add_argument("--pessoas", type=_positivo, help="quantas falam no vídeo (sem isso, a esteira conta; com o "
                    "pyannote, 3)")
@@ -917,6 +957,16 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--motor", choices=["claude", "codex", "sessao"])
     c.add_argument("--modelo")
     c.set_defaults(funcao=_refazer)
+
+    c = comandos.add_parser("traduzir", help="a legenda dos cortes prontos em outro idioma: um .srt para subir na rede ou, com --video, na tela")
+    c.add_argument("pasta")
+    c.add_argument("--para", required=True, metavar="IDIOMA", help="o código do idioma: en, es, fr, it, de...")
+    c.add_argument("--numero", type=_positivo, help="só este corte")
+    c.add_argument("--video", action="store_true", help="monta também o corte.IDIOMA.mp4; o corte.mp4 não muda")
+    c.add_argument("--json", action="store_true", help="resposta em JSON; o andamento vai para o stderr")
+    c.add_argument("--motor", choices=["claude", "codex", "sessao"])
+    c.add_argument("--modelo")
+    c.set_defaults(funcao=_traduzir)
 
     c = comandos.add_parser("estilos", help="os estilos prontos de legenda e gancho, e uma amostra de cada um no seu vídeo")
     c.add_argument("--amostra", metavar="PASTA", help="a pasta de um episódio ou de um corte já preparado")

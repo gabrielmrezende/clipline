@@ -10,7 +10,7 @@ from esteira.cortar import TRABALHO, pasta_do_corte
 from esteira.modelos import Corte
 from esteira.musica import Faixa, ler_uso
 from esteira.painel.troca_musica import MARCADOR, Resultado, recuperar_trocas_interrompidas, trocar_musica
-from esteira.receita import NOME_ARQUIVO, Musica, ler_receita
+from esteira.receita import NOME_ARQUIVO, Musica, gravar_receita, ler_receita
 from tests.auxiliares_painel import criar_episodio
 
 CORTE = Corte(1, "A Fórmula 1 faz sportswashing", 2.0, 20.0, "")
@@ -429,3 +429,36 @@ def test_remontar_com_video_aberto(cenario):
 def test_remontar_corte_inexistente(cenario):
     pasta, _, _, _, tmp = cenario
     assert remontar(pasta, 9, lambda p, n: "ok", base=tmp) == Resultado("erro", "corte 9 não encontrado", [], None)
+
+
+# --- vídeo em outro idioma ----------------------------------------------------------------------------------------
+
+
+def _em_ingles(pasta):
+    (pasta / "transcricao").mkdir(exist_ok=True)
+    (pasta / "transcricao" / "idioma.json").write_text(json.dumps({"idioma": "en", "certeza": 0.99}), "utf-8")
+
+
+def test_musica_nova_leva_o_credito_no_idioma_do_episodio(cenario, monkeypatch):
+    """O catálogo é lido fora do episódio, em português: quem sabe o idioma é a troca."""
+    from esteira import config
+
+    monkeypatch.setattr(config, "atual", lambda: config.Config(transcricao_idioma="auto"))
+    pasta, corte, *_ = cenario
+    _em_ingles(pasta)
+    assert _chamar(cenario, lambda p, n: "ok").estado == "pronto"
+    em_ingles = "Music: Nova Faixa — Kevin MacLeod (incompetech.com), licensed under CC BY 4.0"
+    assert ler_receita(corte / TRABALHO).musica.credito == em_ingles
+    post = (corte / "post.md").read_text("utf-8")
+    assert post.count(em_ingles) >= 3 and "licença CC BY" not in post and "Ice Flow" not in post
+
+
+def test_so_o_volume_mantem_o_credito_da_receita(cenario):
+    pasta, corte, musicas, antiga, _ = cenario
+    receita = ler_receita(corte / TRABALHO)
+    receita.musica = Musica(antiga.arquivo, -24.0, "Ice Flow", "Music: Ice Flow — Kevin MacLeod (incompetech.com), licensed under CC BY 4.0")
+    gravar_receita(corte / TRABALHO, receita)
+    mesma = Faixa("Ice Flow", "tenso", 120.0, "ice.mp3", CREDITO_ANTIGO)
+    assert _chamar(cenario, lambda p, n: "ok", faixa=mesma, volume=-30.0).estado == "pronto"
+    musica = ler_receita(corte / TRABALHO).musica
+    assert musica.volume_db == -30.0 and musica.credito == receita.musica.credito

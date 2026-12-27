@@ -201,8 +201,14 @@ flowchart TB
 | `preparar.py` | O que falta no computador, a pergunta única e as instalações (`esteira preparar` sem pasta). |
 | `episodio.py` | Cria a pasta do episódio e o `episodio.json`; recusa vídeo sem som e pasta que já pertence a outro vídeo. |
 | `transcrever.py` | Whisper na GPU, com recuo em falta de memória. Lê nomes do glossário. |
+| `pedacos.py` | Junta os pedaços que o Whisper entrega separados (`d` + `'eau`, `10` + `%`), também em transcrição antiga. |
+| `voz_no_som.py` | Onde alguém fala, pelo detector de voz do faster-whisper (Silero, na CPU). Guarda em `transcricao/voz.npz`. |
+| `ouvir_de_novo.py` | A segunda escuta, só do trecho suspeito: fala que sumiu, palavra partida e bloco sem pontuação. |
+| `tempos_da_voz.py` | Põe na voz o começo e o fim das palavras ao lado de uma pausa, e as pontas do corte. |
 | `vozes.py` | O comando `vozes`: escolhe o caminho (pyannote ou local) e grava `vozes.json`. |
+| `traduzir.py` | Comando `traduzir`: a legenda de um corte pronto em outro idioma, frase por frase, no `.srt` ou na tela. |
 | `volume.py` | Volume por pessoa: mede cada voz do corte e sobe quem fala mais baixo. |
+| `ruido.py` | Barulho de fundo: mede cada corte e, só quando atrapalha a fala, deixa rua e chiado 14 dB mais baixos. |
 | `microfones.py` | Voz gravada num canal só: mede os dois lados e junta. Estéreo de verdade não muda. |
 | `vozes_locais.py` | Diarização na CPU, sem conta: turnos, assinatura de voz e agrupamento. Baixa e confere os modelos. |
 | `validar.py` | Confere os cortes de `aprovados.json`. |
@@ -216,6 +222,7 @@ flowchart TB
 | `sentido.py` / `recomecos.py` | O que não pode sair (negação, ressalva, resposta sem pergunta) e o que é mesmo recomeço. |
 | `soltas.py` | A muleta e a palavra repetida que podem sair sozinhas, sem mudar a fala. |
 | `emenda.py` | Acha no áudio o silêncio mais próximo para a emenda. |
+| `mais_cortes.py` | `fazer --mais`: cortes novos num episódio pronto, sem repetir trecho nem mudar os que existem. |
 | `assunto.py` / `escolha_dos_cortes.py` / `frases.py` | A escolha sobre um assunto (`--sobre`) e a comparação de frases com a fala. |
 | `legenda.py` | Monta as telas de legenda, aplica glossário e caixa, escreve SRT e ASS. |
 | `quebra.py` | Divide a fala em telas e linhas, sem palavra sozinha nem fim de linha em artigo ou preposição. |
@@ -255,7 +262,8 @@ flowchart TB
 | `conferencia.py` | Conferência do corte pronto: o que dá para medir no corte.mp4 antes de a pessoa abrir. |
 | `conferir_quadro.py` | O enquadramento do corte pronto: rosto inteiro na tela, recorte que anda devagar e rosto nítido. |
 | `config.py` | Configuração do canal: `clipline.toml` na raiz do repositório (ao lado de pyproject.toml). |
-| `consertos.py` | O laço de conferir e consertar: no máximo duas rodadas por corte, só com o que a esteira sabe fazer sem julgar. |
+| `consertos.py` | O laço de conferir e consertar: no máximo duas rodadas por corte, só com o que a esteira sabe fazer sem julgar. Compara as duas versões e fica com a melhor. |
+| `versao_anterior.py` | A cópia inteira do corte antes de um conserto, para voltar atrás sem sobras, também depois de uma queda. |
 | `contrato.py` | Contrato dos arquivos que o Claude Code (ou uma pessoa) escreve para a esteira. |
 | `creditos.py` | O crédito das fotos que estão no vídeo, escrito nos três textos do post.md. |
 | `diagnostico.py` | `esteira doctor` (o ambiente está pronto?) e `esteira status` (em que etapa está cada corte?). |
@@ -314,6 +322,8 @@ flowchart TB
 | `trabalho/registro.json` | `preparar` / `montar` | `revisao` | Resultado, alertas, versão do ffmpeg, data. |
 | `trabalho/pedidos.json` | Claude, depois `imagens` | `imagens` | Momentos, candidatas, escolhas, URLs, tamanhos. |
 | `trabalho/sugeridas.json` | `imagens sugerir` | `imagens sugerir` | Arquivos que a própria esteira gravou (só esses podem ser apagados). |
+| `trabalho/creditos.json` | `imagens sugerir` | `montar`, `imagens` | Autor, licença e página de cada foto; na tela dividida, também a foto baixada e a caixa do que precisa aparecer. |
+| `trabalho/fotos/` | `imagens sugerir` | `montar` | Com `disposicao = "dividida"`, as fotos como foram baixadas: a parte de cima é cortada delas. |
 | `musicas/catalogo.json` | `musicas baixar` | `preparar`, `musica` | Faixas aprovadas, clima, duração, crédito. |
 | `musicas/uso.json` | `preparar`, `musica` | idem | Última faixa usada por corte, para não repetir. |
 
@@ -338,13 +348,23 @@ python -m esteira transcrever "<video>" --quadro "Meu Podcast" --numero 3 --conv
    `episodio.json`. Se a pasta já existe para outro vídeo, para.
 2. `transcrever.transcrever` roda faster-whisper no idioma do canal, em lotes, com tempo por palavra e filtro de voz
    (VAD). Cada pedaço é ouvido sozinho: em sequência, o texto do pedaço anterior fazia o modelo inventar frases na
-   emenda. `sem_inventadas` ainda tira as palavras que ninguém conseguiria falar no tempo que elas têm.
-3. **Nomes do glossário:** na GPU, uma segunda escuta recebe a lista de nomes e só pode trocar a grafia de uma palavra
+   emenda. `sem_inventadas` ainda tira as palavras que ninguém conseguiria falar no tempo que elas têm, e
+   `sem_etiquetas`, o nome de quem fala que o modelo às vezes escreve na frente da frase ("MARTIN SPLITT-").
+3. **Segunda escuta do que saiu suspeito (`ouvir_de_novo.py`).** `voz_no_som.medir` marca onde há voz no episódio inteiro.
+   Pausa com voz e sem palavra, e emenda de dois pedaços sem silêncio no meio, são ouvidas de novo com 4 segundos de fala
+   conhecida de cada lado. O que aparece só entra se essa fala voltou igual e se outra escuta, em uma de duas janelas
+   diferentes, ouviu as mesmas palavras com no máximo 15% delas na dúvida. Bloco com menos de um ponto a cada 40
+   palavras é ouvido com um exemplo pontuado, e dele só se copiam os pontos e as maiúsculas das palavras iguais: com o
+   exemplo, o modelo pula fala. Na CPU só se ouve de novo a pausa com mais de 1,5 segundo de voz.
+4. **Tempos conferidos na voz (`tempos_da_voz.acertar`).** Ao lado de uma pausa, o modelo dá a palavra por acabada até
+   meio segundo antes da hora, põe a primeira da frase no silêncio ou estica uma palavra por cima da pausa inteira. O
+   começo e o fim dessas palavras vão para a voz. O `preparar` faz a mesma conta nas transcrições antigas.
+5. **Nomes do glossário:** na GPU, uma segunda escuta recebe a lista de nomes e só pode trocar a grafia de uma palavra
    parecida, no mesmo instante. Ela nunca apaga nem acrescenta fala (`aplicar_nomes`): com a lista, o modelo escreve
    melhor os nomes, mas pula frases inteiras.
-4. **Recuo em falta de memória:** ouve menos pedaços por vez e depois tenta `large-v3 float16` → `large-v3
+6. **Recuo em falta de memória:** ouve menos pedaços por vez e depois tenta `large-v3 float16` → `large-v3
    int8_float16` → `medium int8_float16`. Outro erro qualquer é repassado.
-5. Grava `texto.md` e `palavras.json` de forma atômica (arquivo `.tmp` e
+7. Grava `texto.md`, `voz.npz` e `palavras.json` de forma atômica (arquivo `.tmp` e
    depois `replace`), para não deixar transcrição parcial.
 
 As bibliotecas CUDA (cuBLAS, cuDNN) vêm de pacotes pip da NVIDIA (extra `gpu`) e são registradas
@@ -497,7 +517,12 @@ marca para remover:
 - **hesitações**: `hum`, `hã`, `ahn`, `éé`, `hmm`, `ãh`, `eh`;
 - **repetições**: a mesma palavra duas vezes seguidas com menos de 0,5 s
   entre elas (exceto `né`, `tá`, `não` e palavras que fecham frase);
-- **pausas** de mais de 0,5 s, que encolhem para 0,15 s.
+- **pausas** de mais de 0,5 s, que encolhem para 0,15 s. Quem diz o que é pausa é o detector de voz (`voz_no_som.py`), e
+  não o volume: na rua ou com música no fundo, a pausa é quase tão alta quanto a fala. Sai só a parte vazia; o resto da
+  palavra, uma risada ou uma voz que a transcrição não entendeu ficam. Sem o faster-whisper instalado, vale o volume.
+
+O corte começa um instante antes da voz e acaba quando ela acaba, sempre longe da palavra vizinha (`tempos_da_voz.py`).
+Se a câmera do episódio muda nesse último instante, a imagem para no quadro de antes, para não piscar outra cena.
 
 O resultado são as **faixas mantidas**: lista de intervalos `(de, até)` na
 linha do episódio. Cada remoção vai para `edicoes.md`, para revisão humana.

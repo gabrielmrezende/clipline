@@ -11,7 +11,7 @@ from pathlib import Path
 
 from esteira import config
 from esteira.cortar import CORTE_MP4, IMAGENS_SUGERIDAS, TRABALHO
-from esteira.fluxo_imagens import _arquivos, _ler_sugeridas, chave_momento, ler_creditos, ler_ia
+from esteira.fluxo_imagens import FOTOS_BAIXADAS, _arquivos, _ler_sugeridas, chave_momento, ler_creditos, ler_ia
 from esteira.foto_em_cima import DIVIDIDA
 from esteira.imagens_ia.gerar import MAXIMO_VERSOES, arquivo_de_versao
 from esteira.pedidos import ARQUIVO, TIPOS, Momento, ajustar_tempos, ler_pedidos, rotulo_momento
@@ -131,6 +131,14 @@ def _credito(m: Momento, chave: str, arquivo: str, creditos: dict[str, dict]) ->
     return {campo: c.get(campo, "") for campo in CAMPOS_CREDITO} if isinstance(c, dict) else None
 
 
+def _baixada(credito: dict) -> dict:
+    """Onde está a foto como foi baixada e o que precisa aparecer nela; vazio nos cortes de antes de ela ser guardada."""
+    original, onde = credito.get("original"), credito.get("onde")
+    if not isinstance(original, str) or not original or Path(original).name != original:
+        return {}
+    return {"original": f"{TRABALHO}/{FOTOS_BAIXADAS}/{original}", "onde": onde if isinstance(onde, list) and len(onde) == 4 else None}
+
+
 def imagens_do_corte(destino: Path) -> tuple[list[ImagemNoVideo], list[str]]:
     """As imagens que entram no corte.mp4 (em ordem de tempo) e os alertas do que ficou de fora."""
     destino = Path(destino)
@@ -157,6 +165,7 @@ def imagens_do_corte(destino: Path) -> tuple[list[ImagemNoVideo], list[str]]:
         lista.append(ImagemNoVideo(
             e.inicio_tela, e.fim_tela, f"{IMAGENS_SUGERIDAS}/{e.arquivo}", e.momento.tipo, e.chave,
             caminho.stat().st_mtime_ns, credito, DIVIDIDA if config.atual().imagens_disposicao == DIVIDIDA else "",
+            **_baixada(creditos.get(e.arquivo) or {}),
         ))
     return sorted(lista, key=lambda i: i.inicio), alertas
 
@@ -174,11 +183,10 @@ def no_corte(destino: Path) -> list[dict]:
 
 
 def _assinatura(itens: list[dict]) -> list[tuple]:
-    return [
-        (i.get("arquivo"), round(float(i.get("inicio", 0)), 3), round(float(i.get("fim", 0)), 3), i.get("modificado_ns", 0),
-         i.get("disposicao", ""))
-        for i in itens
-    ]
+    def tempos(i: dict) -> list[float]:
+        return [round(float(t), 3) for t in i.get("pedido") or (i.get("inicio", 0), i.get("fim", 0))]
+
+    return [(i.get("arquivo"), *tempos(i), i.get("modificado_ns", 0), i.get("disposicao", "")) for i in itens]
 
 
 def montagem_desatualizada(destino: Path) -> bool:

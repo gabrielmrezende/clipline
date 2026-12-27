@@ -8,6 +8,7 @@ Contexto/ e a transcrição com falantes. O resultado vai para `aprovados.propos
 ajustar as regras do canal e comparar modelos e versões da skill.
 """
 
+import hashlib
 import json
 import re
 import shutil
@@ -27,6 +28,14 @@ APRENDIZADO = "aprendizado.md"
 SKILL = caminhos.AUTOMACAO / "skills" / "escolher-cortes" / "SKILL.md"
 LIMITE_TRANSCRICAO = 400_000  # caracteres; um episódio de 2 h fica bem abaixo
 TEMPO_LIMITE = 900
+SEM_REGRAS = "(o canal ainda não escreveu as regras dele: siga só a skill)"
+MODELOS_DE_CONTEXTO = ("Contexto.exemplo", "Contexto.exemplo.en")
+# Os modelos que o `init` de versões anteriores copiou, pela `_marca`. Mudou um modelo? A marca do antigo entra aqui.
+MODELOS_DE_ANTES = frozenset({
+    "356a6ef77fb8", "dfc4240e5ed2", "91a0f65addbc", "27063bbf8803", "4d486ecf21f0", "b5c0ff42c116",
+    "673dfa8a6d93", "b8caeb287b6f", "fdfd1ccbc1c5", "ec332eae3d1c", "ff43fb4bd04c", "2ddb22771795",
+    "ac3a37528064",
+})
 
 Executar = Callable[[list[str], str], str]
 
@@ -49,11 +58,24 @@ def _executar_claude(comando: list[str], entrada: str) -> str:
     return r.stdout
 
 
+def _marca(texto: str) -> str:
+    """Igual para o mesmo texto com outra quebra de linha ou espaço no fim, que o editor e o git trocam sozinhos."""
+    return hashlib.sha256(" ".join(texto.split()).encode("utf-8")).hexdigest()[:12]
+
+
+def _marcas_dos_modelos() -> frozenset[str]:
+    modelos = (a for pasta in MODELOS_DE_CONTEXTO for a in (caminhos.AUTOMACAO / pasta).glob("*.md"))
+    return MODELOS_DE_ANTES | {_marca(a.read_text("utf-8")) for a in modelos}
+
+
 def _contexto(pasta_contexto: Path) -> str:
-    partes = []
+    """As regras que o canal escreveu. O modelo que ninguém editou é exemplo, e o agente o tomaria por regra."""
+    modelos, partes = _marcas_dos_modelos(), []
     for arquivo in sorted(Path(pasta_contexto).glob("*.md")):
-        partes.append(f"<arquivo nome=\"Contexto/{arquivo.name}\">\n{arquivo.read_text('utf-8')}\n</arquivo>")
-    return "\n\n".join(partes)
+        texto = arquivo.read_text("utf-8")
+        if _marca(texto) not in modelos:
+            partes.append(f"<arquivo nome=\"Contexto/{arquivo.name}\">\n{texto}\n</arquivo>")
+    return "\n\n".join(partes) or SEM_REGRAS
 
 
 def montar_pedido(pasta: Path, pasta_contexto: Path | None = None, skill: Path = SKILL) -> str:

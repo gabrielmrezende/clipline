@@ -1,6 +1,7 @@
 import pytest
 
-from esteira.rostos import Deteccao, agrupar, cenas_com_rostos, filtrar
+from esteira.midia import executar_ffmpeg, imagem_parada
+from esteira.rostos import Deteccao, agrupar, cenas_com_rostos, detectar, filtrar
 
 
 def _det(tempo, x=0.5, y=0.5, h=0.2, assinatura=(1.0, 0.0)):
@@ -109,3 +110,34 @@ def test_detector_real_imagem_sem_rosto():
     from esteira.rostos import _detector_opencv
 
     assert _detector_opencv()(np.zeros((360, 640, 3), dtype=np.uint8)) == []
+
+
+# --- o quadro certo e o rosto grande demais -----------------------------------------------------------------------
+
+
+def _duas_cameras(arquivo, troca):
+    """Vermelho até `troca`, azul depois."""
+    executar_ffmpeg(["-y", "-f", "lavfi", "-i", f"color=red:s=320x180:r=30:d={troca}", "-f", "lavfi", "-i", "color=blue:s=320x180:r=30:d=2",
+                     "-filter_complex", "[0][1]concat=n=2", "-c:v", "libx264", "-preset", "ultrafast", str(arquivo)])
+    return arquivo
+
+
+def test_no_instante_le_a_camera_daquela_hora(tmp_path):
+    """O defeito real: a troca de câmera em 1,7 s, e a amostra de 1,5 s já vinha com a imagem de depois."""
+    video = _duas_cameras(tmp_path / "v.mp4", 1.7)
+
+    def cor(quadro):
+        return [((0, 0, 100, 100), 0.9, ["azul" if quadro[90, 160, 2] > 128 else "vermelho"])]
+
+    def camera(**opcoes):
+        return {d.tempo: d.assinatura[0] for d in detectar(video, 0.0, 3.0, cor, **opcoes)}
+
+    assert camera()[1.5] == "azul"  # o jeito de sempre, que os planos antigos guardaram
+    assert camera(no_instante=True)[1.5] == "vermelho" and camera(no_instante=True)[2.0] == "azul"
+
+
+def test_imagem_parada_se_sabe_por_poucos_quadros(tmp_path):
+    parada, troca = tmp_path / "p.mp4", _duas_cameras(tmp_path / "t.mp4", 1.7)
+    executar_ffmpeg(["-y", "-f", "lavfi", "-i", "smptebars=s=320x180:r=30:d=4", "-c:v", "libx264", "-preset", "ultrafast", str(parada)])
+    assert imagem_parada(parada, 0.0, 4.0)
+    assert not imagem_parada(troca, 0.0, 3.6) and not imagem_parada(tmp_path / "nao-existe.mp4", 0.0, 4.0)

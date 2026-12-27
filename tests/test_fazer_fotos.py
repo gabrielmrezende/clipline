@@ -9,6 +9,7 @@ from esteira.fluxo_imagens import buscar_episodio
 from esteira.identidade import Identidade
 from esteira.motor import Motor
 from esteira.procura import Achado
+from esteira.servicos import Ocupado
 from esteira.wikimedia import Candidata
 from tests.test_fazer import CORTE, CORTES, Agente, mundo, videos  # noqa: F401 (fixtures)
 from tests.test_fluxo_imagens import baixar
@@ -99,6 +100,67 @@ def test_nada_serviu_procura_de_novo_uma_vez(conferida):
     r = conferida.rodar(agente=agente)
     assert conferida.procura.pedidos == [["Congresso Nacional"], ["Palácio do Congresso"]]
     assert agente.perguntas[2:] == ["fotos", "fotos", "quadros"] and _momento(r)["escolhas"] == [2]
+
+
+def test_a_segunda_procura_ocupada_nao_fica_para_depois(conferida):
+    """O agente já recusou o que havia: "rode de novo" faria a pessoa esperar por uma foto que não vem."""
+    certa = conferida.procura.__call__
+
+    def ocupada_na_segunda(self, m, prefixo, pasta):
+        achado = certa(self, m, prefixo, pasta)
+        return achado if len(conferida.procura.pedidos) == 1 else Achado(ocupados=[Ocupado("o Wikimedia")])
+
+    conferida.procura.__call__ = ocupada_na_segunda
+    r = conferida.rodar(agente=AgenteQueOlha(fotos=[NADA]))
+    m = _momento(r)
+    assert m["descartar"] and m["pendente"] == "" and m["motivo"] == "sem imagem: só há fotos do logotipo"
+    avisos = r.cortes[1]["avisos"]
+    assert any("só há fotos do logotipo" in a for a in avisos) and not any("para depois" in a for a in avisos)
+    assert "rode de novo" not in r.mensagem and r.cortes[1]["fotos_para_depois"] == 0
+
+
+def test_a_segunda_procura_recebe_as_recusadas(conferida):
+    vistas = []
+    certa = conferida.procura.__call__
+    conferida.procura.__call__ = lambda self, m, prefixo, pasta: vistas.append(list(m.recusadas)) or certa(self, m, prefixo, pasta)
+    conferida.rodar(agente=AgenteQueOlha(fotos=[NADA, BOA]))
+    assert vistas == [[], ["https://c/A1", "https://c/A2"]]
+
+
+# --- sem a permissão do dono: uma rodada só, e a proposta com um toque ---
+
+
+def test_sem_permissao_a_proposta_sai_numa_rodada_so(conferida):
+    conferida.ajustar(auto_fotos_livres=False)
+    agente = AgenteQueOlha(fotos=[BOA])
+    r = conferida.rodar(agente=agente)
+    assert agente.perguntas == ["cortes", "corte", "fotos"] and "fotos 1" not in conferida.chamadas  # nada de último olhar
+    assert any("1 foto escolhida espera o seu ok" in a for a in r.cortes[1]["avisos"])
+    assert fazer.fotos_esperando(r.pasta) == 1 and "1 foto espera o seu ok" in r.mensagem
+    # o ok da pessoa: só agora vale a pena o último olhar, e a foto entra
+    r = conferida.rodar(r.pasta, agente=agente, fotos_livres=True)
+    assert agente.perguntas[3:] == ["quadros"] and "fotos 1" in conferida.chamadas and _momento(r)["olhada"]
+
+
+def test_sem_permissao_a_recusa_nao_gasta_uma_segunda_procura(conferida):
+    conferida.ajustar(auto_fotos_livres=False)
+    agente = AgenteQueOlha(fotos=[NADA])
+    r = conferida.rodar(agente=agente)
+    assert agente.perguntas == ["cortes", "corte", "fotos"] and len(conferida.procura.pedidos) == 1
+    assert _momento(r)["descartar"] and fazer.fotos_esperando(r.pasta) == 0
+
+
+@pytest.mark.parametrize("liberadas, trechos", [
+    (True, ("Fotos: ", "entram no vídeo", "crédito")),
+    (False, ("Fotos: ", "esperam o seu ok", "painel", "fotos_livres = true")),
+])
+def test_o_comeco_ja_diz_o_que_vai_acontecer_com_as_fotos(conferida, liberadas, trechos):
+    conferida.ajustar(auto_fotos_livres=liberadas)
+    conferida.rodar(agente=AgenteQueOlha())
+    ditos = conferida.falas
+    linhas = [i for i, d in enumerate(ditos) if d.startswith("Fotos: ")]
+    assert len(linhas) == 1 and all(t in ditos[linhas[0]] for t in trechos) and "\n" not in ditos[linhas[0]]
+    assert linhas[0] < next(i for i, d in enumerate(ditos) if "Transcrever" in d)
 
 
 def test_nada_serviu_duas_vezes_sai_sem_imagem_e_o_dono_sabe_por_que(conferida):

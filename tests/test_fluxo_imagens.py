@@ -1,12 +1,15 @@
 import copy
+import dataclasses
 import io
 import json
 
 import pytest
 from PIL import Image
 
+from esteira import config
 from esteira.fluxo_imagens import (
     buscar_episodio, chave_momento, escrever_guia, ler_ia, registrar_ia, resumir_episodio, sugerir_episodio)
+from esteira.imagens_no_video import imagens_do_corte
 from esteira.pedidos import Momento, ajustar_tempos, gravar_pedidos, ler_pedidos
 from esteira.planos import Plano
 from esteira.receita import Receita, gravar_receita
@@ -345,6 +348,27 @@ def test_sugerir_grava_a_procedencia_de_cada_foto(tmp_path):
     }
     assert b"\r\n" not in (corte / "trabalho" / "creditos.json").read_bytes()
     assert not list((corte / "trabalho").glob("*.tmp"))
+
+
+def test_na_tela_dividida_a_foto_baixada_fica_guardada_para_o_corte(tmp_path, monkeypatch):
+    """O arquivo de 1080x1920 já perdeu os lados da foto, e a parte de cima da tela é quase quadrada."""
+    ajustes = dataclasses.replace(config.Config(), imagens_disposicao="dividida")
+    monkeypatch.setattr(config, "atual", lambda: ajustes)
+    ep, corte = _sugeridos(tmp_path)
+    momentos = ler_pedidos(corte / "trabalho")
+    momentos[0].candidatas[1]["onde"] = [0.1, 0.2, 0.3, 0.4]
+    gravar_pedidos(corte / "trabalho", momentos)
+    for _ in range(2):  # refazer não junta lixo
+        resumir_episodio(ep, None, falso, lambda u: 1)
+        sugerir_episodio(ep, None, [], falso, baixar_cor)
+    [primeira, *_] = imagens_do_corte(corte)[0]
+    assert primeira.arquivo == "imagens-sugeridas/0012-yas-marina-1.jpg" and primeira.onde == [0.1, 0.2, 0.3, 0.4]
+    guardada = corte / primeira.original
+    assert guardada.parent == corte / "trabalho" / "fotos" and len(list(guardada.parent.iterdir())) == 2
+    assert guardada.stat().st_mtime_ns >= primeira.modificado_ns
+    with Image.open(guardada) as foto:
+        assert foto.width > foto.height  # como veio, e não na tela vertical
+    assert set(primeira.credito) == {"autor", "licenca", "pagina", "titulo"}
 
 
 def test_sugerir_de_novo_zera_os_creditos_antigos(tmp_path):

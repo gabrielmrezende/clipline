@@ -117,8 +117,12 @@ class ProcuraConferida:
             listas = self._da_pessoa(m, achado, quem) if m.quem else self._da_coisa(m, achado)
         except Ocupado as erro:  # sem saber quem é, não há o que procurar
             return Achado(ocupados=[erro])
-        pedido = " ".join([*m.buscas, m.o_que]) if not m.quem else " ".join([m.contexto, *m.buscas])
-        ordenadas = triagem.ordenar(listas, pedido, self._epoca(m, achado.identidade))
+        if m.quem:
+            pedido, contexto = " ".join([m.contexto, *m.buscas]), ""
+        else:  # o nome sozinho está em toda foto da coisa: não diz qual delas mostra a cena
+            pedido, contexto = "\n".join(m.buscas or [m.o_que]), m.contexto
+        ordenadas = triagem.ordenar(listas, pedido, self._epoca(m, achado.identidade), contexto)
+        ordenadas = triagem.variar([c for c in ordenadas if c.pagina not in m.recusadas])
         if not ordenadas:
             achado.motivo = achado.motivo or (self._sem_foto_de(achado.identidade) if m.quem and achado.identidade
                                               else "nenhuma foto livre encontrada")
@@ -149,6 +153,14 @@ class ProcuraConferida:
             pass
         return []
 
+    @staticmethod
+    def _se_der(buscar: Callable[[], list[Candidata]]) -> list[Candidata]:
+        """Um caminho a mais: ocupado ou recusado, a procura segue com o que os outros já responderam."""
+        try:
+            return buscar()
+        except (Ocupado, ValueError):
+            return []
+
     def _pessoa_do_termo(self, m: Momento) -> Identidade | None:
         """Quem troca a foto escreve só um termo. Se ele é o nome de uma única pessoa, vale a regra de pessoa."""
         so_um_termo = not m.quem and not m.o_que and not m.contexto and len(m.buscas) == 1
@@ -172,12 +184,18 @@ class ProcuraConferida:
             if resposta:
                 achado.identidade = resposta
                 break
+        buscas = m.buscas or [m.o_que or m.busca]
+        nomes = [*buscas, *(achado.identidade.nomes if achado.identidade else ())]
         listas = self._do_item(achado.identidade, achado) if achado.identidade else []
-        for busca in m.buscas or [m.o_que or m.busca]:
-            ocupados = len(achado.ocupados)
-            listas.append(self._tentar(achado, lambda b=busca: self._acervos.pelo_texto(b)))
-            if len(achado.ocupados) > ocupados:
-                listas.append(self._tentar(achado, lambda b=busca: self._acervos.das_categorias_parecidas(b)))
+        # Há marca errada no Commons: um memorial de naufrágio está marcado como Wikidata.
+        listas = [[c for c in lista if c.fonte != "marcada" or triagem.cita(c, nomes)] for lista in listas]
+        for busca in buscas:
+            listas.append(self._tentar(achado, lambda b=busca: self._acervos.pelo_titulo(b)))
+        # Achando pouco, os caminhos mais largos, de onde só serve a foto que cita o que foi pedido.
+        for caminho in (self._acervos.pelo_texto, self._acervos.das_categorias_parecidas):
+            for busca in buscas:
+                if len({c.pagina for lista in listas for c in lista}) < triagem.NA_FOLHA:
+                    listas.append([c for c in self._se_der(lambda b=busca: caminho(b)) if triagem.cita(c, buscas)])
         if assunto_da_nasa(m.contexto, m.o_que, *m.buscas):
             for busca in m.buscas or [m.o_que]:
                 listas.append(self._tentar(achado, lambda b=busca: self._acervos.da_nasa(b)))

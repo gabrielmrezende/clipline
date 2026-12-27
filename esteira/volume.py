@@ -1,10 +1,13 @@
 """Volume por pessoa: quem fala longe do microfone sobe até o volume de quem fala mais alto (`[voz] por_pessoa`).
 
 O loudnorm acerta o corte inteiro, mas não separa as pessoas: com 15 dB entre duas, sobram de 9 a 13 dB. Aqui cada voz
-do vozes.json é medida e ganha um volume fixo, só enquanto fala. Ninguém é abaixado."""
+do vozes.json é medida e ganha um volume fixo, só enquanto fala. Ninguém é abaixado.
+
+No fim, `ganho_que_falta` mede o som pronto, com a música: numa passada só, o loudnorm erra o alvo em 1 a 2 LU quando a
+fala tem picos altos ou pausas longas."""
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from itertools import groupby
 from pathlib import Path
 from statistics import median
@@ -23,6 +26,10 @@ SILENCIO = -60.0  # LUFS
 PAUSA = 10.0  # dB abaixo da mediana da pessoa: é respiração, não fala
 GRITO = 7.0  # dB acima do alvo: depois de subir, nada pode chegar aqui
 SOBRA = 4.0  # dB acima do alvo em que o que passaria disso é segurado
+TETO = -2.0  # dBTP antes do AAC, que devolve picos até uns décimos maiores: o corte sai abaixo de -1
+ERRO_DO_ALVO = 0.2  # LU
+PASSADAS = 4  # o limitador come parte de cada subida: a conta se acerta medindo de novo
+ACERTO_MAXIMO = 12.0  # dB
 Faixa = tuple[float, float]
 Turno = tuple[float, float, str]
 
@@ -132,6 +139,27 @@ def filtro_por_pessoa(entrada: str, saida: str, curva: Sequence[tuple[float, flo
         inicio = instante - RAMPA if depois < antes else instante
         termos.append(f"({depois - antes:.4f})*clip((t-{inicio:.3f})/{RAMPA},0,1)")
     return f"[{entrada}]asetnsamples=n=64:p=0,volume='{_somar(termos)}':eval=frame,asetnsamples=n=1024:p=0[{saida}]"
+
+
+def filtro_do_acerto(entrada: str, saida: str, ganho: float) -> str:
+    """Soma `ganho` e segura os picos. A 192 kHz, o limitador vê o pico de verdade, entre uma amostra e outra."""
+    return (f"[{entrada}]volume={ganho:.2f}dB,aresample=192000,alimiter=limit={10 ** (TETO / 20):.4f}:level=disabled,"
+            f"aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[{saida}]")
+
+
+def ganho_que_falta(medir: Callable[[float], float], alvo: float) -> float:
+    """dB que levam o som pronto ao alvo. `medir(ganho)`: os LUFS do corte com esse ganho e o limitador."""
+    ganho, melhor = 0.0, (float("inf"), 0.0)
+    for _ in range(PASSADAS):
+        volume = medir(ganho)
+        if volume < SILENCIO:
+            return 0.0
+        falta = alvo - volume
+        melhor = min(melhor, (abs(falta), ganho))
+        if abs(falta) <= ERRO_DO_ALVO:
+            break
+        ganho = max(-ACERTO_MAXIMO, min(ACERTO_MAXIMO, ganho + falta))
+    return melhor[1]
 
 
 def nivelar(

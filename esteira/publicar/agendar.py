@@ -10,6 +10,7 @@ from esteira.cortar import TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.creditos import faltando_credito_das_fotos
 from esteira.fluxo_imagens import ler_creditos, ler_ia
 from esteira.midia import ErroMidia, Midia, sondar
+from esteira.publicar import instagram
 from esteira.publicar.envio import assinatura, enviar
 from esteira.publicar.fila import INATIVOS, Item, gravar_fila, ler_fila
 from esteira.publicar.post import (
@@ -159,6 +160,8 @@ def preparar_pedido(pasta_episodio: Path, numero: int, data: str, redes: list[st
             limite = config.atual().limite_shorts
             if "youtube" in redes and midia.duracao > limite:
                 problemas.append(f"youtube: vídeo com {_minutos(midia.duracao)}; o Shorts aceita até {_minutos(limite)}")
+            if "instagram" in redes:
+                problemas += instagram.problemas_do_video(midia.duracao, versao.st_size)
         if video_final_desatualizado(pasta_corte, video):
             problemas.append(VIDEO_FINAL_DESATUALIZADO)
         no_video = imagens_aprovadas(pasta_corte, video)
@@ -259,7 +262,7 @@ def resumo(pedido: Pedido, modos: dict) -> str:
         gerada = "imagem de IA gerada" if n == 1 else "imagens de IA geradas"
         linhas.append(f"Este corte tem {n} {gerada}: confira se o vídeo final usa alguma e inclua o aviso.")
     if pedido.ia:
-        rotulo = [NOMES[r] for r in pedido.redes if r == "youtube" or (r == "tiktok" and modos.get("tiktok") == "direto")]
+        rotulo = [NOMES[r] for r in pedido.redes if r != "tiktok" or modos.get("tiktok") == "direto"]
         sem = [NOMES[r] for r in pedido.redes if NOMES[r] not in rotulo]
         texto = f"Rótulo de conteúdo de IA: enviado ao {' e ao '.join(rotulo)}" if rotulo else "Rótulo de conteúdo de IA:"
         if sem:

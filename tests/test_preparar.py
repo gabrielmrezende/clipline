@@ -21,7 +21,7 @@ class Maquina:
 
     def __init__(self, tmp_path, sistema="Windows", programas=("winget",), placa=False):
         self.feito, self.dito, self.modulos = [], [], set()
-        self.ffmpeg = self.cuda = self.vozes = False
+        self.ffmpeg = self.cuda = self.vozes = self.ruido = False
         self.falha = ""
         musicas = tmp_path / "musicas"
         gravar_catalogo(musicas, [Faixa(n, "leve", 200.0, f"leve/{n}.mp3", credito(n)) for n in ("A", "B")])
@@ -32,7 +32,7 @@ class Maquina:
             ffmpeg_serve=lambda: self.ffmpeg, tem_modulo=lambda nome: nome in self.modulos, tem_placa=lambda: placa,
             tem_cuda=lambda: self.cuda, baixar=self.baixar, livre=lambda pasta: 10**12, musicas=musicas,
             rostos=((self.rosto, "MIT"),), vozes_faltando=lambda: [] if self.vozes else ["voz.onnx"],
-            baixar_vozes=self.baixar_vozes, raiz=False, terminal=True, dizer=self.dito.append)
+            baixar_vozes=self.baixar_vozes, ruido_falta=lambda: not self.ruido, baixar_ruido=self.baixar_ruido, raiz=False, terminal=True, dizer=self.dito.append)
 
     def rodar(self, argumentos):
         self.feito.append(" ".join(argumentos))
@@ -49,6 +49,10 @@ class Maquina:
         if self.falha and self.falha in "voz.onnx":
             raise ErroVozes("a internet caiu")
         self.vozes = True
+
+    def baixar_ruido(self):
+        self.feito.append("ruido.onnx")
+        self.ruido = True
 
     def baixar(self, arquivo, avisar=lambda veio, total: None):
         self.feito.append(arquivo.destino.name)
@@ -93,12 +97,12 @@ def test_uma_lista_uma_pergunta_e_a_segunda_vez_nao_faz_nada(tmp_path):
     perguntas = []
     assert preparar.executar(c=m.c, perguntar=lambda p: perguntas.append(p) or "") == 0
     assert len(perguntas) == 1
-    for trecho in ("ffmpeg", "modelos de rosto", "yt-dlp", "separação de vozes", "NVIDIA (opcional)", "modelo de transcrição large-v3",
+    for trecho in ("ffmpeg", "modelos de rosto", "yt-dlp", "separação de vozes", "limpeza de barulho (opcional)", "NVIDIA (opcional)", "modelo de transcrição large-v3",
                    "2 músicas de fundo (opcional)", "licença MIT", "CC BY 4.0", "1,3 GB", "Total: cerca de"):
         assert trecho in m.texto, trecho
     assert [f.split()[0] if "winget" in f else f for f in m.feito][:2] == ["winget", "rosto.onnx"]
-    assert "pip install" in m.feito[2] and "yt-dlp" in m.feito[2] and "sherpa-onnx" in m.feito[3] and m.feito[4] == "voz.onnx"
-    assert "nvidia-cublas" in m.feito[5] and m.feito[6] == "model.bin" and (tmp_path / "hf/clipline/whisper-large-v3/model.bin").is_file()
+    assert "pip install" in m.feito[2] and "yt-dlp" in m.feito[2] and "sherpa-onnx" in m.feito[3] and m.feito[4:6] == ["voz.onnx", "ruido.onnx"]
+    assert "nvidia-cublas" in m.feito[6] and m.feito[7] == "model.bin" and (tmp_path / "hf/clipline/whisper-large-v3/model.bin").is_file()
     m.feito.clear()
     m.dito.clear()
     assert preparar.executar(c=m.c, perguntar=lambda p: pytest.fail("perguntou à toa")) == 0

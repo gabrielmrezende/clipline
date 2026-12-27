@@ -218,3 +218,10 @@ def test_comeco_de_frase_comum_continua_em_minuscula():
 
     assert _caixa("It", True, set()) == "it"
     assert _caixa("Isso", True, set()) == "isso"
+
+
+@pytest.mark.parametrize("quebra", ["simples", "equilibrada"])
+def test_a_ultima_tela_fica_ate_o_corte_acabar(quebra):
+    p = [P("um", 10, 10.5), P("dois", 10.5, 11), P("três", 11, 11.5)]
+    assert montar_cues(p, [(10, 12.1)], quebra=quebra)[-1].fim == pytest.approx(2.1)
+    assert montar_cues(p, [(10, 14)], quebra=quebra)[-1].fim == pytest.approx(1.5)  # depois dela vem outra coisa

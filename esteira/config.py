@@ -66,6 +66,7 @@ class Config:
     voz_lufs: float = -14.0
     voz_juntar_lados: bool = False  # voz num canal só vai para os dois lados (microfones.py)
     voz_por_pessoa: bool = False  # quem fala mais baixo sobe até o volume de quem fala mais alto (volume.py)
+    voz_limpar_ruido: bool = False  # rua, ar-condicionado e chiado baixam quando atrapalham a fala (ruido.py)
     # YouTube
     youtube_categoria: str = "22"
     limite_shorts: float = 180.0
@@ -96,7 +97,7 @@ class Config:
     auto_fotos_livres: bool = False  # baixar sem pausa as fotos do Wikimedia com licença aceita
     auto_imagens_ia: bool = False  # gerar imagem de IA sem aprovar cada prompt, dentro do teto
     auto_teto_ia_usd: float = 0.0  # gasto máximo com imagem de IA por episódio, em dólares
-    auto_olhar: bool = True  # o agente vê cada corte pronto e tira a imagem que não combina com a fala
+    auto_olhar: bool = True  # o agente vê cada corte pronto, tira a imagem que não combina e aponta o que está errado
     auto_recomecos: bool = False  # tirar sozinho o começo de frase que a pessoa repete ("eu acho que, eu acho que...")
     auto_quadro: str = "Episódio"  # nome do quadro quando o pedido não diz
     auto_motor: str = ""  # "claude", "codex", "sessao" ou "" (o que houver)
@@ -128,6 +129,7 @@ SECOES = {
     ("visual", "estilo"): "visual_estilo", ("gancho", "ligado"): "gancho_ligado", ("gancho", "cartao"): "gancho_cartao",
     ("voz", "normalizar"): "normalizar_voz", ("voz", "lufs"): "voz_lufs",
     ("voz", "por_pessoa"): "voz_por_pessoa", ("voz", "juntar_lados"): "voz_juntar_lados",
+    ("voz", "limpar_ruido"): "voz_limpar_ruido",
     ("youtube", "categoria"): "youtube_categoria", ("youtube", "limite_shorts"): "limite_shorts",
     ("credenciais", "prefixo"): "credenciais_prefixo",
     ("enquadramento", "suave"): "enquadramento_suave",

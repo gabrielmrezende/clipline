@@ -110,9 +110,12 @@ def test_modo_sessao_pede_por_arquivo_confere_e_recusa(episodio):
         m.perguntar(episodio, pergunta, conferir)
     assert espera.value.pedido.read_text("utf-8") == "Escolha.\n"
     espera.value.resposta.write_text("{}", "utf-8")
-    with pytest.raises(Pendente):
-        m.perguntar(episodio, pergunta, conferir)
-    assert "- faltam os cortes" in espera.value.pedido.read_text("utf-8")
+    for _ in range(2):  # rodar de novo sem responder não apaga o motivo
+        with pytest.raises(Pendente) as recusa:
+            m.perguntar(episodio, pergunta, conferir)
+        assert recusa.value.motivo == "a resposta não passou na conferência: faltam os cortes"
+        comeco = espera.value.pedido.read_text("utf-8").split("Escolha.")[0]
+        assert "- faltam os cortes" in comeco and "cortes.recusada.json" in comeco
     assert not espera.value.resposta.exists() and (episodio / "agente" / "cortes.recusada.json").exists()
     espera.value.resposta.write_text('\ufeff{"cortes": [1]}', "utf-8")  # o PowerShell 5 grava com BOM
     assert m.perguntar(episodio, pergunta, conferir) == {"cortes": [1]}
@@ -132,3 +135,90 @@ def test_executar_usa_o_caminho_completo_e_explica_o_erro(tmp_path, monkeypatch)
 def test_erro_do_claude_no_envelope():
     with pytest.raises(ErroAgente, match="limite"):
         motor.resposta_do_claude(json.dumps({"type": "result", "is_error": True, "result": "limite de uso"}))
+
+
+# --- o pedido mudou: o que não mudou continua respondido ---------------------------------------------------------
+
+
+def _fotos(regra="Escolha as fotos.", **itens):
+    return Pergunta("01-fotos", "\n\n".join([regra, *itens.values()]), (), "fotos", itens)
+
+
+def _confere(pergunta):
+    return lambda dados: [f"item {i}: sem resposta" for i in pergunta.itens if i not in (dados.get("fotos") or {})]
+
+
+def _perguntar(episodio, pergunta, m=None):
+    return (m or Motor("sessao")).perguntar(episodio, pergunta, _confere(pergunta))
+
+
+def _espera(episodio, pergunta):
+    with pytest.raises(Pendente) as espera:
+        _perguntar(episodio, pergunta)
+    return espera.value
+
+
+def test_a_foto_que_chega_atrasada_nao_joga_fora_o_que_ja_foi_respondido(episodio):
+    p = _espera(episodio, _fotos(a="praça", b="rio"))
+    p.resposta.write_text('{"fotos": {"a": 1, "b": 2}}', "utf-8")
+    com_a_nova = _fotos(a="praça", b="rio", c="ponte")
+    p = _espera(episodio, com_a_nova)
+    assert p.motivo == "o pedido mudou; o que já foi respondido vale, falta só c"
+    assert "Responda só estes: c." in p.pedido.read_text("utf-8").split("Escolha as fotos.")[0]
+    assert _espera(episodio, com_a_nova).motivo == p.motivo  # de novo, sem responder: nada se perde
+    p.resposta.write_text('{"fotos": {"c": 3}}', "utf-8")
+    assert _perguntar(episodio, com_a_nova) == {"fotos": {"a": 1, "b": 2, "c": 3}}
+    assert json.loads(p.resposta.read_text("utf-8")) == {"fotos": {"a": 1, "b": 2, "c": 3}}
+    assert _perguntar(episodio, com_a_nova) == {"fotos": {"a": 1, "b": 2, "c": 3}}
+
+
+def test_o_item_que_saiu_do_pedido_nao_faz_perguntar_de_novo(episodio):
+    p = _espera(episodio, _fotos(a="praça", b="rio"))
+    p.resposta.write_text('{"fotos": {"a": 1, "b": 2}}', "utf-8")
+    assert _perguntar(episodio, _fotos(b="rio")) == {"fotos": {"b": 2}}
+
+
+def test_resposta_ruim_que_nunca_foi_conferida_nao_passa_porque_o_pedido_mudou(episodio):
+    p = _espera(episodio, _fotos(a="praça", b="rio"))
+    p.resposta.write_text('{"fotos": {"a": 1, "b": "sim"}}', "utf-8")
+    so_b = _fotos(b="rio")
+    with pytest.raises(Pendente) as espera:
+        Motor("sessao").perguntar(episodio, so_b, lambda d: [] if isinstance(d["fotos"].get("b"), int) else ["b precisa ser um número"])
+    assert espera.value.motivo == "a resposta não passou na conferência: b precisa ser um número"
+    assert "continua valendo" not in p.pedido.read_text("utf-8")
+
+
+def test_item_que_mudou_e_regra_que_mudou_pedem_outra_resposta(episodio):
+    p = _espera(episodio, _fotos(a="praça", b="rio"))
+    p.resposta.write_text('{"fotos": {"a": 1, "b": 2}}', "utf-8")
+    p = _espera(episodio, _fotos(a="praça", b="rio, com outra candidata"))
+    assert p.motivo.endswith("falta só b")
+    p.resposta.write_text('{"fotos": {"b": 9}}', "utf-8")
+    assert _espera(episodio, _fotos("Agora com outra regra.", a="praça", b="rio")).motivo == motor.O_PEDIDO_MUDOU
+
+
+def test_resposta_recusada_nao_conta_como_item_respondido(episodio):
+    pergunta = _fotos(a="praça", b="rio")
+    _espera(episodio, pergunta).resposta.write_text('{"fotos": {"a": 1}}', "utf-8")
+    assert "item b: sem resposta" in _espera(episodio, pergunta).motivo
+    com_a_nova = _fotos(a="praça", b="rio", c="ponte")
+    assert _espera(episodio, com_a_nova).motivo == "" and "a, b, c" not in (episodio / "agente" / "01-fotos.pedido.md").read_text("utf-8")
+
+
+def test_o_motor_automatico_tambem_so_responde_o_que_falta(episodio):
+    respostas, entradas = [{"fotos": {"a": 1}}, {"fotos": {"b": 2}}], []
+
+    def executar(comando, entrada, pasta):
+        entradas.append(entrada)
+        return json.dumps({"type": "result", "result": json.dumps(respostas[len(entradas) - 1])})
+
+    m = Motor("claude", executar=executar)
+    assert _perguntar(episodio, _fotos(a="praça"), m) == {"fotos": {"a": 1}}
+    assert _perguntar(episodio, _fotos(a="praça", b="rio"), m) == {"fotos": {"a": 1, "b": 2}}
+    assert "Responda só estes: b." in entradas[1] and len(entradas) == 2
+
+
+def test_quem_espera_le_o_motivo_da_recusa(episodio):
+    com, sem = (Pendente(c, episodio, episodio, m) for c, m in (("cortes", "falta x"), ("01-corte", "")))
+    assert motor.quantas_esperam([sem]) == "1 pergunta espera a resposta do agente"
+    assert motor.quantas_esperam([com, sem]) == "2 perguntas esperam a resposta do agente (cortes: falta x)"

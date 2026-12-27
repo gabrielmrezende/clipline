@@ -11,7 +11,7 @@ from urllib.parse import quote
 import pytest
 from fastapi.testclient import TestClient
 
-from esteira import capa
+from esteira import capa, conferencia
 from esteira.cortar import pasta_do_corte
 from esteira.modelos import Corte, Cue
 from esteira.painel.app import criar_app
@@ -42,27 +42,28 @@ def _situacao(cliente):
     return corte["estado"], corte["motivo"]
 
 
-def _andamento(pasta: Path, **corte):
-    (pasta / "fazer.json").write_text(json.dumps({"estado": "pronto", "cortes": {"1": {"titulo": "x", "avisos": [], **corte}}}), "utf-8")
-    agora = time.time()
-    os.utime(pasta / "fazer.json", (agora + 5, agora + 5))
+def _conferido(destino: Path, *falhas: str):
+    """O relatório da conferência deste corte.mp4, com estes problemas graves."""
+    itens = [conferencia.Item("legenda", conferencia.FALHA, f) for f in falhas]
+    relatorio = conferencia.Relatorio(1, itens, video=conferencia.marca_do_video(destino / "corte.mp4"))
+    (destino / "trabalho" / conferencia.ARQUIVO).write_text(json.dumps(conferencia.como_dict(relatorio)), "utf-8")
 
 
 # --- precisa de revisão -------------------------------------------------------------------------------------------
 
 
 def test_revisar_chega_a_tela_com_o_motivo_ate_o_corte_ser_refeito(tela):
-    cliente, pasta, destino = tela
+    cliente, _, destino = tela
     assert _situacao(cliente) == ("para ver", "")
-    _andamento(pasta, estado="revisar", motivo=" A legenda não bate com a fala em 0:12. ")
-    assert _situacao(cliente) == ("revisar", "A legenda não bate com a fala em 0:12.")
+    _conferido(destino, "a legenda não bate com a fala em 0:12")
+    assert _situacao(cliente) == ("revisar", "a legenda não bate com a fala em 0:12")
     os.utime(destino / "corte.mp4", (time.time() + 60,) * 2)
     assert _situacao(cliente) == ("para ver", "")
 
 
 def test_aprovado_pelo_dono_nao_pede_mais_revisao(tela):
-    cliente, pasta, _ = tela
-    _andamento(pasta, estado="revisar", motivo="x")
+    cliente, _, destino = tela
+    _conferido(destino, "x")
     assert cliente.post(_url("/aprovar"), json={"confirmado": True}).status_code == 200
     assert _situacao(cliente) == ("aprovado", "")
 

@@ -42,12 +42,31 @@ def test_rosto_inteiro_e_rosto_partido_na_borda():
     assert _cortados(quem, _cheio(0.36), coberto=lambda t: True) == (1.0, [])  # uma foto cobre a tela
 
 
-def test_vizinho_partido_conta_e_fundo_nao():
-    """Meio rosto de outra pessoa na borda é tão feio quanto o de quem fala; a plateia lá atrás não conta."""
+def test_vizinho_partido_e_so_aviso_e_fundo_nao_conta():
+    """O plano mostra uma pessoa: o meio rosto do vizinho, na borda, incomoda, mas não reprova nem pede conserto."""
     dono = (0.5, 0.4, 0.12, 0.3)
-    assert _cortados(_quem(P1=dono, P2=(0.65, 0.4, 0.1, 0.25)), _cheio(0.5))[0] == 0.0
-    assert _cortados(_quem(P1=dono, P2=(0.65, 0.4, 0.04, 0.08)), _cheio(0.5))[0] == 1.0
+    parte, defeitos = _cortados(_quem(P1=dono, P2=(0.65, 0.4, 0.1, 0.25)), _cheio(0.5))
+    assert parte == 1.0 and {(d.motivo, d.pessoa) for d in defeitos} == {(cq.VIZINHO, "P2")}
+    item = julgar_quadro(parte, defeitos, [], [], True)[0]
+    assert (item.estado, item.acao) == (AVISO, "") and "ao lado" in item.mensagem
+    assert _cortados(_quem(P1=dono, P2=(0.65, 0.4, 0.04, 0.08)), _cheio(0.5)) == (1.0, [])
     assert _cortados(_quem(P1=(0.03, 0.4, 0.12, 0.3)), _cheio(0.16))[0] == 1.0  # quem cortou foi a câmera do episódio
+
+
+def test_na_faixa_vale_quem_esta_no_meio_e_quem_fala():
+    """A faixa não diz quem enquadrou: é de quem fica mais perto do meio. Quem fala, partido, conta sempre."""
+    lugares = dict(P1=(0.5, 0.4, 0.12, 0.3), P2=(0.8, 0.4, 0.1, 0.25))
+    faixa = Plano(0, 10, 0.5, 0.5, 1.0)  # mostra de 0,21 a 0,79: o P2 sai pela metade
+    assert {d.motivo for d in _cortados(_quem("P1", **lugares), faixa)[1]} == {cq.VIZINHO}
+    parte, defeitos = _cortados(_quem("P2", **lugares), faixa)
+    assert parte == 0.0 and {(d.motivo, d.pessoa) for d in defeitos} == {(cq.CORTADO, "P2")}
+
+
+def test_na_imagem_inteira_todos_contam():
+    """O `inteiro` existe para mostrar todos: rosto partido ali é defeito, de quem for."""
+    plano = Plano(0, 10, 0.5, 0.5, 1.0, None, [{"quadro": INTEIRO, "area": [0.2, 0.0, 0.8, 1.0]}])
+    parte, defeitos = _cortados(_quem(P1=(0.5, 0.4, 0.1, 0.25), P2=(0.8, 0.4, 0.1, 0.25)), plano)
+    assert parte == 0.0 and defeitos[0].motivo == cq.CORTADO
 
 
 def test_corte_curto_de_rosto_passa_e_seguido_nao():
@@ -128,3 +147,89 @@ def test_quem_fala_decide_antes_do_rosto_partido():
     assert planos_ruins([_cheio(0.8)], medidas, quem) == {0.0: "P1"}
     calado = QuemOnde([Fala(0.0, 10.0, None, 0.4)], quem.lugares, [0.0])
     assert planos_ruins([_cheio(0.8, pessoa="P2")], {"defeitos_do_quadro": [["rapido", 0.0, "", 1.0]]}, calado) == {0.0: "P2"}
+
+
+def _conversa(*falas):
+    """Duas pessoas na mesma câmera: P1 à esquerda, P2 à direita. `falas`: (início, fim, pessoa)."""
+    lugares = {"P1": (0.25, 0.4, 0.1, 0.2), "P2": (0.75, 0.4, 0.1, 0.2)}
+    return QuemOnde([Fala(a, b, p, 0.9) for a, b, p in falas],
+                    {p: [[i * 0.5, *v] for i in range(84)] for p, v in lugares.items()}, [0.0])
+
+
+def test_meio_segundo_do_outro_nao_troca_a_pessoa_do_plano():
+    """O defeito real: num plano de 42 s com 40 s de P2, o meio segundo do P1 fora da tela levou o plano para o P1."""
+    quem = _conversa((0, 0.5, "P1"), (0.5, 42, "P2"))
+    fora = [[t, 0.0, "P1", False] for t in (0.1, 0.4)]
+    plano = _cheio(0.75, 0, 42, pessoa="P2", rosto=(0.75, 0.4, 0.1, 0.2))
+    assert planos_ruins([plano], {"quem_fala": fora}, quem) == {}  # quem mais fala está na tela: nada a mudar
+    com_defeito = {"quem_fala": fora, "defeitos_do_quadro": [["legenda", 0.0, "", 41.5]]}
+    assert planos_ruins([plano], com_defeito, quem) == {0.0: "P2"}
+
+
+def test_plano_em_que_quem_mais_fala_ficou_de_fora_e_refeito_nele():
+    quem = _conversa((0, 30, "P1"), (30, 42, "P2"))
+    plano = _cheio(0.75, 0, 42, pessoa="P2", rosto=(0.75, 0.4, 0.1, 0.2))
+    fora = [[k * 0.25, 0.0, "P1", False] for k in range(120)]
+    assert planos_ruins([plano], {"quem_fala": fora}, quem) == {0.0: "P1"}
+    # um piscar de olhos fora da tela não vale um plano novo
+    assert planos_ruins([plano], {"quem_fala": fora[:2]}, quem) == {}
+
+
+def test_imagem_inteira_com_alguem_cortado_e_alargada_e_nao_vira_uma_pessoa_so():
+    """O defeito real: 14 s com todos na tela, quase sem saber quem fala, viraram a faixa em cima de quem falou 2 s."""
+    quem = QuemOnde([Fala(0, 7.5, None, 0.3), Fala(7.5, 10, "P2", 0.9)], _quem(
+        P1=(0.3, 0.4, 0.08, 0.15), P2=(0.76, 0.56, 0.1, 0.17), P3=(0.1, 0.23, 0.07, 0.13)).lugares, [0.0])
+    plano = Plano(0, 10, 0.4, 0.5, 1.0, None, [{"quadro": INTEIRO, "area": [0.01, 0.01, 0.79, 0.99]}])
+    parte, defeitos = _cortados(quem, plano)
+    assert parte == 0.0
+    medidas = {"defeitos_do_quadro": [[d.motivo, d.plano, d.pessoa, d.tempo] for d in defeitos]}
+    novo = consertar_quadros([plano], planos_ruins([plano], medidas, quem), quem, FONTE, TOPO)[0]
+    assert disposicao(novo) == INTEIRO and _cortados(quem, novo) == (1.0, [])
+
+
+def test_sem_saber_quem_fala_fica_quem_o_plano_ja_mostrava():
+    quem = QuemOnde([Fala(0, 8, None, 0.3), Fala(8, 10, "P2", 0.9)], _quem(
+        P1=(0.3, 0.4, 0.1, 0.2), P2=(0.8, 0.4, 0.1, 0.2)).lugares, [0.0])
+    defeito = {"defeitos_do_quadro": [["rapido", 0.0, "", 1.0]]}
+    assert planos_ruins([_cheio(0.3, rosto=(0.3, 0.4, 0.1, 0.2))], defeito, quem) == {0.0: "P1"}
+
+
+def test_rosto_na_beirada_da_imagem_do_episodio_foi_a_camera_que_cortou():
+    quem = _quem(P1=(0.5, 0.4, 0.1, 0.2), P2=(0.045, 0.4, 0.085, 0.2))  # começa em 0,0025: a montagem tira 1% da borda
+    plano = Plano(0, 10, 0.5, 0.5, 1.0, None, [{"quadro": INTEIRO, "area": [0.01, 0.01, 0.99, 0.99]}])
+    assert _cortados(quem, plano) == (1.0, [])
+
+
+def test_tamanho_do_rosto_de_quem_fala():
+    """Decide entre duas versões iguais no resto: a tela cheia mostra a pessoa maior que a imagem inteira."""
+    quem = _quem(P1=(0.5, 0.4, 0.12, 0.3), P2=(0.9, 0.4, 0.12, 0.3))
+    def medir(plano, de=quem):
+        return cq.tamanho_de_quem_fala(de, [(0, 10, plano)], FONTE, TOPO, lambda t: False)
+    inteira = Plano(0, 10, 0.5, 0.5, 1.0, None, [{"quadro": INTEIRO, "area": [0.01, 0.01, 0.99, 0.99]}])
+    assert medir(_cheio(0.5)) == pytest.approx(0.3 * 1.03, abs=0.01) and medir(inteira) < 0.12
+    assert medir(_cheio(0.9, pessoa="P2")) == 0.0  # mostra quem está calado: conta como nada
+    assert medir(_cheio(0.5), QuemOnde([Fala(0, 10, None, 0.2)], quem.lugares, [0.0])) is None  # sem saber quem fala
+
+
+def test_vizinho_cortado_nao_muda_o_plano():
+    quem = _quem(P1=(0.5, 0.4, 0.12, 0.3), P2=(0.65, 0.4, 0.1, 0.25))
+    assert planos_ruins([_cheio(0.5)], {"defeitos_do_quadro": [], "vizinhos_cortados": [[0.0, "P2", 5.4]]}, quem) == {}
+
+
+# --- presença e foto ----------------------------------------------------------------------------------------------
+
+
+def test_presenca_so_conta_quando_a_camera_mostra_alguem():
+    quem = QuemOnde([], {"P1": [[i * 0.5, 0.5, 0.4, 0.12, 0.3] for i in range(10)]}, [0.0])  # some depois dos 5 s
+    segmentos = [(0.0, 4.0, _cheio(0.5, 0, 4)), (4.0, 10.0, _cheio(0.1, 4, 10))]  # o segundo plano mostra outro lado
+    vista = cq.presenca(quem, segmentos, FONTE, TOPO, [1.0, 3.0, 4.5, 8.0])
+    assert vista == {1.0: True, 3.0: True, 4.5: False}
+
+
+def test_foto_treme_menos_que_gente():
+    def rosto(anda):
+        return QuemOnde([], {"P1": [[i * 0.5, 0.5 + anda * (i % 4) / 3, 0.4, 0.1, 0.2] for i in range(40)]}, [0.0])
+
+    assert cq.so_foto(rosto(0.002)) and not cq.so_foto(rosto(0.01))
+    assert not cq.so_foto(QuemOnde([], {}, [0.0]))
+    assert not cq.so_foto(QuemOnde([], {"P1": [[i * 0.5, 0.5, 0.4, 0.1, 0.2] for i in range(6)]}, [0.0]))  # três segundos não provam

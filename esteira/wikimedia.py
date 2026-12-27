@@ -166,19 +166,66 @@ PEDIDO_DE_FOTOS = {
 }
 
 
+# Palavras que ligam as outras, em português, inglês, espanhol, francês, italiano e alemão: não ajudam a achar.
+LIGACOES = set(
+    "a o as os um uma de do da dos das em no na nos nas ao com para por pelo pela e ou the of in on at an and or for with "
+    "to by from el la los las un una del al y en con le les des du et au aux dans sur il lo gli di der die das den und im "
+    "mit von zu".split()
+)
+PALAVRAS_NO_MINIMO = 2
+BASTAM = 5  # com tantas fotos, a busca não fica mais larga
+
+
+def formas_no_titulo(busca: str) -> list[list[str]]:
+    """As palavras da busca e, para quando ela acha pouco, as mesmas sem as comuns do fim.
+
+    Nome próprio, sigla e número não saem: "Plaza de Armas Huaral" sem a cidade traria a praça de outra."""
+    todas = re.findall(r"[^\W_]+(?:['’.&-][^\W_]+)*", busca)
+    palavras = [p for p in todas if p.lower() not in LIGACOES] or todas
+    formas = [palavras] if palavras else []
+    while len(palavras) > PALAVRAS_NO_MINIMO:
+        comuns = [i for i, p in enumerate(palavras) if p.isalpha() and p.islower()]
+        if not comuns:
+            break
+        palavras = [p for i, p in enumerate(palavras) if i != comuns[-1]]
+        formas.append(palavras)
+    return formas
+
+
+def no_titulo(palavras: list[str]) -> str:
+    """A busca por palavras do título. A busca solta, por texto, responde "ocupada" a quase todo pedido sem conta."""
+    return " ".join(f"intitle:{p}" for p in palavras)
+
+
 def buscar_candidatas(
     busca: str, consultar: Consulta = consultar, limite: int = 6, aceitas: tuple[str, ...] | None = None
 ) -> list[Candidata]:
     """`aceitas`: as licenças do `[imagens] licencas` (sem ele, as do clipline.toml)."""
     if aceitas is None:
         aceitas = config.atual().imagens_licencas
-    resposta = consultar({
-        "action": "query", "generator": "search", "gsrsearch": f"{busca} {SO_FOTOS}", "gsrnamespace": 6,
-        "gsrlimit": RESULTADOS_BUSCA, **PEDIDO_DE_FOTOS,
-    })
-    paginas = sorted(resposta.get("query", {}).get("pages", []), key=lambda p: p.get("index", 0))
-    candidatas = (candidata_da_pagina(pagina, aceitas) for pagina in paginas)
-    return [c for c in candidatas if c][:limite]
+    achadas: dict[str, Candidata] = {}
+
+    def juntar(texto: str) -> None:
+        resposta = consultar({
+            "action": "query", "generator": "search", "gsrsearch": f"{texto} {SO_FOTOS}", "gsrnamespace": 6,
+            "gsrlimit": RESULTADOS_BUSCA, **PEDIDO_DE_FOTOS,
+        })
+        paginas = sorted(resposta.get("query", {}).get("pages", []), key=lambda p: p.get("index", 0))
+        for c in filter(None, (candidata_da_pagina(pagina, aceitas) for pagina in paginas)):
+            achadas.setdefault(c.pagina, c)
+
+    formas = formas_no_titulo(busca)
+    for palavras in formas:
+        juntar(no_titulo(palavras))
+        if len(achadas) >= BASTAM:
+            break
+    if not achadas:
+        try:
+            juntar(busca)
+        except Ocupado:  # os títulos já responderam que não há; o texto, que vive ocupado, não muda isso
+            if not formas:
+                raise
+    return list(achadas.values())[:limite]
 
 
 def url_final(titulo: str, consultar: Consulta = consultar, largura: int = LARGURA_FINAL) -> str | None:

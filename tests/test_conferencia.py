@@ -7,7 +7,7 @@ from datetime import datetime
 
 import pytest
 
-from esteira import conferencia, config
+from esteira import conferencia, conferencia_visual, config
 from esteira.caminhos import FONTES
 from esteira.conferencia import AVISO, FALHA, OK, PULADO
 from esteira.legenda import escrever_ass, lembrar_originais
@@ -32,6 +32,20 @@ def _video(saida, som="volume=7dB", tamanho="1080x1920", extra="null", segundos=
         "-f", "lavfi", "-i", f"sine=frequency=1000:duration={segundos}", "-vf", extra, "-af", f"{som},aformat=channel_layouts=stereo",
         "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", str(saida)])
     return saida
+
+
+def test_os_rostos_sao_olhados_no_instante_da_legenda(tmp_path, monkeypatch):
+    """Caso de verdade: perto da entrada e da saída de cada foto, o quadro olhado era o de 0,25 s depois."""
+    from esteira import rostos
+
+    video = tmp_path / "corte.mp4"
+    executar_ffmpeg(["-y", "-f", "lavfi", "-i", "color=black:size=270x480:rate=30:duration=1.6", "-f", "lavfi", "-i",
+                     "color=white:size=270x480:rate=30:duration=1.4", "-filter_complex", "[0][1]concat=n=2:v=1", str(video)])
+    monkeypatch.setattr(rostos, "MODELOS", tmp_path)
+    (tmp_path / rostos.MODELO_DETECTOR).write_bytes(b"")
+    monkeypatch.setattr(rostos, "_detector_opencv", lambda reconhecer=True, de_perto=False: (
+        lambda quadro: [((quadro.shape[1] * 0.3, quadro.shape[0] * 0.3, 200, 300), 0.9, [])] if quadro.mean() > 128 else []))
+    assert min(d.tempo for d in conferencia._rostos(video, 3.0)) == 2.0  # o branco começa em 1,6 s
 
 
 def _telas():
@@ -157,6 +171,14 @@ def test_som(medidas, estado, trecho):
     assert item.estado == estado and trecho in item.mensagem
 
 
+@pytest.mark.parametrize("volume, pico, estado", [
+    (-14.0, -1.4, OK), (-15.0, -1.4, OK), (-13.0, -1.4, OK), (-16.1, -1.5, FALHA), (-12.9, -1.4, FALHA), (-14.0, -0.7, AVISO)])
+def test_corte_nivelado_tem_de_sair_no_alvo(volume, pico, estado):
+    """O defeito real: -16,1 LUFS num canal com o volume em -14 passava como "volume -16,1"."""
+    item = conferencia.julgar_som({"lufs": volume, "pico": pico}, nivelado=True)[0]
+    assert item.estado == estado and (estado == OK or item.acao == "voz")
+
+
 def test_imagem_parada():
     assert conferencia.julgar_imagem({"preto": [], "parado": [(2.0, 6.0)]})[0].estado == AVISO
     assert conferencia.julgar_imagem({"preto": [], "parado": [(2.0, 14.0)]})[0].estado == FALHA
@@ -167,7 +189,11 @@ def test_imagem_parada():
 def test_rosto_na_borda_e_sem_rosto(corte):
     corte.rosto = (0.05, 0.45, 0.3, 0.2)
     assert corte.item("rosto").estado == FALHA and "borda" in corte.item("rosto").mensagem
-    assert corte.item("rosto", rostos=lambda v, d: []).estado == AVISO
+    assert corte.item("rosto", rostos=lambda v, d: [], quem_fala=None).estado == AVISO
+    # O episódio mostra a pessoa, e o recorte está na parede: o detector não acha nada, e a conta também não.
+    corte.quem = QuemOnde(corte.quem.falas, {"P1": [[100 + i * 0.5, 0.05, 0.4, 0.05, 0.1] for i in range(20)]})
+    item = corte.item("rosto", rostos=lambda v, d: [])
+    assert item.estado == AVISO and "do tempo em que o episódio mostra alguém" in item.mensagem
 
 
 def test_legenda_sobre_o_rosto(corte):
@@ -227,11 +253,67 @@ def test_ritmo():
     assert com_pausa[0].estado == FALHA and "pausa de 4.0 s" in com_pausa[0].mensagem
 
 
+def test_rosto_que_o_detector_perde_conta_pelo_enquadramento():
+    """O defeito real: "há rosto em só 44% do vídeo" e, no mesmo relatório, "rostos inteiros em 100%"."""
+    tempos = [i * 0.5 for i in range(40)]
+    achados = {t: [(300.0, 500.0, 700.0, 1000.0)] for t in tempos[:16]}
+    assert conferencia.julgar_rostos(achados, tempos, [])[0].estado == AVISO
+    na_conta = dict.fromkeys(tempos, True)
+    item = conferencia.julgar_rostos(achados, tempos, [], na_conta)[0]
+    assert item.estado == OK and "100%" in item.mensagem
+    fora = conferencia.julgar_rostos({}, tempos, [], dict.fromkeys(tempos, False))[0]
+    assert fora.estado == AVISO and "o episódio mostra alguém" in fora.mensagem
+
+
+@pytest.mark.parametrize("na_conta", [{}, {0.5: False}])
+def test_episodio_sem_gente_na_tela_nao_pede_rosto(na_conta):
+    item = conferencia.julgar_rostos({}, [i * 0.5 for i in range(40)], [], na_conta)[0]
+    assert (item.estado, item.mensagem) == (OK, conferencia.SEM_ROSTO)
+
+
+def test_so_audio_pula_tudo_o_que_fala_de_rosto(corte):
+    from esteira.fonte import SO_AUDIO
+
+    dados = json.loads((corte.pasta / "episodio.json").read_text("utf-8"))
+    (corte.pasta / "episodio.json").write_text(json.dumps(dados | {"ajustes_da_fonte": [SO_AUDIO]}), "utf-8")
+
+    def nunca(*_):
+        raise AssertionError("não há rosto a procurar aqui")
+
+    r = corte.conferir(rostos=nunca, quem_fala=nunca)
+    assert r.aprovado and r.avisos == [] and not {i.chave for i in r.itens} & {"quem-fala", "quadro"}
+    assert next(i for i in r.itens if i.chave == "rosto").mensagem == conferencia.SO_AUDIO
+
+
+def test_capa_sem_rosto_e_foto_nao_viram_aviso(corte):
+    corte.quem = QuemOnde([Fala(100.0, 110.0, None, 0.0)], {}, [100.0])
+    r = corte.conferir(rostos=lambda v, d: [], folha=False)
+    assert r.avisos == [] and {i.mensagem for i in r.itens if i.chave in ("rosto", "quem-fala")} == {conferencia.SEM_ROSTO}
+    parados = {p: [[100 + i * 0.5, x, 0.4, 0.1, 0.2] for i in range(20)] for p, x in (("P1", 0.42), ("P2", 0.55))}
+    corte.quem = QuemOnde([Fala(100.0, 110.0, None, 0.0)], parados, [100.0])
+    r = corte.conferir(folha=False)
+    assert next(i for i in r.itens if i.chave == "quem-fala").mensagem == conferencia.SO_FOTO
+
+
 def test_creditos(corte):
     (corte.destino / "post.md").write_text("Sem crédito.", "utf-8")
     assert "crédito da música" in corte.item("creditos").mensagem
     itens = conferencia.julgar_creditos([{"tipo": "foto", "arquivo": "x/a.jpg", "credito": None}, {"tipo": "ia"}], "", "")
     assert [i.estado for i in itens] == [FALHA] and "a.jpg" in itens[0].mensagem
+
+
+def test_credito_da_musica_no_post_vale_no_idioma_do_post():
+    """O defeito real: a receita dizia "Música: ..., licença" e o post, em inglês, "Music: ..., licensed under"."""
+    from esteira.musica import credito
+
+    da_receita, no_post = credito("Rains Will Fall"), credito("Rains Will Fall", "en")
+    post = f"## YouTube\nTítulo: T\n\nDescrição:\nd\n\n{no_post}\n\n## Instagram\ni\n\n{no_post}\n\n## TikTok\nt\n\n{no_post}\n"
+    assert conferencia.julgar_creditos([], post, da_receita)[0].estado == OK
+    so_na_secao = f"## YouTube\nTítulo: T\n\nDescrição:\nd\n\n## Instagram\ni\n\n## TikTok\nt\n\n## Música\nCrédito: {no_post}\n"
+    item = conferencia.julgar_creditos([], so_na_secao, da_receita)[0]  # a seção Música não é publicada
+    assert item.estado == FALHA and "crédito da música" in item.mensagem
+    sem_no_tiktok = post.replace(f"t\n\n{no_post}", "t")
+    assert "TikTok" in conferencia.julgar_creditos([], sem_no_tiktok, da_receita)[0].mensagem
 
 
 def test_o_que_nao_foi_medido_nunca_sai_como_aprovado_calado(corte):
@@ -302,6 +384,27 @@ def test_fala_sem_legenda_reprova(corte):
     assert item.estado == FALHA and item.em == pytest.approx(7.35, abs=0.1) and "2.4 s" in item.mensagem
 
 
+@pytest.mark.parametrize("vozes, estado, onde", [
+    (None, FALHA, "0:02.0 a 0:05.0"), ([], FALHA, "0:02.0 a 0:05.0"),  # sem o detector, vale o tempo das palavras
+    ([(0.0, 2.1), (4.8, 9.0)], FALHA, "0:02.1 a 0:04.8"),
+    ([(0.0, 2.0), (3.0, 3.4), (5.0, 9.0)], FALHA, "0:02.0 a 0:05.0"),  # um "hã" no meio da pausa
+    ([(0.0, 2.0), (3.8, 9.0)], AVISO, "0:02.0 a 0:03.8"),  # a palavra seguinte começou antes do que a legenda diz
+    ([(0.0, 3.6), (4.4, 9.0)], OK, ""), ([(0.0, 9.0)], OK, ""),  # fala que a transcrição não entendeu
+])
+def test_pausa_e_onde_nao_ha_voz(vozes, estado, onde):
+    telas = [Cue(0.0, 2.0, ["uma frase"], palavras=[[0.0, 1.0], [1.0, 2.0]]), Cue(5.0, 9.0, ["e outra"], palavras=[[5.0, 7.0], [7.0, 9.0]])]
+    receita = Receita(faixas=[(0.0, 9.0)], planos=[Plano(0.0, 9.0)], legenda=telas)
+    [item] = conferencia.julgar_ritmo(receita, [], onde_ha_voz=lambda: vozes)
+    assert item.estado == estado and onde in item.mensagem
+
+
+def test_frase_que_so_muda_de_altura_com_o_plano_tem_tempo_de_ler():
+    partida = [Cue(1.0, 1.2, ["Mi madre", "tiene que"]), Cue(1.2, 2.0, ["Mi madre tiene que"])]
+    assert conferencia_visual.julgar_leitura(conferencia._sem_emendas(partida)) == []
+    [item] = conferencia_visual.julgar_leitura(conferencia._sem_emendas([Cue(1.0, 1.2, ["uma"]), Cue(1.2, 2.0, ["outra"])]))
+    assert item.estado == AVISO and '"uma"' in item.mensagem
+
+
 def test_legenda_fora_da_hora_da_fala(corte):
     atrasadas = [dataclasses.replace(c, inicio=c.inicio + 1.5, fim=c.fim + 1.5) for c in _telas()]
     _guardar(corte, legenda=atrasadas)
@@ -348,7 +451,7 @@ def test_o_cartao_do_gancho_no_video_e_o_rosto(corte, monkeypatch, tmp_path):
 def _tres_na_mesa(falas):
     """O caso que motivou a regra: mesa com três pessoas, e o recorte parado em quem está no meio."""
     lugares = {"P1": 0.17, "P2": 0.82, "P3": 0.49}
-    return QuemOnde(falas, {p: [[100 + i * 0.5, x, 0.18, 0.05, 0.12] for i in range(20)] for p, x in lugares.items()})
+    return QuemOnde(falas, {p: [[100 + i * 0.5, x + i % 2 * 0.006, 0.18, 0.05, 0.12] for i in range(20)] for p, x in lugares.items()})
 
 
 def test_quem_fala_fora_da_tela_reprova_o_corte(corte):

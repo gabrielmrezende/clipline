@@ -1,5 +1,5 @@
 from esteira.modelos import Corte, Palavra
-from esteira.validar import validar_trecho
+from esteira.validar import acaba_frase, validar_trecho
 
 
 def frase(inicio=0.0, palavras=61):
@@ -61,3 +61,26 @@ def test_gancho_com_citacao_que_nao_foi_dita():
     assert validar_trecho(p, c, 500) == []
     c.gancho = "Ele disse “outra coisa”"
     assert ["não está na fala" in x for x in validar_trecho(p, c, 500)] == [True]
+
+
+def _conversa(texto, vozes):
+    return [Palavra(t, k * 0.3, k * 0.3 + 0.3, voz=v) for k, (t, v) in enumerate(zip(texto.split(), vozes))]
+
+
+def test_sem_pontuacao_a_troca_de_voz_acaba_a_frase():
+    p = _conversa("a gente viu isso ontem mas eu acho que não", "AAAAABBBBB")
+    assert [i for i in range(len(p) - 1) if acaba_frase(p, i)] == [4]
+
+
+def test_o_aham_no_meio_nao_acaba_a_frase():
+    assert not any(acaba_frase(p, i) for p in [_conversa("a gente viu isso aham ontem de manhã cedo", "AAAABAAAA")] for i in range(8))
+
+
+def test_com_um_ponto_perto_a_frase_acaba_no_ponto():
+    p = _conversa("eu vi o governo errou. mas eu acho que não", "AAAABBBBB")  # a diarização trocou uma palavra antes
+    assert [i for i in range(len(p) - 1) if acaba_frase(p, i)] == [4]
+
+
+def test_sem_saber_quem_fala_vale_o_de_sempre():
+    p = _conversa("a gente viu isso ontem mas eu acho que não", [""] * 10)
+    assert not any(acaba_frase(p, i) for i in range(9))

@@ -234,6 +234,9 @@ TEXTOS_FIXOS: dict[str, dict[str, str]] = {
     "pt": {"fonte": "Fonte", "siga": "SIGA", "foto": "Foto", "autor_desconhecido": "autor desconhecido"},
     "en": {"fonte": "Source", "siga": "FOLLOW", "foto": "Photo", "autor_desconhecido": "unknown author"},
     "es": {"fonte": "Fuente", "siga": "SIGUE", "foto": "Foto", "autor_desconhecido": "autor desconocido"},
+    "fr": {"fonte": "Source", "siga": "SUIVEZ", "foto": "Photo", "autor_desconhecido": "auteur inconnu"},
+    "it": {"fonte": "Fonte", "siga": "SEGUI", "foto": "Foto", "autor_desconhecido": "autore sconosciuto"},
+    "de": {"fonte": "Quelle", "siga": "FOLGE", "foto": "Foto", "autor_desconhecido": "unbekannter Autor"},
 }
 
 

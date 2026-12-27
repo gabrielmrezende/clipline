@@ -4,7 +4,9 @@ Os limites de cada rede ficam em `publicar/post.py`. Aqui fica o que só a fala 
 do `fazer`, o do painel, o do MCP e o que alguém escreveu à mão (`esteira validar`).
 """
 
+import json
 import re
+from collections.abc import Collection
 from dataclasses import asdict
 from pathlib import Path
 
@@ -13,6 +15,7 @@ from esteira.citacoes import citacoes_falsas, fichas, onde
 from esteira.creditos import para_colar, sem_creditos
 from esteira.fala import idioma as idioma_do_episodio
 from esteira.imagens_no_video import no_corte
+from esteira.musica import sem_credito
 from esteira.publicar.post import ErroPost, Textos, hashtags, ler_post
 
 # Números de quem publica todo dia, não limites oficiais: as redes cortam o texto em pontos diferentes em cada tela.
@@ -45,8 +48,7 @@ def _numeros(texto: str) -> set[str]:
 
 
 def _sem_credito(texto: str, credito: str) -> str:
-    credito = credito.strip().rstrip(".")
-    return sem_creditos(texto.replace(credito, "") if credito else texto)
+    return sem_creditos(sem_credito(texto, credito))
 
 
 def _primeira_linha(texto: str) -> str:
@@ -69,11 +71,23 @@ def problemas_com_a_fala(campos: dict[str, str], fala: str, idioma: str | None =
     return problemas
 
 
-def avisos_com_a_fala(campos: dict[str, str], fala: str, idioma: str | None = None, credito: str = "") -> list[str]:
-    """O que vale uma olhada, mas não impede nada."""
+def _numeros_do_episodio(pasta_corte: Path) -> set[str]:
+    """O número do episódio e os que estão no nome do programa: o texto pode citar, e ninguém os fala."""
+    try:
+        dados = json.loads((Path(pasta_corte).parent / "episodio.json").read_text("utf-8"))
+        return _numeros(f"{dados.get('numero') or ''} {dados.get('quadro') or ''}")
+    except (OSError, ValueError, AttributeError):
+        return set()
+
+
+def avisos_com_a_fala(
+    campos: dict[str, str], fala: str, idioma: str | None = None, credito: str = "", sabidos: Collection[str] = (),
+) -> list[str]:
+    """O que vale uma olhada, mas não impede nada. `sabidos`: números que não são da fala e mesmo assim são certos."""
     idioma = idioma or idioma_do_episodio()
     por_extenso = idiomas.NUMEROS.get(idioma, {})
     ditos = _numeros(fala) | {str(por_extenso[p]) for p in re.findall(r"\w+", fala.casefold()) if p in por_extenso}
+    ditos |= set(sabidos)
     avisos = []
     for campo, texto in campos.items():
         texto = _sem_credito(texto, credito)
@@ -102,6 +116,6 @@ def conferir_post_do_corte(pasta_corte: Path, credito: str = "", textos: Textos 
     except (OSError, UnicodeDecodeError, ErroPost):
         return [], []
     campos = asdict(textos)
-    avisos = avisos_com_a_fala(campos, fala, credito=credito)
+    avisos = avisos_com_a_fala(campos, fala, credito=credito, sabidos=_numeros_do_episodio(pasta_corte))
     avisos += para_colar(pasta_corte, no_corte(pasta_corte), textos)
     return problemas_com_a_fala(campos, fala, credito=credito), avisos

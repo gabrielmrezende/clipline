@@ -175,7 +175,7 @@ def test_conserto_nao_mexe_no_enquadramento_do_dono(mesa, monkeypatch):
     gravar_planos(trabalho, ruins)
     gravar_receita(trabalho, Receita([(0.0, 20.0)], ruins, [], None))
     pessoa = ler_falas(trabalho.parent, corte).falando(15)
-    relatorio = Relatorio(1, [Item("quem-fala", FALHA, "fora")], medidas={"quem_fala": [[12.0, 0, pessoa, False]]})
+    relatorio = Relatorio(1, [Item("quem-fala", FALHA, "fora")], medidas={"quem_fala": [[12 + i / 4, 0, pessoa, False] for i in range(12)]})
     r = SimpleNamespace(destino=lambda c: trabalho.parent, pasta=mesa)
     monkeypatch.setattr(autoria, "e_nosso", lambda destino, arquivo: False)
     with pytest.raises(ValueError, match="mudado por você"):
@@ -184,3 +184,46 @@ def test_conserto_nao_mexe_no_enquadramento_do_dono(mesa, monkeypatch):
     monkeypatch.setattr(autoria, "e_nosso", lambda destino, arquivo: True)
     consertos._refazer_quadros(r, corte, relatorio)
     assert ler_planos(trabalho) == ler_receita(trabalho).planos != ruins
+
+
+# --- só áudio, capa parada e foto ---------------------------------------------------------------------------------
+
+
+def _proibido(*a, **k):
+    raise AssertionError("não há rosto a procurar aqui")
+
+
+def test_so_audio_nao_procura_rosto_nem_avisa(mesa):
+    """O defeito real: 170 s procurando rosto num vídeo que é a capa e uma onda, e "00:00 sem rosto" no fim."""
+    from esteira.fonte import SO_AUDIO
+
+    dados = json.loads((mesa / "episodio.json").read_text("utf-8"))
+    (mesa / "episodio.json").write_text(json.dumps(dados | {"ajustes_da_fonte": [SO_AUDIO]}), "utf-8")
+    assert planejar_episodio(mesa, None, detectar=_proibido, observar=_proibido) == {1: "ok"}
+    assert ler_planos(_trabalho(mesa)) and ler_falas(_trabalho(mesa).parent, Corte(**CORTE)).lugares == {}
+
+
+def test_imagem_parada_olha_um_quadro_so(mesa, monkeypatch):
+    from esteira import rostos
+
+    pedidos = []
+
+    def um_quadro(video, inicio, fim, fina=False):
+        pedidos.append((inicio, fim))
+        return [Deteccao(inicio, x, 0.2, 0.05, 0.12, s) for x, s in MESA.values()]
+
+    monkeypatch.setattr(leitura, "imagem_parada", lambda *a: True)
+    monkeypatch.setattr(rostos, "detectar", um_quadro)
+    assert planejar_episodio(mesa, None, detectar=um_quadro, observar=_proibido) == {1: "ok"}
+    assert pedidos == [(0.0, 0.5)]
+    quem = ler_falas(_trabalho(mesa).parent, Corte(**CORTE))
+    assert len(quem.lugares) == 3 and len(quem.lugares["P1"]) == 40  # a mesa vale para o corte inteiro
+
+
+def test_foto_com_uma_onda_que_se_mexe_nao_pede_quem_fala(mesa):
+    """A capa com três pessoas e enfeites que se mexem: ninguém fala ali, e não há o que avisar."""
+    def foto(video, inicio, fim):
+        return [Deteccao(t * 0.5, x + 0.0005 * (t % 3), 0.2, 0.05, 0.12, s) for t in range(40) for x, s in MESA.values()]
+
+    ninguem = boca_de(lambda t: 9)
+    assert planejar_episodio(mesa, None, detectar=foto, observar=ninguem) == {1: "ok"}

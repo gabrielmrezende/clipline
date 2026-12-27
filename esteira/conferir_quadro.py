@@ -2,6 +2,9 @@
 
 As duas primeiras são contas (`na_tela.py`) em cima do que o `planos` viu na imagem do episódio. A nitidez é medida nos
 quadros do corte pronto. Cada `Defeito` diz o plano e a pessoa: é o que o conserto usa para voltar à faixa só ali.
+
+Só reprova o rosto de quem o plano mostra. O vizinho que entra pela metade na borda é aviso: trocar o plano por causa
+dele costuma tirar da tela, ou deixar pequeno, quem está falando.
 """
 
 import tempfile
@@ -16,17 +19,24 @@ from esteira.midia import ErroMidia, executar_ffmpeg
 from esteira.na_tela import NaTela, janelas, onde_aparece
 from esteira.nitidez import largura_das_bordas
 from esteira.planos import Plano
-from esteira.quadro import FOLGA_DA_LEGENDA, PRINCIPAL, Fonte, area_do_grupo, plano_inteiro, rostos_do_plano, seguir_na_faixa
+from esteira.quadro import (
+    ALTURA, FOLGA_DA_LEGENDA, FUNDO_LIMPO, INTEIRO, PRINCIPAL, SANGRIA, Fonte, area_do_grupo, area_do_plano, disposicao, plano_inteiro,
+    rostos_do_plano, seguir_na_faixa,
+)
 
 PASSO = 0.25  # s entre os momentos olhados
 ROSTO_INTEIRO = 0.95  # fração dos momentos com rosto em que ninguém aparece cortado
 INTEIRO_DE_VERDADE = 0.97  # do rosto dentro da tela; menos que isso é rosto cortado
+VISIVEL = 0.8  # do rosto: dá para ver a pessoa, mesmo com um pedaço de fora
 SOBRA_NA_BORDA = 0.2  # menos que isso do rosto é um pedaço de cabelo na borda, não um rosto cortado
 CORTADO_SEGUIDO = 1.0  # s
 CORRERIA = 0.7  # telas por segundo; o recorte calmo anda a 0,45
 PASSO_DA_VELOCIDADE = 0.1
 ROSTOS_MEDIDOS = 8  # quadros do corte abertos para medir a nitidez
+VISTO_PARA_SABER = 20  # medidas de um rosto (dez segundos) para dizer se é foto
+TREMOR_DA_MEDIDA = 0.05  # em tamanhos de rosto; medido: fotos até 0,03, gente a partir de 0,08
 CORTADO, RAPIDO, BORRADO, LEGENDA = "cortado", "rapido", "borrado", "legenda"
+VIZINHO = "vizinho"  # cortado, mas o plano é de outra pessoa
 
 Segmento = tuple[float, float, Plano]
 Caixa = tuple[float, float, float, float]
@@ -58,7 +68,7 @@ def rostos_na_tela(quem: QuemOnde, plano: Plano, tempo: float, fonte: Fonte, top
         if lugar is None:
             continue
         x, y, largura, altura = lugar
-        if min(x - largura / 2, y - altura / 2) < 0 or max(x + largura / 2, y + altura / 2) > 1:
+        if min(x - largura / 2, y - altura / 2) < SANGRIA or max(x + largura / 2, y + altura / 2) > 1 - SANGRIA:
             continue
         visto = onde_aparece(lugar, vistas)
         if visto is not None and visto.fracao >= SOBRA_NA_BORDA:
@@ -67,18 +77,98 @@ def rostos_na_tela(quem: QuemOnde, plano: Plano, tempo: float, fonte: Fonte, top
     return {pessoa: visto for pessoa, (altura, visto) in achados.items() if altura >= PRINCIPAL * maior}
 
 
+def presenca(
+    quem: QuemOnde, segmentos: list[Segmento], fonte: Fonte, topo: int, tempos: list[float]
+) -> dict[float, bool]:
+    """{instante do corte: dá para ver algum rosto?}, só nos instantes em que a câmera do episódio mostra alguém. É
+    conta, sem abrir o vídeo pronto: o detector perde o rosto escuro, de lado, pequeno ou que enche a tela."""
+    achados, comeco = {}, 0.0
+    for de, ate, plano in segmentos:
+        for t in tempos:
+            if comeco <= t < comeco + ate - de:
+                no_episodio = de + t - comeco
+                lugares = [lugar for p in quem.lugares if (lugar := quem.lugar(p, no_episodio)) is not None]
+                if lugares:
+                    vistas = janelas(plano, no_episodio, fonte, topo)
+                    vistos = [onde_aparece(lugar, vistas) for lugar in lugares]
+                    achados[t] = any(v is not None and v.fracao >= VISIVEL for v in vistos)
+        comeco += ate - de
+    return achados
+
+
+def so_foto(quem: QuemOnde) -> bool:
+    """Os rostos do episódio são de uma foto (a capa, com uma onda ou um enfeite que se mexe)? Quem está vivo na frente da
+    câmera anda ao menos um décimo do próprio rosto em meio minuto; numa foto, só treme a medida."""
+    medidos = [vistos for vistos in quem.lugares.values() if len(vistos) >= VISTO_PARA_SABER]
+    return bool(medidos) and not any(
+        max(_vai_e_vem([v[1] for v in vistos]) / vistos[0][3], _vai_e_vem([v[2] for v in vistos]) / vistos[0][4]) > TREMOR_DA_MEDIDA
+        for vistos in medidos)
+
+
+def _vai_e_vem(valores: list[float]) -> float:
+    """Do 5 ao 95 por cento: uma medida errada não vira movimento."""
+    em_ordem = sorted(valores)
+    sobra = len(em_ordem) // 20
+    return em_ordem[-1 - sobra] - em_ordem[sobra]
+
+
+def donos_do_plano(quem: QuemOnde, plano: Plano, fonte: Fonte, topo: int) -> set[str] | None:
+    """As pessoas que o plano mostra. None: todas (a imagem inteira). Na faixa, que não guarda quem enquadrou, é quem fica
+    mais perto do meio de cada parte da tela."""
+    if disposicao(plano) == INTEIRO:
+        return None
+    nomes = {str(p["pessoa"]) for p in plano.divisao or [] if isinstance(p, dict) and p.get("pessoa")}
+    if nomes:
+        return nomes
+    longe: dict[tuple[int, str], list[float]] = {}
+    for pessoa, vistos in quem.lugares.items():
+        for tempo, *lugar in vistos:
+            if not plano.inicio <= tempo < plano.fim:
+                continue
+            for k, janela in enumerate(janelas(plano, tempo, fonte, topo)):
+                x0, _, x1, _ = janela.fonte
+                if x0 <= lugar[0] <= x1:
+                    longe.setdefault((k, pessoa), []).append(abs(lugar[0] - (x0 + x1) / 2) / lugar[3])
+    donos = set()
+    for k in {k for k, _ in longe}:
+        # Conta a distância e o tempo na tela: quem passou um instante pelo meio não vira o dono do plano.
+        donos.add(max((p for j, p in longe if j == k), key=lambda p: sum(1 / (1 + d) for d in longe[k, p])))
+    return donos
+
+
 def rostos_cortados(
     quem: QuemOnde, segmentos: list[Segmento], fonte: Fonte, topo: int, coberto: Callable[[float], bool]
 ) -> tuple[float, list[Defeito]]:
-    """(fração dos momentos com rosto em que todos aparecem inteiros, os cortes)."""
-    com_rosto, defeitos = 0, []
+    """(fração dos momentos com rosto em que quem o plano mostra aparece inteiro, os cortes). Quem fala conta sempre; o
+    vizinho cortado sai como VIZINHO, sem baixar a fração."""
+    com_rosto, defeitos, vizinhos = 0, [], []
+    donos = {plano.inicio: donos_do_plano(quem, plano, fonte, topo) for _, _, plano in segmentos}
     for no_corte, tempo, plano in momentos(segmentos):
         vistos = {} if coberto(no_corte) else rostos_na_tela(quem, plano, tempo, fonte, topo)
         com_rosto += bool(vistos)
         partidos = [p for p, visto in vistos.items() if visto.fracao < INTEIRO_DE_VERDADE]
-        if partidos:
-            defeitos.append(Defeito(CORTADO, plano.inicio, partidos[0], no_corte))
-    return (1 - len(defeitos) / com_rosto if com_rosto else 1.0), defeitos
+        seus = donos[plano.inicio]
+        contam = [p for p in partidos if seus is None or p in seus or p == quem.falando(tempo)]
+        if contam:
+            defeitos.append(Defeito(CORTADO, plano.inicio, contam[0], no_corte))
+        elif partidos:
+            vizinhos.append(Defeito(VIZINHO, plano.inicio, partidos[0], no_corte))
+    return (1 - len(defeitos) / com_rosto if com_rosto else 1.0), defeitos + vizinhos
+
+
+def tamanho_de_quem_fala(
+    quem: QuemOnde, segmentos: list[Segmento], fonte: Fonte, topo: int, coberto: Callable[[float], bool]
+) -> float | None:
+    """A altura média do rosto de quem fala, em fração da tela, nos momentos em que a câmera do episódio o mostra. Fora da
+    tela conta zero. None: não se sabe quem fala, ou a câmera nunca mostra."""
+    alturas = []
+    for no_corte, tempo, plano in momentos(segmentos):
+        pessoa = quem.falando(tempo)
+        lugar = quem.lugar(pessoa, tempo) if pessoa and not coberto(no_corte) else None
+        if lugar is not None:
+            visto = onde_aparece(lugar, janelas(plano, tempo, fonte, topo))
+            alturas.append((visto.caixa[3] - visto.caixa[1]) / ALTURA if visto is not None else 0.0)
+    return sum(alturas) / len(alturas) if alturas else None
 
 
 def velocidade(plano: Plano, de: float, ate: float, fonte: Fonte, topo: int) -> tuple[float, float]:
@@ -157,7 +247,15 @@ def serve(plano: Plano, pessoa: str, quem: QuemOnde, fonte: Fonte, topo: int) ->
 
 
 def de_volta_a_faixa(plano: Plano, pessoa: str, quem: QuemOnde, fonte: Fonte, topo: int) -> Plano:
-    """O mesmo trecho na faixa, em cima de `pessoa`; se nem na faixa ela cabe direito, a imagem inteira."""
+    """O mesmo trecho na faixa, em cima de `pessoa`; se nem na faixa ela cabe direito, a imagem inteira. O plano que já
+    mostra todos continua mostrando todos, com a imagem mais aberta."""
+    todos = [Rosto(p, *lugar) for p, lista in quem.lugares.items() for t, *lugar in lista if plano.inicio <= t < plano.fim]
+    if disposicao(plano) == INTEIRO:
+        if not todos:
+            return plano
+        antes, grupo = area_do_plano(plano), area_do_grupo(todos)
+        area = (*map(min, antes[:2], grupo[:2]), *map(max, antes[2:], grupo[2:]))
+        return plano_inteiro(plano.inicio, plano.fim, area, plano.divisao[0].get("fundo") == FUNDO_LIMPO)
     vistos = [p for p in quem.lugares.get(pessoa, []) if plano.inicio <= p[0] < plano.fim]
     if not vistos or fonte.em_pe:
         return plano
@@ -168,5 +266,4 @@ def de_volta_a_faixa(plano: Plano, pessoa: str, quem: QuemOnde, fonte: Fonte, to
     faixa = seguir_na_faixa([parado], [Cena(plano.inicio, plano.fim, [rosto])], amostras, fonte)[0]
     if serve(faixa, pessoa, quem, fonte, topo) and velocidade(faixa, plano.inicio, plano.fim, fonte, topo)[0] <= CORRERIA:
         return faixa
-    todos = [Rosto(p, *lugar) for p, lista in quem.lugares.items() for t, *lugar in lista if plano.inicio <= t < plano.fim]
     return plano_inteiro(plano.inicio, plano.fim, area_do_grupo(todos))

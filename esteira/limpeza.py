@@ -11,8 +11,10 @@ MARGEM = 0.05
 PROTEGIDAS = idiomas.PROTEGIDAS[idiomas.PADRAO]  # o padrão; a limpeza usa a lista do idioma do canal
 SILENCIO_SUFICIENTE = 0.7  # fração da pausa que precisa estar em silêncio no áudio para ser cortada
 PAUSA_COM_SOM = "pausa com som mantida"
+CORTE_MINIMO = 0.2  # segundos: tirar menos do que isto só faz a imagem pular
 
 TemSom = Callable[[float, float], bool]
+Vazios = Callable[[float, float], list[tuple[float, float]]]
 
 
 def cobertura(de: float, ate: float, intervalos: list[tuple[float, float]]) -> float:
@@ -78,11 +80,27 @@ def _salto(
     return de, ate
 
 
+def _na_pausa(anterior: Palavra, seguinte: Palavra, vazios: Vazios) -> tuple[list[tuple[float, float]], list[Edicao]]:
+    """Só o que está vazio dentro da pausa. A transcrição marca o fim da palavra antes da hora: o resto da voz fica, e uma
+    risada ou uma fala que ela não entendeu também, com a folga de sempre dos dois lados."""
+    folga = PAUSA_MANTIDA / 2
+    livres = [(a, b) for a, b in vazios(anterior.fim, seguinte.inicio) if b - a >= PAUSA_MANTIDA + CORTE_MINIMO]
+    cortes = [(a + folga, b - folga) for a, b in livres]
+    edicoes = [Edicao(a, b, "pausa", "") for a, b in livres]
+    sobra = seguinte.inicio - anterior.fim - sum(b - a for a, b in cortes)
+    if sobra > PAUSA_LONGA:
+        edicoes.append(Edicao(anterior.fim, seguinte.inicio, PAUSA_COM_SOM, ""))
+    return cortes, edicoes
+
+
 def planejar_limpeza(
     palavras: list[Palavra], inicio: float, fim: float, tem_som: TemSom | None = None, idioma: str | None = None,
-    tiradas: Sequence[Tirada] = (),
+    tiradas: Sequence[Tirada] = (), vazios: Vazios | None = None, pontas: tuple[float, float] | None = None,
 ) -> tuple[list[tuple[float, float]], list[Edicao]]:
     """Faixas mantidas e edições. Com `tem_som`, uma pausa só é cortada se o áudio confirmar o silêncio.
+
+    `vazios`: onde não há voz (voz_no_som.py). Com ele, sai só essa parte de cada pausa, e o `tem_som` não é consultado.
+    `pontas`: onde a voz começa e acaba de verdade, quando a transcrição marcou a primeira ou a última palavra errado.
 
     `idioma` escolhe as hesitações e as repetições protegidas (sem ele, o `[transcricao] idioma` do clipline.toml).
     `tiradas`: as frases que a pessoa tirou do meio, cortadas nas emendas que cada uma já traz."""
@@ -90,6 +108,7 @@ def planejar_limpeza(
     hesitacoes, protegidas = idiomas.hesitacoes(idioma), idiomas.protegidas(idioma)
     trecho = [p for p in palavras if p.inicio >= inicio - 0.01 and p.fim <= fim + 0.01]
     trecho, saltos = _sem_as_tiradas(trecho, tiradas)
+    pedido = inicio, fim
     edicoes: list[Edicao] = [Edicao(t.inicio, t.fim, t.motivo, t.texto) for t in saltos]
     mantidas: list[Palavra] = []
     entre: list[Palavra] = []
@@ -107,6 +126,10 @@ def planejar_limpeza(
                 cortes.append(salto)
             elif entre:
                 cortes.append((anterior.fim + MARGEM, palavra.inicio - MARGEM))
+            elif pausa > PAUSA_LONGA and vazios is not None:
+                tirados, anotadas = _na_pausa(anterior, palavra, vazios)
+                cortes += tirados
+                edicoes += anotadas
             elif pausa > PAUSA_LONGA:
                 folga = PAUSA_MANTIDA / 2
                 if tem_som is not None and tem_som(anterior.fim + folga, palavra.inicio - folga):
@@ -124,6 +147,8 @@ def planejar_limpeza(
         fim = salto[0]
     if saltos:
         edicoes.sort(key=lambda e: e.inicio)
+    if pontas is not None:  # só quando a ponta ainda é a do corte: uma hesitação ou frase tirada já decidiu a dela
+        inicio, fim = pontas[0] if inicio == pedido[0] else inicio, pontas[1] if fim == pedido[1] else fim
 
     faixas: list[tuple[float, float]] = []
     cursor = inicio

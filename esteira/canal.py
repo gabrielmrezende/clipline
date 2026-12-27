@@ -50,6 +50,7 @@ class Canal:
     pastas: dict[str, str] = field(default_factory=lambda: dict(caminhos.PASTAS_PADRAO))
     idioma: str = "auto"  # o que se fala nos vídeos
     fuso: str = ""  # nome da base IANA; vazio: a chave fica comentada e vale o de Brasília
+    fotos_livres: bool = False  # só o dono libera: respondendo à pergunta ou com --fotos-livres --confirmar
 
 
 @dataclass
@@ -179,6 +180,7 @@ maxima = {_numero(canal.duracao_maxima)}
 normalizar = true                  # a voz de todos os cortes sai no mesmo volume (-14 LUFS, o das redes)
 juntar_lados = true                # voz gravada num canal só sai dos dois lados; estéreo de verdade não muda
 por_pessoa = true                  # quem fala mais baixo sobe até o volume de quem fala mais alto (usa o vozes.json)
+limpar_ruido = true                # rua, ar-condicionado e chiado baixam, só quando atrapalham a fala; música fica
 
 [transcricao]
 idioma = {_texto(canal.idioma)}                      # o que se fala nos vídeos; os textos dos posts saem nele também
@@ -196,6 +198,7 @@ logo = {_texto(logo)}       # PNG com fundo transparente: cartão de notícia e 
 #   sem a chave: a esteira gera a imagem (logo + "SIGA @arroba") na primeira montagem; "" = nada por cima
 
 [automatico]
+fotos_livres = {"true " if canal.fotos_livres else "false"}               # true: as fotos de licença livre entram no vídeo sozinhas, com o crédito no post
 recomecos = true                   # tira do corte o começo de frase que a pessoa repete ("eu acho que, eu acho que...")
 
 [credenciais]
@@ -304,6 +307,23 @@ def perguntar_no_terminal(rotulo: str, padrao: str) -> str:
     return resposta or padrao
 
 
+SOBRE_AS_FOTOS = """
+Fotos: a esteira ilustra a fala com fotos do Wikimedia Commons e da NASA. São grátis e de licença livre, que deixa usar
+em vídeo, também com anúncio, desde que o autor receba o crédito. O crédito vai sozinho no texto do post."""
+PERGUNTA_DAS_FOTOS = "Posso pôr essas fotos nos seus cortes sem perguntar a cada vez? (sim ou não)"
+FOTOS_SAO_DO_DONO = "Liberar as fotos é decisão do dono do canal: responda à pergunta do init ou rode você mesmo com --confirmar."
+
+
+def _fotos_do_dono(args, perguntar: Perguntar | None) -> bool:
+    """O dono libera as fotos livres? Só com um sim dele: o Enter e a falta de alguém no terminal valem não."""
+    if args.fotos_livres:
+        return True
+    if perguntar is None or (perguntar is perguntar_no_terminal and not sys.stdin.isatty()):
+        return False
+    print(SOBRE_AS_FOTOS)
+    return perguntar(PERGUNTA_DAS_FOTOS, "não").strip().lower() in ("s", "sim", "y", "yes", "sí", "si")
+
+
 def _numero_perguntado(perguntar: Perguntar, rotulo: str, padrao: float) -> float:
     for _ in range(3):
         resposta = perguntar(rotulo, _numero(padrao)).replace(",", ".")
@@ -331,7 +351,8 @@ def montar_canal(args, raiz: Path, perguntar: Perguntar | None) -> Canal:
                  duracao_maxima=DURACAO_MAXIMA if maxima is None else float(maxima),
                  prefixo=(args.prefixo_credenciais or "").strip(), pastas=nomes_das_pastas(args),
                  fuso=(args.fuso or fuso.do_computador() or "").strip(),
-                 idioma=(args.idioma or (perguntar("Idioma dos vídeos (auto descobre sozinho; ou pt, en, es...)", "auto") if perguntar else "auto")).lower())
+                 idioma=(args.idioma or (perguntar("Idioma dos vídeos (auto descobre sozinho; ou pt, en, es...)", "auto") if perguntar else "auto")).lower(),
+                 fotos_livres=_fotos_do_dono(args, perguntar))
 
 
 def modelo_de_contexto(exemplo: Path, idioma: str) -> Path:
@@ -383,6 +404,9 @@ def executar(args, perguntar: Perguntar | None = perguntar_no_terminal, automaca
     automacao = Path(automacao or AUTOMACAO)
     exemplo = Path(exemplo or EXEMPLO_CONTEXTO)
     perguntar = None if args.sem_perguntas else perguntar
+    if args.fotos_livres and not args.confirmar:
+        print(FOTOS_SAO_DO_DONO, file=sys.stderr)
+        return 2
     try:
         if args.pasta:
             raiz = Path(args.pasta).expanduser()
@@ -438,6 +462,9 @@ def registrar(comandos) -> None:
         c.add_argument(f"--{chave}", help=f'nome da pasta de {chave}, relativo à pasta do canal (padrão "{nome}")')
     c.add_argument("--prefixo-credenciais", help="prefixo no Gerenciador de Credenciais (padrão: tirado do nome)")
     c.add_argument("--sem-perguntas", action="store_true", help="não pergunta nada: usa as flags e os padrões")
+    c.add_argument("--fotos-livres", action="store_true",
+                   help="fotos de licença livre entram nos cortes sozinhas (exige --confirmar: é decisão do dono)")
+    c.add_argument("--confirmar", action="store_true", help="confirma o --fotos-livres; só o dono do canal")
     c.set_defaults(funcao=executar)
 
 

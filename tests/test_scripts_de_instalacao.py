@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from esteira import canal
+
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 
 
@@ -139,7 +141,8 @@ def test_os_dois_instaladores_dizem_a_mesma_coisa():
     somas = re.findall(r"\b[0-9a-f]{64}\b", ps1 + sh)
     assert len(somas) == len(set(somas)) == 5
     for texto in ("painel,entrada", "--so-faltas", "criar_atalho.py", "painel_web.py", "python-build-standalone",
-                  "clique em Fazer os cortes", "PYTHON_MANAGER_AUTOMATIC_INSTALL"):
+                  "clique em Fazer os cortes", "PYTHON_MANAGER_AUTOMATIC_INSTALL", canal.SOBRE_AS_FOTOS.strip().split("\n")[0],
+                  "Posso pôr essas fotos nos seus cortes sem perguntar a cada vez?", "--fotos-livres"):
         assert texto in ps1 and texto in sh, texto
     assert (SCRIPTS / "instalar.ps1").read_bytes().startswith(b"\xef\xbb\xbf")  # sem o BOM, o PowerShell 5.1 erra os acentos
 

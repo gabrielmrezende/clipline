@@ -62,9 +62,25 @@ def test_pessoa_nao_tem_segunda_rodada_com_termo_solto():
     assert m.descartar and m.rodada == 0
 
 
-def test_se_uma_fonte_nao_respondeu_fica_para_depois():
+def test_nenhuma_serve_e_resposta_final_mesmo_com_uma_fonte_ocupada():
     m = _aplicar(_momento(faltou="o Wikimedia estava ocupado"), {"escolhas": [], "motivo": "nenhuma mostra o buraco"})
-    assert m.pendente == "o Wikimedia estava ocupado" and not m.descartar and m.candidatas == []
+    assert m.descartar and m.pendente == "" and m.motivo == "sem imagem: nenhuma mostra o buraco"
+
+
+def test_a_segunda_procura_sabe_o_que_ja_foi_recusado():
+    m = _aplicar(_momento(buscas=["aula"]), {"escolhas": [], "motivo": "só há retratos", "buscas": ["sala de aula"]})
+    assert m.recusadas == ["https://c/1", "https://c/2"] and m.motivo == "sem imagem: só há retratos" and not m.descartar
+
+
+def test_sem_a_segunda_rodada_a_recusa_encerra_e_nem_pede_termos_novos(tmp_path):
+    nada = {"escolhas": [], "motivo": "só há retratos", "buscas": ["sala de aula"]}
+    m = _momento(buscas=["aula"])
+    escolha.aplicar_escolhas({"fotos": {"1": nada}}, {1: m}, segunda=False)
+    assert m.descartar and m.rodada == 0 and m.motivo == "sem imagem: só há retratos"
+    folhas = {1: tmp_path / "01-1.jpg"}
+    com, sem = (escolha.texto_das_fotos(1, "T", {1: _momento()}, folhas, "12/2026", segunda=s) for s in (True, False))
+    assert "`buscas` novas" in com[0] and '"buscas"' in com[1]
+    assert "`buscas` novas" not in sem[0] and '"buscas"' not in sem[1]
 
 
 @pytest.mark.parametrize("troca, trecho", [

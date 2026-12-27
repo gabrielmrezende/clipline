@@ -12,20 +12,22 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from esteira import autoria, caminhos, config, fala, julgamento, mudar_visual, pedidos_visuais, tiradas, tirar
+from esteira import autoria, caminhos, config, fala, julgamento, mudar_visual, pedidos_visuais, tiradas, tirar, versao_anterior
 from esteira.aparencia import ALTURA_MAXIMA, ALTURA_MINIMA, ESTILOS, LEGENDAS, TAMANHO_MAXIMO, TAMANHO_MINIMO, resolver
 from esteira.agente import ErroAgente
 from esteira.cartao import GANCHO_MAXIMO
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.creditos import atualizar as atualizar_creditos
 from esteira.falantes import palavras_do_intervalo
-from esteira.fazer import ENQUADRAMENTO, IDADE_DA_TRAVA, TRAVA, Andamento, Dependencias, Opcoes, Rodada, completar_imagens, separar_capas
+from esteira.fazer import (
+    ENQUADRAMENTO, IDADE_DA_TRAVA, TRAVA, Andamento, Dependencias, Opcoes, Rodada, anotar_conferencia, completar_imagens, separar_capas,
+)
 from esteira.fluxo_imagens import chave_momento
 from esteira.imagens_no_video import no_corte
 from esteira.midia import ErroMidia
 from esteira.modelos import Corte
-from esteira.motor import Motor, Pendente, Pergunta
-from esteira.musica import CLIMAS_VALIDOS, MUSICAS, Faixa, escolher_musica, ler_catalogo, ler_uso
+from esteira.motor import Motor, Pendente, Pergunta, quantas_esperam
+from esteira.musica import CLIMAS_VALIDOS, MUSICAS, Faixa, escolher_musica, ler_catalogo, ler_uso, no_idioma
 from esteira.painel.troca_musica import trocar_musica
 from esteira.painel.troca_trecho import trocar_trecho
 from esteira.pedidos import ARQUIVO as PEDIDOS, gravar_pedidos, ler_pedidos, nova_busca
@@ -266,6 +268,8 @@ def _trocar_a_musica(r: Rodada, corte: Corte, ajuste: Ajuste, pasta_musicas: Pat
     if ajuste.clima:
         chave = f"{r.pasta.name}/{destino.name}"
         faixa = _outra_faixa(corte, ajuste.clima, musica.arquivo if musica else "", chave, duracao_principal(receita), pasta_musicas)
+    elif Path(musica.arquivo).is_file():  # só o volume: a faixa e o crédito são os da receita, mesmo fora do catálogo
+        faixa = Faixa(musica.titulo, corte.clima, 0.0, musica.arquivo, musica.credito)
     else:
         nome = Path(musica.arquivo).name
         faixa = next((f for f in ler_catalogo(pasta_musicas) if Path(f.arquivo).name == nome), None)
@@ -302,7 +306,7 @@ def _mudar_as_imagens(r: Rodada, corte: Corte, ajuste: Ajuste) -> None:
 def _mudar_os_textos(r: Rodada, corte: Corte, ajuste: Ajuste) -> list[str]:
     arquivo = r.destino(corte) / "post.md"
     musica = ler_receita(r.destino(corte) / TRABALHO).musica
-    credito = musica.credito if musica else ""
+    credito = no_idioma(musica.credito, fala.idioma()) if musica else ""
     novos = {c: t if c == "youtube_titulo" else julgamento._com_credito(t, credito) for c, t in ajuste.textos.items()}
     textos = replace(ler_post(arquivo), **novos)
     problemas = conferir_textos(textos, credito or None, julgamento.REDES)
@@ -327,6 +331,7 @@ def aplicar(
         corte = _corte(pasta, numero)
         destino = pasta_do_corte(pasta, corte)
         with trava(caminhos.garantir_escrita(pasta / TRAVA, base_extra=pasta), IDADE_DA_TRAVA):
+            versao_anterior.recuperar(pasta)
             motivo = autoria.por_que_nao_refazer(destino, numero)
             if motivo and not dono:
                 raise ErroAjuste(f"o corte {numero} {motivo}. Para mudar assim mesmo, use o painel")
@@ -347,7 +352,7 @@ def aplicar(
                 avisar("Separando os quadros da capa")
                 separar_capas(r, corte)
     except Pendente as espera:
-        return Resultado("esperando", "1 pergunta espera a resposta do agente", pedidos=[espera])
+        return Resultado("esperando", quantas_esperam([espera]), pedidos=[espera])
     except Ocupado:
         return Resultado("erro", "Este episódio está sendo feito agora. Espere terminar.")
     except (ErroAjuste, ErroAgente, caminhos.EscritaProibida, OSError, ValueError, KeyError, TypeError) as erro:
@@ -359,7 +364,9 @@ def aplicar(
 def _conferir_de_novo(r: Rodada, numero: int) -> list[str]:
     """Só avisa: consertar sozinho aqui poderia desfazer o que a pessoa acabou de pedir."""
     try:
-        return r.deps.conferir(r.pasta, numero).avisos
+        relatorio = r.deps.conferir(r.pasta, numero)
+        anotar_conferencia(r.pasta, relatorio)
+        return relatorio.avisos
     except (ErroMidia, OSError, ValueError, KeyError, TypeError, RuntimeError) as erro:
         return [f"não deu para conferir: {erro}"]
 

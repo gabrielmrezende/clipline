@@ -2,19 +2,25 @@
 
 A conferência mede som, rosto e legenda, mas não sabe se a foto na tela é mesmo de quem se fala. Aqui o motor recebe
 uma folha com quadros do corte.mp4 e o que se ouve em cada um, e responde duas coisas: quais imagens saem e o que está
-estranho nos outros quadros. A imagem reprovada sai e o corte é montado de novo; o resto vira aviso para a pessoa.
+estranho nos outros quadros, com o tipo do problema.
 
-Ele só tira: não põe imagem, não muda texto nem trecho, e não toca em corte que a pessoa já mudou ou aprovou.
+- A imagem que não combina com a fala sai e o corte é montado de novo.
+- Problema grave (`GRAVES`): a esteira tenta o conserto que serve, uma vez, e o agente olha de novo. Se continua, ou se não
+  há conserto, o corte fica "precisa de revisão", com o motivo.
+- O resto vira "vale olhar".
+
+Ele não põe imagem, não escreve texto e não toca em corte que a pessoa já mudou ou aprovou.
 """
 
+import hashlib
 import json
 import tempfile
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from esteira import autoria, caminhos, config, julgamento
-from esteira.conferencia import marca_do_video
+from esteira.conferencia import juntar_o_olhar, ler_relatorio, marca_do_video
 from esteira.cortar import CORTE_MP4, TRABALHO
 from esteira.fluxo_imagens import chave_momento
 from esteira.imagens_no_video import no_corte
@@ -30,6 +36,29 @@ ABERTURA = 0.5  # segundo do quadro que decide se a pessoa fica
 LARGURA, ALTURA, POR_LINHA = 300, 533, 4
 FALA_EM_VOLTA = 1.5  # segundos de fala, antes e depois do quadro, que vão junto na pergunta
 LIMITE_DO_TEXTO = 140
+OUTRO = "outro"
+
+
+@dataclass(frozen=True)
+class Grave:
+    nome: str  # como a pessoa lê
+    quando: str  # como o agente escolhe
+    acao: str  # o conserto de `consertos.py`; "" quando só a pessoa resolve
+    pedido: str  # o que a pessoa pode fazer
+
+
+NO_ENQUADRAMENTO = "ajuste o enquadramento no painel, em edição avançada"
+GRAVES = {
+    "pessoa-errada": Grave("a pessoa errada está na tela", "outra pessoa fala, e a tela mostra só quem ouve", "quadro", NO_ENQUADRAMENTO),
+    "tela-vazia": Grave("a tela está vazia", "parede, cadeira, tela preta ou nada para ver", "quadro", NO_ENQUADRAMENTO),
+    "legenda-errada": Grave("a legenda está errada", "palavra que não existe, nome trocado ou frase sem sentido", "",
+                            "corrija a palavra na aba da legenda, no painel"),
+    "legenda-ilegivel": Grave("não dá para ler a legenda", "cortada, sumida no fundo ou em cima de outro texto", "legenda",
+                              'peça "legenda maior" ou "legenda mais alta" em Refazer'),
+    "fala-cortada": Grave("a fala está cortada", "o corte começa ou acaba no meio de uma frase", "trecho",
+                          "mude o começo ou o fim em Refazer"),
+}
+IMAGEM_QUE_FICOU = Grave("a imagem não combina com a fala", "", "", 'peça "tira essa imagem" em Refazer')
 TIPOS = {"foto": "foto", "ia": "imagem de IA", "noticia": "cartão de notícia"}
 
 
@@ -111,12 +140,16 @@ def desenhar_folha(video: Path, quadros: Sequence[Quadro], saida: Path) -> None:
 # --- a pergunta e a conferência da resposta -----------------------------------------------------------------------
 
 
-def pergunta(corte: Corte, quadros: Sequence[Quadro], folha: Path, contexto: Path | None = None) -> Pergunta:
+def pergunta(
+    corte: Corte, quadros: Sequence[Quadro], folha: Path, contexto: Path | None = None, antes: Sequence[dict] = (), versao: str = "",
+) -> Pergunta:
+    """`antes`: os problemas graves que o agente apontou na primeira vez e a esteira tentou consertar. `versao`: muda com o
+    vídeo; os mesmos quadros de outra montagem são outra pergunta."""
     linhas = [f"Quadro {q.numero}, {q.tempo:.1f} s{f', IMAGEM na tela ({q.imagem})' if q.chave else ''}\n  fala: \"{q.fala or '(sem fala)'}\""
               for q in quadros]
     tarefa = f"""Este é o corte {corte.numero} ("{corte.titulo}") já montado, em {len(quadros)} quadros. Olhe a folha como quem
 abre o vídeo no celular pela primeira vez e diga o que você não deixaria ir ao ar.
-folha: {folha.as_posix()} (o número está no canto de cada quadro; vermelho quando há imagem na tela)
+folha: {folha.as_posix()} (o número está no canto de cada quadro; vermelho quando há imagem na tela){f"{chr(10)}montagem: {versao}" if versao else ""}
 
 1. Imagens. Uma imagem só fica se quem assiste entende, em dois segundos e sem explicação, que ela mostra o que a fala
 diz. Tire quando for outra pessoa, outro lugar ou outra época; quando for documento, tabela ou letra que não dá para ler
@@ -124,14 +157,20 @@ no celular; quando for genérica e não ajudar; quando insinuar algo que a fala 
 quadro. Se você não reconhece a pessoa, compare com o título da foto e com a fala, e não adivinhe. Na dúvida, tire: corte
 sem imagem é melhor do que com imagem errada.
 
-2. Os outros quadros. Aponte só o que uma pessoa repararia: rosto cortado ou coberto pela legenda, quadro vazio ou
-preto, legenda cortada ou em cima de outro texto. Está tudo certo? Lista vazia. Não comente gosto."""
+2. Os quadros. Aponte só o que uma pessoa repararia, com o tipo. Estes são graves, e o corte não sai com eles:
+{chr(10).join(f'- "{tipo}": {g.quando}' for tipo, g in GRAVES.items())}
+O resto que incomoda, como rosto cortado ou coberto pela legenda, é "{OUTRO}": vira um recado. Na dúvida entre grave e
+"{OUTRO}", olhe a fala do quadro; se ainda não der para afirmar, é "{OUTRO}". Está tudo certo? Lista vazia. Não comente gosto."""
+    if antes:
+        tarefa += "\n\n3. Este corte já foi consertado uma vez. Você tinha apontado o que segue; veja se ainda está:\n" + "\n".join(
+            f"- {g['mensagem']}" for g in antes)
     exemplo = [q.numero for q in quadros if q.chave] or [2]
     resposta = f"""{{"imagens": {{"{exemplo[0]}": {{"fica": false, "motivo": "a foto é de outra pessoa"}}}},
- "estranhos": [{{"quadro": 1, "problema": "a legenda cobre a boca"}}]}}
+ "estranhos": [{{"quadro": 1, "tipo": "{OUTRO}", "problema": "a legenda cobre a boca"}}]}}
 Em "imagens", uma resposta para cada quadro com imagem ({', '.join(str(q.numero) for q in quadros if q.chave) or 'nenhum: use {}'}); \
-"motivo" é obrigatório quando "fica" é false. Frases curtas, para quem não é técnico."""
-    return Pergunta(f"{corte.numero:02d}-olhar", julgamento._pedido(tarefa, resposta, (), "\n".join(linhas), contexto),
+"motivo" é obrigatório quando "fica" é false. Em "estranhos", "tipo" é um destes: {', '.join([*GRAVES, OUTRO])}. Frases \
+curtas, para quem não é técnico."""
+    return Pergunta(f"{corte.numero:02d}-olhar{'-de-novo' if antes else ''}", julgamento._pedido(tarefa, resposta, (), "\n".join(linhas), contexto),
                     (folha,) if folha.is_file() else ())
 
 
@@ -156,8 +195,10 @@ def conferir(dados: dict, quadros: Sequence[Quadro]) -> list[str]:
     numeros = {q.numero for q in quadros}
     for e in estranhos:
         if not isinstance(e, dict) or type(e.get("quadro")) is not int or e["quadro"] not in numeros or not _curto(e.get("problema")):
-            problemas.append(f'cada item de "estranhos" tem "quadro" (1 a {len(quadros)}) e "problema"')
+            problemas.append(f'cada item de "estranhos" tem "quadro" (1 a {len(quadros)}), "tipo" e "problema"')
             break
+        if e.get("tipo") not in (*GRAVES, OUTRO):
+            problemas.append(f'quadro {e["quadro"]}: "tipo" precisa ser um destes: {", ".join([*GRAVES, OUTRO])}')
     return problemas
 
 
@@ -169,6 +210,8 @@ class Olhada:
     quadros: list[Quadro]
     tirar: dict[str, str]  # chave do momento -> motivo
     avisos: list[str]
+    graves: list[dict] = field(default_factory=list)  # tipo, em (segundos), mensagem e conserto, como vão para o olhar.json
+    de_novo: bool = False  # o conserto já foi tentado: o que sobrou é para a pessoa
 
 
 def ler(destino: Path) -> dict | None:
@@ -180,6 +223,12 @@ def ler(destino: Path) -> dict | None:
         return None
 
 
+def falta_olhar(destino: Path) -> bool:
+    """Ninguém viu este vídeo, ou ele é o resultado de um conserto que o agente ainda não olhou."""
+    dados = ler(destino)
+    return dados is None or bool(dados.get("falta_ver"))
+
+
 def _minuto(segundos: float) -> str:
     return f"{int(segundos) // 60}:{int(segundos) % 60:02d}"
 
@@ -187,20 +236,32 @@ def _minuto(segundos: float) -> str:
 def olhar(r, corte: Corte) -> Olhada | None:
     """Pergunta ao motor o que ele não deixaria ir ao ar. None: este vídeo já foi visto. `r`: a Rodada do `fazer`."""
     destino = r.destino(corte)
-    if ler(destino) is not None:
+    if not falta_olhar(destino):
         return None
+    antes = (ler(destino) or {}).get("graves") or []
     receita = ler_receita(destino / TRABALHO)
     quadros = escolher_quadros(receita.legenda, no_corte(destino), duracao_principal(receita))
     if not quadros:
         return None
     folha = caminhos.garantir_escrita(destino / TRABALHO / FOLHA, base_extra=r.pasta)
     r.deps.olhar(destino / CORTE_MP4, quadros, folha)
-    dados = r.motor.perguntar(r.pasta, pergunta(corte, quadros, folha), lambda d: conferir(d, quadros))
+    versao = hashlib.sha256(marca_do_video(destino / CORTE_MP4).encode()).hexdigest()[:8]
+    dados = r.motor.perguntar(r.pasta, pergunta(corte, quadros, folha, antes=antes, versao=versao), lambda d: conferir(d, quadros))
     por_numero = {q.numero: q for q in quadros}
     tirar = {q.chave: _curto(dados["imagens"][str(q.numero)]["motivo"]) for q in quadros
              if q.chave and not dados["imagens"][str(q.numero)]["fica"]}
-    avisos = [f"vale olhar em {_minuto(por_numero[e['quadro']].tempo)}: {_curto(e['problema'])}" for e in dados["estranhos"]]
-    return Olhada(quadros, tirar, avisos)
+    avisos, graves = [], []
+    for e in dados["estranhos"]:
+        quadro, problema = por_numero[e["quadro"]], _curto(e["problema"])
+        if e["tipo"] == OUTRO:
+            avisos.append(f"vale olhar em {_minuto(quadro.tempo)}: {problema}")
+        else:
+            graves.append(_grave(e["tipo"], GRAVES[e["tipo"]], quadro.tempo, problema))
+    return Olhada(quadros, tirar, avisos, graves, bool(antes))
+
+
+def _grave(tipo: str, grave: Grave, em: float, problema: str) -> dict:
+    return {"tipo": tipo, "em": em, "conserto": grave.pedido, "mensagem": f"{grave.nome} em {_minuto(em)}: {problema}"}
 
 
 def _tirar_imagens(r, corte: Corte, tirar: dict[str, str]) -> list[str]:
@@ -217,27 +278,71 @@ def _tirar_imagens(r, corte: Corte, tirar: dict[str, str]) -> list[str]:
     return avisos
 
 
-def aplicar(r, corte: Corte, olhada: Olhada) -> list[str]:
-    """Tira as imagens reprovadas, monta e confere de novo, e guarda o que foi visto. Devolve os avisos do corte."""
-    from esteira.consertos import conferir_e_consertar
-    from esteira.fazer import _exigir_montagem
+def _consertar(r, corte: Corte, graves: list[dict]) -> bool:
+    """Uma tentativa para cada conserto que serve ao que o agente viu. Devolve se o vídeo mudou."""
+    from esteira.consertos import NadaAMudar, consertar_o_que_foi_visto
+    from esteira.fazer import ERROS_DE_UM_CORTE, FAZENDO
 
-    destino, avisos = r.destino(corte), []
+    mudou = False
+    for acao in dict.fromkeys(g.acao for g in GRAVES.values() if g.acao):
+        vistos = [g for g in graves if g["tipo"] in GRAVES and GRAVES[g["tipo"]].acao == acao]
+        if not vistos:
+            continue
+        r.andamento.passo("olhar", f"consertando o corte {corte.numero}: {vistos[0]['mensagem']}")
+        try:
+            mudou |= consertar_o_que_foi_visto(r, corte, acao, vistos[0]["mensagem"], [g["em"] for g in vistos])
+        except NadaAMudar:
+            continue
+        except (*ERROS_DE_UM_CORTE, RuntimeError) as erro:
+            r.andamento.corte(corte, FAZENDO, [f"não deu para consertar sozinho: {erro}"])
+        corte = next(c for c in r.cortes_aprovados() if c.numero == corte.numero)
+    return mudou
+
+
+def _sem_as_imagens(r, corte: Corte, olhada: Olhada) -> tuple[list[str], list[dict]]:
+    """Tira o que o agente reprovou e monta de novo. Devolve os avisos e, se a montagem falhou, as imagens que ficaram."""
+    from esteira.consertos import conferir_e_consertar
+    from esteira.fazer import ERROS_DE_UM_CORTE, _alertas, _exigir_montagem
+
+    avisos = _tirar_imagens(r, corte, olhada.tirar)
+    if not avisos:
+        return [], []
+    try:
+        resultado = r.deps.remontar(r.pasta, corte.numero)
+        _exigir_montagem(resultado)
+    except ERROS_DE_UM_CORTE as erro:
+        ficaram = [_grave("imagem", IMAGEM_QUE_FICOU, q.tempo, olhada.tirar[q.chave]) for q in olhada.quadros if q.chave in olhada.tirar]
+        return [f"não deu para tirar uma imagem reprovada: {erro}"], ficaram
+    r.marcar(corte, CORTE_MP4)
+    r.trocar_alertas(corte, _alertas(resultado))
+    if r.deps.conferir is not None:
+        conferir_e_consertar(r, corte)
+    return avisos, []
+
+
+def aplicar(r, corte: Corte, olhada: Olhada) -> list[str]:
+    """Tira as imagens reprovadas, tenta o conserto do que é grave e guarda o que foi visto. Devolve os avisos do corte."""
+    destino = r.destino(corte)
+    conferido = ler_relatorio(destino)
+    avisos, graves = [], list(olhada.graves)
     if olhada.tirar and autoria.e_nosso(destino, f"{TRABALHO}/{PEDIDOS}"):
-        avisos = _tirar_imagens(r, corte, olhada.tirar)
-        if avisos:
-            _exigir_montagem(r.deps.remontar(r.pasta, corte.numero))
-            r.marcar(corte, CORTE_MP4)
-            if r.deps.conferir is not None:
-                relatorio = conferir_e_consertar(r, corte)
-                r.andamento.conferencia(corte, relatorio.aprovado)
+        avisos, ficaram = _sem_as_imagens(r, corte, olhada)
+        graves += ficaram
     elif olhada.tirar:  # a lista de imagens é da pessoa: só conta
         avisos = [f"vale trocar uma imagem: {motivo}" for motivo in olhada.tirar.values()]
+    mudou = not olhada.de_novo and r.deps.conferir is not None and _consertar(r, corte, graves)
+    if not mudou:  # senão, o que era só um recado pode ter mudado: ele volta na segunda resposta
+        avisos = avisos + olhada.avisos
     registro = {"video": marca_do_video(destino / CORTE_MP4), "quadros": len(olhada.quadros), "tirou": olhada.tirar,
-                "avisos": avisos + olhada.avisos, "data": r.deps.agora().isoformat(timespec="seconds")}
+                "avisos": avisos, "graves": graves, "falta_ver": mudou, "data": r.deps.agora().isoformat(timespec="seconds")}
     arquivo = caminhos.garantir_escrita(destino / TRABALHO / ARQUIVO, base_extra=r.pasta)
     caminhos.gravar_atomico(arquivo, json.dumps(registro, ensure_ascii=False, indent=2) + "\n", newline="\n")
-    return avisos + olhada.avisos
+    relatorio = juntar_o_olhar(destino)
+    if relatorio is None:  # sem conferência, o olhar é a única opinião sobre este vídeo
+        return avisos + [f"precisa de revisão: {g['mensagem']}" for g in graves]
+    r.andamento.trocar_avisos(corte, conferido.avisos if conferido else [], relatorio.avisos)
+    r.andamento.conferencia(corte, relatorio)
+    return avisos
 
 
 def ligado(r) -> bool:

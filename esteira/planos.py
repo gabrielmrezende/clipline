@@ -13,6 +13,7 @@ PROPORCAO_FAIXA = 1080 / 1036
 PROPORCAO_PAINEL = 1080 / 960  # cada metade da tela dividida
 LIMIAR_DE_CENA = 0.1
 PLANO_MINIMO = 0.25
+FOLGA_DAS_PONTAS = 0.8  # segundos que o corte pode passar do enquadramento para a primeira e a última palavra saírem inteiras
 LARGURA_MINIATURA = 400
 COLUNAS = 4
 COR_SUAVE = "#00E5FF"
@@ -139,10 +140,33 @@ def recorte_no_tempo(
     return w, h, _expressao(xs), _expressao(ys)
 
 
+def _ate_as_pontas(planos: list[Plano], faixas: list[tuple[float, float]]) -> list[Plano]:
+    """O primeiro e o último enquadramento seguem até as pontas do corte. Sem isto, a folga da última palavra piscaria no
+    centro, sem zoom."""
+    if not planos or not faixas:
+        return planos
+    saida, inicio, fim = list(planos), faixas[0][0], faixas[-1][1]
+    if 0 < saida[0].inicio - inicio <= FOLGA_DAS_PONTAS:
+        saida[0] = replace(saida[0], inicio=inicio)
+    ultimo = max(range(len(saida)), key=lambda i: saida[i].fim)
+    if 0 < fim - saida[ultimo].fim <= FOLGA_DAS_PONTAS:
+        saida[ultimo] = replace(saida[ultimo], fim=fim)
+    return saida
+
+
+def troca_de_camera_na_folga(video: Path, faixas: list[tuple[float, float]], planos: list[Plano]) -> float | None:
+    """Quando a câmera do vídeo muda depois do fim do enquadramento e antes do fim do corte, o instante em que ela muda."""
+    enquadrado = max((p.fim for p in planos), default=0.0)
+    if not planos or not 0 < faixas[-1][1] - enquadrado <= FOLGA_DAS_PONTAS:
+        return None
+    antes = 0.2  # a comparação de cena precisa de alguns quadros antes
+    return next((t for t in detectar_cortes(video, enquadrado - antes, faixas[-1][1]) if t > enquadrado - 0.02), None)
+
+
 def dividir_em_segmentos(
     faixas: list[tuple[float, float]], planos: list[Plano]
 ) -> list[tuple[float, float, Plano]]:
-    ordenados = sorted(planos, key=lambda p: p.inicio)
+    ordenados = _ate_as_pontas(sorted(planos, key=lambda p: p.inicio), faixas)
     segmentos: list[tuple[float, float, Plano]] = []
     for de, ate in faixas:
         cursor = de

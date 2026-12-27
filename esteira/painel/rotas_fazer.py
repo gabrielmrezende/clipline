@@ -40,7 +40,7 @@ roteador = APIRouter(prefix="/api")
 
 TIPO = "refazer"
 TIPO_CAPAS = "capas"
-REVISAR = "revisar"  # em `cortes` do fazer.json, com um `motivo`: há vídeo, mas a esteira não confia nele
+REVISAR = "revisar"  # há vídeo, mas a conferência achou um problema grave nele e diz qual
 CAPA = "capa.jpg"
 LARGURA_DA_CAPA = 360
 MENOS_VOLUME = 4.0  # dB
@@ -65,17 +65,15 @@ def _estado_do_corte(pasta: Path, corte: Corte, andamento: dict, montando: bool,
         return "erro" if contado.get("estado") == "erro" or not vivo else "fazendo", ""
     if esta_aprovado(destino):
         return "aprovado", ""
-    if contado.get("estado") == REVISAR and not _refeito_depois(pasta, destino):
-        return REVISAR, str(contado.get("motivo") or "").strip()
-    return "para ver", ""
+    motivo = _revisao(pasta, corte)
+    return (REVISAR, motivo) if motivo else ("para ver", "")
 
 
-def _refeito_depois(pasta: Path, destino: Path) -> bool:
-    """O corte foi montado de novo depois de a esteira pedir a revisão: o motivo era do vídeo de antes."""
-    try:
-        return (destino / CORTE_MP4).stat().st_mtime > (pasta / ANDAMENTO).stat().st_mtime
-    except OSError:
-        return False
+def _revisao(pasta: Path, corte: Corte) -> str:
+    """Por que o corte precisa de revisão, numa frase; "" se passou ou se a pessoa já aprovou."""
+    destino = pasta_do_corte(pasta, corte)
+    relatorio = conferencia.ler_relatorio(destino)
+    return relatorio.revisao if relatorio and not esta_aprovado(destino) else ""
 
 
 def _andamento(pasta: Path) -> tuple[dict, bool]:

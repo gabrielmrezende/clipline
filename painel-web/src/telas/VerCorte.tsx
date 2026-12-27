@@ -274,6 +274,8 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
   const este = irmaos[posicao] as (typeof irmaos)[number] | undefined;
   const revisar = este?.estado === "revisar" && !aprovado;
   const motivo = este?.motivo ?? "";
+  const comConserto = (mensagem: string, conserto?: string) =>
+    conserto ? `${abreFrase(mensagem)}. ${t.oQueFazer(conserto)}` : abreFrase(mensagem);
   const achados = (conferencia?.itens ?? []).filter((i) => i.mensagem !== motivo); // o motivo já abre a lista
   const base = caminhoCorte(ep, n);
   const arquivo = meuVideo ? `${base}/video-final/${encodeURIComponent(meuVideo)}` : `${base}/video?v=${versao}`;
@@ -394,11 +396,11 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
         {(revisar || achados.length > 0) && !aprovado && !refazendo ? (
           <section className="ver-olhar" aria-labelledby={`${id}-olhar`} data-revisar={revisar || undefined}>
             <h2 id={`${id}-olhar`}>{revisar ? t.revisar : t.olhar}</h2>
-            {revisar ? <p>{motivo ? abreFrase(motivo) : t.revisarSemMotivo}</p> : null}
+            {revisar ? <p>{motivo ? comConserto(motivo, conferencia?.itens.find((i) => i.mensagem === motivo)?.conserto) : t.revisarSemMotivo}</p> : null}
             <ul>
               {achados.map((i, k) => (
                 <li key={k} data-grave={i.grave || undefined}>
-                  {abreFrase(i.mensagem)}
+                  {i.grave ? comConserto(i.mensagem, i.conserto) : abreFrase(i.mensagem)}
                   {i.em !== null ? (
                     <button type="button" className="discreto" aria-label={t.irPara(relogio(i.em))} onClick={() => irPara(i.em!)}>
                       {relogio(i.em)}

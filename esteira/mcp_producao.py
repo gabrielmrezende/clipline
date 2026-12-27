@@ -1,5 +1,5 @@
 """As ferramentas do servidor MCP que levam um vídeo até os cortes prontos: `fazer`, `andamento`, `ler_pergunta`,
-`responder`, `refazer` e `ver_corte`.
+`responder`, `refazer`, `traduzir` e `ver_corte`.
 
 Com elas a conversa inteira cabe num aplicativo sem terminal: o agente pede, acompanha, vê as folhas de fotos e de
 quadros (elas chegam como imagem) e responde. Quem julga é o próprio agente da conversa (motor `sessao`).
@@ -163,7 +163,7 @@ class Producao:
             resposta["episodio"] = Path(visto["pasta"]).name
         if visto["estado"] == ESPERANDO:
             resposta["perguntas"] = self._perguntas(visto)
-        for campo in ("cortes", "avisos"):
+        for campo in ("cortes", "arquivos", "avisos"):
             if visto.get(campo):
                 resposta[campo] = visto[campo]
         resposta["proximo"] = QUE_FAZER.get(visto["estado"], "Leia a mensagem: ela diz o que falta e de quem é a decisão.")
@@ -177,12 +177,15 @@ class Producao:
         convidado: Annotated[str, Field(description="Nome do convidado, para a pasta do episódio.")] = "",
         quadro: Annotated[str, Field(description="Nome do quadro ou do podcast.")] = "",
         sobre: Annotated[str, Field(description="Só trechos sobre isto, nas palavras da pessoa: \"impostos e pão\".")] = "",
+        mais: Annotated[int | None, Field(
+            description="Num episódio que já tem cortes: quantos fazer além deles, que não mudam.", ge=1, le=20)] = None,
     ) -> dict:
         """Do vídeo aos cortes prontos: transcreve, escolhe os trechos, enquadra, legenda, monta e confere. Começa (ou
         continua) o trabalho e volta logo; acompanhe com andamento. Baixa só de canal que o dono liberou no clipline.toml."""
         argumentos = ["fazer", self._alvo(alvo), "--motor=sessao", "--json"]
-        if quantos:
-            argumentos.append(f"--quantos={int(quantos)}")
+        if quantos and mais:
+            raise ErroFerramenta("use quantos num episódio novo, ou mais num que já tem cortes")
+        argumentos += [f"--{nome}={int(valor)}" for nome, valor in (("quantos", quantos), ("mais", mais)) if valor]
         argumentos += [f"--{nome}={valor.strip()}" for nome, valor in (("convidado", convidado), ("quadro", quadro), ("sobre", sobre))
                        if valor.strip()]
         return self._comecar(argumentos)
@@ -231,7 +234,7 @@ class Producao:
         resposta: Annotated[dict[str, Any], Field(description="O objeto JSON no formato que a pergunta pede.")],
     ) -> dict:
         """Guarda a resposta de uma pergunta. Depois da última, o trabalho continua sozinho. Resposta fora do formato volta a
-        aparecer em andamento, com o motivo no fim do texto da pergunta."""
+        aparecer em andamento, com o motivo no começo do texto da pergunta."""
         pedido, arquivo = self._arquivos_da_pergunta(episodio, pergunta)
         texto = json.dumps(resposta, ensure_ascii=False, indent=2) + "\n"
         caminhos.gravar_atomico(self._escrita(arquivo), texto, newline="\n")
@@ -296,6 +299,23 @@ class Producao:
         return self._comecar(argumentos)
 
     @protegida
+    def traduzir(
+        self,
+        episodio: Annotated[str, Field(description="Nome da pasta do episódio.")],
+        para: Annotated[str, Field(description="O idioma da legenda nova, pelo código: en, es, fr, it, de...")],
+        numero: Annotated[int | None, Field(description="Só este corte. Vazio: todos os que estão prontos.", ge=1)] = None,
+        video: Annotated[bool, Field(description="Monta também o vídeo com a legenda nova na tela. Sem isso, só o .srt.")] = False,
+    ) -> dict:
+        """A legenda dos cortes prontos em outro idioma: um .srt para subir na rede e, com video, um segundo arquivo de vídeo.
+        O corte de sempre não muda e a voz continua a da pessoa. Quem traduz é você, nas perguntas que vêm em andamento."""
+        pasta = self._escrita(self._pasta(episodio))
+        if numero is not None:
+            self._corte(pasta, numero)
+        argumentos = ["traduzir", str(pasta), f"--para={para.strip()}", "--motor=sessao", "--json"]
+        argumentos += [f"--numero={int(numero)}"] if numero is not None else []
+        return self._comecar(argumentos + (["--video"] if video else []))
+
+    @protegida
     def ver_corte(self, episodio: Annotated[str, Field(description="Nome da pasta do episódio.")],
                   numero: Annotated[int, Field(description="Número do corte.", ge=1)]) -> list:
         """Olha um corte pronto: doze quadros do vídeo com a fala de cada um, as imagens que estão nele e o que a conferência
@@ -327,6 +347,7 @@ FERRAMENTAS_DE_PRODUCAO = (
     ("ler_pergunta", True, False),
     ("responder", False, True),
     ("refazer", False, True),
+    ("traduzir", False, True),
     ("ver_corte", True, False),
 )
 

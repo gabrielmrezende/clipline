@@ -3,6 +3,7 @@ import pytest
 from esteira.limpeza import planejar_limpeza, remapear
 from esteira.modelos import Palavra as P
 from esteira.modelos import Palavra
+from tests.auxiliares_voz import escuta
 
 
 def duracao(faixas):
@@ -88,3 +89,52 @@ def test_repeticao_com_virgula_e_enfase():
     palavras = [Palavra("muito,", 0.0, 0.3), Palavra("muito", 0.35, 0.6), Palavra("grave", 0.65, 1.0)]
     _, edicoes = planejar_limpeza(palavras, 0.0, 1.0)
     assert not [e for e in edicoes if e.motivo == "repetição"]
+
+
+# --- as pausas conferidas pela voz ---------------------------------------------------------------------------------
+
+
+def _pela_voz(p, fim, som, **opcoes):
+    return planejar_limpeza(p, p[0].inicio, fim, vazios=som.vazios, **opcoes)
+
+
+def test_a_pausa_com_ruido_no_fundo_sai():
+    p = [P("a", 0, 1), P("b", 3, 4)]
+    faixas, edicoes = _pela_voz(p, 4, escuta(4, [(0, 1), (3, 4)], fundo=-20, voz=-12))
+    assert duracao(faixas) == pytest.approx(2.15, abs=0.07) and [e.motivo for e in edicoes] == ["pausa"]
+
+
+def test_o_resto_da_palavra_que_a_transcricao_cortou_fica():
+    p = [P("também.", 0, 1), P("Oi", 3, 4)]
+    faixas, _ = _pela_voz(p, 4, escuta(4, [(0, 1.5), (2.8, 4)]))
+    assert faixas[0][1] == pytest.approx(1.575, abs=0.04) and faixas[1][0] == pytest.approx(2.725, abs=0.04)
+
+
+def test_a_risada_fica_e_o_vazio_em_volta_dela_sai():
+    p = [P("a", 0, 1), P("b", 5, 6)]
+    faixas, edicoes = _pela_voz(p, 6, escuta(6, [(0, 1), (5, 6)], sons=[(2.5, 3.5, 0.3, -20)]))
+    assert remapear(3.0, faixas) is not None  # a risada
+    assert remapear(1.8, faixas) is None and remapear(4.3, faixas) is None
+    assert [e.motivo for e in edicoes] == ["pausa", "pausa", "pausa com som mantida"]
+
+
+def test_uma_voz_sem_palavra_nunca_e_cortada():
+    p = [P("a", 0, 1), P("b", 3, 4)]
+    faixas, edicoes = _pela_voz(p, 4, escuta(4, [(0, 4)]))
+    assert faixas == [(0, 4)] and [e.motivo for e in edicoes] == ["pausa com som mantida"]
+
+
+def test_a_pausa_curta_de_verdade_fica():
+    # Na transcrição são 0,6 s; de silêncio mesmo, 0,3 s. É o respiro de quem fala.
+    p = [P("a", 0, 1), P("b", 1.6, 3)]
+    assert _pela_voz(p, 3, escuta(3, [(0, 1.3), (1.6, 3)]))[0] == [(0, 3)]
+
+
+def test_as_pontas_da_voz_mudam_so_o_comeco_e_o_fim():
+    p = [P("a", 1, 2), P("b", 2.1, 3)]
+    assert planejar_limpeza(p, 1, 3, pontas=(0.8, 3.4))[0] == [(0.8, 3.4)]
+
+
+def test_a_hesitacao_do_comeco_continua_fora_com_as_pontas_da_voz():
+    p = [P("hum", 1, 1.3), P("então", 1.5, 2), P("foi", 2.1, 3)]
+    assert planejar_limpeza(p, 1, 3, idioma="pt", pontas=(0.8, 3.4))[0] == [(pytest.approx(1.45), 3.4)]
