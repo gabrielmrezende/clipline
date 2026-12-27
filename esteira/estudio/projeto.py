@@ -51,6 +51,7 @@ class Projeto:
     ajustes: Mapping[str, object] = field(default_factory=dict)  # só o que ela mudou do preset
     materiais: tuple[Material, ...] = ()
     criado: str = ""
+    tentativa: int = 0  # sobe quando a pessoa pede outra proposta com o mesmo pedido
 
     @property
     def id(self) -> str:
@@ -205,9 +206,9 @@ def criar(
     return projeto
 
 
-def mudar(projeto: Projeto, **campos) -> Projeto:
-    """Outro preset, formato, pedido ou ajuste. O que não vale é recusado e nada é gravado."""
-    aceitos = {"nome", "preset", "formato", "idioma", "pedido", "ajustes"}
+def com(projeto: Projeto, **campos) -> Projeto:
+    """Este projeto com outro preset, formato, pedido ou ajuste, sem gravar. O que não vale é recusado."""
+    aceitos = {"nome", "preset", "formato", "idioma", "pedido", "ajustes", "tentativa"}
     if estranhos := sorted(set(campos) - aceitos):
         raise ErroProjeto(f"{estranhos[0]} não pode ser mudado; dá para mudar: {', '.join(sorted(aceitos))}")
     novo = replace(projeto, **campos)
@@ -215,7 +216,11 @@ def mudar(projeto: Projeto, **campos) -> Projeto:
     skill.ajustes(novo.preset, novo.ajustes)
     if novo.formato not in skill.formatos:
         raise ErroProjeto(f"formato {novo.formato} não serve nesta Skill; use {', '.join(skill.formatos)}")
-    return gravar(novo)
+    return novo
+
+
+def mudar(projeto: Projeto, **campos) -> Projeto:
+    return gravar(com(projeto, **campos))
 
 
 def gravar(projeto: Projeto) -> Projeto:

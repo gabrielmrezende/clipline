@@ -291,6 +291,7 @@ flowchart TB
 | `triagem.py` | O que sobra das fotos antes de alguém olhar: sem logotipo, mapa e documento, sem repetida, as melhores na frente. |
 | `vigia.py` | `clipline vigiar`: olha os canais liberados, acha o episódio novo e roda o mesmo caminho do `fazer`, um por vez. |
 | `vigia_comandos.py` | `clipline vigiar` (uma rodada agora, ou ligar e desligar a tarefa que roda sozinha de hora em hora) e `clipline aviso`. |
+| `estudio_comandos.py` | `skills` e `criar`: o Clipline Estúdio pelo terminal. O pacote `estudio/` está em [`estudio.md`](estudio.md) |
 
 ---
 

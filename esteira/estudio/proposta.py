@@ -2,9 +2,10 @@
 
 A proposta fica guardada à parte do que a pessoa mudou. Refazer a proposta não apaga a mudança dela."""
 
+import hashlib
 import json
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from esteira import caminhos
@@ -90,13 +91,38 @@ def _avisar_da_qualidade(c: Contexto) -> None:
                 c.avisos.append(f"{visto.material.nome} é deitado e está em baixa definição: em pé, a imagem fica ampliada.")
 
 
-def _decidir(c: Contexto, montagem, motor: Motor | None) -> tuple[dict, str]:
+def _pedido(projeto: projetos.Projeto) -> str:
+    """A digital do que foi pedido. Se ela mudou, a proposta guardada é de outro pedido."""
+    dados = asdict(projeto) | {"pasta": "", "nome": "", "criado": "", "ajustes": dict(projeto.ajustes), "skill": registro.achar(projeto.skill)}
+    return hashlib.sha256(json.dumps(dados, sort_keys=True, ensure_ascii=False, default=repr).encode("utf-8")).hexdigest()[:16]
+
+
+def em_dia(projeto: projetos.Projeto) -> bool:
+    """A proposta guardada responde ao pedido de agora."""
+    return (projeto.pasta / projetos.PROPOSTA).is_file() and ler_plano(projeto).get("pedido") == _pedido(projeto)
+
+
+def _recusadas(projeto: projetos.Projeto) -> list[dict]:
+    """Os planos que a pessoa já viu e recusou, quando ela pede outra proposta."""
+    guardado = ler_plano(projeto)
+    antes = list(guardado.get("anteriores") or [])
+    if guardado.get("plano") and projeto.tentativa > int(guardado.get("tentativa") or 0):
+        antes.append(guardado["plano"])
+    return antes[-3:] if projeto.tentativa else []
+
+
+def _decidir(c: Contexto, montagem, motor: Motor | None, recusadas: list[dict]) -> tuple[dict, str]:
     pergunta = montagem.perguntar(c)
     if not pergunta:
         return montagem.sem_agente(c), SEM_AGENTE
     if motor is None:
         c.avisos.append("Proposta feita por regras simples, sem um agente de IA escolher pelo assunto.")
+        if recusadas:
+            c.avisos.append("Sem agente, a proposta é sempre a mesma para o mesmo pedido. Mude o preset ou os ajustes.")
         return montagem.sem_agente(c), SEM_AGENTE
+    if recusadas:
+        pergunta += ("\nA pessoa já viu e recusou estas propostas. Escolha outra abordagem, com outro começo:\n"
+                     + "\n".join(json.dumps(r, ensure_ascii=False) for r in recusadas) + "\n")
     regras = f"{c.skill.regras}\n\n" if c.skill.regras else ""
     try:
         plano = motor.perguntar(c.projeto.pasta, Pergunta("plano", regras + pergunta), lambda dados: montagem.conferir(dados, c))
@@ -146,19 +172,35 @@ def problemas(linha: Linha, pasta: Path) -> list[Problema]:
     return conferir(linha, pasta, duracoes(linha, pasta))
 
 
+def com_o_mesmo_plano(projeto: projetos.Projeto, avisar: Avisar = _nada, parar: Parar = lambda: False) -> Linha:
+    """A edição deste projeto com outros ajustes, sem perguntar de novo e sem gravar nada: serve às versões."""
+    c = contexto(projeto, avisar, parar)
+    montagem = montagens.achar(c.skill.montagem)
+    plano = ler_plano(projeto).get("plano")
+    if not isinstance(plano, dict) or (montagem.perguntar(c) and montagem.conferir(plano, c)):
+        plano = montagem.sem_agente(c)
+    linha = montagem.montar(c, plano)
+    if ruins := erros(problemas(linha, projeto.pasta)):
+        raise projetos.ErroProjeto("esta versão saiu com problema: " + "; ".join(str(p) for p in ruins[:3]))
+    return linha
+
+
 def propor(projeto: projetos.Projeto, motor: Motor | None = None, avisar: Avisar = _nada, parar: Parar = lambda: False) -> Proposta:
     """Mede, decide e monta a timeline. Com o motor "sessao", levanta Pendente até a resposta chegar."""
     c = contexto(projeto, avisar, parar)
     montagem = montagens.achar(c.skill.montagem)
     avisar("proposta", "", 0.0)
-    plano, origem = _decidir(c, montagem, motor)
+    recusadas = _recusadas(projeto)
+    plano, origem = _decidir(c, montagem, motor, recusadas)
     antiga = _atual_ou_nada(projeto)
     nova = _com_os_travados(montagem.montar(c, plano), antiga)
     if ruins := erros(problemas(nova, projeto.pasta)):
         raise projetos.ErroProjeto("a proposta saiu com problema: " + "; ".join(str(p) for p in ruins[:3]))
-    texto = json.dumps({"origem": origem, "plano": plano, "avisos": c.avisos, "creditos": c.creditos}, ensure_ascii=False, indent=2)
+    texto = json.dumps({
+        "pedido": _pedido(projeto), "tentativa": projeto.tentativa, "origem": origem, "plano": plano, "avisos": c.avisos,
+        "creditos": c.creditos, "anteriores": recusadas}, ensure_ascii=False, indent=2)
+    gravar_linha(nova, projeto.pasta / projetos.PROPOSTA)  # antes do plano: se parar aqui, a proposta é refeita
     caminhos.gravar_atomico(caminhos.garantir_escrita(projeto.pasta / PLANO, base_extra=projeto.pasta), texto + "\n", newline="\n")
-    gravar_linha(nova, projeto.pasta / projetos.PROPOSTA)
     linha, perdidas = operacoes.ler(projeto.pasta / operacoes.ARQUIVO).sobre(nova)
     avisar("proposta", "", 1.0)
     return Proposta(linha, origem, tuple(perdidas))
@@ -224,4 +266,4 @@ def explicar(linha: Linha) -> list[dict]:
     return saida
 
 
-__all__ = ["Analise", "Parado", "Proposta", "atual", "contexto", "explicar", "ler_plano", "mudar", "problemas", "propor", "voltar"]
+__all__ = ["Analise", "Parado", "Proposta", "atual", "com_o_mesmo_plano", "contexto", "em_dia", "explicar", "ler_plano", "mudar", "problemas", "propor", "voltar"]

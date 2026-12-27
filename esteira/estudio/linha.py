@@ -7,6 +7,7 @@ quebrado para arredondar, e imagem e som nunca se afastam. As medidas na tela s�
 Editar é gravar uma decisão aqui. O arquivo da pessoa nunca muda.
 """
 
+import hashlib
 import json
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, fields, replace
@@ -409,6 +410,17 @@ def de_dict(dados: Mapping) -> Linha:
             raise ErroLinha(f"id repetido ou vazio: {item.id!r}")
         vistos.add(item.id)
     return linha
+
+
+def impressao(linha: Linha) -> str:
+    """A digital da edição: só muda quando o vídeo muda. Motivo, prova e avisos ficam de fora."""
+    dados = como_dict(linha)
+    dados.pop("notas", None)
+    for trilha in dados.get("trilhas", []):
+        for item in trilha.get("itens", []):
+            for campo in ("motivo", "prova", "quem", "trava"):
+                item.pop(campo, None)
+    return hashlib.sha256(json.dumps(dados, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
 
 
 def ler(arquivo: Path) -> Linha:
