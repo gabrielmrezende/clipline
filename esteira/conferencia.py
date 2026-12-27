@@ -328,14 +328,20 @@ def _fonte():
 def julgar_quadro(
     parte: float, cortados: list[Defeito], rapidos: list[Defeito], bordas: list[tuple[float, Plano, float]], consertavel: bool,
 ) -> list[Item]:
-    """`parte`: dos momentos com rosto, em quantos todos aparecem inteiros. `bordas`: ver `conferir_quadro.medir_bordas`."""
+    """`parte`: dos momentos com rosto, em quantos quem o plano mostra aparece inteiro. `bordas`: ver
+    `conferir_quadro.medir_bordas`."""
     conserto, acao = "ajuste o enquadramento no painel, em edição avançada", "quadro" if consertavel else ""
     itens = []
-    tempos = [d.tempo for d in cortados]
+    tempos = [d.tempo for d in cortados if d.motivo != conferir_quadro.VIZINHO]
+    do_lado = _juntar_tempos([d.tempo for d in cortados if d.motivo == conferir_quadro.VIZINHO], conferir_quadro.PASSO)
+    do_lado = [(a, b) for a, b in do_lado if b - a > conferir_quadro.CORTADO_SEGUIDO]
     seguidos = [(a, b) for a, b in _juntar_tempos(tempos, conferir_quadro.PASSO) if b - a > conferir_quadro.CORTADO_SEGUIDO]
     if parte < conferir_quadro.ROSTO_INTEIRO or seguidos:
         onde = _trechos(seguidos) if seguidos else _tempo(tempos[0])
         itens.append(Item("quadro", FALHA, f"há rosto cortado pela borda em {1 - parte:.0%} do vídeo: {onde}", conserto, tempos[0], acao))
+    if do_lado:
+        itens.append(Item("quadro", AVISO, f"o rosto de quem está ao lado aparece pela metade na borda: {_trechos(do_lado)}", conserto,
+                          do_lado[0][0]))
     if rapidos:
         itens.append(Item("quadro", FALHA, f"a imagem corre atrás da pessoa rápido demais em {_tempo(rapidos[0].tempo)}", conserto,
                           rapidos[0].tempo, acao))
@@ -696,7 +702,8 @@ def conferir_corte(
         borrados = [Defeito(conferir_quadro.BORRADO, plano.inicio, "", t) for t, plano, b in bordas if b > BORDA_BORRADA]
         relatorio.medidas |= {
             "rostos_inteiros": round(parte, 3), "rapidez": round(rapidez, 2), "bordas": [round(b, 1) for _, _, b in bordas],
-            "defeitos_do_quadro": [[d.motivo, d.plano, d.pessoa, round(d.tempo, 2)] for d in cortados + rapidos + borrados]}
+            "defeitos_do_quadro": [[d.motivo, d.plano, d.pessoa, round(d.tempo, 2)] for d in cortados + rapidos + borrados
+                                   if d.motivo != conferir_quadro.VIZINHO]}
         return julgar_quadro(parte, cortados, rapidos, bordas, ajustes.acha_quem_fala)
 
     def da_legenda() -> list[Item]:

@@ -13,7 +13,9 @@ O que sobra aparece nos avisos do corte, com o que a pessoa pode pedir em Refaze
 from dataclasses import replace
 
 from esteira import autoria, config
-from esteira.conferencia import FALHA, Relatorio, _fonte_do_episodio, ler_relatorio
+from esteira.conferencia import (
+    CALADO_MAXIMO, FALHA, PASSO_DE_QUEM_FALA, QUEM_FALA_NA_TELA, Relatorio, _fonte_do_episodio, ler_relatorio,
+)
 from esteira.conferir_quadro import de_volta_a_faixa
 from esteira.aparencia import resolver
 from esteira.cortar import CORTE_MP4, TRABALHO
@@ -26,6 +28,7 @@ from esteira.receita import VOLUME_MINIMO, gravar_receita, ler_receita
 
 RODADAS = 2
 PASSO_DO_VOLUME = 4.0
+PISCADA = 0.5  # s; quem fala fora da tela por menos que isso não vale um plano novo
 
 
 def proxima_acao(relatorio: Relatorio, feitas: list[str]) -> str:
@@ -38,27 +41,46 @@ def consertar_quadros(planos: list[Plano], ruins: dict[float, str], quem: QuemOn
     return [de_volta_a_faixa(p, ruins[p.inicio], quem, fonte, topo) if p.inicio in ruins else p for p in planos]
 
 
-def _pessoa_do_plano(plano: Plano, quem: QuemOnde) -> str:
-    """Quem o plano tem de mostrar: quem mais fala nele ou, sem voz, quem ele já enquadrava, ou o maior rosto."""
+def _tempo_de_fala(plano: Plano, quem: QuemOnde) -> dict[str, float]:
+    """{pessoa: segundos de fala dentro do plano}, só de quem a câmera do episódio mostra. "": fala sem dono."""
     falas: dict[str, float] = {}
     for f in quem.falas:
-        if f.pessoa in quem.lugares:
+        if f.pessoa is None:
+            falas[""] = falas.get("", 0.0) + max(0.0, min(f.fim, plano.fim) - max(f.inicio, plano.inicio))
+        elif f.pessoa in quem.lugares:
             falas[f.pessoa] = falas.get(f.pessoa, 0.0) + max(0.0, min(f.fim, plano.fim) - max(f.inicio, plano.inicio))
-    if falas and max(falas.values()) > 0:
-        return max(falas, key=falas.get)
-    enquadrado = next((r.pessoa for r in rostos_do_plano(plano) if r.pessoa in quem.lugares), "")
+    return falas
+
+
+def _pessoa_do_plano(plano: Plano, quem: QuemOnde) -> str:
+    """Quem o plano tem de mostrar: quem mais fala nele. Se a maior parte da fala não tem dono, quem ele já enquadrava,
+    ou quem se sabe que falou, ou o maior rosto."""
+    falas = _tempo_de_fala(plano, quem)
+    sem_dono = falas.pop("", 0.0)
+    falou = max(falas, key=falas.get, default="") if any(falas.values()) else ""
+    if falou and falas[falou] >= sem_dono:
+        return falou
+    enquadrado = next((r.pessoa for r in rostos_do_plano(plano) if r.pessoa in quem.lugares), "") or falou
     alturas = {p: max((v[4] for v in vistos if plano.inicio <= v[0] < plano.fim), default=0.0) for p, vistos in quem.lugares.items()}
     return enquadrado or max(alturas, key=alturas.get, default="")
 
 
 def planos_ruins(planos: list[Plano], medidas: dict, quem: QuemOnde) -> dict[float, str]:
-    """{começo do plano: pessoa}, do que a conferência anotou. Quem fala fora da tela decide antes dos outros defeitos."""
-    vezes: dict[float, list[str]] = {}
+    """{começo do plano: pessoa}, do que a conferência anotou. A pessoa é sempre a que mais fala no plano: o instante em
+    que outra falou fora da tela não leva o plano para ela."""
+    com_defeito = {inicio for _, inicio, _, _ in medidas.get("defeitos_do_quadro", [])}
+    fora: dict[tuple[float, str], float] = {}
     for _, inicio, pessoa, _ in medidas.get("quem_fala", []):
-        vezes.setdefault(inicio, []).append(pessoa)
-    ruins = {inicio: max(set(pessoas), key=pessoas.count) for inicio, pessoas in vezes.items()}
-    outros = {inicio for _, inicio, _, _ in medidas.get("defeitos_do_quadro", [])}
-    return {p.inicio: _pessoa_do_plano(p, quem) for p in planos if p.inicio in outros} | ruins
+        fora[inicio, pessoa] = fora.get((inicio, pessoa), 0.0) + PASSO_DE_QUEM_FALA
+    ruins = {}
+    for p in planos:
+        pessoa = _pessoa_do_plano(p, quem)
+        sumida = fora.get((p.inicio, pessoa), 0.0)
+        tolerado = min(CALADO_MAXIMO, (1 - QUEM_FALA_NA_TELA) * _tempo_de_fala(p, quem).get(pessoa, 0.0))
+        some_demais = sumida > max(PISCADA, tolerado)
+        if p.inicio in com_defeito or some_demais:
+            ruins[p.inicio] = pessoa
+    return ruins
 
 
 def _refazer_quadros(r, corte: Corte, relatorio: Relatorio) -> None:
