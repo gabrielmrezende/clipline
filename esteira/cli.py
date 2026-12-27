@@ -365,7 +365,10 @@ def _painel(args, servir=None, cofre=None) -> int:
     cortes = Path(args.cortes).resolve() if args.cortes else CORTES
     extra = {}
     if os.environ.get("ESTEIRA_PAINEL_MONTAGEM_FALSA") == "1":  # só para os testes de ponta a ponta
+        from esteira.painel import falso as fazer_falso
+
         extra["montar"] = _montagem_falsa
+        extra["fazer"] = fazer_falso.opcoes(cortes, _montagem_falsa)
     if os.environ.get("ESTEIRA_PAINEL_PASTA_MUSICAS"):  # só para os testes de ponta a ponta
         extra["pasta_musicas"] = Path(os.environ["ESTEIRA_PAINEL_PASTA_MUSICAS"]).resolve()
     if os.environ.get("ESTEIRA_PAINEL_IMAGEM_FALSA") == "1":  # só para os testes de ponta a ponta

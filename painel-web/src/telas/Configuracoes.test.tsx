@@ -119,6 +119,6 @@ describe("Configuracoes", () => {
     await montar();
     expect(screen.getByRole("alert").textContent).toBe("Provedor desconhecido: xyz.");
     expect(screen.getByRole("heading", { name: "Configurações" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "← Episódios" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Voltar ao início" })).toBeTruthy();
   });
 });

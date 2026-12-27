@@ -9,6 +9,7 @@ outros. O andamento fica em `<episódio>/fazer.json`, que o painel e o `status` 
 """
 
 import json
+import os
 import re
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -32,6 +33,7 @@ from esteira.receita import NOME_ARQUIVO, duracao_principal, ler_receita
 from esteira.transcrever import ler_palavras
 
 ARQUIVO = "fazer.json"
+PEDIDO_DO_PAINEL = "CLIPLINE_PEDIDO"  # o painel marca o processo com o pedido dele, para achar o episódio que nasceu
 TRAVA = ".fazer.trava"
 IDADE_DA_TRAVA = 24 * 3600  # transcrever um episódio longo sem GPU passa de 2 horas
 PERGUNTAS_JUNTAS = 3
@@ -238,6 +240,7 @@ class Andamento:
         anteriores = ler_andamento(pasta) or {}
         self.dados["opcoes"] = {**anteriores.get("opcoes", {}), **self.dados["opcoes"]}
         self.dados["avisos"] = []
+        self.dados["pedido"] = os.environ.get(PEDIDO_DO_PAINEL, "")
         self.gravar()
 
     def passo(self, chave: str, detalhe: str = "") -> None:

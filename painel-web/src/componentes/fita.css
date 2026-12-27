@@ -1,0 +1,137 @@
+/* A fita (a conversa inteira) e as capas em pé (cada corte). A fita é escura nos dois temas, como a linha do tempo de
+ * um editor. As cores dizem o estado: âmbar espera você, azul está aprovado, vermelho não saiu. */
+.fita {
+  --espera: #ffc53d;
+  --aprovado: #6ea2ff;
+  --falhou: #ff8f80;
+}
+.fita-pista {
+  position: relative;
+  height: 2.75rem;
+  overflow: hidden;
+  border-radius: 6px;
+  background-color: var(--fita);
+  /* Marcas de cinco em cinco por cento: dão a medida sem parecer um gráfico. */
+  background-image: linear-gradient(90deg, rgba(223, 230, 245, 0.2) 1px, transparent 1px);
+  background-size: 5% 0.5rem;
+  background-repeat: repeat-x;
+  background-position: left bottom;
+}
+.fita-corte {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 5px;
+  background: var(--espera);
+  transition: transform 0.18s var(--curva);
+}
+.fita-corte[data-estado="aprovado"] {
+  background: var(--aprovado);
+}
+.fita-corte[data-estado="erro"] {
+  background: var(--falhou);
+}
+.fita-corte[data-estado="fazendo"] {
+  background: repeating-linear-gradient(-45deg, var(--espera) 0 4px, transparent 4px 8px);
+}
+.fita-pista:has([data-aceso]) .fita-corte:not([data-aceso]) {
+  opacity: 0.35;
+}
+.fita-tempo {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.35rem;
+  color: var(--grafite);
+  font-size: 0.8125rem;
+}
+
+.capas {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 8.25rem;
+  gap: 1rem;
+  margin: 1rem -1.25rem 0;
+  padding: 0.25rem 1.25rem 0.75rem;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x proximity;
+  scroll-padding: 1.25rem;
+}
+.capas > li {
+  scroll-snap-align: start;
+}
+.capa {
+  display: grid;
+  gap: 0.15rem;
+  color: inherit;
+  text-decoration: none;
+}
+.capa-quadro {
+  position: relative;
+  display: block;
+  aspect-ratio: 9 / 16;
+  margin-bottom: 0.4rem;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #16213d;
+}
+.capa-quadro img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.capa-numero {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #8f9bb7;
+  font-size: 3rem;
+  font-weight: 760;
+}
+.capa-tempo {
+  position: absolute;
+  right: 0.4rem;
+  bottom: 0.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 5px;
+  background: rgba(6, 12, 28, 0.82);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+.capa-titulo {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 620;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.capa:hover .capa-titulo {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.capa-estado {
+  color: var(--grafite);
+  font-size: 0.8125rem;
+}
+.capa[data-estado="para ver"] .capa-estado {
+  color: var(--alerta);
+  font-weight: 650;
+}
+.capa[data-estado="erro"] .capa-estado {
+  color: var(--erro);
+  font-weight: 650;
+}
+.capa[data-estado="aprovado"] .capa-estado {
+  color: var(--azul-texto);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fita-corte {
+    transition: none;
+  }
+}

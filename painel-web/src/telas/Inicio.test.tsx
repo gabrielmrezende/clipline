@@ -1,0 +1,193 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, vi } from "vitest";
+import { Inicio as DadosInicio } from "../api";
+import { ESPERA_ANDANDO_MS, Inicio, trabalhos } from "./Inicio";
+
+const LINK = "https://youtu.be/abcdefghijk";
+const PASSOS = ["video", "transcricao", "vozes", "cortes", "preparar", "imagens", "montar", "conferir"];
+
+const corte = (numero: number, estado: string, extra: object = {}) => ({
+  numero,
+  titulo: `Título ${numero}`,
+  inicio: numero * 100,
+  fim: numero * 100 + 65,
+  data: "",
+  estado,
+  video: "1",
+  ...extra,
+});
+const episodio = (extra: object = {}) => ({
+  nome: "Conversa 01 - Ana",
+  duracao: 3600,
+  cortes: [corte(1, "para ver"), corte(2, "aprovado"), corte(3, "erro", { video: null })],
+  aviso: null,
+  andamento: null,
+  ...extra,
+});
+const pedido = (extra: object = {}) => ({ id: "p1", alvo: LINK, titulo: "Entrevista", estado: "fazendo", mensagem: "Pegar o vídeo: 42%", episodio: "", ...extra });
+const andamento = (extra: object = {}) => ({
+  estado: "fazendo",
+  passo: "montar",
+  mensagem: "Montar os vídeos: corte 2 de 6",
+  avisos: [],
+  pedido: "p1",
+  vivo: true,
+  ...extra,
+});
+const dados = (extra: object = {}) =>
+  ({ passos: PASSOS, pedidos: [], episodios: [], pode_fazer: true, videos: [], ...extra }) as unknown as DadosInicio;
+
+let inicio: DadosInicio;
+let consulta: { status: number; corpo: object };
+let chamadas: { url: string; corpo: Record<string, unknown> }[];
+
+const json = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { "Content-Type": "application/json" } });
+
+beforeEach(() => {
+  chamadas = [];
+  inicio = dados();
+  consulta = { status: 200, corpo: { titulo: "Entrevista", canal: "Canal da Ana", canal_id: "UC1", duracao: 3725, autorizado: true } };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/inicio") return json(inicio);
+      chamadas.push({ url, corpo: JSON.parse(String(init?.body ?? "{}")) });
+      if (url === "/api/fazer/consultar") return json(consulta.corpo, consulta.status);
+      return json(pedido({ estado: "na fila" }), 202);
+    }),
+  );
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  window.localStorage.clear();
+});
+
+async function abrir() {
+  render(
+    <MemoryRouter>
+      <Inicio />
+    </MemoryRouter>,
+  );
+  await waitFor(() => expect(screen.queryByText("Carregando os episódios…")).toBeNull());
+}
+async function colar(link = LINK) {
+  fireEvent.change(screen.getByLabelText("Link do vídeo"), { target: { value: link } });
+  fireEvent.click(screen.getByRole("button", { name: "Fazer os cortes" }));
+}
+
+describe("Tela inicial", () => {
+  it("vazia: explica o que vai aparecer", async () => {
+    await abrir();
+    expect(screen.getByText(/A conversa inteira aparece aqui numa fita/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Fazendo agora" })).toBeNull();
+  });
+
+  it("canal liberado: colar o link já começa", async () => {
+    await abrir();
+    fireEvent.change(screen.getByLabelText("Quantos cortes"), { target: { value: "5" } });
+    await colar(` ${LINK} `);
+    await waitFor(() => expect(chamadas).toHaveLength(2));
+    expect(chamadas[1]).toEqual({ url: "/api/fazer", corpo: { alvo: LINK, quantos: 5, direito: false } });
+    await waitFor(() => expect((screen.getByLabelText("Link do vídeo") as HTMLInputElement).value).toBe(""));
+  });
+
+  it("canal desconhecido: só baixa depois do sim", async () => {
+    consulta.corpo = { ...consulta.corpo, autorizado: false };
+    await abrir();
+    await colar();
+    const pergunta = await screen.findByRole("group", { name: /Entrevista 1:02:05/ });
+    expect(document.activeElement).toBe(pergunta);
+    expect(pergunta.textContent).toContain("Este vídeo é do canal Canal da Ana.");
+    expect(pergunta.textContent).toContain('canais = ["UC1"]');
+    expect(chamadas).toHaveLength(1);
+    fireEvent.click(within(pergunta).getByRole("button", { name: "Sim, fazer os cortes" }));
+    await waitFor(() => expect(chamadas[1]?.corpo).toEqual({ alvo: LINK, quantos: null, direito: true }));
+  });
+
+  it("cancelar volta ao link sem baixar", async () => {
+    consulta.corpo = { ...consulta.corpo, autorizado: false };
+    await abrir();
+    await colar();
+    fireEvent.click(await screen.findByRole("button", { name: "Cancelar" }));
+    expect((screen.getByLabelText("Link do vídeo") as HTMLInputElement).value).toBe(LINK);
+    expect(chamadas).toHaveLength(1);
+  });
+
+  it("erro do site aparece na tela", async () => {
+    consulta = { status: 422, corpo: { detail: "este vídeo é privado" } };
+    await abrir();
+    await colar();
+    expect(await screen.findByText("este vídeo é privado")).toBeTruthy();
+  });
+
+  it("vídeo do computador e painel de outra pasta", async () => {
+    inicio = dados({ videos: ["C:\\canal\\1 - Programas\\Conversa.mp4"] });
+    await abrir();
+    fireEvent.change(screen.getByLabelText("Ou use um vídeo deste computador"), { target: { value: inicio.videos[0] } });
+    await waitFor(() => expect(chamadas[1]?.corpo.alvo).toBe(inicio.videos[0]));
+    inicio = dados({ pode_fazer: false });
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(await screen.findByText(/está mostrando outra pasta/)).toBeTruthy();
+  });
+
+  it("andamento em palavras simples, e a tela se atualiza sozinha", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    inicio = dados({ pedidos: [pedido()] });
+    await abrir();
+    expect(screen.getByText(/Pegando o vídeo/).textContent).toContain("42%");
+    inicio = dados({ pedidos: [pedido()], episodios: [episodio({ andamento: andamento() })] });
+    await act(() => vi.advanceTimersByTimeAsync(ESPERA_ANDANDO_MS));
+    const linha = document.querySelector(".trabalho")!;
+    expect(linha.textContent).toContain("Montando os vídeos 2/6");
+    expect(linha.textContent).toContain("Passo 7 de 8");
+  });
+
+  it("parar e continuar", async () => {
+    inicio = dados({ pedidos: [pedido()] });
+    await abrir();
+    inicio = dados({ pedidos: [pedido({ estado: "interrompido" })], episodios: [episodio({ andamento: andamento({ estado: "interrompido", vivo: false }) })] });
+    fireEvent.click(screen.getByRole("button", { name: "Parar" }));
+    expect(await screen.findByText(/Parou no meio. O que já ficou pronto está guardado/)).toBeTruthy();
+    expect(chamadas[0].url).toBe("/api/fazer/p1/parar");
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    await waitFor(() => expect(chamadas[1]?.url).toBe("/api/episodios/Conversa%2001%20-%20Ana/continuar"));
+  });
+
+  it("episódio: fita com o resumo, capas com o estado e o link", async () => {
+    inicio = dados({ episodios: [episodio()] });
+    await abrir();
+    expect(screen.getByRole("img", { name: "3 cortes em 1:00:00 de conversa" })).toBeTruthy();
+    expect(screen.getByText("1 para ver, 1 aprovado, 1 com erro")).toBeTruthy();
+    const capa = screen.getByRole("link", { name: /1\. Título 1/ });
+    expect(capa.getAttribute("href")).toBe("/episodios/Conversa%2001%20-%20Ana/cortes/1");
+    expect(capa.textContent).toContain("Para ver");
+    fireEvent.focus(capa);
+    expect(document.querySelectorAll(".fita-corte[data-aceso]")).toHaveLength(1);
+  });
+
+  it("em inglês quando o navegador ou a pessoa pede", async () => {
+    window.localStorage.setItem("clipline.idioma", "en");
+    inicio = dados({ episodios: [episodio()] });
+    render(
+      <MemoryRouter>
+        <Inicio />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("heading", { name: "Paste the episode link" })).toBeTruthy();
+    expect(await screen.findByText("1 to watch, 1 approved, 1 failed")).toBeTruthy();
+  });
+});
+
+describe("trabalhos", () => {
+  it("um pedido antigo que parou não fala pelo episódio que já andou", () => {
+    const velho = pedido({ estado: "erro", episodio: "Conversa 01 - Ana" });
+    expect(trabalhos(dados({ pedidos: [velho], episodios: [episodio({ andamento: andamento({ estado: "pronto", vivo: false }) })] }))).toEqual([]);
+    const peloTerminal = trabalhos(dados({ episodios: [episodio({ andamento: andamento({ pedido: "" }) })] }));
+    expect(peloTerminal.map((t) => [t.estado, t.passo, t.pedido])).toEqual([["fazendo", "montar", null]]);
+  });
+  it("pronto sai da lista", () => {
+    expect(trabalhos(dados({ pedidos: [pedido({ estado: "pronto" })] }))).toEqual([]);
+  });
+});

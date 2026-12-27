@@ -161,6 +161,19 @@ pre {
   height: 2rem;
   width: auto;
 }
+.marca-azul {
+  fill: var(--azul);
+  stroke: none;
+}
+polygon.marca-azul {
+  stroke: var(--azul);
+}
+/* No celular o tema fica nas Configurações: no topo não cabe. */
+@media (max-width: 479px) {
+  .topo .alternar-tema {
+    display: none;
+  }
+}
 .topo-link {
   display: inline-flex;
   align-items: center;

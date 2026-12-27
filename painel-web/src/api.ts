@@ -538,3 +538,87 @@ export function tempoComDecimo(segundos: number): string {
 export function segundosTexto(segundos: number): string {
   return `${segundos.toFixed(1).replace(".", ",")} s`;
 }
+
+// --- telas principais: colar o link, acompanhar e refazer ---------------------------------------------------------
+
+export type EstadoDoCorte = "para ver" | "aprovado" | "fazendo" | "erro";
+
+export interface CorteDaFita {
+  numero: number;
+  titulo: string;
+  inicio: number;
+  fim: number;
+  data: string;
+  estado: EstadoDoCorte;
+  /** Muda quando o corte.mp4 é refeito; null sem vídeo. */
+  video: string | null;
+}
+
+export type EstadoDoFazer = "na fila" | "fazendo" | "parando" | "esperando" | "pronto" | "parado" | "erro" | "interrompido";
+
+export interface EpisodioDaTela {
+  nome: string;
+  duracao: number;
+  cortes: CorteDaFita[];
+  aviso: string | null;
+  andamento: {
+    estado: EstadoDoFazer;
+    passo: string;
+    mensagem: string;
+    avisos: string[];
+    /** O id do pedido feito no painel, se foi ele que começou. */
+    pedido: string;
+    vivo: boolean;
+  } | null;
+}
+
+export interface PedidoFazer {
+  id: string;
+  alvo: string;
+  titulo: string;
+  estado: EstadoDoFazer;
+  mensagem: string;
+  episodio: string;
+}
+
+export interface Inicio {
+  passos: string[];
+  pedidos: PedidoFazer[];
+  episodios: EpisodioDaTela[];
+  pode_fazer: boolean;
+  videos: string[];
+}
+
+export interface VideoLido {
+  titulo: string;
+  canal: string;
+  canal_id: string;
+  duracao: number | null;
+  autorizado: boolean;
+}
+
+export interface Conferencia {
+  feita: boolean;
+  itens: { grave: boolean; mensagem: string; conserto: string; em: number | null }[];
+}
+
+export const lerInicio = () => pedir<Inicio>("/api/inicio");
+export const consultarVideo = (alvo: string) => enviarJson<VideoLido>("/api/fazer/consultar", "POST", { alvo });
+export const pedirCortes = (alvo: string, quantos: number | null, direito: boolean) =>
+  enviarJson<PedidoFazer>("/api/fazer", "POST", { alvo, quantos, direito });
+export const pararFazer = (id: string) =>
+  enviarJson<PedidoFazer>(`/api/fazer/${encodeURIComponent(id)}/parar`, "POST", { confirmado: true });
+export const continuarEpisodio = (ep: string) =>
+  enviarJson<PedidoFazer>(`${caminhoEpisodio(ep)}/continuar`, "POST", { confirmado: true });
+export const lerConferencia = (ep: string, n: number | string) =>
+  pedir<Conferencia>(`${caminhoCorte(ep, n)}/conferencia`);
+export const refazerCorte = (ep: string, n: number | string, pedido: { botao: string } | { texto: string }) =>
+  enviarJson<Pedido>(`${caminhoCorte(ep, n)}/refazer`, "POST", pedido);
+export const urlDaCapa = (ep: string, n: number | string, versao: string) =>
+  `${caminhoCorte(ep, n)}/capa?v=${encodeURIComponent(versao)}`;
+/** 1:32:10, ou 4:05 quando não chega a uma hora. */
+export function relogio(segundos: number): string {
+  const s = Math.max(0, Math.round(segundos));
+  const [h, m, r] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), String(s % 60).padStart(2, "0")];
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${r}` : `${m}:${r}`;
+}

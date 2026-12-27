@@ -1,0 +1,334 @@
+/* A tela inicial. O bloco azul é onde se cola o link; o resto é a lista de fitas, sem caixas em volta. */
+.inicio {
+  --faixa: #0750d8;
+  --momento: #ffc53d;
+  --fita: #0a1226;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) .inicio {
+    --faixa: #0b3a99;
+    --fita: #1d2a49;
+  }
+}
+:root[data-tema="escuro"] .inicio {
+  --faixa: #0b3a99;
+  --fita: #1d2a49;
+}
+.pedir {
+  background: var(--faixa);
+  color: #ffffff;
+}
+.pedir-dentro,
+.inicio-corpo {
+  max-width: var(--largura);
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+.pedir-dentro {
+  padding-top: clamp(2.5rem, 6vw, 5rem);
+  padding-bottom: clamp(1.75rem, 4vw, 3.25rem);
+}
+.pedir h1 {
+  max-width: 14ch;
+  margin: 0;
+  color: inherit;
+  font-size: clamp(2.5rem, 1.4rem + 5vw, 5rem);
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+}
+.pedir-sub {
+  max-width: 44ch;
+  margin: 1rem 0 1.75rem;
+  font-size: 1.125rem;
+  line-height: 1.45;
+}
+.pedir-linha {
+  display: grid;
+  gap: 0.75rem;
+}
+.pedir .pedir-linha input {
+  min-height: 3.75rem;
+  margin: 0;
+  padding: 0 1.1rem;
+  border: 0;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #0f1a2e;
+  font-size: 1.125rem;
+}
+.pedir .pedir-linha input::placeholder {
+  color: #5b6780;
+}
+.pedir .pedir-botao {
+  min-height: 3.75rem;
+  padding: 0 1.75rem;
+  border: 0;
+  border-radius: 12px;
+  background: var(--momento);
+  color: #1b1503;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.pedir .pedir-botao:hover:not(:disabled) {
+  background: #ffd46b;
+  color: #1b1503;
+}
+.pedir .pedir-botao:disabled {
+  opacity: 0.75;
+}
+.pedir :focus-visible,
+.pedir .pedir-linha input:focus {
+  outline: 3px solid var(--momento);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+.pedir-opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  margin-top: 1rem;
+}
+.pedir-opcoes label {
+  display: grid;
+  flex: 1 1 14rem;
+  max-width: 22rem;
+  gap: 0.35rem;
+  font-weight: 560;
+}
+.pedir .pedir-opcoes select {
+  margin: 0;
+  border-color: rgba(255, 255, 255, 0.6);
+  background: transparent;
+  color: #ffffff;
+}
+.pedir-opcoes option {
+  background: #ffffff;
+  color: #0f1a2e;
+}
+.pedir-erro:empty {
+  display: none;
+}
+.pedir-erro,
+.pedir-nota {
+  max-width: 60ch;
+  margin: 1rem 0 0;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #9d1c12;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.pedir-nota {
+  color: #0f1a2e;
+}
+.pedir-pergunta {
+  max-width: 46rem;
+}
+.pedir-pergunta:focus {
+  outline: none;
+}
+.pedir-pergunta h2 {
+  margin: 0 0 0.35rem;
+  color: inherit;
+  font-size: 1.375rem;
+  overflow-wrap: anywhere;
+}
+.pedir-pergunta h2 span {
+  font-weight: 500;
+}
+.pedir-pergunta p {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.pedir-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1.25rem 0;
+}
+.pedir .pedir-secundario {
+  min-height: 3.75rem;
+  padding: 0 1.25rem;
+  border-color: rgba(255, 255, 255, 0.6);
+  border-radius: 12px;
+  background: transparent;
+  color: #ffffff;
+  font-size: 1.0625rem;
+}
+.pedir .pedir-secundario:hover:not(:disabled) {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+.pedir-pergunta .pedir-lembrar {
+  font-size: 0.9375rem;
+}
+.pedir-lembrar code {
+  display: block;
+  width: fit-content;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  white-space: pre-wrap;
+  border-radius: 5px;
+  background: rgba(4, 18, 54, 0.45);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 720px) {
+  .pedir-linha {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+.inicio-corpo {
+  padding-top: 2.5rem;
+  padding-bottom: 5rem;
+}
+.inicio-corpo section + section {
+  margin-top: 3rem;
+}
+.inicio-corpo h2 {
+  margin: 0;
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+}
+.inicio-vazio {
+  max-width: 46rem;
+  margin-top: 1.25rem;
+}
+.inicio-vazio p {
+  color: var(--grafite);
+}
+
+.trabalhos,
+.rolos {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.trabalho {
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--linha);
+}
+.trabalho p {
+  max-width: 70ch;
+  margin: 0.5rem 0 0;
+}
+.trabalho-cabeca,
+.rolo-cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+}
+.trabalho h3,
+.rolo h3 {
+  margin: 0;
+  font-size: 1.1875rem;
+  overflow-wrap: anywhere;
+}
+.trabalho-detalhe {
+  font-variant-numeric: tabular-nums;
+}
+.trabalho .trabalho-nota {
+  color: var(--grafite);
+  font-size: 0.9375rem;
+}
+.trabalho .trabalho-motivo {
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  background: var(--erro-fundo);
+  color: var(--erro);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.trabalho-acoes {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+/* A mesma fita, ainda sendo gravada: cada passo pronto fica aceso e o de agora pulsa. */
+.passos {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  list-style: none;
+}
+.passos li {
+  height: 1.25rem;
+  background: var(--fita);
+}
+.passos li[data-feito] {
+  background: var(--momento);
+}
+.passos li[data-agora] {
+  background: var(--momento);
+  animation: gravando 1.6s ease-in-out infinite;
+}
+@keyframes gravando {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.rolo {
+  padding: 1.75rem 0 1rem;
+}
+.rolo + .rolo {
+  border-top: 1px solid var(--linha);
+}
+.rolo-cabeca {
+  margin-bottom: 0.9rem;
+}
+.rolo-cabeca p {
+  margin: 0;
+  color: var(--grafite);
+}
+.rolo h3 a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+.rolo h3 a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .passos li[data-agora] {
+    animation: none;
+  }
+}
+.preferencias {
+  display: grid;
+  gap: 1rem;
+  max-width: 26rem;
+  margin-bottom: 2.5rem;
+}
+.preferencias h2 {
+  margin: 0;
+}
+.preferencias .opcao {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+}
+.preferencias .opcao input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.preferencias .tema {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+  font-weight: 560;
+}

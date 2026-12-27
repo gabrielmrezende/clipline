@@ -18,6 +18,12 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL: endereco,
+    locale: "pt-BR",
+    // As telas de blocos são a "edição avançada"; o simples.spec.ts abre o painel como ele vem.
+    storageState: {
+      cookies: [],
+      origins: [{ origin: endereco, localStorage: [{ name: "clipline.avancado", value: "1" }] }],
+    },
     // PLAYWRIGHT_CHROMIUM: um Chrome já instalado, quando não dá para baixar o do Playwright.
     launchOptions: process.env.PLAYWRIGHT_CHROMIUM ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM } : {},
   },

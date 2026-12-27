@@ -22,6 +22,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `[legenda] altura` no `clipline.toml`: sobe ou desce a legenda. O padrão continua 1530.
 - `THIRD_PARTY_NOTICES.md` com o que foi adaptado de outros projetos.
 
+### Painel novo
+- Tela inicial: cole o link, veja o passo em linguagem comum, pare e continue. Cada episódio é uma fita com os cortes
+  acesos no ponto da conversa de onde saíram.
+- Tela do corte: o vídeo, os textos com botão de copiar, `Aprovar` e `Refazer` (por escrito ou em um clique). Os blocos de
+  antes continuam inteiros em `Edição avançada`, desligada por padrão.
+- Telas principais em português e inglês. Ver `docs/painel.md`.
+
 ### Projeto universal
 - **Mudança de padrão.** Sem `clipline.toml`, o Clipline não assume mais a identidade de um canal: nome, arroba, perfil do
   TikTok, encerramentos, logo e prefixo das credenciais agora são neutros. Quem usava os padrões antigos recupera tudo

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, vi } from "vitest";
-import { Episodios } from "../telas/Episodios";
+import { Inicio } from "../telas/Inicio";
 import { EsqueletoCartoes, EsqueletoCorte, EsqueletoEpisodios, EsqueletoLinhas, EsqueletoTela } from "./Esqueleto";
 
 afterEach(() => {
@@ -38,7 +38,7 @@ describe("Esqueletos", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
     render(
       <MemoryRouter>
-        <Episodios />
+        <Inicio />
       </MemoryRouter>,
     );
     expect(screen.getByRole("status").textContent).toBe("Carregando os episódios…");

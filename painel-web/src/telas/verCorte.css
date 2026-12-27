@@ -1,0 +1,262 @@
+/* A tela do corte: o vídeo grande, o título, duas decisões. No celular, Aprovar e Refazer ficam ao alcance do polegar. */
+.ver {
+  display: grid;
+  max-width: 76rem;
+  margin: 0 auto;
+}
+.ver-palco {
+  padding: 0.75rem 1.25rem;
+  background: #0a1226;
+}
+.ver-quadro {
+  position: relative;
+  width: min(100%, calc((100svh - 19rem) * 9 / 16));
+  min-width: 11rem;
+  aspect-ratio: 9 / 16;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #16213d;
+}
+.ver-quadro video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000000;
+}
+.ver-quadro video:focus-visible {
+  outline: 3px solid #6ea2ff;
+  outline-offset: -3px;
+}
+.ver-quadro-texto {
+  display: grid;
+  align-content: center;
+  gap: 0.35rem;
+  height: 100%;
+  margin: 0;
+  padding: 1.25rem;
+  color: #c3cde2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.ver-quadro-texto strong {
+  color: #ffffff;
+  font-size: 1.125rem;
+}
+.ver-folha {
+  min-width: 0;
+  padding: 0.75rem 1.25rem 4rem;
+}
+.ver-folha h1 {
+  margin: 0.25rem 0 1.25rem;
+  font-size: clamp(1.75rem, 1.35rem + 1.7vw, 2.75rem);
+  letter-spacing: -0.03em;
+}
+.ver-folha h2 {
+  font-size: 1.125rem;
+}
+.ver-onde {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.ver-onde > a {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 44px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ver-ordem {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--grafite);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.ver-ordem a {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: var(--tinta);
+}
+.ver-ordem a:hover {
+  background: var(--nevoa);
+}
+.ver-suave {
+  max-width: 60ch;
+  margin: 0.75rem 0 0;
+  color: var(--grafite);
+  font-size: 0.9375rem;
+}
+.ver-acoes {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 0.75rem;
+  margin: 0 -1.25rem;
+  padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--linha);
+  background: var(--papel);
+}
+.ver-acoes button,
+.ver-aprovado {
+  min-height: 3.5rem;
+  border-radius: 12px;
+  font-size: 1.125rem;
+  font-weight: 680;
+}
+.ver-aprovado {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  background: var(--ok-fundo);
+  color: var(--ok);
+}
+.ver-seguir {
+  margin: 0.75rem 0 0;
+}
+.ver-seguir a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 1.0625rem;
+  font-weight: 620;
+}
+.ver-feito {
+  margin: 0 0 1.25rem;
+  color: var(--ok);
+  font-weight: 620;
+}
+.ver-feito p {
+  margin: 0;
+}
+.ver-olhar {
+  margin: 0 0 1.25rem;
+}
+.ver-olhar h2 {
+  margin: 0 0 0.35rem;
+}
+.ver-olhar ul {
+  max-width: 62ch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ver-olhar li {
+  position: relative;
+  padding: 0.2rem 0 0.2rem 1.25rem;
+}
+.ver-olhar li::before {
+  content: "";
+  position: absolute;
+  top: 0.75rem;
+  left: 0;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #d18a00;
+}
+.ver-olhar li[data-grave]::before {
+  background: var(--erro);
+}
+.ver-olhar li button {
+  min-height: 32px;
+  color: var(--azul-texto);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  font-variant-numeric: tabular-nums;
+}
+.ver-refazer {
+  max-width: 40rem;
+  margin-top: 1.25rem;
+}
+.ver-refazer label {
+  font-size: 1.0625rem;
+}
+.ver-refazer textarea {
+  margin-bottom: 0.75rem;
+  font-size: 1.0625rem;
+}
+.ver-refazer p {
+  margin: 1.25rem 0 0.5rem;
+  color: var(--grafite);
+}
+.ver-prontos,
+.ver-redes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.ver-textos {
+  margin-top: 2.5rem;
+}
+.ver-textos-cabeca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+.ver-textos-cabeca h2 {
+  margin: 0;
+}
+.ver-texto {
+  max-width: 44rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--linha);
+}
+.ver-texto p {
+  margin: 0 0 0.75rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.ver-avancada {
+  margin-top: 2.5rem;
+}
+.faixa-avancada {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 88rem;
+  margin: 0 auto;
+  padding: 0.25rem 1.25rem;
+  color: var(--grafite);
+}
+@media (min-width: 860px) {
+  .ver {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 3rem;
+    padding: 1.5rem 1.25rem 3rem;
+  }
+  .ver-palco {
+    position: sticky;
+    top: 1.5rem;
+    align-self: start;
+    padding: 0;
+    background: none;
+  }
+  .ver-quadro {
+    width: min(27rem, calc((100svh - 7rem) * 9 / 16));
+  }
+  .ver-folha {
+    padding: 0 0 2rem;
+  }
+  .ver-acoes {
+    position: static;
+    grid-template-columns: minmax(10rem, 16rem) minmax(8rem, 11rem);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}

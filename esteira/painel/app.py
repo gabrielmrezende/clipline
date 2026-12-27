@@ -26,6 +26,8 @@ from esteira.painel.fila import ARQUIVO as ARQUIVO_FILA
 from esteira.painel.fila import Fila
 from esteira.painel.rotas import _TRAVA_GRAVACAO, roteador
 from esteira.painel.rotas_editor import roteador as roteador_editor
+from esteira.painel.rotas_fazer import preparar_estado
+from esteira.painel.rotas_fazer import roteador as roteador_fazer
 from esteira.painel.rotas_imagens import roteador as roteador_imagens
 from esteira.painel.rotas_musica import roteador as roteador_musica
 from esteira.painel.rotas_publicar import roteador as roteador_publicar
@@ -68,6 +70,7 @@ def criar_app(
     provedores: dict[str, Callable[[dict], Provedor]] | None = None,
     tem_chave: Callable[[str], bool] = chaves.tem_chave,
     config_ia: Path = config_imagens.ARQUIVO,
+    fazer: dict | None = None,
 ) -> FastAPI:
     for corte in recuperar_trechos_interrompidos(cortes):
         print(f"Troca de trecho interrompida desfeita: {corte}")
@@ -82,6 +85,9 @@ def criar_app(
         desfazer()
         if getattr(app.state.fila, "montando", lambda: False)():
             print("Esperando a montagem em andamento terminar (até 2 min)...")
+        if app.state.producao.ativo():
+            print("Parando os cortes em andamento. O que já ficou pronto está guardado: o painel continua de onde parou.")
+        await asyncio.to_thread(app.state.producao.fechar)
         await asyncio.to_thread(app.state.fila.parar, ESPERA_AO_DESLIGAR)
 
     app = FastAPI(title="Painel de revisão", docs_url=None, redoc_url=None, openapi_url=None, lifespan=_vida)
@@ -109,6 +115,7 @@ def criar_app(
             pasta_musicas=app.state.pasta_musicas, trava=_TRAVA_GRAVACAO,
         ), arquivo=app.state.cortes / ARQUIVO_FILA, base=app.state.cortes)
     app.state.fila = fila
+    preparar_estado(app, app.state.cortes, **(fazer or {}))
     if rede:
         if cofre is None:
             raise ValueError("O painel na rede precisa de um cofre para o código de acesso.")
@@ -141,6 +148,7 @@ def criar_app(
     app.include_router(roteador_tarefas)
     app.include_router(roteador_editor)
     app.include_router(roteador_revisao)
+    app.include_router(roteador_fazer)
 
     if estatico is not None and (Path(estatico) / "index.html").is_file():
         _servir_estatico(app, Path(estatico).resolve())

@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
+import "./inicio.css";
 import { Link } from "react-router-dom";
 import { ConfigImagens, configuracaoDeImagens, gravarConfiguracaoDeImagens } from "../api";
+import { gravarAvancado, lerAvancado } from "../avancado";
+import { AlternarTema } from "../componentes/AlternarTema";
 import { mensagem } from "../componentes/imagensComum";
+import { Idioma, gravarIdioma, lerIdioma, textos } from "../textos";
 
 interface Campos {
   modelo: string;
@@ -77,10 +81,11 @@ export function Configuracoes() {
     <main className="coluna">
       <p className="voltar">
         <Link to="/" className="alvo-inline">
-          ← Episódios
+          {textos().marca.voltar}
         </Link>
       </p>
-      <h1>Configurações</h1>
+      <h1>{textos().marca.ajustes}</h1>
+      <PreferenciasDoPainel />
       {erro ? (
         <p role="alert" className="mensagem-erro">
           {erro}
@@ -143,5 +148,44 @@ export function Configuracoes() {
         </form>
       ) : null}
     </main>
+  );
+}
+
+/** O que muda só nesta tela e neste navegador: o idioma e a edição avançada. */
+function PreferenciasDoPainel() {
+  const t = textos().preferencias;
+  const [avancada, setAvancada] = useState(lerAvancado);
+  return (
+    <section aria-labelledby="titulo-painel" className="preferencias">
+      <h2 id="titulo-painel">{t.titulo}</h2>
+      <label>
+        {t.idioma}
+        <select
+          defaultValue={lerIdioma()}
+          onChange={(e) => {
+            gravarIdioma(e.target.value as Idioma);
+            window.location.reload();
+          }}
+        >
+          <option value="pt">Português</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+      <div className="tema">
+        {t.tema}
+        <AlternarTema />
+      </div>
+      <label className="opcao">
+        <input
+          type="checkbox"
+          checked={avancada}
+          onChange={(e) => {
+            gravarAvancado(e.target.checked);
+            setAvancada(e.target.checked);
+          }}
+        />
+        {t.avancada}
+      </label>
+    </section>
   );
 }

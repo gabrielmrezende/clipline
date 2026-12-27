@@ -122,6 +122,11 @@ def _abandonada(caminho: Path, idade_maxima: float, vivo) -> bool:
     return pid is not None and not vivo(pid)
 
 
+def travada(caminho: Path, idade_maxima: float = 7200, vivo=processo_vivo) -> bool:
+    """Há um processo vivo segurando esta trava agora? Só olha: não apaga nada."""
+    return Path(caminho).exists() and not _abandonada(Path(caminho), idade_maxima, vivo)
+
+
 @contextmanager
 def trava(caminho: Path, idade_maxima: float = 7200, vivo=processo_vivo):
     """Uma execução por vez. A trava guarda o PID e a hora de início; vale enquanto o processo existir,

@@ -1,11 +1,35 @@
-# Painel de revisão
+# Painel
 
-Página local para revisar os cortes de um episódio no navegador: vídeo final,
-informações, calendário e edição do `post.md`. O painel grava o
+Página local, no computador ou no celular: cole o link do episódio, acompanhe e aprove cada corte. A revisão completa
+(trecho, legenda, música, imagens, calendário e publicação) fica na edição avançada. O painel grava o
 `post.md` de cada corte e as escolhas de imagem; quando você troca a música ou
 monta com as imagens, remonta o `corte.mp4` (ver "Música" e "Imagens no vídeo");
 e o botão Aprovar copia o corte para `video-final/` (ver "Aprovar"). Nada é
 publicado.
+
+## Do link à aprovação
+
+1. **Cole o link** na tela inicial e clique em `Fazer os cortes`, ou escolha um vídeo da pasta `1 - Programas`. O painel
+   lê o título e o canal antes de baixar. Se o canal não está em `[automatico] canais`, ele pergunta se o vídeo é seu ou
+   se você pode usar, e só baixa depois do sim.
+2. **Acompanhe.** A tela diz o que está sendo feito e em que passo está. Pode fechar o navegador; o painel precisa
+   continuar aberto no computador. `Parar` guarda o que já ficou pronto e `Continuar` segue dali. Um pedido por vez: os
+   outros esperam na fila.
+3. **Veja os cortes.** Cada episódio aparece como uma fita com a conversa inteira e os cortes acesos no ponto de onde
+   saíram: âmbar espera você, azul está aprovado, vermelho não saiu.
+4. **Aprove ou refaça.** Em `Refazer`, escreva o que mudar ("começa mais tarde e tira a segunda foto") ou use um dos três
+   botões prontos (outra música, música mais baixa, tirar as imagens), que não gastam nada do seu agente. O pedido por
+   texto usa o Claude Code ou o Codex. Se falhar, o corte fica como estava.
+
+Aprovar guarda o corte como final. **Nada é publicado aqui**: publicar é outra decisão, no bloco Publicar da edição
+avançada ou no terminal.
+
+`Edição avançada`, no fim da tela do corte, liga as telas de blocos descritas abaixo. A escolha fica no navegador e também
+está em Configurações, junto com o idioma: as telas principais existem em português e inglês, e a edição avançada, só em
+português.
+
+O clique no painel é do dono: os botões `Fazer`, `Continuar` e `Refazer` valem como autorização para aquele pedido, e só
+para ele. Um agente não deve usá-los; ele tem os comandos `fazer` e `refazer` (ver [`automatico.md`](automatico.md)).
 
 ## Instalar o FastAPI e o uvicorn
 

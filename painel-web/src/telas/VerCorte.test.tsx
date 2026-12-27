@@ -1,0 +1,173 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, vi } from "vitest";
+import { VerCorte } from "./VerCorte";
+
+const BASE = "/api/episodios/Ep%201/cortes/2";
+const bloco = (extra: object = {}) => ({
+  numero: 2, titulo: "Por que ela mudou", pasta: "02", clima: "leve", instagram: false, redes: ["youtube", "tiktok"], data: "",
+  musica: "M", antes: "", depois: "", alertas: [], video_final: [], tem_guia: false, erro: null, avisos_post: [],
+  video_final_desatualizado: false, montando: false, selo: "sem vídeo final", ...extra,
+});
+const campos = { youtube_titulo: "Título do YouTube", youtube_descricao: "Descrição longa", instagram: "Insta", tiktok: "Legenda do TikTok aqui" };
+const pedido = (extra: object = {}) => ({
+  id: "t1", episodio: "Ep 1", numero: 2, arquivo: "", volume_db: 0, estado: "montando", mensagem: "", avisos: [], anterior: null,
+  criado: 1, terminado: null, tipo: "refazer", cortes: [2], progresso: "Trocando a música", ...extra,
+});
+
+let detalhe: Record<string, unknown>;
+let conferencia: object;
+let tarefas: object[];
+let tarefa: object;
+let refazer: { status: number; corpo: object };
+let chamadas: { url: string; corpo: unknown }[];
+const json = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { "Content-Type": "application/json" } });
+
+beforeEach(() => {
+  chamadas = [];
+  detalhe = { bloco: bloco(), guia: null, imagens: [], aprovacao: { estado: "aprovar", motivo: null }, montagem_desatualizada: false };
+  conferencia = { feita: true, itens: [] };
+  tarefas = [];
+  tarefa = pedido({ estado: "pronto" });
+  refazer = { status: 202, corpo: pedido() };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") chamadas.push({ url, corpo: JSON.parse(String(init.body)) });
+      if (url === `${BASE}/refazer`) return json(refazer.corpo, refazer.status);
+      if (url === `${BASE}/aprovar`) {
+        detalhe = { ...detalhe, aprovacao: { estado: "aprovado", motivo: null }, bloco: bloco({ video_final: ["corte-aprovado.mp4"] }) };
+        return json({ estado: "aprovado", motivo: null });
+      }
+      if (url === `${BASE}/conferencia`) return json(conferencia);
+      if (url === `${BASE}/post`) return json({ campos, somente_leitura: {}, credito: null, redes: ["youtube", "tiktok"], versao: "v", avisos: [], erro: null });
+      if (url === BASE) return json(detalhe);
+      if (url === "/api/episodios/Ep%201") return json({ resumo: {}, cortes: [bloco({ numero: 1, titulo: "Um" }), bloco(), bloco({ numero: 3, titulo: "Três" })] });
+      if (url === "/api/tarefas") return json(tarefas);
+      if (url === "/api/tarefas/t1") return json(tarefa);
+      return json({ detail: `sem resposta para ${url}` }, 404);
+    }),
+  );
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  window.localStorage.clear();
+});
+
+async function abrir() {
+  render(
+    <MemoryRouter initialEntries={["/episodios/Ep%201/cortes/2"]}>
+      <Routes>
+        <Route path="/episodios/:ep/cortes/:n" element={<VerCorte />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Por que ela mudou" });
+}
+
+describe("Tela do corte", () => {
+  it("vídeo, posição e só duas decisões; nada da edição avançada", async () => {
+    await abrir();
+    expect(document.querySelector("video")!.getAttribute("src")).toContain(`${BASE}/video?v=`);
+    expect(screen.getByText("Corte 2 de 3")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Próximo corte: Três" }).getAttribute("href")).toBe("/episodios/Ep%201/cortes/3");
+    expect(screen.getByRole("button", { name: "Aprovar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Refazer" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Trecho" })).toBeNull();
+  });
+
+  it("aprovar num clique e seguir para o próximo", async () => {
+    await abrir();
+    fireEvent.click(screen.getByRole("button", { name: "Aprovar" }));
+    expect((await screen.findByRole("link", { name: "Ver o próximo: Três" })).getAttribute("href")).toBe("/episodios/Ep%201/cortes/3");
+    expect(chamadas).toEqual([{ url: `${BASE}/aprovar`, corpo: { confirmado: true } }]);
+    expect(screen.queryByRole("button", { name: "Aprovar" })).toBeNull();
+  });
+
+  it("não aprova com as imagens desatualizadas", async () => {
+    detalhe = { ...detalhe, montagem_desatualizada: true };
+    await abrir();
+    expect((screen.getByRole("button", { name: "Aprovar" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Refaça antes de aprovar/)).toBeTruthy();
+  });
+
+  it("refazer com as próprias palavras mostra o andamento e o fim", async () => {
+    await abrir();
+    fireEvent.click(screen.getByRole("button", { name: "Refazer" }));
+    const enviar = screen.getByRole("button", { name: "Refazer com este pedido" }) as HTMLButtonElement;
+    expect(enviar.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("O que mudar neste corte?"), { target: { value: "mais curto" } });
+    fireEvent.click(enviar);
+    expect(await screen.findByText("Trocando a música")).toBeTruthy();
+    expect(document.querySelector("video")).toBeNull(); // solta o arquivo para a troca
+    expect(chamadas[0]).toEqual({ url: `${BASE}/refazer`, corpo: { texto: "mais curto" } });
+    expect(await screen.findByText("Corte refeito. Assista de novo.", {}, { timeout: 4000 })).toBeTruthy();
+    expect(document.querySelector("video")).toBeTruthy();
+  });
+
+  it("os botões prontos mandam só o nome deles", async () => {
+    await abrir();
+    fireEvent.click(screen.getByRole("button", { name: "Refazer" }));
+    fireEvent.click(screen.getByRole("button", { name: "Outra música" }));
+    await waitFor(() => expect(chamadas[0]?.corpo).toEqual({ botao: "outra-musica" }));
+  });
+
+  it("sem agente instalado: diz o que fazer e guarda o texto", async () => {
+    refazer = { status: 422, corpo: { detail: "Instale o Claude Code ou o Codex." } };
+    await abrir();
+    fireEvent.click(screen.getByRole("button", { name: "Refazer" }));
+    const campo = screen.getByLabelText("O que mudar neste corte?") as HTMLTextAreaElement;
+    fireEvent.change(campo, { target: { value: "mais curto" } });
+    fireEvent.click(screen.getByRole("button", { name: "Refazer com este pedido" }));
+    expect(await screen.findByText("Instale o Claude Code ou o Codex.")).toBeTruthy();
+    expect(campo.value).toBe("mais curto");
+  });
+
+  it("falha ao refazer: o motivo aparece e o corte de antes volta", async () => {
+    tarefas = [pedido()];
+    tarefa = pedido({ estado: "erro", mensagem: "não há outra música baixada" });
+    await abrir();
+    expect(await screen.findByText("não há outra música baixada", {}, { timeout: 4000 })).toBeTruthy();
+    expect(screen.getByText(/O corte continua como estava/)).toBeTruthy();
+  });
+
+  it("conferência: o tempo leva o vídeo até lá", async () => {
+    conferencia = { feita: true, itens: [{ grave: false, mensagem: "30 s sem mudar a imagem", conserto: "", em: 12 }] };
+    await abrir();
+    const secao = await screen.findByRole("region", { name: "Vale olhar antes de aprovar" });
+    fireEvent.click(within(secao).getByRole("button", { name: "Ir para 0:12" }));
+    expect(document.querySelector("video")!.currentTime).toBe(11.5);
+  });
+
+  it("textos por rede, com copiar", async () => {
+    const copiar = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(window.navigator, "clipboard", { value: { writeText: copiar }, configurable: true });
+    await abrir();
+    expect(await screen.findByText("Legenda do TikTok aqui")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Instagram" })).toBeNull(); // o corte não vai para lá
+    fireEvent.click(screen.getByRole("button", { name: "Copiar" }));
+    await waitFor(() => expect(copiar).toHaveBeenCalledWith("Legenda do TikTok aqui"));
+    fireEvent.click(screen.getByRole("button", { name: "YouTube" }));
+    expect(screen.getByText("Título do YouTube")).toBeTruthy();
+  });
+
+  it("vídeo do dono em video-final: já conta como aprovado", async () => {
+    detalhe = { ...detalhe, bloco: bloco({ video_final: ["meu.mp4"] }), aprovacao: { estado: "bloqueado", motivo: "seu" } };
+    await abrir();
+    expect(screen.getByText("Aprovado")).toBeTruthy();
+    expect(document.querySelector("video")!.getAttribute("src")).toBe(`${BASE}/video-final/meu.mp4`);
+  });
+
+  it("edição avançada: liga, fica lembrada e volta", async () => {
+    await abrir();
+    fireEvent.click(screen.getByRole("button", { name: "Edição avançada" }));
+    expect(await screen.findByRole("heading", { name: "Informações" })).toBeTruthy();
+    expect(window.localStorage.getItem("clipline.avancado")).toBe("1");
+    fireEvent.click(screen.getByRole("button", { name: "Voltar à tela simples" }));
+    expect(await screen.findByRole("button", { name: "Aprovar" })).toBeTruthy();
+    expect(window.localStorage.getItem("clipline.avancado")).toBeNull();
+  });
+});
