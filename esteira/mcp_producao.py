@@ -177,12 +177,15 @@ class Producao:
         convidado: Annotated[str, Field(description="Nome do convidado, para a pasta do episódio.")] = "",
         quadro: Annotated[str, Field(description="Nome do quadro ou do podcast.")] = "",
         sobre: Annotated[str, Field(description="Só trechos sobre isto, nas palavras da pessoa: \"impostos e pão\".")] = "",
+        mais: Annotated[int | None, Field(
+            description="Num episódio que já tem cortes: quantos fazer além deles, que não mudam.", ge=1, le=20)] = None,
     ) -> dict:
         """Do vídeo aos cortes prontos: transcreve, escolhe os trechos, enquadra, legenda, monta e confere. Começa (ou
         continua) o trabalho e volta logo; acompanhe com andamento. Baixa só de canal que o dono liberou no clipline.toml."""
         argumentos = ["fazer", self._alvo(alvo), "--motor=sessao", "--json"]
-        if quantos:
-            argumentos.append(f"--quantos={int(quantos)}")
+        if quantos and mais:
+            raise ErroFerramenta("use quantos num episódio novo, ou mais num que já tem cortes")
+        argumentos += [f"--{nome}={int(valor)}" for nome, valor in (("quantos", quantos), ("mais", mais)) if valor]
         argumentos += [f"--{nome}={valor.strip()}" for nome, valor in (("convidado", convidado), ("quadro", quadro), ("sobre", sobre))
                        if valor.strip()]
         return self._comecar(argumentos)

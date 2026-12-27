@@ -15,7 +15,8 @@ description: Picks the strongest self-contained moments of a transcribed episode
 
 ## Escolher
 
-- De 8 a 10 cortes, conforme o episódio permitir. Menos é melhor do que corte fraco.
+- O número de cortes que a tarefa ou o dono pediu; sem número, de 8 a 10. Menos é melhor do que corte fraco.
+- Para somar cortes a um episódio pronto: `esteira fazer "<pasta>" --mais 3`. Os que existem não mudam.
 - Cada corte tem de se sustentar sozinho: quem assiste sem o episódio entende do que se trata.
 - Para cada candidato, confira os tempos exatos com `esteira trecho "<pasta>" --de A --ate B`. Comece e
   termine em fronteira de frase. Leia 30 s antes e depois: o corte não pode mudar o sentido da fala.

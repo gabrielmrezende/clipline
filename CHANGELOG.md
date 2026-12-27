@@ -13,6 +13,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   ("mais curto e sem a foto do Senado"). Só mexe no que o automático fez e a pessoa não tocou.
 - Seção `[automatico]` no `clipline.toml`: o que o dono libera de uma vez (canais pelo ID, fotos livres, imagem de IA
   com teto por episódio). Sem ela, nada muda para um canal já configurado.
+- `fazer "<pasta>" --mais 3`: mais cortes de um episódio pronto. Os que existem não mudam, e os novos não repetem trecho.
 - `fazer --sobre "impostos e pão"`: só trechos sobre esse assunto. Quando o episódio não fala dele, a esteira diz isso em
   vez de inventar um corte.
 - `refazer --tirar "a frase"` e `--devolver`: tira uma frase inteira do meio do corte, ou a traz de volta, também no painel.

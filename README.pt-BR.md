@@ -99,7 +99,7 @@ De oito a dez cortes por episódio, se você não pedir outro número. Cada um t
 Você assiste aos cortes num painel no seu computador, ou no celular pela mesma Wi-Fi. Ali você aprova, baixa, copia os
 textos ou escreve o que mudar: "começa mais tarde e tira a segunda foto".
 
-Quer só um assunto? `fazer "<link>" --sobre "impostos"`. Quer que os cortes de um episódio novo se façam sozinhos? O
+Quer só um assunto? `fazer "<link>" --sobre "impostos"`. Mais três cortes? `fazer "<pasta>" --mais 3`. Quer que os cortes de um episódio novo se façam sozinhos? O
 [`vigiar`](docs/vigiar.md) olha os canais que você liberou e avisa no celular quando eles ficam prontos.
 
 ## Como funciona

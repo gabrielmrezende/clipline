@@ -217,6 +217,7 @@ flowchart TB
 | `tirar.py` / `tiradas.py` | Tira uma frase do meio do corte e traz de volta; a lista fica em `trabalho/tiradas.json`. |
 | `sentido.py` / `recomecos.py` | O que não pode sair (negação, ressalva, resposta sem pergunta) e o que é mesmo recomeço. |
 | `emenda.py` | Acha no áudio o silêncio mais próximo para a emenda. |
+| `mais_cortes.py` | `fazer --mais`: cortes novos num episódio pronto, sem repetir trecho nem mudar os que existem. |
 | `assunto.py` / `escolha_dos_cortes.py` / `frases.py` | A escolha sobre um assunto (`--sobre`) e a comparação de frases com a fala. |
 | `legenda.py` | Monta as telas de legenda, aplica glossário e caixa, escreve SRT e ASS. |
 | `quebra.py` | Divide a fala em telas e linhas, sem palavra sozinha nem fim de linha em artigo ou preposição. |

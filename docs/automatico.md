@@ -42,6 +42,16 @@ O alvo pode ser um link, um arquivo de vídeo ou a pasta de um episódio já com
 Opções: `--quantos 5`, `--sobre "impostos e pão"`, `--quadro "Meu Podcast"`, `--numero 12`, `--convidado "Nome"`,
 `--pessoas 2`, `--motor claude|codex|sessao`, `--modelo`, `--json`.
 
+## Mais cortes do mesmo episódio
+
+```powershell
+.venv\Scripts\python.exe -m esteira fazer "..\2 - Cortes\Meu Podcast 12 - Nome" --mais 3
+```
+
+Os cortes que existem ficam como estão. Os novos recebem os números seguintes, não repetem trecho dos outros e podem ser
+sobre um assunto: `--mais 2 --sobre "impostos"`. Se o episódio não tem mais nada bom, a esteira diz isso e não faz corte
+fraco para completar a conta.
+
 ## Cortes sobre um assunto
 
 ```powershell

@@ -34,6 +34,7 @@ para um corte só, e o resultado sai por corte: `ok`, `ok com alertas: ...` ou `
 | Opção | Para quê |
 |---|---|
 | `--quantos N` | Quantos cortes. Padrão: 8 a 10 |
+| `--mais N` | Num episódio que já tem cortes: mais N, sem mexer nos que existem. Aceita `--sobre` |
 | `--sobre "impostos e pão"` | Só trechos sobre este assunto. `--sobre ""` volta aos melhores trechos |
 | `--quadro "Nome"`, `--numero N`, `--convidado "Nome"` | Nome da pasta do episódio. Padrão: o quadro do `clipline.toml`, o próximo número e o título do vídeo |
 | `--pessoas N` | Quantas pessoas falam no vídeo. Sem isso, a esteira conta; com o pyannote, são 3 |

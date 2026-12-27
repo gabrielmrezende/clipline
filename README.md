@@ -100,7 +100,7 @@ Eight to ten clips per episode, unless you ask for another number. Each one has 
 You watch the clips in a panel on your own computer, or on your phone over the same Wi-Fi. There you approve a clip,
 download it, copy its texts, or write what to change: "start later and remove the second photo".
 
-Only one subject? `fazer "<link>" --sobre "taxes"`. Want the clips of a new episode to make themselves?
+Only one subject? `fazer "<link>" --sobre "taxes"`. Three more clips? `fazer "<folder>" --mais 3`. Want the clips of a new episode to make themselves?
 [`vigiar`](docs/vigiar.md) watches the channels you allowed and tells your phone when they are ready.
 
 ## How it works

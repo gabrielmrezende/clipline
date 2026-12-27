@@ -20,7 +20,7 @@ from pathlib import Path
 
 from esteira import (
     assunto, autoria, caminhos, certeza, config, diagnostico, entrada, escolha, escolha_dos_cortes, fala, julgamento,
-    motor as motores, nomes, preparar, recomecos,
+    mais_cortes, motor as motores, nomes, preparar, recomecos,
 )
 from esteira.agente import ErroAgente
 from esteira.citacoes import ASPAS_DUPLAS
@@ -85,6 +85,7 @@ class Opcoes:
     pessoas: int | None = None  # None: a esteira conta
     fotos_livres: bool = False  # a pessoa autorizou, só nesta rodada, baixar as fotos escolhidas
     sobre: str | None = None  # o assunto dos cortes; "" tira o de uma rodada anterior, None deixa como estava
+    mais: int | None = None  # quantos cortes a mais, num episódio que já tem os dele
 
 
 @dataclass
@@ -448,12 +449,22 @@ def _conferir_assunto(pasta: Path, opcoes: Opcoes) -> None:
     opcoes.sobre = assunto.limpar(opcoes.sobre)
     if len(opcoes.sobre) > assunto.LIMITE:
         raise Parado(f"O assunto precisa caber em {assunto.LIMITE} letras. Diga só do que você quer os cortes.")
-    if not (pasta / "aprovados.json").is_file():
+    if not (pasta / "aprovados.json").is_file() or opcoes.mais:
         return
     if opcoes.sobre and opcoes.sobre != ((ler_andamento(pasta) or {}).get("opcoes") or {}).get("sobre"):
         raise Parado("Este episódio já tem os cortes escolhidos, e eles ficam como estão. O assunto só vale antes dessa "
                      "escolha.")
     opcoes.sobre = None
+
+
+def _pedido_de_mais(pasta: Path, opcoes: Opcoes, anterior: dict | None) -> dict | None:
+    """O que foi pedido além dos cortes que o episódio tem, novo ou de uma rodada que parou no meio."""
+    if opcoes.mais:
+        if not (pasta / "aprovados.json").is_file():
+            raise Parado("Este episódio ainda não tem cortes. Rode sem --mais; para dizer quantos, use --quantos.")
+        if opcoes.mais > mais_cortes.LIMITE:
+            raise Parado(f"Peça até {mais_cortes.LIMITE} cortes por vez.")
+    return mais_cortes.pedido(pasta, opcoes.mais, opcoes.sobre or "", anterior, PRONTO)
 
 
 # --- os passos --------------------------------------------------------------------------------------------------
@@ -473,6 +484,7 @@ class Rodada:
     andamento: Andamento
     opcoes: Opcoes
     pedidos: list[Pendente] = field(default_factory=list)
+    mais: dict | None = None  # o pedido de mais cortes desta rodada (ver mais_cortes.py)
     nomes_certos: dict[int, list[nomes.Par]] = field(default_factory=dict)  # os trocados na legenda, por corte
     suspeitos: dict[int, list[str]] = field(default_factory=dict)  # os que ficam para a pessoa conferir
 
@@ -510,19 +522,23 @@ def _transcricao(r: Rodada) -> None:
 
 
 def _escolher_cortes(r: Rodada) -> None:
-    if (r.pasta / "aprovados.json").is_file():
+    if (r.pasta / "aprovados.json").is_file() and not (r.mais and not r.mais["escolhido"]):
         return
+    ja = tuple(mais_cortes.existentes(r.pasta)) if r.mais else ()
     r.andamento.passo("cortes")
     minimo, maximo = config.atual().duracao_minima, config.atual().duracao_maxima
     palavras = ler_palavras(r.pasta)
     if not palavras:
         raise Parado("A transcrição saiu vazia: não achei fala neste vídeo.")
-    quantos = r.opcoes.quantos
+    quantos = r.mais["quantos"] if r.mais else r.opcoes.quantos
     r.deps.resultados(r.pasta.parent, config.atual().auto_canais, r.deps.agora())
-    sobre = r.opcoes.sobre or ""
-    pedido = escolha_dos_cortes.Pedido(minimo, maximo, quantos, sobre)
-    pergunta = julgamento.pergunta_cortes(r.pasta, minimo, maximo, quantos, sobre=sobre)
+    sobre = (r.mais["sobre"] if r.mais else r.opcoes.sobre) or ""
+    pedido = escolha_dos_cortes.Pedido(minimo, maximo, quantos, sobre, ja)
+    pergunta = julgamento.pergunta_cortes(r.pasta, minimo, maximo, quantos, sobre=sobre, ja=ja)
     dados = r.motor.perguntar(r.pasta, pergunta, lambda d: escolha_dos_cortes.conferir(d, palavras, pedido))
+    if r.mais:
+        _somar_cortes(r, dados, palavras, pedido)
+        return
     if escolha_dos_cortes.nada_achado(dados, pedido):
         raise Parado(f"{assunto.frase_do_que_faltou(assunto.faltaram(dados))} Nenhum corte foi feito. Peça outro assunto, ou "
                      "peça sem assunto (no terminal, --sobre \"\") para receber os melhores trechos.")
@@ -541,6 +557,30 @@ def _escolher_cortes(r: Rodada) -> None:
     if sobre and (faltou := assunto.faltaram(dados)):
         r.andamento.dados["opcoes"]["sem_assunto"] = faltou  # a tela inicial mostra
         r.andamento.aviso(assunto.frase_do_que_faltou(faltou))
+
+
+def _somar_cortes(r: Rodada, dados: dict, palavras: list, pedido: escolha_dos_cortes.Pedido) -> None:
+    """Os cortes novos entram no fim do aprovados.json e do candidatos.md; o que já estava neles não muda."""
+    if escolha_dos_cortes.nada_achado(dados, pedido):
+        r.andamento.aviso(f"{assunto.frase_do_que_faltou(assunto.faltaram(dados))} Os cortes que já existem não mudaram.")
+    elif motivo := mais_cortes.nada_novo(dados):
+        r.andamento.aviso(f"Não há mais trecho bom neste episódio: {motivo}")
+    else:
+        escolhidos, _ = escolha_dos_cortes.montar(dados, palavras, pedido)
+        for aviso in escolhidos.avisos:
+            r.andamento.aviso(aviso)
+        aprovados = r.pasta / "aprovados.json"
+        soma = mais_cortes.somar(json.loads(aprovados.read_text("utf-8")), escolhidos.cortes)
+        candidatos = r.pasta / "candidatos.md"
+        antes = candidatos.read_text("utf-8").rstrip() + "\n\n" if candidatos.is_file() else ""
+        for arquivo, texto in ((candidatos, antes + julgamento.texto_dos_candidatos(escolhidos)),
+                               (aprovados, json.dumps(soma, ensure_ascii=False, indent=2) + "\n")):
+            caminhos.gravar_atomico(caminhos.garantir_escrita(arquivo, base_extra=r.pasta), texto, newline="\n")
+        if len(escolhidos.cortes) < pedido.quantos:
+            r.andamento.aviso(f"Foram pedidos {pedido.quantos} cortes a mais e entraram {len(escolhidos.cortes)}: os outros "
+                              "trechos não eram bons o bastante (os motivos estão no candidatos.md)")
+    r.mais["escolhido"] = True
+    r.andamento.gravar()
 
 
 def _preparar_cortes(r: Rodada, cortes: list[Corte]) -> list[Corte]:
@@ -1028,18 +1068,21 @@ def fazer(
         video = Path(json.loads((pasta / "episodio.json").read_text("utf-8"))["video"])
         with trava(caminhos.garantir_escrita(pasta / TRAVA, base_extra=deps.pasta_cortes), IDADE_DA_TRAVA):
             _conferir_assunto(pasta, opcoes)
+            andamento.dados["opcoes"][mais_cortes.OPCAO] = mais = _pedido_de_mais(pasta, opcoes, ler_andamento(pasta))
             if opcoes.quantos:
                 andamento.dados["opcoes"]["quantos"] = opcoes.quantos
-            if opcoes.sobre is not None:
+            if opcoes.sobre is not None and not mais:
                 andamento.dados["opcoes"]["sobre"] = opcoes.sobre
             andamento.abrir(pasta)
+            if not mais:
+                del andamento.dados["opcoes"][mais_cortes.OPCAO]
             for motivo in json.loads((pasta / "episodio.json").read_text("utf-8")).get("ajustes_da_fonte") or []:
                 andamento.dizer(f"Usei uma cópia ajustada do arquivo: {motivo}")
             if sem_musicas := preparar.aviso_de_musicas(deps.pasta_musicas):
                 andamento.aviso(sem_musicas)
             opcoes.quantos = andamento.dados["opcoes"].get("quantos")  # rodar de novo sem a opção não muda a pergunta
             opcoes.sobre = andamento.dados["opcoes"].get("sobre")
-            rodada = Rodada(pasta, video, motor, deps, andamento, opcoes, pedidos)
+            rodada = Rodada(pasta, video, motor, deps, andamento, opcoes, pedidos, mais)
             resultado = _concluir(rodada)
     except Exception as erro:  # fronteira do comando: a pessoa lê a frase, o fazer.json guarda o estado
         resultado = _falha(erro, andamento.pasta)
