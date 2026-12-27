@@ -112,11 +112,18 @@ def _gpu(tem_cuda: Callable[[], bool] | None = None, tem_placa: Callable[[], boo
                               torch.cuda.get_device_name(0) if torch.cuda.is_available() else "torch sem GPU: vozes vai ser lento"))
         except Exception as erro:  # torch quebrado por DLL faltando, por exemplo
             itens.append(Item("CUDA", "aviso", f"torch não carregou: {type(erro).__name__}"))
-    else:
-        itens.append(Item("pyannote (vozes)", "aviso", 'opcional: instale o extra "vozes" para o comando vozes'))
-    itens.append(Item("HF_TOKEN", "ok" if os.environ.get("HF_TOKEN") else "aviso",
-                      "definido" if os.environ.get("HF_TOKEN") else "não definido: o comando vozes não roda"))
-    return itens
+    return itens + [_quem_fala()]
+
+
+def _quem_fala() -> Item:
+    from esteira import vozes_locais
+
+    nome = "separar quem fala"
+    if _tem_modulo("pyannote.audio") and os.environ.get("HF_TOKEN"):
+        return Item(nome, "ok", "com o pyannote e o HF_TOKEN")
+    if vozes_locais.disponivel() and not vozes_locais.faltando():
+        return Item(nome, "ok", "neste computador, sem conta")
+    return Item(nome, "aviso", f"sem isso, o quadro segue o rosto que aparece, e não quem está falando: {COM_O_PREPARAR} (55 MB)")
 
 
 ORIGEM_DA_RAIZ = {

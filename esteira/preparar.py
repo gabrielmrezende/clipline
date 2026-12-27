@@ -19,11 +19,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from esteira import diagnostico, downloads, pesos
+from esteira import diagnostico, downloads, pesos, vozes_locais
 from esteira.caminhos import AUTOMACAO, MUSICAS
 from esteira.downloads import Arquivo, por_extenso
 from esteira.midia import ErroMidia
 from esteira.rostos import MODELO_DETECTOR, MODELO_RECONHECEDOR, MODELOS
+from esteira.vozes import ErroVozes
 
 ZOO = ("https://media.githubusercontent.com/media/opencv/opencv_zoo/"
        "48b10fa505aeb51fbd127fc60a5c660040e823b7/models")  # commit fixo: o endereço não muda de conteúdo
@@ -36,6 +37,8 @@ ROSTOS = (
 # Tamanhos medidos em dezembro de 2026. Servem para a pessoa decidir e para conferir o disco, não para validar.
 TAMANHO_FFMPEG_WINDOWS = 264_000_000
 TAMANHO_YTDLP = 3_000_000
+TAMANHO_VOZES = 20_000_000  # o sherpa-onnx; os modelos somam mais 35 MB
+TAMANHO_MODELOS_DE_VOZ = 35_000_000
 TAMANHO_GPU = 1_280_000_000
 TAMANHO_POR_MUSICA = 8_000_000
 # O incompetech.com entrega uns 130 KB por segundo em cada conexão: uma música por vez, a biblioteca leva 45 minutos.
@@ -93,6 +96,8 @@ class Computador:
     livre: Callable[[Path], int] = downloads.livre
     musicas: Path = MUSICAS
     rostos: tuple = ROSTOS
+    vozes_faltando: Callable[[], list[str]] = vozes_locais.faltando
+    baixar_vozes: Callable[..., object] = vozes_locais.garantir_modelos
     raiz: bool = field(default_factory=lambda: hasattr(os, "geteuid") and os.geteuid() == 0)
     terminal: bool = field(default_factory=num_terminal)
     dizer: Callable[[str], None] = lambda texto: print(texto, flush=True)
@@ -184,6 +189,24 @@ def _ytdlp(c: Computador) -> list[Tarefa]:
         return []
     return [Tarefa("yt-dlp", "pega o vídeo pelo link", "pypi.org", "Unlicense", TAMANHO_YTDLP, Path(sys.prefix),
                    lambda: _pip(c, "entrada"))]
+
+
+def _vozes(c: Computador) -> list[Tarefa]:
+    """Quem fala quando: é o que põe na tela a pessoa certa. Quem já usa o pyannote não precisa deste."""
+    sem_pacote, faltam = not c.tem_modulo("sherpa_onnx"), bool(c.vozes_faltando())
+    if not (sem_pacote or faltam) or (c.tem_modulo("pyannote.audio") and os.environ.get("HF_TOKEN")):
+        return []
+
+    def fazer() -> None:
+        if sem_pacote:
+            _pip(c, "vozes-locais")
+        try:
+            c.baixar_vozes(avisar=lambda texto: None)
+        except ErroVozes as erro:
+            raise ErroMidia(str(erro)) from None
+
+    return [Tarefa("separação de vozes", "sabe quem está falando, para mostrar a pessoa certa", "pypi.org e github.com/k2-fsa/sherpa-onnx",
+                   "Apache 2.0 e MIT", TAMANHO_VOZES * sem_pacote + TAMANHO_MODELOS_DE_VOZ * faltam, Path(sys.prefix), fazer)]
 
 
 def _gpu(c: Computador) -> list[Tarefa]:
@@ -307,7 +330,7 @@ def _musicas(c: Computador) -> list[Tarefa]:
 def planejar(c: Computador, so_essencial: bool = False) -> list[Tarefa]:
     """Só o que falta, na ordem em que precisa ser feito (a música usa o ffmpeg; o modelo depende da placa)."""
     placa = _gpu(c) if not so_essencial else []
-    tarefas = [*_ffmpeg(c), *_rostos(c), *_ytdlp(c), *placa, *_pesos(c, bool(placa) or c.tem_cuda()), *_musicas(c)]
+    tarefas = [*_ffmpeg(c), *_rostos(c), *_ytdlp(c), *_vozes(c), *placa, *_pesos(c, bool(placa) or c.tem_cuda()), *_musicas(c)]
     return [t for t in tarefas if t.essencial or not so_essencial]
 
 

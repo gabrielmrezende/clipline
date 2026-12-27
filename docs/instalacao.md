@@ -48,11 +48,9 @@ canal é sobrescrita. Se o `.venv` existente for de outro Python, o script para 
 Sem ninguém para responder (um agente, a CI) e sem `-Sim`, cada pergunta vale "não": o script instala os pacotes, mostra a
 lista do que falta baixar e o comando para baixar depois.
 
-Para separar quem fala, o extra `vozes-locais` basta (cerca de 20 MB, sem conta e sem GPU):
-`python -m pip install -e ".[vozes-locais]"`. Os modelos (35 MB) vêm no primeiro uso. O `torch` e o `pyannote` (extra
-`vozes`) continuam à parte, para quem já tem o `HF_TOKEN` (veja [Vozes](#vozes-quem-fala-e-quando)).
+Separar quem fala é um extra à parte: veja [Vozes](#vozes-quem-fala-e-quando).
 
-## O que o git não traz: `clipline preparar`
+## O que o git não traz
 
 ```powershell
 .venv\Scripts\python.exe -m esteira preparar
@@ -66,6 +64,7 @@ legenda os cortes.) Ele lista só o que falta, com origem, tamanho e licença, p
 | ffmpeg com legenda (libass) | winget `Gyan.FFmpeg`, Homebrew `ffmpeg-full`, apt ou pacman | 264 MB no Windows | GPL |
 | Modelos de rosto | opencv_zoo, no GitHub | 39 MB | MIT e Apache 2.0 |
 | yt-dlp | PyPI | 3 MB | Unlicense |
+| Separação de vozes | PyPI e GitHub (`sherpa-onnx`) | 55 MB | Apache 2.0 e MIT |
 | Bibliotecas da placa NVIDIA (opcional) | PyPI (`nvidia-cublas-cu12`, `nvidia-cudnn-cu12`) | 1,3 GB | da NVIDIA |
 | Modelo de transcrição | Systran, no Hugging Face | 3,1 GB com placa, 1,5 GB sem | MIT |
 | 40 músicas (opcional) | incompetech.com | 320 MB | CC BY 4.0, com crédito |
@@ -85,6 +84,21 @@ legenda os cortes.) Ele lista só o que falta, com origem, tamanho e licença, p
 O `fazer` confere o essencial antes de começar (ffmpeg com legenda, modelos de rosto, espaço no disco e, para um link, o
 yt-dlp). Num terminal, oferece baixar na hora; fora dele, para e diz o comando.
 
+### Vozes: quem fala e quando
+
+Sem isso, o enquadramento segue o rosto que aparece, e não quem está falando. Há dois caminhos:
+
+- **`vozes-locais`**, sem conta e sem GPU. O `clipline preparar` já traz tudo (55 MB). À mão: `pip install -e ".[vozes-locais]"`,
+  e os modelos vêm no primeiro uso.
+- **`vozes`**, com o pyannote: `pip install -e ".[vozes]"` e um token do Hugging Face com acesso ao
+  `pyannote/speaker-diarization-3.1`, na variável `HF_TOKEN`. O comando certo do `torch` para a sua placa está em
+  [pytorch.org](https://pytorch.org/get-started/previous-versions/).
+
+### Extras opcionais
+
+`entrada` (yt-dlp, para o `baixar`), `mcp` (servidor MCP) e `ia` (revisão visual e classificador de pessoa real):
+`pip install -e ".[entrada,mcp,ia]"`.
+
 ## Zip de uma versão
 
 `python scripts/gerar_zip.py` gera `dist/clipline-<versão>.zip` com o último commit e o painel já montado. Quem instala por
@@ -94,7 +108,7 @@ ele não precisa do git nem do Node. O script não publica nada.
 
 A imagem tem a esteira em CPU (com o ffmpeg do Debian, que renderiza com `libx264`), o painel e o `baixar` (yt-dlp).
 O `transcrever` roda na CPU (`--dispositivo auto` escolhe sozinho: modelo `medium` em int8, bem mais lento que numa
-GPU NVIDIA). O `vozes` precisa do `torch` e do `pyannote`, que não entram na imagem: rode-o fora dela.
+GPU NVIDIA). O `vozes` precisa de um dos extras de voz, que não entram na imagem: rode-o fora dela.
 
 ```bash
 docker compose up --build                                   # painel em http://localhost:8765
@@ -127,30 +141,3 @@ Publicar não funciona no contêiner: as credenciais ficam no Gerenciador de Cre
   e GitHub Actions) e um pull request por versão maior. O React 19 fica de fora até a rodada própria.
 - **Teste de ponta a ponta em paralelo:** `ESTEIRA_E2E_PORTA=8777 npm run e2e` sobe o painel de teste em outra porta
   (o padrão é 8766), para rodar duas cópias do repositório ao mesmo tempo.
-
-## O que o git não traz
-
-O `clipline doctor` diz o que falta de cada item. Rode os comandos na pasta do clipline.
-
-| O quê | Como |
-|---|---|
-| ffmpeg e ffprobe | Windows: `winget install Gyan.FFmpeg`. macOS: `brew install ffmpeg`. Linux: o pacote `ffmpeg` da distribuição. Também servem dentro de `bin/` |
-| Modelos de rosto (38 MB) | Dois arquivos do [OpenCV Zoo](https://github.com/opencv/opencv_zoo), em `modelos/`: `face_detection_yunet_2023mar.onnx` e `face_recognition_sface_2021dec.onnx`. Os links estão em [`modelos/LEIA.md`](../modelos/LEIA.md) |
-| yt-dlp, para baixar por link | `.venv\Scripts\python.exe -m pip install -e ".[entrada]"` |
-| Músicas | `.venv\Scripts\clipline musicas baixar` traz as 40 faixas de `musicas/aprovadas.json`, do [incompetech.com](https://incompetech.com). O git guarda só o catálogo. Para escolher outras, `musicas propor` sugere uma seleção por clima |
-| Modelo de transcrição | Vem sozinho na primeira transcrição: cerca de 3 GB com placa NVIDIA, 1,5 GB sem |
-
-No Linux e no macOS, troque `.venv\Scripts\` por `.venv/bin/`.
-
-### Vozes: quem fala e quando
-
-É opcional. Sem ele, o enquadramento segue o rosto que aparece. O comando `vozes` precisa de duas coisas:
-
-1. o extra `vozes` (`torch` 2.5.1 e `pyannote.audio`): `pip install -e ".[vozes]"`. O comando certo do `torch` para a sua
-   placa está em [pytorch.org](https://pytorch.org/get-started/previous-versions/);
-2. um token do Hugging Face com acesso ao `pyannote/speaker-diarization-3.1`, na variável `HF_TOKEN`.
-
-### Extras opcionais
-
-`entrada` (yt-dlp, para o `baixar`), `mcp` (servidor MCP) e `ia` (revisão visual e classificador de pessoa real):
-`pip install -e ".[entrada,mcp,ia]"`.

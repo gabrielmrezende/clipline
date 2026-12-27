@@ -11,6 +11,7 @@ import pytest
 from esteira import cli, diagnostico, fazer, midia, pesos, preparar, transcrever
 from esteira.downloads import Arquivo, ErroDownload
 from esteira.musica import Faixa, credito, gravar_catalogo, ler_catalogo
+from esteira.vozes import ErroVozes
 
 ONNX = b"\x08" + b"m" * 499
 
@@ -20,7 +21,7 @@ class Maquina:
 
     def __init__(self, tmp_path, sistema="Windows", programas=("winget",), placa=False):
         self.feito, self.dito, self.modulos = [], [], set()
-        self.ffmpeg = self.cuda = False
+        self.ffmpeg = self.cuda = self.vozes = False
         self.falha = ""
         musicas = tmp_path / "musicas"
         gravar_catalogo(musicas, [Faixa(n, "leve", 200.0, f"leve/{n}.mp3", credito(n)) for n in ("A", "B")])
@@ -30,7 +31,8 @@ class Maquina:
             sistema=sistema, rodar=self.rodar, achar=lambda nome: nome if nome in programas else None,
             ffmpeg_serve=lambda: self.ffmpeg, tem_modulo=lambda nome: nome in self.modulos, tem_placa=lambda: placa,
             tem_cuda=lambda: self.cuda, baixar=self.baixar, livre=lambda pasta: 10**12, musicas=musicas,
-            rostos=((self.rosto, "MIT"),), raiz=False, terminal=True, dizer=self.dito.append)
+            rostos=((self.rosto, "MIT"),), vozes_faltando=lambda: [] if self.vozes else ["voz.onnx"],
+            baixar_vozes=self.baixar_vozes, raiz=False, terminal=True, dizer=self.dito.append)
 
     def rodar(self, argumentos):
         self.feito.append(" ".join(argumentos))
@@ -38,9 +40,15 @@ class Maquina:
             return 1
         linha = self.feito[-1]
         self.ffmpeg |= "ffmpeg" in linha.lower()
-        self.modulos |= {"yt_dlp"} if "yt-dlp" in linha else set()
+        self.modulos |= {"yt_dlp"} if "yt-dlp" in linha else {"sherpa_onnx"} if "sherpa-onnx" in linha else set()
         self.cuda |= "nvidia-cublas" in linha
         return 0
+
+    def baixar_vozes(self, avisar):
+        self.feito.append("voz.onnx")
+        if self.falha and self.falha in "voz.onnx":
+            raise ErroVozes("a internet caiu")
+        self.vozes = True
 
     def baixar(self, arquivo, avisar=lambda veio, total: None):
         self.feito.append(arquivo.destino.name)
@@ -85,12 +93,12 @@ def test_uma_lista_uma_pergunta_e_a_segunda_vez_nao_faz_nada(tmp_path):
     perguntas = []
     assert preparar.executar(c=m.c, perguntar=lambda p: perguntas.append(p) or "") == 0
     assert len(perguntas) == 1
-    for trecho in ("ffmpeg", "modelos de rosto", "yt-dlp", "NVIDIA (opcional)", "modelo de transcrição large-v3",
+    for trecho in ("ffmpeg", "modelos de rosto", "yt-dlp", "separação de vozes", "NVIDIA (opcional)", "modelo de transcrição large-v3",
                    "2 músicas de fundo (opcional)", "licença MIT", "CC BY 4.0", "1,3 GB", "Total: cerca de"):
         assert trecho in m.texto, trecho
     assert [f.split()[0] if "winget" in f else f for f in m.feito][:2] == ["winget", "rosto.onnx"]
-    assert "pip install" in m.feito[2] and "yt-dlp" in m.feito[2] and "nvidia-cublas" in m.feito[3]
-    assert m.feito[4] == "model.bin" and (tmp_path / "hf/clipline/whisper-large-v3/model.bin").is_file()
+    assert "pip install" in m.feito[2] and "yt-dlp" in m.feito[2] and "sherpa-onnx" in m.feito[3] and m.feito[4] == "voz.onnx"
+    assert "nvidia-cublas" in m.feito[5] and m.feito[6] == "model.bin" and (tmp_path / "hf/clipline/whisper-large-v3/model.bin").is_file()
     m.feito.clear()
     m.dito.clear()
     assert preparar.executar(c=m.c, perguntar=lambda p: pytest.fail("perguntou à toa")) == 0
@@ -115,7 +123,7 @@ def test_sem_terminal_mostra_a_lista_e_o_comando_mas_nao_baixa(tmp_path):
 def test_essencial_deixa_musica_e_placa_de_fora(tmp_path):
     m = Maquina(tmp_path, placa=True)
     assert _nomes(preparar.planejar(m.c, so_essencial=True)) == [
-        "ffmpeg", "modelos de rosto", "yt-dlp", "modelo de transcrição medium"]
+        "ffmpeg", "modelos de rosto", "yt-dlp", "separação de vozes", "modelo de transcrição medium"]
 
 
 def test_sem_placa_nada_da_nvidia_e_o_modelo_menor(tmp_path):
@@ -290,7 +298,7 @@ def test_transcrever_mostra_o_progresso_do_modelo(tmp_path, monkeypatch, capsys)
 
     criados = []
     monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(
-        WhisperModel=lambda nome, **opcoes: criados.append(nome)))
+        WhisperModel=lambda nome, **opcoes: criados.append(nome), BatchedInferencePipeline=lambda modelo: modelo))
     monkeypatch.setattr(transcrever, "_registrar_dlls_nvidia", lambda: None)
 
     def baixar(arquivo, avisar):
@@ -438,3 +446,22 @@ def test_no_mac_o_ffmpeg_full_vem_antes_do_path(monkeypatch, tmp_path):
     assert midia.binario("ffmpeg").endswith("ffmpeg-full/bin/ffmpeg")
     monkeypatch.setattr(midia, "_fora_do_path", lambda nome: None)
     assert midia.binario("ffmpeg") == "/opt/homebrew/bin/ffmpeg"
+
+
+def test_separar_quem_fala_vem_junto_e_a_falha_nao_impede_o_resto(tmp_path, monkeypatch):
+    monkeypatch.delenv("HF_TOKEN", raising=False)
+    m = Maquina(tmp_path)
+    m.falha = "voz.onnx"
+    preparar.executar(sim=True, c=m.c)
+    assert "Ficou faltando: separação de vozes." in m.texto and "model.bin" in m.feito
+    m.falha = ""
+    m.feito.clear()
+    assert preparar.executar(sim=True, c=m.c) == 0 and m.feito[0] == "voz.onnx"  # o pacote já tinha vindo
+    assert _nomes(preparar.planejar(m.c)) == []
+
+
+def test_quem_ja_usa_o_pyannote_nao_baixa_outro(tmp_path, monkeypatch):
+    m = Maquina(tmp_path)
+    m.modulos.add("pyannote.audio")
+    monkeypatch.setenv("HF_TOKEN", "x")
+    assert "separação de vozes" not in _nomes(preparar.planejar(m.c))
