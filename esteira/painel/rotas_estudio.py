@@ -15,8 +15,10 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from esteira import caminhos
-from esteira.estudio import entrega, operacoes, preferencias, projeto as projetos, proposta, registro, renderizar
+from esteira import caminhos, config, motor
+from esteira.agente import ErroAgente
+from esteira.estudio import conferir_linha, cor, entrega, letreiro, linha as modelo, operacoes, preferencias
+from esteira.estudio import projeto as projetos, proposta, registro, renderizar
 from esteira.estudio.linha import ErroLinha, como_dict
 from esteira.estudio_comandos import como_dict as skill_em_dict
 from esteira.midia import ErroMidia
@@ -59,6 +61,24 @@ def _parado(requisicao: Request, projeto: projetos.Projeto) -> None:
     trabalho = _trabalhos(requisicao).ver(projeto.id)
     if trabalho and trabalho.estado in ATIVOS:
         raise HTTPException(409, "Este vídeo está sendo feito. Espere terminar ou pare antes de mudar.")
+
+
+# --- o que a tela oferece --------------------------------------------------------------------------------------------------
+
+
+@roteador.get("/opcoes")
+def opcoes() -> dict:
+    """O que dá para escolher num item da linha do tempo, e quem decide as propostas neste computador."""
+    try:
+        agente = motor.sem_conversa(config.atual().auto_motor)
+    except ErroAgente:
+        agente = ""
+    return {
+        "agente": agente, "estilos": [{"id": nome, "descricao": e.descricao} for nome, e in letreiro.ESTILOS.items()],
+        "cores": [{"id": t.nome, "descricao": t.descricao} for t in cor.TRATAMENTOS.values()],
+        "movimentos": list(modelo.MOVIMENTOS), "encaixes": list(modelo.ENCAIXES), "modos": list(modelo.MODOS_DO_TEXTO),
+        "animacoes": list(modelo.ANIMACOES_DO_TEXTO), "transicoes": list(modelo.TRANSICOES),
+        "areas_livres": conferir_linha.AREAS_LIVRES, "versoes": entrega.MAXIMO_DE_VERSOES}
 
 
 # --- Skills ---------------------------------------------------------------------------------------------------------------
@@ -121,6 +141,11 @@ class Digitado(BaseModel):
     texto: str = Field(max_length=50_000)
 
 
+class Arrumado(BaseModel):
+    papel: str = Field("", max_length=30)
+    posicao: int | None = Field(None, ge=0, le=500)
+
+
 class Pedido(BaseModel):
     faz: Literal["proposta", "outra", "previa", "video", "versoes"]
     presets: list[str] = Field([], max_length=entrega.MAXIMO_DE_VERSOES)
@@ -142,7 +167,20 @@ def _resumo(requisicao: Request, p: projetos.Projeto) -> dict:
     trabalho = _trabalhos(requisicao).ver(p.id)
     return {
         "id": p.id, "nome": p.nome, "skill": p.skill, "preset": p.preset, "formato": p.formato, "criado": p.criado,
-        "capa": _marca(p, entrega.CAPA), "video": _marca(p, projetos.FINAL), "trabalho": _trabalho(trabalho)}
+        "capa": _marca(p, entrega.CAPA), "video": _marca(p, projetos.FINAL), "amostra": _marca(p, projetos.PREVIA),
+        "etapa": _etapa(p), "trabalho": _trabalho(trabalho)}
+
+
+def _etapa(p: projetos.Projeto) -> str:
+    """Até onde este vídeo já foi: é o que a lista mostra e onde a pessoa continua."""
+    if (p.pasta / projetos.FINAL).is_file():
+        return "exportado"
+    if (p.pasta / projetos.PROPOSTA).is_file():
+        return "proposta"
+    try:
+        return "arquivos" if projetos.faltas(p) else "montar"
+    except registro.ErroSkill:  # a Skill saiu do programa: o projeto continua na lista, para ver e apagar
+        return "sem skill"
 
 
 def _trabalho(trabalho) -> dict | None:
@@ -261,8 +299,9 @@ def voltar_da_lixeira(requisicao: Request, nome: str) -> dict:
 
 
 @roteador.put("/projetos/{id}/midias", status_code=201)
-async def enviar(requisicao: Request, id: str, nome: str, papel: str = "") -> dict:
-    """O arquivo vem no corpo do pedido, em pedaços: um vídeo de vários gigas não passa pela memória."""
+async def enviar(requisicao: Request, id: str, nome: str, papel: str = "", no_lugar_de: str = "") -> dict:
+    """O arquivo vem no corpo do pedido, em pedaços: um vídeo de vários gigas não passa pela memória. `no_lugar_de` é o
+    arquivo que ele substitui; o antigo só sai se o novo for aceito."""
     p = _projeto(id)
     _parado(requisicao, p)
     curto = re.split(r"[/\\]", nome)[-1].strip()[:150]
@@ -284,7 +323,7 @@ async def enviar(requisicao: Request, id: str, nome: str, papel: str = "") -> di
 
         def guardar() -> projetos.Projeto:
             with _trava(id):
-                return projetos.adicionar(_projeto(id), provisorio, papel, curto)
+                return projetos.adicionar(_projeto(id), provisorio, papel, curto, no_lugar_de and f"{projetos.MIDIAS}/{no_lugar_de}")
 
         p = await run_in_threadpool(guardar)
     except projetos.ErroProjeto as erro:
@@ -312,6 +351,17 @@ def digitar(requisicao: Request, id: str, digitado: Digitado) -> dict:
         else:
             p = projetos.escrever_texto(p, digitado.papel, digitado.texto)
         return _inteiro(requisicao, p)
+
+
+@roteador.patch("/projetos/{id}/midias/{arquivo}")
+def arrumar(requisicao: Request, id: str, arquivo: str, arrumado: Arrumado) -> dict:
+    with _trava(id):
+        p = _projeto(id)
+        _parado(requisicao, p)
+        try:
+            return _inteiro(requisicao, projetos.arrumar(p, f"{projetos.MIDIAS}/{arquivo}", arrumado.papel, arrumado.posicao))
+        except projetos.ErroProjeto as erro:
+            raise _recusar(erro) from None
 
 
 @roteador.delete("/projetos/{id}/midias/{arquivo}")

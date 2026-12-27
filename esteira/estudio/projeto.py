@@ -119,7 +119,16 @@ def _trazer(origem: Path, destino: Path) -> None:
         shutil.copy2(origem, destino)
 
 
-def adicionar(projeto: Projeto, arquivo: Path, papel: str = "", nome: str = "") -> Projeto:
+def adicionar(projeto: Projeto, arquivo: Path, papel: str = "", nome: str = "", no_lugar_de: str = "") -> Projeto:
+    """`no_lugar_de`: o arquivo que sai, no mesmo papel e na mesma posição. Se o novo for recusado, o antigo continua."""
+    if no_lugar_de:
+        onde = next((i for i, m in enumerate(projeto.materiais) if m.arquivo == no_lugar_de), None)
+        if onde is None:
+            raise ErroProjeto(f"{no_lugar_de} não está neste projeto")
+        ficam = (*projeto.materiais[:onde], *projeto.materiais[onde + 1:])
+        novo = adicionar(replace(projeto, materiais=ficam), arquivo, papel or projeto.materiais[onde].papel, nome)
+        (projeto.pasta / no_lugar_de).unlink(missing_ok=True)
+        return gravar(replace(novo, materiais=(*ficam[:onde], novo.materiais[-1], *ficam[onde:])))
     arquivo = Path(arquivo)
     skill = registro.achar(projeto.skill)
     tipo, _ = tipo_do_arquivo(arquivo)
@@ -153,6 +162,25 @@ def escrever_texto(projeto: Projeto, papel: str, texto: str) -> Projeto:
     caminhos.gravar_atomico(arquivo, texto.strip() + "\n", newline="\n")
     ficam = tuple(m for m in projeto.materiais if not (m.papel == papel and m.tipo == "texto"))
     return gravar(replace(projeto, materiais=(*ficam, Material(papel, f"{MIDIAS}/{arquivo.name}", arquivo.name, "texto"))))
+
+
+def arrumar(projeto: Projeto, arquivo: str, papel: str = "", posicao: int | None = None) -> Projeto:
+    """Muda para que serve um arquivo já enviado, ou a vez dele entre os do mesmo papel (0 é o primeiro)."""
+    material = next((m for m in projeto.materiais if m.arquivo == arquivo), None)
+    if material is None:
+        raise ErroProjeto(f"{arquivo} não está neste projeto")
+    ficam = [m for m in projeto.materiais if m is not material]
+    if papel and papel != material.papel:
+        entrada = next((e for e in registro.achar(projeto.skill).entradas if e.papel == papel), None)
+        if entrada is None or material.tipo not in entrada.tipos:
+            raise ErroProjeto(f"{material.nome} não serve para isso nesta Skill")
+        if len(projeto.do_papel(papel)) >= entrada.maximo:
+            raise ErroProjeto(f"{entrada.nome['pt']}: já há {entrada.maximo}, o máximo")
+        material = replace(material, papel=papel)
+    iguais = [m for m in ficam if m.papel == material.papel]
+    vez = len(iguais) if posicao is None else max(0, min(posicao, len(iguais)))
+    onde = ficam.index(iguais[vez]) if vez < len(iguais) else ficam.index(iguais[-1]) + 1 if iguais else len(ficam)
+    return gravar(replace(projeto, materiais=(*ficam[:onde], material, *ficam[onde:])))
 
 
 def tirar(projeto: Projeto, arquivo: str) -> Projeto:

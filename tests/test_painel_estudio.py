@@ -3,13 +3,14 @@
 import json
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from esteira import caminhos
-from esteira.estudio import analise, projeto as projetos, proposta
+from esteira.estudio import analise, projeto as projetos, proposta, registro
 from esteira.midia import executar_ffmpeg
 from esteira.painel import estudio as trabalhos
 from esteira.painel.app import criar_app
@@ -177,3 +178,46 @@ def test_apagar_leva_para_a_lixeira_e_da_para_voltar(painel, video):
     assert cliente.get("/api/estudio/projetos").json() == [] and Path(apagado["lixeira"]).is_dir()
     assert cliente.post(f"/api/estudio/lixeira/{apagado['voltar']}/voltar").json()["id"] == id
     assert len(cliente.get("/api/estudio/projetos").json()) == 1
+
+
+def test_trocar_mudar_para_que_serve_e_a_ordem_dos_arquivos(painel, video, monkeypatch):
+    skill = registro.achar("fala-com-legenda")
+    fala, musica = skill.entradas
+    cheia = replace(skill, entradas=(replace(fala, maximo=3), replace(fala, papel="apoio", minimo=0, maximo=1), musica))
+    monkeypatch.setattr(registro, "achar", lambda *_: cheia)
+    cliente = painel()
+    id = _com_video(cliente, video)
+    midias = f"/api/estudio/projetos/{id}/midias"
+    cliente.put(midias, params={"nome": "dois.mp4", "papel": "principal"}, content=video)
+    trocado = cliente.put(midias, params={"nome": "novo.mp4", "no_lugar_de": "gravacao.mp4"}, content=video).json()
+    assert [m["nome"] for m in trocado["materiais"]] == ["novo.mp4", "dois.mp4"]
+    recusado = cliente.put(midias, params={"nome": "ruim.mp4", "no_lugar_de": "novo.mp4"}, content=b"nada disso")
+    assert recusado.status_code == 422
+    assert [m["nome"] for m in cliente.get(f"/api/estudio/projetos/{id}").json()["materiais"]] == ["novo.mp4", "dois.mp4"]
+    assert [m["nome"] for m in cliente.patch(f"{midias}/dois.mp4", json={"posicao": 0}).json()["materiais"]] == ["dois.mp4", "novo.mp4"]
+    movido = cliente.patch(f"{midias}/dois.mp4", json={"papel": "apoio"}).json()["materiais"]
+    assert {m["nome"]: m["papel"] for m in movido} == {"novo.mp4": "principal", "dois.mp4": "apoio"}
+    assert cliente.patch(f"{midias}/novo.mp4", json={"papel": "apoio"}).status_code == 422  # já há um, o máximo
+    assert cliente.patch(f"{midias}/novo.mp4", json={"papel": "musica"}).status_code == 422
+    assert not (projetos.achar(id).pasta / "midias" / "gravacao.mp4").exists()
+
+
+def test_a_lista_diz_ate_onde_cada_video_foi_e_as_opcoes_vem_do_programa(painel, video, monkeypatch):
+    cliente = painel()
+
+    def etapa():
+        return cliente.get("/api/estudio/projetos").json()[0]["etapa"]
+
+    novo = cliente.post("/api/estudio/projetos", json={"skill": "fala-com-legenda", "nome": "x"}).json()
+    assert etapa() == "arquivos"
+    cliente.put(f"/api/estudio/projetos/{novo['id']}/midias", params={"nome": "v.mp4"}, content=video)
+    assert etapa() == "montar"
+    p = projetos.achar(novo["id"])
+    proposta.propor(p)
+    assert etapa() == "proposta"
+    (p.pasta / projetos.FINAL).write_bytes(b"x")
+    assert etapa() == "exportado"
+    monkeypatch.setattr("esteira.motor.sem_conversa", lambda *_: "codex")
+    opcoes = cliente.get("/api/estudio/opcoes").json()
+    assert opcoes["agente"] == "codex" and {"impacto", "cartaz"} <= {e["id"] for e in opcoes["estilos"]}
+    assert "karaoke" in opcoes["modos"] and len(opcoes["areas_livres"]["em pé"]) == 4
