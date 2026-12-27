@@ -39,12 +39,106 @@ def test_grava_palavras_e_texto(tmp_path):
     assert "[00:00:01] Olá Brasil." in (tmp_path / "transcricao" / "texto.md").read_text("utf-8")
 
 
-def test_nomes_viram_prompt_inicial(tmp_path):
-    modelo = Modelo([SEG])
+def _fala(texto, inicio=0.0, passo=0.3):
+    """Palavras em sequência; as marcadas com * saem todas no mesmo instante, como as que o Whisper inventa."""
+    palavras, agora = [], inicio
+    for p in texto.split():
+        dura = 0.0 if p.startswith("*") else passo
+        palavras.append(N(word=f" {p.lstrip('*')}", start=round(agora, 2), end=round(agora + dura, 2)))
+        agora += dura
+    return N(words=palavras)
+
+
+class PorNomes(Modelo):
+    """Responde uma coisa sem os nomes e outra com eles, como o Whisper de verdade."""
+
+    def __init__(self, sem, com):
+        super().__init__([sem])
+        self.com, self.pedidos = com, []
+
+    def transcribe(self, video, **opcoes):
+        self.pedidos.append(opcoes.get("hotwords"))
+        if "hotwords" not in opcoes:
+            return super().transcribe(video, **opcoes)
+        if isinstance(self.com, Exception):
+            raise self.com
+        return iter([self.com]), None
+
+
+def _textos(palavras):
+    return " ".join(p.texto for p in palavras)
+
+
+def test_a_escuta_principal_vai_em_lotes_e_sem_a_lista_de_nomes(tmp_path):
+    modelo = PorNomes(SEG, SEG)
     transcrever(tmp_path / "v.mp4", tmp_path, ["Gripen", "Embraer"], fabrica(modelo))
-    assert modelo.opcoes["initial_prompt"] == "Gripen, Embraer"
-    assert modelo.opcoes["language"] == "pt"
-    assert modelo.opcoes["word_timestamps"] is True
+    assert modelo.pedidos == [None, "Gripen, Embraer"]
+    assert modelo.opcoes == {"language": "pt", "word_timestamps": True, "vad_filter": True, "batch_size": 8}
+
+
+def test_os_nomes_acertam_a_grafia_e_nao_apagam_nem_acrescentam_fala(tmp_path):
+    sem = _fala("Anne Romer chefia a seleção e lê dezoito mil currículos com Caila Baron.")
+    com = _fala("Anne Roemer chefia a seleção com Kayla Barron, Reid Wiseman.")
+    com.words[0:1] = [N(word=" Anne", start=0.0, end=0.3)]
+    com.words[6:] = [N(word=" Kayla", start=3.3, end=3.6), N(word=" Barron.", start=3.6, end=3.9)]
+    nomes = ["Anne Roemer", "Kayla Barron", "Reid Wiseman"]
+    palavras = transcrever(tmp_path / "v.mp4", tmp_path, nomes, fabrica(PorNomes(sem, com)))
+    assert _textos(palavras) == "Anne Roemer chefia a seleção e lê dezoito mil currículos com Kayla Barron."
+    assert [p.inicio for p in palavras] == [p.start for p in sem.words]  # os tempos são os da primeira escuta
+
+
+def test_nome_do_glossario_nao_entra_no_lugar_de_outra_palavra(tmp_path):
+    sem, com = _fala("a gente viu a massa crescer"), _fala("a gente viu a Dilma crescer")
+    assert _textos(transcrever(tmp_path / "v.mp4", tmp_path, ["Dilma Rousseff"], fabrica(PorNomes(sem, com)))) == "a gente viu a massa crescer"
+
+
+def test_se_a_escuta_dos_nomes_falha_vale_a_primeira(tmp_path):
+    palavras = transcrever(tmp_path / "v.mp4", tmp_path, ["Gripen"], fabrica(PorNomes(SEG, RuntimeError("out of memory"))))
+    assert _textos(palavras) == "Olá Brasil."
+
+
+def test_na_cpu_nao_escuta_duas_vezes(tmp_path):
+    from esteira.transcrever import MODOS_CPU
+
+    modelo = PorNomes(SEG, SEG)
+    transcrever(tmp_path / "v.mp4", tmp_path, ["Gripen"], fabrica(modelo), modos=MODOS_CPU)
+    assert modelo.pedidos == [None]
+
+
+def test_tira_as_palavras_que_ninguem_falou(tmp_path):
+    # Do episódio real: "I *would *go *to *the *party and all of that", com cinco palavras no mesmo instante.
+    seg = _fala("coordinate the official program. I *would *go *to *the *party and all of that")
+    assert _textos(transcrever(tmp_path / "v.mp4", tmp_path, [], fabrica(Modelo([seg])))) == (
+        "coordinate the official program. I and all of that")
+
+
+def test_palavra_curta_de_verdade_fica(tmp_path):
+    seg = _fala("ele *é *a favor da lei")  # duas seguidas acontecem na fala rápida
+    assert _textos(transcrever(tmp_path / "v.mp4", tmp_path, [], fabrica(Modelo([seg])))) == "ele é a favor da lei"
+
+
+def test_progresso_vai_ate_o_fim(tmp_path):
+    class ComDuracao(Modelo):
+        def transcribe(self, video, **opcoes):
+            return super().transcribe(video, **opcoes)[0], N(duration=4.0)
+
+    visto = []
+    transcrever(tmp_path / "v.mp4", tmp_path, [], fabrica(ComDuracao([SEG, _fala("fim", 3.7)])), progresso=visto.append)
+    assert visto == [0.5, 1.0]
+
+
+def test_sem_memoria_tenta_menos_pedacos_antes_de_trocar_de_modelo(tmp_path):
+    class Apertado(Modelo):
+        lotes = []
+
+        def transcribe(self, video, **opcoes):
+            self.lotes.append(opcoes["batch_size"])
+            if opcoes["batch_size"] > 2:
+                raise RuntimeError("CUDA failed: out of memory")
+            return super().transcribe(video, **opcoes)
+
+    assert transcrever(tmp_path / "v.mp4", tmp_path, [], fabrica(Apertado([SEG])))
+    assert Apertado.lotes == [8, 2]
 
 
 def test_oom_na_iteracao_repete_mais_leve_desde_o_inicio(tmp_path):
@@ -107,28 +201,12 @@ def test_glossario_extrai_nomes(tmp_path):
     assert carregar_glossario(g) == ["Pio Pacelli", "Juliano Viegas", "Gripen", "Embraer", "A-29"]
 
 
-def test_glossario_inteiro_vai_em_hotwords_e_prompt_nao_corta_nome():
-    from esteira.transcrever import LIMITE_PROMPT, opcoes_de_nomes
+def test_nomes_do_glossario_de_exemplo_nao_sao_de_ninguem():
+    from pathlib import Path
 
-    nomes = [f"Pessoa Número {i}" for i in range(40)]
-
-    def transcribe(audio, language=None, hotwords=None, initial_prompt=None, **_):
-        pass
-
-    opcoes = opcoes_de_nomes(transcribe, nomes)
-    assert opcoes["hotwords"] == ", ".join(nomes)
-    assert len(opcoes["initial_prompt"]) <= LIMITE_PROMPT
-    assert all(parte.strip() in nomes for parte in opcoes["initial_prompt"].split(","))
-
-
-def test_versao_antiga_sem_hotwords():
-    from esteira.transcrever import opcoes_de_nomes
-
-    def transcribe(audio, language=None, initial_prompt=None):
-        pass
-
-    assert "hotwords" not in opcoes_de_nomes(transcribe, ["Ana"])
-    assert opcoes_de_nomes(transcribe, [])["initial_prompt"] is None
+    raiz = Path(__file__).parent.parent
+    for pasta in ("Contexto.exemplo", "Contexto.exemplo.en"):
+        assert carregar_glossario(raiz / pasta / "glossario.md") == []
 
 
 def _sem_chamar():
@@ -215,7 +293,7 @@ def test_cli_transcrever_escolhe_dispositivo_e_idioma(tmp_path, monkeypatch, cap
     monkeypatch.setattr(cli, "carregar_glossario", lambda caminho: [])
     monkeypatch.setattr(config, "atual", lambda: config.Config(transcricao_idioma="en"))
 
-    def falso(video, pasta, nomes, forcar=False, modos=None, idioma="pt"):
+    def falso(video, pasta, nomes, forcar=False, modos=None, idioma="pt", progresso=None):
         chamada.update(modos=modos, idioma=idioma)
         return []
 

@@ -78,7 +78,8 @@ def mundo(tmp_path, monkeypatch, videos):
 
     chamadas = []
 
-    def transcrever(video, pasta):
+    def transcrever(video, pasta, progresso):
+        progresso(0.31), progresso(0.34), progresso(1.0)
         chamadas.append("transcrever")
         (pasta / "transcricao").mkdir()
         palavras = [{"texto": "fala.", "inicio": t + 0.0, "fim": t + 0.9} for t in range(1, 58)]

@@ -10,7 +10,7 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12,<3.14"
 dependencies = [
-    "faster-whisper",
+    "faster-whisper>=1.1.1",  # a transcrição em lotes com tempo por palavra
     # O faster-whisper 1.2.1 chama av.open(..., metadata_errors="ignore") e o av 19 tirou esse parâmetro: a
     # transcrição falha com TypeError. O av 18.1 foi testado e decodifica igual ao 17.
     "av<19",
