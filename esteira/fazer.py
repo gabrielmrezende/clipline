@@ -20,11 +20,11 @@ from pathlib import Path
 
 from esteira import (
     assunto, autoria, caminhos, certeza, config, diagnostico, entrada, escolha, escolha_dos_cortes, fala, julgamento,
-    mais_cortes, motor as motores, nomes, preparar, recomecos,
+    mais_cortes, motor as motores, nomes, preparar, recomecos, versao_anterior,
 )
 from esteira.agente import ErroAgente
 from esteira.citacoes import ASPAS_DUPLAS
-from esteira.conferencia import Relatorio
+from esteira.conferencia import ROTULOS, Relatorio
 from esteira.consertos import conferir_e_consertar
 from esteira.contrato import LIMITE_DO_GANCHO
 from esteira.cortar import CORTE_MP4, IMAGENS_SUGERIDAS, TRABALHO, ler_aprovados, pasta_do_corte
@@ -346,9 +346,20 @@ class Andamento:
             atual["avisos"] += [a for a in avisos or [] if a not in atual["avisos"]]
             self.gravar()
 
-    def conferencia(self, corte: Corte, passou: bool) -> None:
-        self.dados["cortes"][str(corte.numero)]["conferencia"] = "passou" if passou else "não passou"
-        self.gravar()
+    def trocar_avisos(self, corte: Corte, velhos: list[str], novos: list[str]) -> None:
+        """Os avisos da montagem que foi descartada saem; entram os da que ficou."""
+        with self._vez:
+            atual = self.dados["cortes"].get(str(corte.numero))
+            if atual is not None:
+                atual["avisos"] = [a for a in atual["avisos"] if a not in velhos or a in novos]
+        self.corte(corte, FAZENDO, novos)
+
+    def conferencia(self, corte: Corte, relatorio: Relatorio) -> None:
+        """`revisao`: por que a pessoa precisa rever o corte, numa frase; vazio se ele passou."""
+        with self._vez:
+            self.dados["cortes"][str(corte.numero)].update(
+                conferencia="passou" if relatorio.aprovado else "não passou", revisao=relatorio.revisao)
+            self.gravar()
 
     def fotos_para_depois(self, corte: Corte, quantas: int) -> None:
         """Fotos que faltam porque um serviço estava ocupado, e não porque não existe foto boa."""
@@ -378,6 +389,22 @@ def ler_andamento(pasta: Path) -> dict | None:
     except (OSError, ValueError):
         return None
     return dados if isinstance(dados, dict) else None
+
+
+def anotar_conferencia(pasta: Path, relatorio: Relatorio) -> None:
+    """O corte mudou fora daqui (Refazer): o que o fazer.json dizia da conferência dele não vale mais."""
+    dados = ler_andamento(pasta) or {}
+    corte = (dados.get("cortes") or {}).get(str(relatorio.numero))
+    if corte is None:
+        return
+    da_conferencia = tuple(f"{p}: " for p in ROTULOS.values())
+    corte["avisos"] = [a for a in corte.get("avisos") or [] if not a.startswith(da_conferencia)] + relatorio.avisos
+    corte.update(conferencia="passou" if relatorio.aprovado else "não passou", revisao=relatorio.revisao)
+    destino = caminhos.garantir_escrita(Path(pasta) / ARQUIVO, base_extra=pasta)
+    try:
+        caminhos.gravar_atomico(destino, json.dumps(dados, ensure_ascii=False, indent=2) + "\n", newline="\n")
+    except PermissionError:
+        pass  # aberto noutro programa: é só o andamento
 
 
 # --- achar o vídeo e o episódio ---------------------------------------------------------------------------------
@@ -491,6 +518,7 @@ class Rodada:
     mais: dict | None = None  # o pedido de mais cortes desta rodada (ver mais_cortes.py)
     nomes_certos: dict[int, list[nomes.Par]] = field(default_factory=dict)  # os trocados na legenda, por corte
     suspeitos: dict[int, list[str]] = field(default_factory=dict)  # os que ficam para a pessoa conferir
+    da_montagem: dict[int, list[str]] = field(default_factory=dict)  # os alertas do vídeo que está na pasta, por corte
 
     def destino(self, corte: Corte) -> Path:
         return pasta_do_corte(self.pasta, corte)
@@ -506,6 +534,11 @@ class Rodada:
 
     def cortes_aprovados(self) -> list[Corte]:
         return ler_aprovados(self.pasta)
+
+    def trocar_alertas(self, corte: Corte, alertas: list[str]) -> None:
+        """Há um vídeo novo na pasta: os alertas da montagem anterior deixam de valer."""
+        self.andamento.trocar_avisos(corte, self.da_montagem.get(corte.numero, []), alertas)
+        self.da_montagem[corte.numero] = list(alertas)
 
     def marcar(self, corte: Corte, *nomes: str) -> None:
         autoria.registrar(self.destino(corte), *nomes, base=self.pasta)
@@ -973,13 +1006,13 @@ def _montar_cortes(r: Rodada, cortes: list[Corte]) -> None:
                 r.andamento.corte(c, ERRO, [f"não deu para montar ({resultado.removeprefix('erro: ')})"])
                 continue
             r.marcar(c, CORTE_MP4)
-            r.andamento.corte(c, FAZENDO, _alertas(resultado))
+            r.trocar_alertas(c, _alertas(resultado))
         if r.deps.conferir is not None:
             r.andamento.passo("conferir", f"corte {posicao} de {len(cortes)}")
             try:
                 relatorio = conferir_e_consertar(r, c)
                 r.andamento.corte(c, FAZENDO, relatorio.avisos)
-                r.andamento.conferencia(c, relatorio.aprovado)
+                r.andamento.conferencia(c, relatorio)
             except ERROS_DE_UM_CORTE as erro:
                 r.andamento.corte(c, FAZENDO, [f"não deu para conferir: {erro}"])
         separar_capas(r, c)
@@ -987,17 +1020,26 @@ def _montar_cortes(r: Rodada, cortes: list[Corte]) -> None:
 
 
 def _olhar_cortes(r: Rodada, cortes: list[Corte]) -> None:
-    """O agente vê cada corte pronto e tira a imagem que não combina com a fala (ver `olhar.py`). As perguntas vão
-    juntas; montar de novo, um corte por vez."""
+    """O agente vê cada corte pronto, tira a imagem que não combina com a fala e aponta o que está errado (ver `olhar.py`).
+    O corte que mudou por causa disso é visto mais uma vez."""
     from esteira import olhar
 
     if not olhar.ligado(r):
         return
-    vivos = [c for c in cortes if (r.destino(c) / CORTE_MP4).is_file() and montagem_desatualizada(r.destino(c)) is False
-             and autoria.por_que_nao_refazer(r.destino(c), c.numero) is None]
-    novos = [c for c in vivos if olhar.ler(r.destino(c)) is None]
+    mudaram = _ver_e_consertar(r, {c.numero for c in cortes})
+    if mudaram:
+        _ver_e_consertar(r, mudaram)
+
+
+def _ver_e_consertar(r: Rodada, numeros: set[int]) -> set[int]:
+    """As perguntas vão juntas; montar de novo, um corte por vez. Devolve os que o agente precisa ver de novo."""
+    from esteira import olhar
+
+    vivos = [c for c in r.cortes_aprovados() if c.numero in numeros and (r.destino(c) / CORTE_MP4).is_file()
+             and montagem_desatualizada(r.destino(c)) is False and autoria.por_que_nao_refazer(r.destino(c), c.numero) is None]
+    novos = [c for c in vivos if olhar.falta_olhar(r.destino(c))]
     if not novos:
-        return
+        return set()
     r.andamento.passo("olhar")
     vistos: dict[int, olhar.Olhada] = {}
 
@@ -1016,10 +1058,13 @@ def _olhar_cortes(r: Rodada, cortes: list[Corte]) -> None:
         try:
             r.andamento.corte(c, PRONTO, olhar.aplicar(r, c, vistos[c.numero]))
         except ERROS_DE_UM_CORTE as erro:
-            r.andamento.corte(c, PRONTO, [f"não deu para tirar uma imagem reprovada: {erro}"])
+            r.andamento.corte(c, PRONTO, [f"não deu para terminar o último olhar: {erro}"])
+    return {c.numero for c in novos if c.numero in vistos and olhar.falta_olhar(r.destino(c))}
 
 
 def _rodar(r: Rodada) -> Resultado:
+    for nome in versao_anterior.recuperar(r.pasta):
+        r.andamento.dizer(f"O conserto de {nome} parou no meio da outra vez: voltei ao vídeo de antes")
     _transcricao(r)
     _escolher_cortes(r)
     todos = ler_aprovados(r.pasta)
@@ -1040,17 +1085,18 @@ def _rodar(r: Rodada) -> Resultado:
     except ERROS_DE_UM_CORTE as erro:
         r.andamento.aviso(f"revisao.md não foi escrito: {erro}")
     estados = [c["estado"] for c in r.andamento.dados["cortes"].values()]
-    prontos, erros = estados.count(PRONTO), estados.count(ERRO)
+    rever = [c["revisao"] for c in r.andamento.dados["cortes"].values() if c["estado"] == PRONTO and c.get("revisao")]
+    prontos, erros = estados.count(PRONTO) - len(rever), estados.count(ERRO)
     mensagem = f"{prontos} {'corte pronto' if prontos == 1 else 'cortes prontos'} para você ver no painel"
-    olhar_antes = sum(1 for c in r.andamento.dados["cortes"].values() if c.get("conferencia") == "não passou")
-    if olhar_antes:
-        mensagem += f"; {olhar_antes} não {'passou' if olhar_antes == 1 else 'passaram'} na conferência (o motivo está em cada um)"
+    if rever:
+        mensagem = f"{mensagem}; {len(rever)}" if prontos else f"{len(rever)} {'corte' if len(rever) == 1 else 'cortes'}"
+        mensagem += f" precisa de revisão: {rever[0]}" if len(rever) == 1 else " precisam de revisão (o motivo está em cada um)"
     mensagem += f"; {erros} com erro" if erros else ""
     depois = sum(c.get("fotos_para_depois", 0) for c in r.andamento.dados["cortes"].values())
     mensagem += f"; {depois} {'foto ficou' if depois == 1 else 'fotos ficaram'} para depois, rode de novo para completar" if depois else ""
     if not r.fotos_liberadas() and (esperam := fotos_esperando(r.pasta)):
         mensagem += f"; {'1 foto espera' if esperam == 1 else f'{esperam} fotos esperam'} o seu ok: “Colocar nos cortes”, no painel"
-    return Resultado(PRONTO if prontos else ERRO, mensagem, r.pasta)
+    return Resultado(PRONTO if prontos or rever else ERRO, mensagem, r.pasta)
 
 
 def fazer(
@@ -1109,8 +1155,7 @@ def _concluir(r: Rodada) -> Resultado:
         resultado = _rodar(r)
     except Pendente as espera:
         pedidos = r.pedidos or [espera]
-        quantos = "1 pergunta espera" if len(pedidos) == 1 else f"{len(pedidos)} perguntas esperam"
-        resultado = Resultado(ESPERANDO, f"{quantos} a resposta do agente", r.pasta, pedidos=pedidos)
+        resultado = Resultado(ESPERANDO, motores.quantas_esperam(pedidos), r.pasta, pedidos=pedidos)
     r.andamento.dados["perguntas"] = [p.chave for p in resultado.pedidos]
     r.andamento.fim(resultado.estado, resultado.mensagem)
     return resultado

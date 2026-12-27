@@ -227,6 +227,14 @@ describe("Tela do corte", () => {
     expect(document.querySelector("video")!.currentTime).toBe(11.5);
   });
 
+  it("problema grave: o corte precisa de revisão, e a tela diz o que fazer", async () => {
+    const mensagem = "a pessoa errada está na tela em 0:41: aparece quem ouve";
+    conferencia = { feita: true, itens: [{ grave: true, mensagem, conserto: "ajuste o enquadramento", em: 41 }] };
+    await abrir();
+    const secao = await screen.findByRole("region", { name: "Precisa de revisão" });
+    expect(within(secao).getByText(/a pessoa errada está na tela.*O que fazer: ajuste o enquadramento\./)).toBeTruthy();
+  });
+
   it("textos por rede, com copiar", async () => {
     const copiar = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(window.navigator, "clipboard", { value: { writeText: copiar }, configurable: true });

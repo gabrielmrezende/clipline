@@ -482,7 +482,7 @@ def _fazer(args) -> int:
         print(json.dumps({
             "estado": resultado.estado, "mensagem": resultado.mensagem,
             "pasta": str(resultado.pasta) if resultado.pasta else None, "cortes": resultado.cortes,
-            "perguntas": [{"pedido": str(p.pedido), "resposta": str(p.resposta)} for p in resultado.pedidos],
+            "perguntas": [_como_dado(p) for p in resultado.pedidos],
         }, ensure_ascii=False, indent=2))
         return CODIGOS_DO_FAZER.get(resultado.estado, 1)
     _mostrar_resultado(resultado)
@@ -555,7 +555,7 @@ def _refazer(args) -> int:
     if args.json:
         print(json.dumps({
             "estado": resultado.estado, "mensagem": resultado.mensagem, "pasta": str(pasta), "avisos": resultado.avisos,
-            "perguntas": [{"pedido": str(p.pedido), "resposta": str(p.resposta)} for p in resultado.pedidos],
+            "perguntas": [_como_dado(p) for p in resultado.pedidos],
         }, ensure_ascii=False, indent=2))
         return CODIGOS_DO_FAZER.get(resultado.estado, 1)
     for aviso in resultado.avisos:
@@ -677,10 +677,16 @@ def _aprender_estilo(args) -> int:
     return 0
 
 
+def _como_dado(pendente) -> dict:
+    motivo = {"motivo": pendente.motivo} if pendente.motivo else {}
+    return {"pedido": str(pendente.pedido), "resposta": str(pendente.resposta), **motivo}
+
+
 def _mostrar_resultado(resultado) -> None:
     print()
     for numero, corte in sorted(resultado.cortes.items()):
-        print(f"{numero:02d} {corte['titulo']}: {corte['estado']}")
+        estado = "precisa de revisão" if corte.get("revisao") and corte["estado"] == "pronto" else corte["estado"]
+        print(f"{numero:02d} {corte['titulo']}: {estado}")
         for aviso in corte["avisos"]:
             print(f"     {aviso}")
     if resultado.estado not in CODIGOS_DO_FAZER:

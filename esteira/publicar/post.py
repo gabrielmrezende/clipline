@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from esteira.caminhos import garantir_escrita
+from esteira.musica import creditada, versoes
 from esteira.receita import Musica
 
 LIMITE_TITULO = 100
@@ -167,7 +168,6 @@ def hashtags(texto: str) -> list[str]:
 
 
 def conferir_textos(textos: Textos, credito: str | None, redes: set[str]) -> list[str]:
-    credito = credito.rstrip(".") if credito else None
     problemas: list[str] = []
     if "youtube" in redes:
         if not textos.youtube_titulo:
@@ -180,7 +180,7 @@ def conferir_textos(textos: Textos, credito: str | None, redes: set[str]) -> lis
             problemas.append("youtube: descrição com < ou >")
         if len(hashtags(textos.youtube_titulo + "\n" + textos.youtube_descricao)) > LIMITE_HASHTAGS["youtube"]:
             problemas.append(f"youtube: mais de {LIMITE_HASHTAGS['youtube']} hashtags (o YouTube ignoraria todas)")
-        if credito and credito not in textos.youtube_descricao:
+        if credito and not creditada(textos.youtube_descricao, credito):
             problemas.append("youtube: falta o crédito da música")
     for rede, texto in (("instagram", textos.instagram), ("tiktok", textos.tiktok)):
         if rede not in redes:
@@ -191,7 +191,7 @@ def conferir_textos(textos: Textos, credito: str | None, redes: set[str]) -> lis
             problemas.append(f"{rede}: texto com mais de 2200 caracteres")
         if rede == "instagram" and len(hashtags(texto)) > LIMITE_HASHTAGS["instagram"]:
             problemas.append(f"instagram: mais de {LIMITE_HASHTAGS['instagram']} hashtags")
-        if credito and credito not in texto:
+        if credito and not creditada(texto, credito):
             problemas.append(f"{rede}: falta o crédito da música")
     return problemas
 
@@ -438,7 +438,7 @@ def trocar_credito(caminho: Path, antiga: Musica | None, nova: Musica, base: Pat
     if repetidas:
         raise ErroPost(f"post.md com a seção ## {repetidas[0]} repetida")
     linhas = _linhas(bruto)
-    velho = antiga.credito if antiga is not None else ""
+    velhos = versoes(antiga.credito) if antiga is not None else []
     avisos: list[str] = []
     esperados: list[str] = []
     for rede, nome, campo in (
@@ -447,8 +447,10 @@ def trocar_credito(caminho: Path, antiga: Musica | None, nova: Musica, base: Pat
         ("tiktok", "TikTok", atual.tiktok),
     ):
         inicio, fim = _linhas_do_campo(linhas, nome)
-        if velho and _trocar_nas_linhas(linhas, inicio, fim, velho, nova.credito):
-            esperados.append(_normalizar(campo.replace(velho, nova.credito)))
+        velho = next((v for v in velhos if v in campo), "")
+        novo = nova.credito.rstrip(".") if velho + "." in campo else nova.credito  # o ponto final do texto continua um só
+        if velho and _trocar_nas_linhas(linhas, inicio, fim, velho, novo):
+            esperados.append(_normalizar(campo.replace(velho, novo)))
         else:
             esperados.append(campo)
             avisos.append(f"{rede}: crédito antigo não encontrado; confira o crédito")
@@ -487,8 +489,8 @@ def tirar_credito(caminho: Path, musica: Musica, base: Path | None = None) -> bo
     if repetidas:
         raise ErroPost(f"post.md com a seção ## {repetidas[0]} repetida")
     linhas = _linhas(bruto)
-    credito = musica.credito.strip().rstrip(".")
-    if credito:
+    creditos = versoes(musica.credito)
+    for credito in creditos:
         for nome in OBRIGATORIAS:
             _tirar_das_linhas(linhas, *_linhas_do_campo(linhas, nome), credito)
     with contextlib.suppress(ErroPost):  # sem a seção Música não há o que mudar nela
@@ -497,8 +499,8 @@ def tirar_credito(caminho: Path, musica: Musica, base: Path | None = None) -> bo
     if texto == bruto:
         return False
     relido = interpretar_post(texto)
-    if relido.youtube_titulo != atual.youtube_titulo or credito and any(
-            credito in campo for campo in (relido.youtube_descricao, relido.instagram, relido.tiktok)):
+    if relido.youtube_titulo != atual.youtube_titulo or any(
+            credito in campo for credito in creditos for campo in (relido.youtube_descricao, relido.instagram, relido.tiktok)):
         raise ErroPost("post.md não gravado: o crédito da música não saiu por inteiro. Tire à mão")
     _conferir_antes_de_gravar(texto, relido, somente_leitura_do_texto(bruto), livres=("Música",))
     _gravar_atomico(caminho, texto.encode("utf-8"))

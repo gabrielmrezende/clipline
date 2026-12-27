@@ -11,25 +11,28 @@ folha com 8 quadros, `trabalho/conferencia.jpg`, com os pontos ruins marcados em
 | Item | Falha | Aviso |
 |---|---|---|
 | Formato | não é 1080x1920 a 30 quadros, sem som, fim cortado | passa do limite dos Shorts |
-| Som | mais de 7 LU abaixo ou 4 acima do alvo, mudo, pico acima de +0,5 dBTP | 4 LU abaixo ou 2 acima, pico acima de -0,5, volume que varia mais de 10 LU |
+| Som | mudo, pico acima de +0,5 dBTP, ou mais de 1 LU longe do alvo (7 abaixo ou 4 acima num canal que não nivela a voz) | pico acima de -1 dBTP (-0,5 sem nivelar), volume que varia mais de 10 LU; sem nivelar, 4 LU abaixo ou 2 acima |
 | Imagem | tela preta de 0,4 s ou mais, parada por 10 s | parada por 3 s |
-| Rosto | sai pela borda em mais de 20% dos quadros com rosto | aparece em menos da metade do vídeo |
+| Rosto | sai pela borda em mais de 20% dos quadros com rosto | aparece em menos da metade do tempo em que o episódio mostra alguém |
 | Quem fala | está na tela em menos de 90% da fala, ou some por mais de 1,5 s seguidos com a câmera do episódio mostrando essa pessoa | não dá para saber quem fala |
-| Enquadramento | rosto cortado pela borda em mais de 5% dos momentos ou por mais de 1 s seguido; recorte que anda mais de 0,7 tela por segundo; rosto borrado num plano que a esteira pode afastar | rosto borrado porque o episódio tem pouca definição |
+| Enquadramento | o rosto de quem o plano mostra, ou de quem fala, cortado pela borda em mais de 5% dos momentos ou por mais de 1 s seguido; recorte que anda mais de 0,7 tela por segundo; rosto borrado num plano que a esteira pode afastar | rosto de quem está ao lado pela metade na borda; rosto borrado porque o episódio tem pouca definição |
 | Legenda | encosta na borda da tela ou cobre mais de 3% do rosto | fica atrás do nome e do texto que os aplicativos mostram |
 | Contraste | uma tela com contraste abaixo de 3 entre a letra e o que está em volta | abaixo de 4,5 |
 | Fala sem legenda | qualquer trecho de 0,25 s ou mais | só a foto esconde a legenda e o canal não pediu `sobre_imagens` |
 | Hora da legenda | 3 ou mais palavras a mais de 0,35 s da fala | 1 ou 2 |
-| Leitura | | tela com menos de 0,35 s, na quebra equilibrada |
+| Leitura | | tela com menos de 0,35 s, na quebra equilibrada (a frase que só muda de altura com o plano é uma tela só) |
 | Gancho na tela | o cartão passa por cima de um rosto | há frase de gancho e o cartão não apareceu |
 | Pontas | começa ou termina no meio de uma frase, ou parte uma palavra | |
 | Palavras | três ou mais palavras seguidas da legenda não se ouvem; mais de 15% diferente | mais de 8% diferente |
 | Começo | | fala depois de 0,6 s, menos de 5 palavras em 3 s, abre com muleta ("então", "bom") |
-| Ritmo | pausa acima de 2,5 s | pausa acima de 1,5 s, mais de 25 s sem trocar de plano nem mostrar imagem |
-| Créditos | foto sem origem ou licença, post sem o crédito da música | |
+| Ritmo | pausa acima de 2,5 s, sem voz nenhuma | pausa acima de 1,5 s, mais de 25 s sem trocar de plano nem mostrar imagem |
+| Créditos | foto sem origem ou licença, texto de uma rede sem o crédito da música (título, autor e licença, em qualquer idioma) | |
 
 "Contraste" procura cada tela de legenda nos quadros do vídeo pronto e compara a cor da letra com a dos pixels em volta
 dela, então acusa também a legenda que não foi desenhada. Interjeição que a legenda pula ("hum") não conta como fala.
+
+Rosto, quem fala e enquadramento só valem quando há alguém na imagem. Num episódio só de áudio, a esteira nem procura rosto;
+numa imagem parada (a capa do programa) ou numa foto com um enfeite que se mexe, ela não reclama de não saber quem fala.
 
 "Palavras" transcreve o corte pronto de novo e compara com a legenda; `--sem-ouvir` pula essa parte. O que não pôde ser
 medido (falta o Whisper ou os modelos de rosto) sai como **não conferido**, nunca como aprovado.
@@ -42,14 +45,43 @@ escolha e a folha de quadros, que o agente e você olham.
 No `fazer`, uma falha com conserto conhecido é refeita e conferida de novo, no máximo duas vezes:
 
 - tela preta, formato errado ou fim cortado: monta de novo;
-- voz fora do volume: nivela a voz só daquele corte;
+- voz fora do volume: monta de novo com a voz daquele corte nivelada, no `[voz] lufs` do canal (-14);
 - fala coberta pela música: baixa a música 4 dB;
 - ponta no meio da frase: encaixa na frase inteira;
 - quem fala fora da tela, rosto cortado, borrado ou debaixo da legenda, recorte que corre: só naquele plano, volta à faixa em
-  cima da pessoa certa ou, se nem assim ela cabe, mostra a imagem inteira. Só com `quadro = "cheio"` ou `achar_quem_fala =
+  cima de quem mais fala nele ou, se nem assim a pessoa cabe, mostra a imagem inteira. Só com `quadro = "cheio"` ou `achar_quem_fala =
   true`, e nunca num enquadramento que você mudou à mão.
 
+Todo conserto é uma tentativa. Antes de mexer, a esteira guarda o corte inteiro (vídeo, planos, receita, legenda, imagens e
+post); depois, confere a versão nova e fica com a melhor. Decide o primeiro ponto em que as duas são diferentes:
+
+1. menos falhas que estragam o corte: formato, tela preta, som, ponta no meio da frase, quem fala fora da tela, fala sem
+   legenda;
+2. menos falhas das outras;
+3. menos segundos sem mostrar direito quem fala;
+4. menos avisos;
+5. o rosto de quem fala maior na tela.
+
+Se nada muda, fica a de antes. O que uma das duas não conseguiu medir não conta em nenhuma. A versão descartada não deixa
+arquivo nem aviso. Se a luz cai no meio, o corte volta ao que era na próxima vez que o episódio, ou o painel, é aberto.
+
 O que sobrar aparece nos avisos do corte, com o que você pode pedir em Refazer. Aviso não gera montagem nova.
+
+## O que o agente vê
+
+A medida não sabe quem é a pessoa na tela nem se a legenda diz o que foi dito. Por isso, no fim, o agente olha doze quadros
+do corte pronto (`[automatico] olhar`) e escolhe um tipo para cada problema. Estes são graves:
+
+| Tipo | O que a esteira tenta, uma vez |
+|---|---|
+| Pessoa errada na tela, ou tela vazia | naquele plano, vai para quem mais fala; se a medida já dizia que era essa pessoa, mostra a imagem inteira |
+| Legenda que não se lê | põe um fundo atrás da letra (legenda `caixa`) |
+| Fala cortada | leva o começo ou o fim até a frase inteira |
+| Legenda errada | nada: a esteira não escreve fala. Você corrige na aba da legenda |
+
+Vale a mesma regra: se a versão nova estraga outra coisa, a de antes volta. Se ficou a nova, o agente olha de novo. O que
+continua grave vira **precisa de revisão**, com o motivo em uma frase: no terminal, no `revisao.md`, no `fazer.json`
+(`revisao`), no `trabalho/conferencia.json` e no painel. O corte continua lá para você ver, mudar ou aprovar assim mesmo.
 
 ## A legenda e a área dos aplicativos
 

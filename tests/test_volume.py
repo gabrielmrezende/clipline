@@ -7,7 +7,7 @@ import pytest
 from esteira import config, montar, render, volume
 from esteira.enquadrar import TrechoVoz
 from esteira.midia import executar_ffmpeg
-from esteira.receita import Receita
+from esteira.receita import Musica, Receita
 
 TAXA = 48000
 
@@ -111,3 +111,46 @@ def test_montar_so_usa_as_vozes_com_a_chave_ligada(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "atual", lambda: config.Config(voz_por_pessoa=True))
     assert montar._vozes_para_nivelar(tmp_path) == [TrechoVoz(0, 1, "V1")]
     assert montar._vozes_para_nivelar(tmp_path / "outra") == []  # separar as vozes é opcional
+
+
+# --- o corte pronto no alvo ---------------------------------------------------------------------------------------
+
+
+def test_o_ganho_se_acerta_medindo_de_novo_com_o_limitador():
+    """Perto do teto, cada dB que se sobe rende menos: uma conta só ficaria abaixo do alvo."""
+    pedidos = []
+
+    def medir(ganho):
+        pedidos.append(ganho)
+        return -17.0 + ganho * 0.7
+
+    ganho = volume.ganho_que_falta(medir, -14.0)
+    assert abs(medir(ganho) + 14.0) <= 0.3 and len(pedidos) <= volume.PASSADAS + 1
+
+
+@pytest.mark.parametrize("medida, esperado", [(float("-inf"), 0.0), (-70.0, 0.0), (-14.1, 0.0)])
+def test_corte_mudo_ou_no_alvo_nao_ganha_nada(medida, esperado):
+    assert volume.ganho_que_falta(lambda _: medida, -14.0) == esperado
+
+
+def test_ganho_tem_teto_e_fica_com_o_mais_perto():
+    assert volume.ganho_que_falta(lambda g: -40.0 + g, -14.0) == volume.ACERTO_MAXIMO
+
+
+@pytest.mark.parametrize("com_musica", [False, True])
+def test_fala_com_picos_altos_sai_no_alvo_e_sem_estourar(tmp_path, com_musica):
+    """Sílabas com um estalo em cima, como um microfone de lapela: numa passada só, o loudnorm deixava 2 LU abaixo."""
+    from esteira.conferencia import medir_som
+
+    t = np.arange(40 * TAXA) / TAXA
+    fala = _tom(40, -30) * (0.4 + 0.6 * np.abs(np.sin(1.3 * t))) * (t % 7 < 4.5)
+    episodio = _gravar(tmp_path / "v.mov", fala + 0.8 * np.sin(2 * np.pi * 900 * t) * (t % 1.3 < 0.004), video=True)
+    musica = None
+    if com_musica:
+        executar_ffmpeg(["-y", "-f", "lavfi", "-i", "sine=f=330:d=10", str(tmp_path / "m.mp3")])
+        musica = Musica(str(tmp_path / "m.mp3"), -26.0, "M", "")
+    receita = Receita([(1.0, 36.0)], [], [], encerramento=False, lufs=-14.0, musica=musica)
+    render.renderizar_final(receita, episodio, tmp_path / "x", tmp_path, tmp_path / "corte.mp4")
+    som = medir_som(tmp_path / "corte.mp4", 35.0)
+    assert abs(som["lufs"] + 14) <= 0.5 and som["pico"] <= -1.0
+    assert not (tmp_path / ".legenda_tmp").exists()

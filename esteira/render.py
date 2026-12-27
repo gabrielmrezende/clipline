@@ -10,7 +10,7 @@ from esteira.enquadrar import TrechoVoz
 from esteira.dividida import intervalos_na_saida, legenda_no_meio, partir_legenda
 from esteira.legenda import escrever_ass, ocultar_durante
 from esteira.microfones import juntar_lados
-from esteira.midia import ErroMidia, executar_ffmpeg, pico_de_audio, quadro_parado, sondar, versao_ffmpeg
+from esteira.midia import ErroMidia, executar_ffmpeg, pico_de_audio, quadro_parado, saida_ffmpeg, sondar, versao_ffmpeg
 from esteira.planos import (
     PROPORCAO_PAINEL,
     Plano,
@@ -22,7 +22,7 @@ from esteira.planos import (
 from esteira.quadro import Fonte
 from esteira.quadro_filtros import filtro_do_quadro, so_no_quadro
 from esteira.receita import ImagemNoVideo, Musica, Receita, duracao_principal
-from esteira.volume import filtro_por_pessoa, nivelar
+from esteira.volume import filtro_do_acerto, filtro_por_pessoa, ganho_que_falta, nivelar
 
 ZOOM_IMAGEM = 1.08
 TRANSICAO_ENCERRAMENTO = 0.5
@@ -176,6 +176,26 @@ def filtro_voz_normalizada(entrada: str, saida: str, lufs: float) -> str:
         f"[{entrada}]loudnorm=I={lufs:g}:TP=-1.5:LRA=11,aresample=44100,"
         f"aformat=sample_fmts=fltp:channel_layouts=stereo[{saida}]"
     )
+
+
+def _ganho_do_som(
+    partes: Sequence[str], rotulo: str, entradas: Sequence[Sequence[str]], duracao: float, alvo: float, pasta: Path,
+) -> float:
+    """O que falta para o som do corte chegar no alvo, medido sem montar a imagem: leva um ou dois segundos por passada."""
+    pasta.mkdir(exist_ok=True)
+
+    def medir(ganho: float) -> float:
+        grafo = ";".join([*partes, filtro_do_acerto(rotulo, "acertado", ganho),
+                          f"[acertado]atrim=duration={duracao:.3f},ebur128=framelog=quiet[medido]"])
+        (pasta / "som.txt").write_text(grafo, "utf-8")
+        log = saida_ffmpeg([*(a for entrada in entradas for a in entrada), opcao_filtro_em_arquivo(versao_ffmpeg()),
+                            str(pasta / "som.txt"), "-map", "[medido]", "-f", "null", "-"])
+        volumes = re.findall(r"I:\s+(-?[\d.]+|-inf) LUFS", log)
+        if not volumes:
+            raise ErroMidia("não consegui medir o volume do corte")
+        return float(volumes[-1])
+
+    return ganho_que_falta(medir, alvo)
 
 
 def _filtro_cartao(cartao: int, logo: int | None, tem_audio: bool, duracao: float) -> list[str]:
@@ -349,6 +369,7 @@ def renderizar_final(
         troca_de_camera_na_folga(video, faixas, receita.planos), "1:a" if limpo else "0:a", FADE_FINAL)
     lufs = receita.lufs if receita.lufs is not None else ajustes.voz_lufs if ajustes.normalizar_voz else None
     curva = nivelar(video, faixas, vozes, lados)
+    da_voz = len(partes)
     if curva:
         partes.append(filtro_por_pessoa("abruto", "anivelado", curva))
     voz = "anivelado" if curva else "abruto"
@@ -358,6 +379,9 @@ def renderizar_final(
         partes.append(f"[{voz}]alimiter=limit={PICO_SEM_LOUDNORM}:level=disabled[aprin]")
     else:
         partes.append(f"[{voz}]anull[aprin]")
+    # A medida do volume ouve a mesma voz da montagem: a limpa, quando o barulho foi baixado.
+    voz_medida = entradas[1] if limpo else entradas[0]
+    do_som = [*_filtro_das_falas(segmentos, deslocamento, "abruto", "" if limpo else lados, fade_final=FADE_FINAL), *partes[da_voz:]]
 
     entrada_do_quadro = [arg for entrada in entradas for arg in entrada]
     quadro = list(partes)  # só o vídeo enquadrado, sem legenda nem imagem: é onde o cartão do gancho procura os rostos
@@ -401,11 +425,17 @@ def renderizar_final(
     if receita.musica:
         entradas.append(["-stream_loop", "-1", "-i", str(Path(receita.musica.arquivo).resolve())])
         partes += _filtro_musica(len(entradas) - 1, receita.musica, duracao_principal(receita))
+        do_som += _filtro_musica(1, receita.musica, duracao_principal(receita))
         rotulo_audio = "amix"
     else:
         alertas.append("sem música")
 
     esperado = duracao_principal(receita)
+    if lufs is not None:
+        entradas_do_som = [voz_medida, entradas[-1]] if receita.musica else [voz_medida]
+        ganho = _ganho_do_som(do_som, rotulo_audio, entradas_do_som, esperado, lufs, temporaria)
+        partes.append(filtro_do_acerto(rotulo_audio, "anoalvo", ganho))
+        rotulo_audio = "anoalvo"
     if fim is not None:
         entradas.append(["-i", str(Path(cartao).resolve())])
         indice_cartao = len(entradas) - 1

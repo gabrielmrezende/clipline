@@ -66,6 +66,13 @@ def _estado_do_corte(pasta: Path, corte: Corte, andamento: dict, montando: bool,
     return "aprovado" if esta_aprovado(destino) else "para ver"
 
 
+def _revisao(pasta: Path, corte: Corte) -> str:
+    """Por que o corte precisa de revisão, numa frase; "" se passou ou se a pessoa já aprovou."""
+    destino = pasta_do_corte(pasta, corte)
+    relatorio = conferencia.ler_relatorio(destino)
+    return relatorio.revisao if relatorio and not esta_aprovado(destino) else ""
+
+
 def _andamento(pasta: Path) -> tuple[dict, bool]:
     dados = ler_andamento(pasta) or {}
     vivo = travada(pasta / TRAVA, IDADE_DA_TRAVA)
@@ -140,7 +147,7 @@ def resumo_da_tela(pasta: Path, montando: Callable[[str, int], bool]) -> dict:
             "numero": c.numero, "titulo": c.titulo, "inicio": c.inicio, "fim": c.fim, "data": c.data or "",
             "estado": _estado_do_corte(pasta, c, andamento, montando(pasta.name, c.numero), vivo),
             "video": str(video.stat().st_mtime_ns) if video.is_file() else None,  # muda quando o corte é refeito
-            "nota": None, "porque": "", **opinioes.get(c.numero, {}),
+            "revisao": _revisao(pasta, c), "nota": None, "porque": "", **opinioes.get(c.numero, {}),
         })
     return {
         "nome": pasta.name, "duracao": _duracao(pasta), "cortes": itens, "aviso": aviso, **_programacao(pasta, itens),

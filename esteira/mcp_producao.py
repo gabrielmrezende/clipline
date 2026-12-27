@@ -234,7 +234,7 @@ class Producao:
         resposta: Annotated[dict[str, Any], Field(description="O objeto JSON no formato que a pergunta pede.")],
     ) -> dict:
         """Guarda a resposta de uma pergunta. Depois da última, o trabalho continua sozinho. Resposta fora do formato volta a
-        aparecer em andamento, com o motivo no fim do texto da pergunta."""
+        aparecer em andamento, com o motivo no começo do texto da pergunta."""
         pedido, arquivo = self._arquivos_da_pergunta(episodio, pergunta)
         texto = json.dumps(resposta, ensure_ascii=False, indent=2) + "\n"
         caminhos.gravar_atomico(self._escrita(arquivo), texto, newline="\n")

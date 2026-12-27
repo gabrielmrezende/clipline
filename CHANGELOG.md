@@ -11,6 +11,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   erro não para os outros. Nada é publicado. Ver `docs/automatico.md`.
 - `clipline refazer`: muda um corte pronto pelo começo, fim, música, imagens ou textos, em opções ou em texto livre
   ("mais curto e sem a foto do Senado"). Só mexe no que o automático fez e a pessoa não tocou.
+- Resposta recusada diz o motivo em uma frase, no terminal e no começo do pedido, com os segundos em que o corte pode começar e
+  terminar. Quando chega uma foto depois da resposta, só ela é perguntada: o que já foi respondido continua valendo.
+- Os pedidos ao agente ficaram um quarto menores e não se contradizem mais: levam só a parte da skill que serve à etapa.
 - O modelo de `Contexto/` que ninguém preencheu não vai mais ao agente como se fosse regra do canal.
 - Seção `[automatico]` no `clipline.toml`: o que o dono libera de uma vez (canais pelo ID, fotos livres, imagem de IA
   com teto por episódio). Sem ela, nada muda para um canal já configurado.
@@ -96,9 +99,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   procura só, e o último olhar vem depois do ok.
 - "Nenhuma foto serve" é resposta final: o corte sai sem imagem ali, em vez de pedir para rodar de novo. A segunda procura
   não traz de volta uma foto recusada.
-- `[automatico] olhar`: o agente olha doze quadros do corte pronto e tira a imagem que não combina com a fala.
+- `[automatico] olhar`: o agente olha doze quadros do corte pronto e tira a imagem que não combina com a fala. O que ele acha
+  grave (pessoa errada na tela, tela vazia, legenda errada ou que não se lê, fala cortada) não passa mais por pronto: a
+  esteira tenta um conserto, o agente olha de novo e, se continua, o corte aparece como **precisa de revisão**, com o motivo,
+  no terminal, no `revisao.md`, no `fazer.json` e no painel.
 
 ### Som
+- O corte nivelado sai no volume pedido: a montagem mede o som pronto, com a música, e acerta o que falta, com o pico abaixo
+  de -1 dBTP. Antes saía até 2 LU abaixo, e a conferência aprovava; agora ela aceita 1 LU para cada lado. Um corte antigo que
+  ficou baixo é acertado na próxima vez que o `fazer` passar por ele. Sem `normalizar`, nada muda.
+- O crédito da música sai no idioma do vídeo, também quando a esteira ou você muda só o volume, e a conferência aceita o
+  mesmo crédito em qualquer idioma: título, autor e licença.
 - `[voz] normalizar`: todos os cortes saem no mesmo volume. `por_pessoa`: aproxima o volume de quem fala baixo.
   `juntar_lados`: um microfone gravado só de um lado toca nos dois. Ligados em canal novo.
 - `[voz] limpar_ruido`: rua, ar-condicionado e chiado ficam 14 dB mais baixos, com um modelo de 11 MB que roda no próprio
@@ -119,6 +130,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `clipline conferir-corte`: mede o corte pronto (formato, volume, tela preta ou parada, rosto, legenda, pontas da frase,
   palavras perdidas, começo, ritmo e créditos) e diz o segundo e o conserto. O `fazer` confere cada corte e conserta
   sozinho o que sabe, no máximo duas vezes. Ver `docs/conferencia.md`.
+- Um conserto automático nunca piora o corte: a versão de antes fica guardada inteira, as duas são comparadas e a melhor
+  fica. Se a luz cai no meio, o corte volta ao que era na próxima vez que o episódio, ou o painel, é aberto.
+- O conserto do enquadramento mantém na tela quem mais fala em cada plano. O rosto do vizinho cortado na borda é só aviso.
+- Menos aviso falso. Só áudio, capa parada e foto não reclamam mais de rosto nem de quem fala, e a esteira não gasta minutos
+  procurando rosto neles. O rosto que enche a tela e o pequeno demais também contam, e o número do episódio pode aparecer no
+  texto sem estar na fala. A pausa só conta onde não há voz: a palavra esticada e a que a transcrição não entendeu não são
+  mais pausa. A frase que só muda de altura quando o plano muda não é mais "sem tempo de ler".
 - O rosto é olhado no instante exato. Antes, o quadro vinha até 0,25 s depois, e na entrada e na saída de cada foto dividida a
   conferência via a legenda em cima do rosto sem estar: o corte era remontado à toa e saía com falha.
 - `[legenda] altura` no `clipline.toml`: sobe ou desce a legenda. O padrão continua 1530.

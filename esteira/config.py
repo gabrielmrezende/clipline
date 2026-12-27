@@ -97,7 +97,7 @@ class Config:
     auto_fotos_livres: bool = False  # baixar sem pausa as fotos do Wikimedia com licença aceita
     auto_imagens_ia: bool = False  # gerar imagem de IA sem aprovar cada prompt, dentro do teto
     auto_teto_ia_usd: float = 0.0  # gasto máximo com imagem de IA por episódio, em dólares
-    auto_olhar: bool = True  # o agente vê cada corte pronto e tira a imagem que não combina com a fala
+    auto_olhar: bool = True  # o agente vê cada corte pronto, tira a imagem que não combina e aponta o que está errado
     auto_recomecos: bool = False  # tirar sozinho o começo de frase que a pessoa repete ("eu acho que, eu acho que...")
     auto_quadro: str = "Episódio"  # nome do quadro quando o pedido não diz
     auto_motor: str = ""  # "claude", "codex", "sessao" ou "" (o que houver)

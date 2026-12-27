@@ -1,5 +1,6 @@
 """Refazer um corte pronto: cada mudança, o pedido em texto livre e o que nunca pode ser tocado."""
 
+import dataclasses
 import json
 
 import pytest
@@ -9,7 +10,7 @@ from esteira.midia import executar_ffmpeg
 from esteira.motor import Motor
 from esteira.musica import Faixa, credito, gravar_catalogo
 from esteira.publicar.post import ler_post
-from esteira.receita import ler_receita
+from esteira.receita import gravar_receita, ler_receita
 from tests.test_fazer import Agente, mundo, videos  # noqa: F401
 
 CHAVE = "0002-gripen"
@@ -103,6 +104,48 @@ def test_pedir_outra_foto_no_painel_ja_e_o_ok_para_baixar(pronto):
     assert pronto.chamadas.count("fotos 1") == pedidas and any("o seu ok" in a for a in r.avisos)
     pronto.aplicar(ajustes.Ajuste(trocar_fotos={CHAVE: "Senado"}), troca[1], dono=True)
     assert pronto.chamadas.count("fotos 1") == pedidas + 1
+def _so_a_musica_abaixou(pasta, arquivo_antes, credito_antes):
+    musica = ler_receita(pasta / "trabalho").musica
+    assert (musica.arquivo, musica.credito, musica.volume_db) == (arquivo_antes, credito_antes, -30.0)
+    textos = ler_post(pasta / "post.md")
+    assert all(credito_antes in t for t in (textos.youtube_descricao, textos.instagram, textos.tiktok))
+
+
+def test_so_o_volume_nao_mexe_na_faixa_nem_no_credito(pronto):
+    """Vale também para a faixa que saiu do catálogo e para o crédito em outro idioma."""
+    receita = ler_receita(pronto.destino / "trabalho")
+    em_ingles = credito(receita.musica.titulo, "en")
+    _passar_para_o_ingles(pronto, receita, em_ingles)
+    gravar_catalogo(pronto.musicas, [])
+    assert pronto.aplicar(ajustes.Ajuste(volume_db=-30)).estado == "pronto"
+    _so_a_musica_abaixou(pronto.destino, receita.musica.arquivo, em_ingles)
+
+
+def test_conserto_do_volume_fala_o_idioma_do_episodio(pronto):
+    """O defeito real: o vídeo em inglês saía com "Música: ..., licença CC BY 4.0" depois do conserto."""
+    from esteira.conferencia import ARQUIVO, FALHA, OK, Item
+    from tests.test_consertos import _conferente
+
+    receita = ler_receita(pronto.destino / "trabalho")
+    em_ingles = credito(receita.musica.titulo, "en")
+    _passar_para_o_ingles(pronto, receita, em_ingles)
+    (pronto.destino / "trabalho" / ARQUIVO).unlink(missing_ok=True)
+    _conferente(pronto, {1: [[Item("palavras", FALHA, "a música cobre a fala", "abaixe", acao="volume")], [Item("som", OK, "bom")]]})
+    assert pronto.rodar(pronto.pasta).estado == "pronto"
+    musica = ler_receita(pronto.destino / "trabalho").musica
+    assert musica.volume_db == receita.musica.volume_db - 4 and musica.credito == em_ingles
+    assert "licença" not in (pronto.destino / "post.md").read_text("utf-8")
+
+
+def _passar_para_o_ingles(m, receita, em_ingles):
+    m.ajustar(transcricao_idioma="auto")
+    (m.pasta / "transcricao" / "idioma.json").write_text(json.dumps({"idioma": "en", "certeza": 0.99}), "utf-8")
+    post = m.destino / "post.md"
+    post.write_text(post.read_text("utf-8").replace(receita.musica.credito, em_ingles), "utf-8")
+    gravar_receita(m.destino / "trabalho", dataclasses.replace(receita, musica=dataclasses.replace(receita.musica, credito=em_ingles)))
+    autoria.registrar(m.destino, *autoria.VIGIADOS, "corte.mp4", base=m.pasta)
+
+
 def test_credito_da_foto_acompanha_o_video_nos_tres_textos(pronto):
     """Com a montagem de verdade: trocar a foto, a música e o texto não perde nem repete o crédito."""
     pronto.montador = pronto.montar_de_verdade

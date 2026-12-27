@@ -7,10 +7,12 @@ Três motores, a mesma pergunta e a mesma conferência:
   agente grava a resposta ao lado e roda o `fazer` de novo.
 
 A resposta é sempre um objeto JSON e só vale depois de passar pela conferência de quem perguntou. Ela fica guardada:
-rodar de novo não pergunta (nem gasta) duas vezes, a menos que a pergunta tenha mudado.
+rodar de novo não pergunta (nem gasta) duas vezes, a menos que a pergunta tenha mudado. Quando a pergunta tem itens (uma
+foto por momento) e só alguns mudam, a resposta dos outros continua valendo.
 """
 
 import base64
+import hashlib
 import json
 import os
 import re
@@ -18,7 +20,7 @@ import shutil
 import subprocess
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from esteira import caminhos
@@ -41,9 +43,17 @@ Executar = Callable[[list[str], str, Path], str]
 class Pendente(Exception):
     """O motor `sessao` escreveu a pergunta e espera a resposta do agente da conversa."""
 
-    def __init__(self, chave: str, pedido: Path, resposta: Path) -> None:
+    def __init__(self, chave: str, pedido: Path, resposta: Path, motivo: str = "") -> None:
+        """`motivo`: por que a resposta que já existia não serviu, numa frase; "" quando não havia nenhuma."""
         super().__init__(f"responda {pedido.name} em {resposta.name}")
-        self.chave, self.pedido, self.resposta = chave, pedido, resposta
+        self.chave, self.pedido, self.resposta, self.motivo = chave, pedido, resposta, motivo
+
+
+def quantas_esperam(pendentes: Sequence[Pendente]) -> str:
+    """O que dizer a quem espera: quantas perguntas faltam e, se uma resposta foi recusada, por quê."""
+    texto = "1 pergunta espera" if len(pendentes) == 1 else f"{len(pendentes)} perguntas esperam"
+    recusas = [f"{p.chave}: {p.motivo}" for p in pendentes if p.motivo]
+    return f"{texto} a resposta do agente" + (f" ({'; '.join(recusas)})" if recusas else "")
 
 
 @dataclass(frozen=True)
@@ -51,6 +61,8 @@ class Pergunta:
     chave: str  # nome dos arquivos: "cortes", "03-momentos"...
     texto: str  # precisa ser igual para a mesma situação: é o que diz se a resposta guardada ainda vale
     imagens: tuple[Path, ...] = ()
+    campo: str = ""  # onde a resposta tem uma entrada por item: {"fotos": {"1": ..., "2": ...}}
+    itens: Mapping[str, str] = field(default_factory=dict)  # item -> o que ele mostra: se não muda, a resposta dele vale
 
 
 def escolher(
@@ -163,25 +175,44 @@ class Motor:
         pasta = caminhos.garantir_escrita(Path(episodio) / PASTA, base_extra=episodio)
         pedido, resposta = pasta / f"{pergunta.chave}.pedido.md", pasta / f"{pergunta.chave}.resposta.json"
         texto = pergunta.texto.strip() + "\n"
+        aviso, anterior = _separar(pedido.read_text("utf-8") if pedido.is_file() else "")
+        mesma, respondida = anterior == texto, resposta.is_file()
+        valem = _que_ainda_valem(pergunta, pedido, resposta, mesma)
+
+        def guardar(dados: dict) -> dict:
+            pasta.mkdir(parents=True, exist_ok=True)
+            caminhos.gravar_atomico(pedido, texto, newline="\n")
+            caminhos.gravar_atomico(resposta, json.dumps(dados, ensure_ascii=False, indent=2) + "\n", newline="\n")
+            _guardar_itens(pedido, pergunta, {})
+            return dados
+
         problemas: list[str] = []
-        if resposta.is_file() and pedido.is_file() and _sem_recusa(pedido.read_text("utf-8")) == texto:
-            dados, problemas = _ler_resposta(resposta, conferir)
+        if respondida and mesma:
+            dados, problemas = _ler_resposta(resposta, lambda d: conferir(_juntar(pergunta, valem, d)))
             if not problemas:
-                return dados
+                return guardar(_juntar(pergunta, valem, dados)) if valem else dados
+        elif valem and set(valem) == set(pergunta.itens):  # só saíram itens: não falta responder nada
+            problemas = conferir({pergunta.campo: valem})
+            if not problemas:
+                return guardar({pergunta.campo: valem})
+            valem = {}
+        if respondida or not mesma:  # rodar de novo sem responder não apaga o motivo que já estava no pedido
+            aviso = _aviso(problemas, pergunta, valem, f"{pergunta.chave}.recusada.json" if self.nome == "sessao" else "")
         pasta.mkdir(parents=True, exist_ok=True)
-        if resposta.is_file():  # respondia outra pergunta, ou foi recusada: sai da frente, mas não some
+        if respondida:  # respondia outra pergunta, ou foi recusada: sai da frente, mas não some
             os.replace(resposta, pasta / f"{pergunta.chave}.recusada.json")
         if self.nome == "sessao":
-            caminhos.gravar_atomico(pedido, texto + _recusa(problemas), newline="\n")
+            caminhos.gravar_atomico(pedido, aviso + texto, newline="\n")
+            _guardar_itens(pedido, pergunta, valem)
             _guardar_imagens(pedido, pergunta.imagens, Path(episodio))
-            raise Pendente(pergunta.chave, pedido, resposta)
+            raise Pendente(pergunta.chave, pedido, resposta, _motivo(aviso) or (O_PEDIDO_MUDOU if respondida else ""))
         for _ in range(TENTATIVAS):
-            dados = extrair_json(self._rodar(texto + _recusa(problemas), pergunta.imagens))
+            dados = extrair_json(self._rodar(aviso + texto, pergunta.imagens))
+            dados = _juntar(pergunta, valem, dados)
             problemas = conferir(dados)
             if not problemas:
-                caminhos.gravar_atomico(pedido, texto, newline="\n")
-                caminhos.gravar_atomico(resposta, json.dumps(dados, ensure_ascii=False, indent=2) + "\n", newline="\n")
-                return dados
+                return guardar(dados)
+            aviso = _aviso(problemas, pergunta, valem)
         raise ErroAgente(f"o {self.nome} não deu uma resposta que passe na conferência: {'; '.join(problemas[:3])}")
 
     def _rodar(self, texto: str, imagens: Sequence[Path]) -> str:
@@ -221,18 +252,87 @@ def imagens_do_pedido(pedido: Path) -> list[Path]:
     return [a for a in achadas if a.is_relative_to(episodio) and a.is_file()]
 
 
-MARCA_DA_RECUSA = "\n<!-- resposta anterior recusada -->\n"
+# --- a mesma pergunta de novo: por que voltou e o que já vale -----------------------------------------------------
 
 
-def _recusa(problemas: list[str]) -> str:
-    if not problemas:
-        return ""
-    itens = "\n".join(f"- {p}" for p in problemas[:10])
-    return f"{MARCA_DA_RECUSA}\nA resposta anterior não passou na conferência. Corrija e responda de novo, inteira:\n{itens}\n"
+COMECO_DO_AVISO, FIM_DO_AVISO = "<!-- por que esta pergunta voltou -->\n", "<!-- a pergunta -->\n\n"
+RECUSADA = "A resposta anterior não passou na conferência. Corrija e responda de novo:"
+O_PEDIDO_MUDOU = "o pedido mudou depois da resposta, e ela não serve mais"
 
 
-def _sem_recusa(texto: str) -> str:
-    return texto.split(MARCA_DA_RECUSA, 1)[0]
+def _aviso(problemas: list[str], pergunta: Pergunta, valem: Mapping, guardada: str = "") -> str:
+    """Vai no começo do pedido: no fim de um texto longo, ninguém lê."""
+    partes = []
+    if problemas:
+        partes.append("\n".join([RECUSADA, *(f"- {' '.join(p.split())}" for p in problemas[:10])]))
+        if guardada:
+            partes.append(f"Ela ficou guardada em {guardada}: aproveite o que estava certo.")
+    if valem:
+        partes.append(f"O pedido mudou. Estes itens já têm resposta, que continua valendo: {', '.join(valem)}.\n"
+                      f"Responda só estes: {', '.join(i for i in pergunta.itens if i not in valem)}.")
+    return COMECO_DO_AVISO + "\n\n".join(partes) + "\n" + FIM_DO_AVISO if partes else ""
+
+
+def _separar(pedido: str) -> tuple[str, str]:
+    """(o aviso, a pergunta) de um pedido gravado."""
+    if not pedido.startswith(COMECO_DO_AVISO):
+        return "", pedido
+    aviso, meio, pergunta = pedido.partition(FIM_DO_AVISO)
+    return aviso + meio, pergunta
+
+
+def _motivo(aviso: str) -> str:
+    """O mesmo aviso em uma frase, para o terminal e o painel."""
+    linhas = aviso.splitlines()
+    if RECUSADA in linhas:
+        problemas = [linha[2:] for linha in linhas if linha.startswith("- ")]
+        return f"a resposta não passou na conferência: {problemas[0]}" + (f" (e mais {len(problemas) - 1})" if problemas[1:] else "")
+    so = next((linha for linha in linhas if linha.startswith("Responda só estes: ")), "")
+    return f"o pedido mudou; o que já foi respondido vale, falta só {so.split(': ', 1)[1].rstrip('.')}" if so else ""
+
+
+def _marca(texto: str) -> str:
+    return hashlib.sha256(" ".join(texto.split()).encode("utf-8")).hexdigest()[:16]
+
+
+def _marcas(pergunta: Pergunta) -> dict:
+    """O que cada item mostra e, à parte, o resto do pedido: com outra regra, nenhuma resposta antiga serve."""
+    resto = pergunta.texto
+    for item in pergunta.itens.values():
+        resto = resto.replace(item, " ")
+    return {"resto": _marca(resto), "itens": {i: _marca(t) for i, t in pergunta.itens.items()}}
+
+
+def _lista_de_itens(pedido: Path) -> Path:
+    return pedido.with_name(pedido.name.removesuffix(".pedido.md") + ".itens.json")
+
+
+def _guardar_itens(pedido: Path, pergunta: Pergunta, valem: Mapping) -> None:
+    if pergunta.itens:
+        dados = {**_marcas(pergunta), "valem": dict(valem)}
+        caminhos.gravar_atomico(_lista_de_itens(pedido), json.dumps(dados, ensure_ascii=False, indent=2) + "\n", newline="\n")
+
+
+def _que_ainda_valem(pergunta: Pergunta, pedido: Path, resposta: Path, mesma: bool) -> dict:
+    """{item: resposta} do que já foi respondido e não mudou desde então."""
+    if not pergunta.itens:
+        return {}
+    try:
+        antes = json.loads(_lista_de_itens(pedido).read_text("utf-8"))
+        respondidos = dict(antes["valem"])
+        if not mesma and resposta.is_file():
+            respondidos |= _ler_resposta(resposta, lambda _: [])[0].get(pergunta.campo) or {}
+        agora = _marcas(pergunta)
+        if antes["resto"] != agora["resto"]:
+            return {}
+        return {i: respondidos[i] for i, marca in agora["itens"].items() if i in respondidos and antes["itens"].get(i) == marca}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def _juntar(pergunta: Pergunta, valem: Mapping, dados: dict) -> dict:
+    novas = dados.get(pergunta.campo) if valem else None
+    return {**dados, pergunta.campo: {**valem, **novas}} if isinstance(novas, dict) else dados
 
 
 def _ler_resposta(arquivo: Path, conferir: Conferir) -> tuple[dict, list[str]]:

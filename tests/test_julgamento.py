@@ -9,6 +9,7 @@ import pytest
 from esteira import config, julgamento
 from esteira.citacoes import achar, fichas
 from esteira.modelos import Palavra
+from esteira.pedidos import Momento
 
 NASA = json.loads((Path(__file__).parent / "dados_fala_nasa.json").read_text("utf-8"))
 NOTAS = {"gancho": 8, "autonomia": 8, "clareza": 8, "contexto": 9, "interesse": 8}
@@ -193,3 +194,65 @@ def test_titulo_com_citacao_inventada_perde_as_aspas():
     assert escolhidos.cortes[0]["titulo"] == "Ela disse nunca mais?" and any("as aspas saíram" in a for a in escolhidos.avisos)
     corte["titulo"] = "O que são “cinco palavras”?"
     assert _montar([corte]).cortes[0]["titulo"] == "O que são “cinco palavras”?"
+
+
+# --- o pedido ---------------------------------------------------------------------------------------------------
+
+
+def _episodio(pasta, palavras):
+    (pasta / "transcricao").mkdir(parents=True)
+    (pasta / "episodio.json").write_text('{"titulo": "Ep", "duracao": 600}', "utf-8")
+    dados = [{"texto": p.texto, "inicio": p.inicio, "fim": p.fim} for p in palavras]
+    (pasta / "transcricao" / "palavras.json").write_text(json.dumps(dados), "utf-8")
+    (pasta / "transcricao" / "texto.md").write_text(" ".join(p.texto for p in palavras), "utf-8")
+    return pasta
+
+
+def test_o_pedido_dos_cortes_nao_se_contradiz(tmp_path):
+    contexto = tmp_path / "Contexto"
+    contexto.mkdir()
+    exemplo = Path(julgamento.caminhos.AUTOMACAO) / "Contexto.exemplo" / "LEIA.md"
+    (contexto / "LEIA.md").write_text(exemplo.read_text("utf-8"), "utf-8")
+    (contexto / "canal.md").write_text("Regra do canal.", "utf-8")
+    texto = julgamento.pergunta_cortes(_episodio(tmp_path / "ep", _fala("Uma frase. " * 60)), 30, 120, 2, contexto).texto
+    assert "Escolha 2 cortes" in texto and "de 30 a 120 segundos" in texto and "Regra do canal." in texto
+    for de_quem_trabalha_a_mao in ("8 a 10 cortes", "esteira trecho", "esteira validar", "aprovados.json", "Contexto de exemplo"):
+        assert de_quem_trabalha_a_mao not in texto
+    assert "| Autonomia |" in texto and "# Ganchos" in texto and "Começos aceitos" not in texto
+
+
+def test_fala_sem_pontuacao_leva_a_lista_do_que_e_aceito(tmp_path):
+    palavras = _fala("palavra " * 200) + _fala("palavra " * 200, inicio=110.0) + _fala("palavra " * 200, inicio=220.0)
+    texto = julgamento.pergunta_cortes(_episodio(tmp_path / "ep", palavras), 30, 120, 2, tmp_path).texto
+    assert "Começos aceitos: 0, 110, 220." in texto and "Finais aceitos: 100, 210, 320." in texto
+
+
+def test_a_recusa_diz_onde_o_corte_pode_comecar_e_terminar():
+    palavras = _fala("palavra " * 200) + _fala("palavra " * 200, inicio=110.0)
+    problemas = julgamento.conferir_cortes({"cortes": [_corte(80.0, 170.0)]}, palavras, 30, 120)
+    assert "começos aceitos: 110; finais aceitos: 210" in problemas[0]
+
+
+@pytest.mark.parametrize("busca, ia, tem, nao_tem", [
+    ("simples", False, "| Fala | O que fazer |", "Regras da IA"), ("simples", True, "Regras da IA", "Baixar as fotos"),
+    ("conferida", False, "Lista vazia é resposta boa", "| Fala | O que fazer |"), ("conferida", True, "Regras da IA", "| Fala |"),
+])
+def test_o_pedido_do_corte_so_leva_o_que_serve(tmp_path, monkeypatch, busca, ia, tem, nao_tem):
+    ajustes = dataclasses.replace(config.Config(), imagens_busca=busca)
+    monkeypatch.setattr(config, "atual", lambda: ajustes)
+    dados = julgamento.DadosDoCorte(1, "T", "1\n00:00:00,000 --> 00:00:02,000\noi\n", 40.0, None, [], aceita_ia=ia)
+    texto = julgamento.pergunta_corte(dados, tmp_path).texto
+    assert tem in texto and "# Como escrever os textos das redes" in texto
+    assert nao_tem not in texto and "esteira refazer" not in texto and "pedidos.json" not in texto
+
+
+@pytest.mark.parametrize("busca, campo", [("simples", "escolhas"), ("conferida", "fotos")])
+def test_cada_momento_e_um_item_da_pergunta_das_fotos(tmp_path, monkeypatch, busca, campo):
+    ajustes = dataclasses.replace(config.Config(), imagens_busca=busca)
+    monkeypatch.setattr(config, "atual", lambda: ajustes)
+    momentos = [Momento(10.0 * i, 10.0 * i + 3, "f", "foto", nome, busca="b", o_que=nome,
+                        candidatas=[{"titulo": nome, "descricao": "um\n\ndois"}]) for i, nome in enumerate(("Praça", "Rio"), 1)]
+    folhas = {i: tmp_path / f"01-{i}.jpg" for i in (1, 2)}
+    pergunta = julgamento.pergunta_fotos(1, "T", momentos, folhas, tmp_path)
+    assert pergunta.campo == campo and list(pergunta.itens) == ["1", "2"]
+    assert all(item in pergunta.texto for item in pergunta.itens.values()) and "Rio" in pergunta.itens["2"]

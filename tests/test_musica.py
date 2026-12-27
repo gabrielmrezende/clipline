@@ -1,7 +1,9 @@
 import json
 from datetime import datetime
 
-from esteira import cli
+import pytest
+
+from esteira import cli, musica
 from esteira.midia import executar_ffmpeg, pico_de_audio
 from esteira.musica import (
     CLIMAS_VALIDOS, Faixa, baixar_musicas, clima_da_faixa, credito, escolher_musica, escrever_proposta,
@@ -305,3 +307,39 @@ def test_registrar_uso_move_para_o_fim(tmp_path):
     uso = ler_uso(tmp_path)
     assert list(uso) == ["ep/02", "ep/01"]
     assert uso["ep/01"] == {"arquivo": faixa.arquivo, "data": "2026-11-09T08:30:15"}
+
+
+# --- o mesmo crédito em outro idioma ------------------------------------------------------------------------------
+
+EM_INGLES = "Nigeria's answer.\n\nMusic: Rains Will Fall — Kevin MacLeod (incompetech.com), licensed under CC BY 4.0"
+
+
+@pytest.mark.parametrize("texto, creditado", [
+    (EM_INGLES, True),
+    (EM_INGLES.replace("—", "-").replace("CC BY", "cc-by"), True),  # quem copiou mudou o traço: continua creditada
+    ("Música: Rains Will Fall — Kevin MacLeod (incompetech.com), licencia CC BY 4.0.", True),
+    (EM_INGLES.replace("Rains Will Fall", "Carefree"), False),
+    (EM_INGLES.replace("Kevin MacLeod", "Someone"), False),
+    (EM_INGLES.replace(", licensed under CC BY 4.0", ""), False),
+    ("Rains Will Fall today.\n\nKevin MacLeod is an author.\n\nPhoto: CC BY 4.0", False),  # as partes soltas não valem
+    ("", False),
+])
+def test_credito_vale_em_qualquer_idioma_com_titulo_autor_e_licenca(texto, creditado):
+    assert musica.creditada(texto, credito("Rains Will Fall")) is creditado
+    assert musica.creditada(texto, credito("Rains Will Fall", "en")) is creditado
+
+
+def test_credito_escrito_a_mao_e_comparado_como_esta():
+    a_mao = "Trilha: Banda Tal, com permissão."
+    assert musica.creditada("Um corte.\ntrilha:  banda tal, com permissão", a_mao)
+    assert not musica.creditada(EM_INGLES, a_mao)
+    assert musica.no_idioma(a_mao, "en") == a_mao
+
+
+def test_credito_da_esteira_muda_de_idioma():
+    assert musica.no_idioma(credito("Carefree"), "en") == credito("Carefree", "en")
+    assert musica.no_idioma(credito("Carefree", "en"), "es") == credito("Carefree", "es")
+
+
+def test_sem_credito_tira_a_versao_que_estiver_no_texto():
+    assert musica.sem_credito(EM_INGLES, credito("Rains Will Fall")).strip() == "Nigeria's answer."

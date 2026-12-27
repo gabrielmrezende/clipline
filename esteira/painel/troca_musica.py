@@ -5,13 +5,13 @@ import sys
 import time
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from esteira import autoria
+from esteira import autoria, fala
 from esteira.caminhos import garantir_escrita
 from esteira.cortar import TRABALHO, ler_aprovados, pasta_do_corte
-from esteira.musica import MUSICAS, Faixa, registrar_uso
+from esteira.musica import MUSICAS, Faixa, no_idioma, registrar_uso
 from esteira.publicar.post import ErroPost, trocar_credito
 from esteira.receita import NOME_ARQUIVO, Musica, ler_receita, gravar_receita
 
@@ -120,7 +120,9 @@ def trocar_musica(
     trabalho = pasta_corte / TRABALHO
     receita = ler_receita(trabalho)
     anterior = receita.musica
-    nova = Musica(str(pasta_musicas / faixa.arquivo), volume_db, faixa.titulo, faixa.credito)
+    nova = Musica(str(pasta_musicas / faixa.arquivo), volume_db, faixa.titulo, no_idioma(faixa.credito, fala.do_episodio(pasta_episodio)))
+    if anterior is not None and anterior.arquivo == nova.arquivo and anterior.credito:
+        nova = replace(nova, titulo=anterior.titulo or nova.titulo, credito=anterior.credito)  # só o volume mudou
     receita.musica = nova
     try:
         resultado, marcador, anterior_video = _montar_protegido(

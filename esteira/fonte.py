@@ -11,6 +11,7 @@ episódio (`trabalho/fonte.mp4`), e o original nunca é tocado:
 - gravação do navegador sem índice: sem ele não dá para pular até o corte.
 """
 
+import json
 import re
 import shutil
 import tempfile
@@ -35,6 +36,7 @@ VIDEO = (
 )
 SOM = ["-c:a", "aac", "-b:a", "256k", "-ar", "48000"]
 ALINHAR = "aresample=48000:async=1:first_pts=0"
+SO_AUDIO = "é só áudio: o vídeo leva a capa do programa e uma onda da voz"
 TELA = (1080, 1920)
 FUNDO = (22, 23, 27)
 CAPA = 760  # lado da capa quadrada, em pixels
@@ -58,6 +60,14 @@ class Fonte:
 
 def e_audio(arquivo: Path) -> bool:
     return Path(arquivo).suffix.lower() in EXTENSOES_DE_AUDIO
+
+
+def so_audio(pasta: Path) -> bool:
+    """O episódio desta pasta veio de um arquivo só de som? O vídeo dele é a capa com a onda: não há rosto a procurar."""
+    try:
+        return SO_AUDIO in json.loads((Path(pasta) / "episodio.json").read_text("utf-8"))["ajustes_da_fonte"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
 
 
 def _inicio(faixa: dict) -> float:
@@ -104,7 +114,7 @@ def examinar(arquivo: Path, medir: Callable[[Path, int, float], float] = _volume
             fonte.motivos.append(f"a fala está na faixa de som {fonte.faixa + 1}")
     if video is None:
         fonte.so_audio, fonte.alinhar = True, True
-        fonte.motivos.append("é só áudio: o vídeo leva a capa do programa e uma onda da voz")
+        fonte.motivos.append(SO_AUDIO)
         return fonte
     pixel = _pixel(video)
     if abs(pixel - 1) > PIXEL_QUADRADO:
