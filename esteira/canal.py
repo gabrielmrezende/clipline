@@ -27,8 +27,11 @@ AUTOMACAO = caminhos.AUTOMACAO
 EXEMPLO_CONTEXTO = AUTOMACAO / "Contexto.exemplo"
 EXTENSOES_DE_VIDEO = (".mp4", ".mov", ".mkv", ".webm")
 SUBPASTAS_DA_IDENTIDADE = ("Encerramentos", "Logos")
-DURACAO_MINIMA = 60.0
+# O canal novo nasce com o que passa na conferência da própria esteira. Quem já tem um clipline.toml sem estas chaves
+# continua com os padrões de config.py, que são os de sempre.
+DURACAO_MINIMA = 30.0
 DURACAO_MAXIMA = 120.0
+ALTURA_DA_LEGENDA = 1250
 
 
 class ErroInit(ValueError):
@@ -137,7 +140,7 @@ def texto_do_toml(canal: Canal, raiz: str | None, encerramentos: list[str], logo
     pastas = "\n".join(f"{chave} = {_texto(canal.pastas[chave])}" for chave in caminhos.PASTAS_PADRAO)
     lista = ", ".join(_texto(e) for e in encerramentos)
     return f"""# Configuração do canal, criada pelo clipline init. Todas as chaves: docs/configuracao.md.
-# Outras seções (legenda, voz, youtube) estão comentadas em clipline.exemplo.toml.
+# Outras seções (youtube, imagens, automatico) estão comentadas em clipline.exemplo.toml.
 
 [canal]
 nome = {_texto(canal.nome)}
@@ -147,6 +150,12 @@ perfil_tiktok = {_texto(canal.perfil_tiktok)}
 [duracao]
 minima = {_numero(canal.duracao_minima)}                        # segundos; o validar recusa cortes fora da faixa
 maxima = {_numero(canal.duracao_maxima)}
+
+[legenda]
+altura = {ALTURA_DA_LEGENDA}                      # pixels do topo (de 1920): acima do nome e do texto que os aplicativos põem no vídeo
+
+[voz]
+normalizar = true                  # a voz de todos os cortes sai no mesmo volume (-14 LUFS, o das redes)
 
 [transcricao]
 idioma = {_texto(canal.idioma)}                      # o que se fala nos vídeos; os textos dos posts saem nele também
@@ -318,7 +327,7 @@ def proximos_passos(raiz: Path, nomes: dict[str, str], automacao: Path, toml_cri
         criar = "py -3.12 -m venv .venv" if windows else "python3.12 -m venv .venv"
         passos.append(f"Ambiente Python, na pasta do repositório ({automacao}):\n"
                       f"       {criar}\n"
-                      f'       {python} -m pip install -e ".[painel,dev]"')
+                      f'       {python} -m pip install -e ".[painel,entrada]"')
     if toml_criado:
         passos.append(f"Confira o clipline.toml ({Path(automacao) / 'clipline.toml'}).")
     passos.append(f"Reescreva as regras do canal em {pastas.contexto} (o código só lê o glossario.md).")

@@ -201,7 +201,7 @@ def test_sem_perguntas_usa_padroes_do_nome_da_pasta(repositorio_falso):
     assert canal.executar(_args("--sem-perguntas"), perguntar) == 0
     lida = config.ler(repositorio_falso / "clipline.toml")
     assert (lida.canal, lida.arroba, lida.credenciais_prefixo) == ("Meu Canal", "@meucanal", "meu-canal")
-    assert (lida.duracao_minima, lida.duracao_maxima) == (60.0, 120.0)
+    assert (lida.duracao_minima, lida.duracao_maxima) == (30.0, 120.0)
     assert (repositorio_falso.parent / "2 - Cortes").is_dir()
 
 
@@ -270,11 +270,37 @@ def test_idioma_invalido_e_recusado():
     assert "idioma inválido" in canal.conferir(_canal(idioma="português"))[0]
 
 
-def test_pessoas_do_glossario_em_ingles(tmp_path):
+@pytest.mark.parametrize("pasta, preenchido", [
+    ("Contexto.exemplo", {"Quem apresenta o programa.": "Ana Prado, Beto Reis", "Marcas e siglas": "Embraer"}),
+    ("Contexto.exemplo.en", {"Who hosts the show.": "Ana Prado, Beto Reis", "Brands and acronyms": "Embraer"}),
+])
+def test_glossario_de_exemplo_nao_tem_nome_de_ninguem(tmp_path, pasta, preenchido):
+    """Um nome de exemplo ia para o Whisper, que o escrevia na transcrição, e virava pessoa real nas imagens."""
     from esteira.pedidos import pessoas_do_glossario
+    from esteira.transcrever import carregar_glossario
 
-    pessoas = pessoas_do_glossario(REPOSITORIO / "Contexto.exemplo.en" / "glossario.md")
-    assert {"First Last", "Episode Guest", "Public Figure Mentioned"} <= set(pessoas) and "Technical Term" not in pessoas
+    exemplo = REPOSITORIO / pasta / "glossario.md"
+    assert carregar_glossario(exemplo) == [] and pessoas_do_glossario(exemplo) == []
+    linhas = exemplo.read_text("utf-8").splitlines()
+    meu = tmp_path / "glossario.md"
+    meu.write_text("\n".join(next((n for comeco, n in preenchido.items() if li.startswith(comeco)), li) for li in linhas), "utf-8")
+    assert carregar_glossario(meu) == ["Ana Prado", "Beto Reis", "Embraer"]
+    assert pessoas_do_glossario(meu) == ["Ana Prado", "Beto Reis"]
+
+
+def test_canal_novo_nasce_com_o_que_passa_na_conferencia(tmp_path):
+    from esteira.conferencia import julgar_legenda
+    from esteira.legenda import Cue
+
+    arquivo = tmp_path / "clipline.toml"
+    arquivo.write_text(canal.texto_do_toml(_canal(), None, [], caminhos.LOGO_PADRAO), "utf-8")
+    novo, de_sempre = config.ler(arquivo), config.Config()
+    assert (novo.normalizar_voz, novo.voz_lufs, novo.legenda_altura, novo.duracao_minima) == (True, -14.0, 1250, 30.0)
+    # Sem as chaves, nada muda para quem já tem canal.
+    assert (de_sempre.normalizar_voz, de_sempre.legenda_altura, de_sempre.duracao_minima) == (False, 1530, 60.0)
+    telas = [Cue(0.0, 1.0, ["duas linhas", "de legenda"])]
+    avisos = {altura: [i.chave for i in julgar_legenda(telas, [], {}, altura) if i.chave == "legenda-apps"] for altura in (1250, 1530)}
+    assert avisos == {1250: [], 1530: ["legenda-apps"]}
 
 
 def test_credito_da_musica_no_idioma_do_canal(tmp_path):

@@ -1,19 +1,23 @@
 # Glossário
 
-Nomes que a transcrição precisa acertar. Uma linha por grupo, nomes separados por vírgula.
-Linhas que terminam em ponto são explicação e o código ignora.
+Nomes que a transcrição precisa acertar. Em cada seção, escreva os nomes separados por vírgula, sem ponto no fim.
+Linha que termina em ponto é explicação e o código ignora: apague quando preencher.
+
+Assim, com os nomes do seu canal:
+
+    Maria da Silva, João Pereira
 
 As seções Apresentadores, Convidados e Pessoas também valem como lista de pessoas reais: prompt de imagem de IA
 que cite qualquer uma delas é recusado.
 
 ## Apresentadores
-Nome Sobrenome, Outro Apresentador
+Quem apresenta o programa.
 
 ## Convidados
-Convidado do Episódio
+Quem já foi ao programa ou ainda vai.
 
 ## Pessoas
-Pessoa Pública Citada, Outra Pessoa
+Outras pessoas reais de quem o programa fala.
 
 ## Termos
-Termo Técnico, Nome de Lei, Marca Citada
+Marcas e siglas e palavras difíceis que aparecem nos episódios.

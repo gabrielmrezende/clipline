@@ -41,7 +41,7 @@ O que não vier por flag é perguntado no terminal, com o padrão entre colchete
 | `--arroba` | Arroba nas redes (o `@` é acrescentado se faltar) | Tirada do nome |
 | `--perfil-tiktok` | Endereço do perfil no TikTok | `https://www.tiktok.com/<arroba>` |
 | `--idioma` | O que se fala nos vídeos: `pt`, `en`, `es`... Os textos dos posts saem nele também | `pt` |
-| `--duracao-minima`, `--duracao-maxima` | Faixa de duração dos cortes, em segundos | 60 e 120 |
+| `--duracao-minima`, `--duracao-maxima` | Faixa de duração dos cortes, em segundos | 30 e 120 |
 | `--contexto`, `--programas`, `--cortes`, `--identidade` | Nome de cada pasta, relativo à pasta do canal | Os de sempre |
 | `--prefixo-credenciais` | Prefixo no Gerenciador de Credenciais | Tirado do nome (`Meu Canal` vira `meu-canal`) |
 | `--sem-perguntas` | Não pergunta nada | — |
@@ -54,6 +54,11 @@ O que não vier por flag é perguntado no terminal, com o padrão entre colchete
    `init` sem a pasta. As pastas nascem ao lado de `Automacao/` e o `clipline.toml` não precisa de `raiz`.
 2. **Numa pasta escolhida**: `clipline init "D:\Canais\Meu Canal"`. As pastas nascem lá e o `clipline.toml` ganha
    `[pastas] raiz = "D:/Canais/Meu Canal"`. A pasta do canal não pode ficar dentro do repositório.
+
+O `clipline.toml` do canal novo já sai com três valores diferentes dos padrões, porque os padrões não passam na
+conferência da própria esteira: `[legenda] altura = 1250` (acima do texto dos aplicativos), `[voz] normalizar = true` (a
+voz sai em -14 LUFS na primeira montagem) e `[duracao] minima = 30`. Quem já tem um `clipline.toml` sem essas chaves
+continua como sempre foi.
 
 O `init` também encontra o que já está na pasta de identidade: os vídeos de `Encerramentos/` entram na lista de
 encerramentos, em ordem de nome, e a logo de `Logos/` entra em `logo`.
@@ -182,7 +187,8 @@ Dois canais na mesma máquina precisam de prefixos diferentes.
 O `doctor` mostra o `clipline.toml` em uso (ou o erro dele), a raiz e de onde ela veio (padrão, `clipline.toml` ou
 `CLIPLINE_RAIZ`), cada pasta, a identidade (nome e arroba, encerramentos, logo, sobreposição e prefixo das
 credenciais) e avisa quando falta o nome ou a arroba do canal, sugerindo o `clipline init`.
-`clipline doctor --json` dá a mesma lista como dados (`nome`, `estado`, `detalhe`).
+`clipline doctor --json` dá a mesma lista como dados (`nome`, `estado`, `detalhe`), e `--so-faltas` deixa só o que impede
+de fazer cortes. Para baixar o que falta: `clipline preparar` (`docs/instalacao.md`).
 
 ## Claude Code
 
