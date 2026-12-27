@@ -140,11 +140,19 @@ def montar_cues(
 def cues_do_canal(
     palavras: list[Palavra], faixas: list[tuple[float, float]], nomes: list[str], do_corte: dict | None = None
 ) -> list[Cue]:
-    """As telas de um corte no estilo e no idioma do canal. `do_corte`: o `visual` do montagem.json, quando há."""
-    ajustes = config.atual()
+    """As telas de um corte no estilo e no idioma do canal. `do_corte`: o `visual` do montagem.json, quando há.
+
+    Nos estilos animados elas já saem divididas pelo tamanho da letra que vai no vídeo: o texto que o agente e a pessoa
+    conferem é, tela por tela, o que aparece."""
+    ajustes, idioma = config.atual(), fala.idioma()
     visual = aparencia.resolver(ajustes, do_corte)
+    if visual.nova and visual.quebra == "equilibrada":
+        from esteira import legenda_animada  # ele importa este módulo
+
+        faladas = quebras.limpar(_no_corte(corrigir_palavras(palavras, nomes), faixas), idioma)
+        return legenda_animada.dividir_fala(faladas, visual, idioma, nomes)
     return montar_cues(
-        corrigir_palavras(palavras, nomes), faixas, nomes, visual.quebra, visual.frase, fala.idioma()
+        corrigir_palavras(palavras, nomes), faixas, nomes, visual.quebra, visual.frase, idioma
     )
 
 

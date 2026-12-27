@@ -56,6 +56,11 @@ def _telas_novas(pasta: Path, corte: Corte, receita: Receita, visual: dict, vide
     return None if perdidas else _com_enfase(novas, trecho, receita.faixas, video, visual)
 
 
+def _divide_diferente(velho: Visual, novo: Visual) -> bool:
+    """A letra nova muda o que cabe em cada tela: o texto guardado (o que se revisa) precisa mudar junto."""
+    return any(getattr(velho, campo) != getattr(novo, campo) for campo in ("legenda", "tamanho", "quebra", "enfase"))
+
+
 def mudar(pasta: Path, corte: Corte, mudancas: dict, video: Path, nomes: list[str]) -> dict[Path, bytes]:
     """Grava a aparência nova. Devolve os arquivos como estavam, para `desfazer` se a montagem falhar."""
     trabalho = caminhos.garantir_escrita(pasta_do_corte(pasta, corte) / TRABALHO, base_extra=pasta)
@@ -65,7 +70,7 @@ def mudar(pasta: Path, corte: Corte, mudancas: dict, video: Path, nomes: list[st
     velho, novo = resolver(config.atual(), receita.visual), resolver(config.atual(), visual)
     if velho == novo and receita.visual.get("gancho_texto") == visual.get("gancho_texto"):
         raise ValueError("o corte já está assim")
-    if (velho.quebra, velho.frase, velho.enfase) != (novo.quebra, novo.frase, novo.enfase):
+    if _divide_diferente(velho, novo):
         telas = _telas_novas(pasta, corte, receita, visual, video, nomes)
         if telas:
             receita.legenda = telas

@@ -1,6 +1,7 @@
 """As legendas "impacto", "caixa" e "limpa": cada palavra tem o seu lugar na tela e a sua animação.
 
-As telas do montagem.json viram de novo uma fala só, que é dividida outra vez pelo tamanho da letra de cada estilo.
+A fala é dividida em telas pelo tamanho da letra de cada estilo, já no `preparar` (`dividir_fala`), e o montagem.json
+guarda as telas como elas aparecem. Se o estilo mudou desde então, elas viram de novo uma fala só, dividida outra vez.
 Depois, cada palavra ganha uma posição fixa (`\\pos`), medida com a mesma fonte que o libass desenha: a palavra falada
 cresce e acende sem empurrar as vizinhas.
 
@@ -83,11 +84,14 @@ def largura_do_texto(texto: str, estilo: Estilo) -> float:
 # --- das telas guardadas para as telas do estilo ------------------------------------------------------------------
 
 
-def _na_tela(texto: str, legenda: str) -> str:
-    """A palavra como o estilo a mostra. O sinal de pergunta e o de exclamação ficam: mudam como se lê."""
+def _na_tela(texto: str, legenda: str, ultima: bool = False) -> str:
+    """A palavra como o estilo a mostra. A vírgula e o ponto ficam no meio da tela ("para ele, ele joga" não se lê sem
+    ela) e somem no fim (`ultima`), onde a troca de tela já separa. As reticências de quem hesita somem sempre."""
+    if ultima:
+        texto = re.sub(r"[,;:]+(?=[\"”’')\]]*$)" if legenda == "limpa" else r"[.,;:…]+(?=[\"”’')\]]*$)", "", texto) or texto
     if legenda == "limpa":
         return texto
-    limpo = re.sub(r"[.,;:…]+(?=[\"”’')\]]*$)", "", texto) or texto
+    limpo = re.sub(r"(?:\.\.+|…)(?=[\"”’')\]]*$)", "", texto) or texto
     return limpo.upper() if legenda == "impacto" else limpo
 
 
@@ -153,33 +157,80 @@ def _casar(textos: list[str], originais: list[str]) -> dict[int, int]:
     return casadas
 
 
-def telas(cues: list[Cue], visual: Visual, idioma: str) -> list[Cue]:
-    """As telas como aparecem no vídeo. Nos estilos de sempre, são as próprias `cues`."""
-    if not visual.nova:
-        return cues
-    faladas = quebras.em_ordem(faladas_das_telas(cues))
+def assinatura(visual: Visual) -> str:
+    """O que decide quanto texto cabe numa tela: a letra e o tamanho dela."""
+    return f"{visual.legenda}-{visual.tamanho}"
+
+
+def _limite(estilo: Estilo) -> float:
+    """A linha mais larga, em pixels, antes de a letra encolher para caber."""
+    return (LARGURA_SEGURA - 2 * estilo.folga) / estilo.encolhe
+
+
+def _medida(visual: Visual) -> quebras.Medida:
+    estilo, corpo = ESTILOS[visual.legenda], _corpo(visual)
+
+    def largura(texto: str) -> float:
+        return largura_do_texto(" ".join(_na_tela(p, visual.legenda) for p in texto.split()), estilo) * corpo
+
+    return quebras.Medida(
+        largura, limite=_limite(estilo), alvo=estilo.alvo * visual.tamanho / 100, linhas=estilo.linhas,
+        palavras=estilo.palavras, minimo_bom=estilo.minimo_bom, pausa_quebra=estilo.pausa_quebra,
+    )
+
+
+def dividir_fala(faladas: Sequence[Falada], visual: Visual, idioma: str, nomes: Sequence[str] = ()) -> list[Cue]:
+    """A fala em telas, com o texto que vai aparecer (o "impacto" só fica em maiúsculas ao desenhar)."""
     if not faladas:
         return []
-    estilo, corpo = ESTILOS[visual.legenda], _corpo(visual)
-    medida = quebras.Medida(
-        lambda texto: largura_do_texto(" ".join(_na_tela(p, visual.legenda) for p in texto.split()), estilo) * corpo,
-        limite=(LARGURA_SEGURA - 2 * estilo.folga) / estilo.encolhe, alvo=estilo.alvo * visual.tamanho / 100,
-        linhas=estilo.linhas, palavras=estilo.palavras, minimo_bom=estilo.minimo_bom, pausa_quebra=estilo.pausa_quebra,
-    )
-    q = quebras.Quebra(faladas, idioma)
+    escrita = "caixa" if visual.legenda == "impacto" else visual.legenda
+    medida, q = _medida(visual), quebras.Quebra(faladas, idioma, nomes)
     divisao = quebras.dividir(q, medida)
     saida = []
-    for (i, j), (inicio, fim) in zip(divisao, _adiantar(quebras.tempos(q, divisao))):
+    for (i, j), (inicio, fim) in zip(divisao, quebras.tempos(q, divisao)):
         disposicao = quebras.linhas_da_tela(q, i, j, medida)
-        textos = [_na_tela(p.texto, visual.legenda) for p in faladas[i:j]]
-        if visual.legenda == "limpa":
-            textos[-1] = textos[-1].rstrip(",;:")
+        textos = [_na_tela(p.texto, escrita, k + 1 == j) for k, p in enumerate(faladas[i:j], i)]
+        vozes = [p.voz for p in faladas[i:j]]
         saida.append(Cue(
-            inicio, fim, [" ".join(textos[a - i:b - i]) for a, b in (disposicao[1] if disposicao else [(i, j)])],
+            round(inicio, 3), round(fim, 3),
+            [" ".join(textos[a - i:b - i]) for a, b in (disposicao[1] if disposicao else [(i, j)])],
             destaque=next((t for t, p in zip(textos, faladas[i:j]) if p.destaque), None),
-            palavras=[[p.inicio, p.fim] for p in faladas[i:j]], originais=[p.texto for p in faladas[i:j]],
+            palavras=[[round(p.inicio, 3), round(p.fim, 3)] for p in faladas[i:j]], originais=[p.texto for p in faladas[i:j]],
+            vozes=vozes if any(vozes) else None, medida=assinatura(visual),
         ))
     return saida
+
+
+def telas(cues: list[Cue], visual: Visual, idioma: str) -> list[Cue]:
+    """As telas como aparecem no vídeo. Nos estilos de sempre, são as próprias `cues`; nos animados também, quando
+    foram divididas para esta letra. Só a tela que a pessoa reescreveu e não cabe mais é dividida de novo."""
+    if not visual.nova:
+        return cues
+    if cues and all(c.medida == assinatura(visual) for c in cues):
+        prontas = [parte for c in cues for parte in ([c] if _cabe(c, visual) else _dividir_uma(c, visual, idioma))]
+    else:
+        prontas = dividir_fala(quebras.em_ordem(faladas_das_telas(cues)), visual, idioma)
+    tempos = _adiantar([(c.inicio, c.fim) for c in prontas])
+    return [replace(c, inicio=a, fim=b, linhas=[_ao_desenhar(l, visual) for l in c.linhas],
+                    destaque=c.destaque and _ao_desenhar(c.destaque, visual)) for c, (a, b) in zip(prontas, tempos)]
+
+
+def _ao_desenhar(texto: str, visual: Visual) -> str:
+    return texto.upper() if visual.legenda == "impacto" else texto
+
+
+def _cabe(cue: Cue, visual: Visual) -> bool:
+    estilo, corpo = ESTILOS[visual.legenda], _corpo(visual)
+    linhas = [linha for linha in cue.linhas if linha.split()]
+    larga = max((largura_do_texto(_ao_desenhar(l, visual), estilo) * corpo for l in linhas), default=0.0)
+    return bool(linhas) and len(linhas) <= estilo.linhas and (larga <= _limite(estilo) + 1 or len(cue.linhas[0].split()) == 1)
+
+
+def _dividir_uma(cue: Cue, visual: Visual, idioma: str) -> list[Cue]:
+    partes = dividir_fala(quebras.em_ordem(faladas_das_telas([cue])), visual, idioma)
+    if partes:
+        partes[-1].fim = max(partes[-1].inicio, cue.fim)  # ela espera a próxima tela, como antes
+    return partes
 
 
 def _adiantar(tempos: list[tuple[float, float]]) -> list[tuple[float, float]]:

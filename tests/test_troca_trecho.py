@@ -115,6 +115,13 @@ def test_correcoes_da_legenda_voltam_na_tela_de_mesmo_texto():
     assert novas_geradas[0].linhas == ["tres quatro"]
 
 
+def test_a_correcao_num_corte_de_antes_da_quebra_nova_nao_some_calada():
+    """O jeito de dividir mudou desde que o corte foi feito: nenhuma tela tem o mesmo tempo, mas a palavra tem."""
+    geradas = [Cue(0.0, 0.5, ["Um,"], palavras=[[0.0, 0.5]]), Cue(0.5, 1.5, ["dois tres"], palavras=[[0.5, 1.0], [1.0, 1.5]])]
+    guardadas = [Cue(0.0, 1.0, ["um dois"], palavras=[[0.0, 0.5], [0.5, 1.0]]), Cue(1.0, 1.5, ["três"], palavras=[[1.0, 1.5]])]
+    assert correcoes_da_legenda(guardadas, geradas) == [(["tres"], ["três"])]
+
+
 def test_reaplicar_com_outro_numero_de_palavras_tira_o_tempo_por_palavra():
     cues = [Cue(0.0, 1.0, ["um dois"], palavras=[[0, 0.5], [0.5, 1]])]
     novas, _ = reaplicar_correcoes(cues, [(["um dois"], ["um dois três"])])

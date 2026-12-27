@@ -53,6 +53,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   sentido e um gancho escrito nos primeiros segundos. `clipline estilos --amostra` desenha os quatro no seu vídeo.
 - `refazer --estilo`, `--legenda-tamanho`, `--legenda-altura`, `--gancho` e `--sem-gancho` mudam um corte só.
 - `clipline capa`: três quadros bons de cada corte para a capa, e você escolhe.
+- A legenda não junta mais o fim de uma ideia com o começo de outra na mesma tela ("muestran tu portafolio hablan"), não
+  separa o número do que ele conta e não fica parada quando a pessoa estica uma palavra. Vale também para francês,
+  italiano e alemão. Em 19 cortes de teste, as telas mal quebradas caíram de 34 para 1.
+- Nos estilos animados, a vírgula aparece no meio da tela ("para ele, ele joga"). O `legenda.srt` e a legenda do painel
+  mostram as telas exatamente como elas saem no vídeo. Um corte já pronto só muda quando você o monta de novo.
 
 ### Imagens
 - `[imagens] busca = "conferida"`: confirma na Wikidata quem é a pessoa citada, procura também na NASA quando o assunto é

@@ -173,11 +173,63 @@ def test_impacto_mostra_ate_tres_palavras_em_maiusculas_e_quebra_na_pausa():
     cues = _cues("Eu falei, olha, isso aqui vai dar muito certo no fim do ano.")
     telas = _textos(animada.telas(cues, Visual(legenda="impacto"), "pt"))
     assert all(1 <= len(t.split()) <= 3 for t in telas) and all(t == t.upper() for t in telas)
-    assert "," not in "".join(telas) and "." not in "".join(telas)
-    assert " ".join(telas) == "EU FALEI OLHA ISSO AQUI VAI DAR MUITO CERTO NO FIM DO ANO"
+    assert " ".join(telas).replace(",", "") == "EU FALEI OLHA ISSO AQUI VAI DAR MUITO CERTO NO FIM DO ANO"
+    assert not any(t.endswith((",", ".")) for t in telas)  # no fim, a troca de tela já separa
     com_pausa = [Palavra("Eu", 0.0, 0.3), Palavra("vou", 0.8, 1.1), Palavra("sim.", 1.1, 1.5)]
     cues = montar_cues(com_pausa, [(0.0, 5.0)], [], "equilibrada", True, "pt")
     assert _textos(animada.telas(cues, Visual(legenda="impacto"), "pt"))[0] == "EU"
+
+
+def test_a_virgula_fica_onde_a_falta_dela_embola_a_leitura():
+    """Vídeo 02: "devolve para ele ele joga na lata" não se lê de primeira."""
+    for legenda in ("caixa", "impacto"):
+        cue = Cue(0.0, 1.5, ["para ele ele joga"], palavras=[[0, .3], [.3, .6], [.6, .9], [.9, 1.5]],
+                  originais=["para", "ele,", "ele", "joga."])
+        texto = " ".join(_textos(animada.telas([cue], Visual(legenda=legenda), "pt"))).lower()
+        assert texto in ("para ele, ele joga", "para ele ele joga")
+        assert "ele ele" not in _textos(animada.telas([cue], Visual(legenda=legenda), "pt"))[0].lower()
+    hesita = _cues("Eu queria... ter alguma informação.")
+    assert "..." not in " ".join(_textos(animada.telas(hesita, Visual(legenda="caixa"), "pt")))
+
+
+def test_a_caixa_nao_junta_o_fim_de_uma_ideia_com_o_comeco_de_outra():
+    """Vídeo 01, 0:12, com os tempos da transcrição: a tela era "muestran / tu portafolio hablan"."""
+    dito = [("que", 11.68, 11.92), ("sabes", 11.92, 12.16), ("hacer,", 12.16, 12.58), ("muestran", 12.66, 13.92),
+            ("tu", 13.92, 14.06), ("portafolio,", 14.06, 14.92), ("hablan", 14.92, 15.24), ("de", 15.24, 15.34),
+            ("tu", 15.34, 15.52), ("proyecto.", 15.52, 15.94)]
+    cues = montar_cues([Palavra(*p) for p in dito], [(0.0, 60.0)], [], "equilibrada", True, "es")
+    telas = _textos(animada.telas(cues, Visual(legenda="caixa"), "es"))
+    assert telas == ["que sabes hacer", "muestran tu portafolio", "hablan de tu proyecto"]
+
+
+@pytest.mark.parametrize("estilo", ["impacto", "podcast", "sobrio"])
+def test_o_texto_que_se_revisa_e_o_que_aparece(monkeypatch, estilo):
+    from esteira import config
+    from esteira.aparencia import resolver
+    from esteira.legenda import cues_do_canal
+
+    ajustes = config.Config(visual_estilo=estilo)
+    monkeypatch.setattr(config, "atual", lambda: ajustes)
+    texto = "Cuestionan dos veces el sentido que sabes hacer, muestran tu portafolio, hablan de tu proyecto. Es difícil, sí."
+    palavras = [Palavra(p, k * 0.3, (k + 1) * 0.3) for k, p in enumerate(texto.split())]
+    guardadas = cues_do_canal(palavras, [(0.0, 60.0)], [])
+    na_tela = animada.telas(guardadas, resolver(ajustes), "es")
+    assert [[l.casefold() for l in c.linhas] for c in guardadas] == [[l.casefold() for l in c.linhas] for c in na_tela]
+
+
+def test_a_tela_editada_que_nao_cabe_mais_e_dividida_sem_mexer_nas_outras():
+    visual = Visual(legenda="caixa")
+    marca = animada.assinatura(visual)
+    cues = [Cue(0.0, 1.0, ["Olha só, gente"], palavras=[[0, .3], [.3, .6], [.6, 1.0]], medida=marca),
+            Cue(1.0, 4.0, ["Uma frase que a pessoa escreveu bem maior"], palavras=None, medida=marca),
+            Cue(4.0, 5.0, ["e acabou"], palavras=[[4.0, 4.5], [4.5, 5.0]], medida=marca)]
+    telas = animada.telas(cues, visual, "pt")
+    textos = _textos(telas)
+    assert textos[0] == "Olha só, gente" and textos[-1] == "e acabou"
+    assert len(textos) > 3 and " ".join(textos[1:-1]) == "Uma frase que a pessoa escreveu bem maior"
+    assert telas[-2].fim == pytest.approx(telas[-1].inicio)
+    outra = animada.telas(cues, Visual(legenda="caixa", tamanho=130), "pt")
+    assert _textos(outra) != textos  # a letra mudou: a fala é dividida de novo
 
 
 def test_limpa_escreve_a_frase_como_ela_e_dita():
