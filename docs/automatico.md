@@ -123,5 +123,8 @@ aquele corte e continua valendo se você trocar o trecho ou a música depois.
 O `refazer` usa os mesmos códigos de saída. Com o motor `sessao`, ele também para com o código 3: responda e rode o mesmo
 comando, com o mesmo texto.
 
+O `refazer` usa os mesmos códigos de saída. Com o motor `sessao`, ele também para com o código 3: responda e rode o mesmo
+comando, com o mesmo texto.
+
 Pelo terminal, `refazer` só mexe no que o automático fez e ninguém tocou. No painel, o clique é seu, então vale para
 qualquer corte.
