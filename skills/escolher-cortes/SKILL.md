@@ -19,6 +19,8 @@ description: Picks the strongest self-contained moments of a transcribed episode
 - Cada corte tem de se sustentar sozinho: quem assiste sem o episódio entende do que se trata.
 - Para cada candidato, confira os tempos exatos com `esteira trecho "<pasta>" --de A --ate B`. Comece e
   termine em fronteira de frase. Leia 30 s antes e depois: o corte não pode mudar o sentido da fala.
+- Copie a abertura e o encerramento da transcrição, palavra por palavra: no automático, é por essas duas frases que a
+  esteira acha o ponto exato do corte. Não comece nem termine num "certo" ou "é" solto de quem está ouvindo.
 - Duração dentro dos limites de `clipline.toml` (padrão: 60 a 120 s).
 - Comece na frase que prende, não na introdução dela. Os tipos de abertura e o teste das três primeiras palavras estão na
   skill `gancho-e-ritmo`, em `references/ganchos.md`.

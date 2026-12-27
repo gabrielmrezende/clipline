@@ -31,6 +31,14 @@ MULETAS: dict[str, frozenset[str]] = {
     "es": frozenset({"bueno", "entonces", "pues", "o", "y", "pero", "porque", "digamos", "eh"}),
 }
 
+# Palavras que, sozinhas numa frase ("Right.", "É."), são só quem ouve acompanhando: um corte não começa nem termina
+# nelas. "Sim" e "não" ficam de fora, porque podem ser a resposta que o corte promete.
+RESPOSTAS_SOLTAS: dict[str, frozenset[str]] = {
+    "pt": frozenset({"então", "é", "né", "tá", "certo", "isso", "aham", "uhum", "ok", "okay", "bom", "exato", "claro", "ah"}),
+    "en": frozenset({"right", "yeah", "yep", "okay", "ok", "so", "well", "sure", "mhm", "mm", "hmm", "uh", "um", "oh", "exactly"}),
+    "es": frozenset({"bueno", "entonces", "claro", "vale", "ya", "ok", "okay", "ajá", "exacto", "pues", "ah"}),
+}
+
 # Cargos que, num canal de política, apontam para uma pessoa real ("o presidente" é o presidente de agora).
 # Sem acento: a comparação normaliza.
 CARGOS: dict[str, tuple[str, ...]] = {
@@ -65,6 +73,10 @@ def protegidas(idioma: str) -> frozenset[str]:
 
 def muletas(idioma: str) -> frozenset[str]:
     return MULETAS.get(idioma, frozenset())
+
+
+def respostas_soltas(idioma: str) -> frozenset[str]:
+    return RESPOSTAS_SOLTAS.get(idioma, frozenset())
 
 
 def cargos(idioma: str) -> tuple[str, ...]:

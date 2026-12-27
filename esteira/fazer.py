@@ -412,6 +412,8 @@ def _escolher_cortes(r: Rodada) -> None:
     dados = r.motor.perguntar(
         r.pasta, pergunta, lambda d: julgamento.conferir_cortes(d, palavras, minimo, maximo, quantos))
     escolhidos, _ = julgamento.montar_cortes(dados, palavras, minimo, maximo, quantos)
+    for aviso in escolhidos.avisos:
+        r.andamento.aviso(aviso)
     origem = {"modelo": r.motor.rotulo, "data": r.deps.agora().isoformat(timespec="minutes"),
               "regras": diagnostico.hash_das_regras(), "skill": "escolher-cortes",
               "observacao": "escolhido sozinho pelo clipline fazer"}
