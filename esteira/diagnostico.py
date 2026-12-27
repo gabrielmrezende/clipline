@@ -8,6 +8,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -15,6 +16,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from esteira import caminhos
+
+COM_O_PREPARAR = "rode clipline preparar"
 
 
 @dataclass
@@ -34,40 +37,72 @@ def _tem_modulo(nome: str) -> bool:
         return False
 
 
-def _ffmpeg() -> list[Item]:
+def _perguntar_ao_ffmpeg(*argumentos: str, nome: str = "ffmpeg") -> str:
+    """A saída do programa, ou "" se ele não existe, falhou ou travou."""
     from esteira.midia import binario
 
+    try:
+        saida = subprocess.run([binario(nome), *argumentos], capture_output=True, text=True, errors="replace", timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return saida.stdout if saida.returncode == 0 else ""
+
+
+def _ffmpeg() -> list[Item]:
     itens = []
     for nome in ("ffmpeg", "ffprobe"):
-        caminho = binario(nome)
-        try:
-            saida = subprocess.run([caminho, "-version"], capture_output=True, text=True, timeout=20)
-            versao = saida.stdout.split("\n")[0] if saida.returncode == 0 else ""
-        except (OSError, subprocess.TimeoutExpired):
-            versao = ""
-        itens.append(Item(nome, "ok" if versao else "falta", versao or f"não encontrado; coloque {nome} em bin/ ou no PATH"))
-    if itens[0].estado == "ok":
-        try:
-            encoders = subprocess.run([binario("ffmpeg"), "-hide_banner", "-encoders"], capture_output=True, text=True, timeout=20).stdout
-        except (OSError, subprocess.TimeoutExpired):
-            encoders = ""
-        if "h264_nvenc" in encoders:
-            itens.append(Item("NVENC", "ok", "ffmpeg com h264_nvenc (sem GPU NVIDIA, o render recua para libx264)"))
-        else:
-            itens.append(Item("NVENC", "aviso", "sem h264_nvenc: o render usa libx264 (mais lento)"))
+        versao = _perguntar_ao_ffmpeg("-version", nome=nome).split("\n")[0]
+        itens.append(Item(nome, "ok" if versao else "falta", versao or f"não encontrado: {COM_O_PREPARAR}, ou coloque {nome} "
+                          "em bin/ ou no PATH"))
+    if itens[0].estado != "ok":
+        return itens
+    if any(linha.split()[1:2] == ["ass"] for linha in _perguntar_ao_ffmpeg("-hide_banner", "-filters").splitlines()):
+        itens.append(Item("ffmpeg com legenda", "ok", "filtro ass (libass)"))
+    else:
+        itens.append(Item("ffmpeg com legenda", "falta", "este ffmpeg veio sem o filtro ass (libass), e a legenda não sai: "
+                          f"{COM_O_PREPARAR}. No macOS, a fórmula é ffmpeg-full"))
+    encoders = _perguntar_ao_ffmpeg("-hide_banner", "-encoders")
+    if "h264_nvenc" in encoders:
+        itens.append(Item("NVENC", "ok", "ffmpeg com h264_nvenc (sem GPU NVIDIA, o render recua para libx264)"))
+    elif "libx264" in encoders:
+        itens.append(Item("NVENC", "aviso", "sem h264_nvenc: o render usa libx264 (mais lento)"))
+    else:
+        itens.append(Item("ffmpeg com H.264", "falta", "este ffmpeg não grava H.264 (libx264): instale o ffmpeg completo"))
     return itens
 
 
-def _gpu(tem_cuda: Callable[[], bool] | None = None) -> list[Item]:
+def ffmpeg_serve() -> bool:
+    """Existe, põe legenda e grava H.264?"""
+    return all(i.estado != "falta" for i in _ffmpeg())
+
+
+def tem_placa_nvidia() -> bool:
+    """O driver da NVIDIA responde e lista uma placa? Não diz se as bibliotecas do CUDA estão instaladas."""
+    programa = shutil.which("nvidia-smi")
+    if programa is None:
+        return False
+    try:
+        saida = subprocess.run([programa, "-L"], capture_output=True, text=True, errors="replace", timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return saida.returncode == 0 and "GPU 0" in saida.stdout
+
+
+def _gpu(tem_cuda: Callable[[], bool] | None = None, tem_placa: Callable[[], bool] = tem_placa_nvidia) -> list[Item]:
     tem_whisper = _tem_modulo("faster_whisper")
-    itens = [Item("faster-whisper", "ok" if tem_whisper else "falta", "transcrição")]
+    itens = [Item("faster-whisper", "ok" if tem_whisper else "falta",
+                  "transcrição" if tem_whisper else "não instalado, e sem ele não há transcrição: rode o instalador de novo")]
     if tem_whisper:
         if tem_cuda is None:
             from esteira.transcrever import cuda_disponivel as tem_cuda
         if tem_cuda():
             itens.append(Item("GPU da transcrição", "ok", "GPU NVIDIA com cuBLAS: large-v3 na GPU"))
+        elif tem_placa():
+            itens.append(Item("GPU da transcrição", "aviso", "há uma placa NVIDIA, mas faltam as bibliotecas do CUDA 12: "
+                              f'{COM_O_PREPARAR}, ou pip install -e ".[gpu]" (1,3 GB). Sem elas, a transcrição usa a CPU, '
+                              "bem mais lenta"))
         else:
-            itens.append(Item("GPU da transcrição", "aviso", "sem GPU NVIDIA com driver e cuBLAS do CUDA 12: o "
+            itens.append(Item("GPU da transcrição", "aviso", "sem GPU NVIDIA com o driver instalado: o "
                               "transcrever usa a CPU (medium, bem mais lento)"))
     if _tem_modulo("torch"):
         try:
@@ -109,6 +144,20 @@ def _configuracao() -> tuple[list[Item], object | None]:
     return [Item("clipline.toml", "ok", "ausente: valem os padrões (modelo em clipline.exemplo.toml)")], ajustes
 
 
+def _glossario(arquivo: Path) -> Item:
+    from esteira.transcrever import carregar_glossario
+
+    papel = "nomes da transcrição e pessoas reais (glossario.md na pasta de contexto)"
+    if not arquivo.is_file():
+        return Item("glossário", "falta", papel)
+    try:
+        tem_nomes = bool(carregar_glossario(arquivo))
+    except (OSError, ValueError) as erro:
+        return Item("glossário", "aviso", f"não deu para ler {arquivo}: {erro}")
+    return Item("glossário", "ok", papel) if tem_nomes else Item(
+        "glossário", "aviso", f"ainda sem nomes: escreva em {arquivo} quem apresenta, para a legenda acertar a grafia")
+
+
 def _pastas() -> list[Item]:
     """As pastas em uso, de onde vieram e se existem."""
     origem = ORIGEM_DA_RAIZ.get(caminhos.PASTAS.origem_raiz, caminhos.PASTAS.origem_raiz)
@@ -119,8 +168,7 @@ def _pastas() -> list[Item]:
     itens.append(Item("pasta de contexto", "ok" if contexto.is_dir() else "falta",
                       str(contexto) if contexto.is_dir() else f"{contexto} não existe; rode clipline init "
                       "ou copie Contexto.exemplo/ para lá"))
-    itens.append(Item("glossário", "ok" if (contexto / "glossario.md").is_file() else "falta",
-                      "nomes da transcrição e pessoas reais (glossario.md na pasta de contexto)"))
+    itens.append(_glossario(contexto / "glossario.md"))
     for nome, pasta, papel in (
         ("pasta de programas", caminhos.PROGRAMAS, "episódios gravados, só leitura"),
         ("pasta de cortes", caminhos.CORTES, "saída da esteira"),
@@ -178,7 +226,7 @@ def _identidade(ajustes) -> list[Item]:
 
 
 def _musicas(pasta: Path) -> list[Item]:
-    """O catálogo vem do git; os .mp3, não. Sem eles, o montar para com "música não encontrada"."""
+    """O catálogo vem do git; os .mp3, não. Sem eles, os cortes saem sem música."""
     from esteira.musica import ler_catalogo
 
     if not (pasta / "catalogo.json").is_file():
@@ -191,20 +239,33 @@ def _musicas(pasta: Path) -> list[Item]:
     if faixas and no_disco == len(faixas):
         return [Item("músicas", "ok", f"{len(faixas)} faixas no disco")]
     faltam = len(faixas) - no_disco
-    estado = "falta" if faixas and no_disco == 0 else "aviso"
-    return [Item("músicas", estado, f"{faltam} de {len(faixas)} faixas do catálogo sem o .mp3: rode musicas baixar "
-                 "(o montar para nos cortes que escolherem uma delas)")]
+    return [Item("músicas", "aviso", f"{faltam} de {len(faixas)} faixas do catálogo sem o .mp3: {COM_O_PREPARAR}. Sem "
+                 "elas, os cortes saem sem música")]
+
+
+def modelo_inteiro(arquivo: Path, minimo: int) -> bool:
+    """Um .onnx de verdade, e não a página do GitHub, o ponteiro do git-lfs ou um download pela metade."""
+    try:
+        with Path(arquivo).open("rb") as conteudo:
+            return conteudo.read(1) == b"\x08" and Path(arquivo).stat().st_size >= minimo
+    except OSError:
+        return False
 
 
 def _arquivos() -> list[Item]:
-    from esteira.rostos import MODELO_DETECTOR, MODELO_RECONHECEDOR, MODELOS
+    from esteira.preparar import ROSTOS
 
     itens = []
-    for modelo in (MODELO_DETECTOR, MODELO_RECONHECEDOR):
-        itens.append(Item(f"modelos/{modelo}", "ok" if (MODELOS / modelo).is_file() else "falta", "ver modelos/LEIA.md"))
+    for arquivo, _ in ROSTOS:
+        nome = f"modelos/{arquivo.destino.name}"
+        if modelo_inteiro(arquivo.destino, arquivo.bytes):
+            itens.append(Item(nome, "ok", "acha os rostos (modelos/LEIA.md)"))
+        else:
+            motivo = "chegou incompleto ou não é o modelo" if arquivo.destino.exists() else "não está no computador"
+            itens.append(Item(nome, "falta", f"{motivo}: {COM_O_PREPARAR} (modelos/LEIA.md)"))
     itens += _musicas(caminhos.MUSICAS)
     estatico = Path(__file__).parent / "painel" / "estatico" / "index.html"
-    itens.append(Item("build do painel", "ok" if estatico.is_file() else "aviso", "npm run build em painel-web/"))
+    itens.append(Item("build do painel", "ok" if estatico.is_file() else "aviso", "rode o instalador de novo, ou npm run build em painel-web/"))
     itens.append(Item("fastapi e uvicorn", "ok" if _tem_modulo("fastapi") and _tem_modulo("uvicorn") else "aviso", "painel"))
     return itens + _opcionais()
 
@@ -239,7 +300,8 @@ def _opcionais() -> list[Item]:
         if _tem_modulo(modulo):
             itens.append(Item(f"extra {extra}", "ok", uso))
         else:
-            itens.append(Item(f"extra {extra}", "aviso", f'{uso}: pip install -e ".[{extra}]"'))
+            como = f"{COM_O_PREPARAR}, ou " if extra == "entrada" else ""
+            itens.append(Item(f"extra {extra}", "aviso", f'{uso}: {como}pip install -e ".[{extra}]"'))
     return itens
 
 

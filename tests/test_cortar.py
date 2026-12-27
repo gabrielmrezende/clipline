@@ -121,8 +121,11 @@ def test_forcar_com_erro_de_sistema_apaga_a_receita_antiga(tmp_path, monkeypatch
     assert not (pasta / "01-bom-corte" / "trabalho" / "montagem.json").exists()
 
 
-def _catalogo(pasta_musicas, *titulos):
+def _catalogo(pasta_musicas, *titulos, no_disco=True):
     gravar_catalogo(pasta_musicas, [Faixa(t, "leve", 200.0, f"leve/{t}.mp3", credito(t)) for t in titulos])
+    (pasta_musicas / "leve").mkdir(exist_ok=True)
+    for t in titulos if no_disco else ():
+        (pasta_musicas / "leve" / f"{t}.mp3").write_bytes(b"")
 
 
 def test_preparar_preenche_musica_e_credito(tmp_path):
@@ -150,6 +153,18 @@ def test_preparar_sem_musica_registra_alerta(tmp_path):
     registro = json.loads((pasta / "01-bom-corte" / "trabalho" / "registro.json").read_text("utf-8"))
     assert registro["alertas"] == [SEM_ENQ, "sem música para o clima leve"]
     assert ler_receita(pasta / "01-bom-corte" / "trabalho").musica is None
+
+
+def test_preparar_so_escolhe_musica_que_esta_no_disco(tmp_path):
+    """Num clone novo o catálogo vem do git e os .mp3 não: escolher um deles faria a montagem parar uma hora depois."""
+    pasta, _ = preparar_episodio_teste(tmp_path, [BOM])
+    musicas = tmp_path / "musicas"
+    _catalogo(musicas, "Alegre", "Feliz", no_disco=False)
+    resultado = preparar_teste(pasta)[1]
+    assert "sem música: as faixas do clima leve não estão neste computador (rode clipline preparar)" in resultado
+    assert ler_receita(pasta / "01-bom-corte" / "trabalho").musica is None and ler_uso(musicas) == {}
+    (musicas / "leve" / "Feliz.mp3").write_bytes(b"")
+    assert atualizar_musica(pasta / "01-bom-corte" / "trabalho", ler_aprovados(pasta)[0], "ep/1", musicas) == "Feliz"
 
 
 def test_atualizar_musica_preserva_legenda(tmp_path):

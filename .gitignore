@@ -11,6 +11,9 @@ __pycache__/
 *.WAV
 *.mp3
 modelos/*.onnx
+modelos/*.parcial
+modelos/*.trava
+dist/
 esteira/painel/estatico/
 painel-web/node_modules/
 painel-web/test-results/

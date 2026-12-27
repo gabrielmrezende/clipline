@@ -308,7 +308,8 @@ def test_link_de_canal_nao_liberado_para_e_ensina(mundo):
     mundo.deps.baixar = _baixador(mundo, CANAL, chamadas)
     r = mundo.rodar("https://youtu.be/abcdefghijk")
     assert r.estado == "parado" and chamadas == [] and list(mundo.cortes.iterdir()) == []
-    assert f'canais = ["{CANAL}"]' in r.mensagem and "--confirmar" in r.mensagem
+    assert f'canais = ["{CANAL}"]' in r.mensagem and "clique em \"Sim, fazer os cortes\"" in r.mensagem
+    assert "-m esteira painel" in r.mensagem and "--confirmar" not in r.mensagem
 
 
 def test_link_do_canal_liberado_vai_ate_o_fim(mundo):
@@ -360,6 +361,30 @@ def test_falta_no_computador_para_antes_de_comecar(mundo):
     mundo.deps.faltas = lambda: ["ffmpeg: não encontrado"]
     r = mundo.rodar()
     assert r.estado == "parado" and "ffmpeg" in r.mensagem and mundo.chamadas == []
+    assert "-m esteira doctor" in r.mensagem
+    mundo.deps.faltas = lambda: ["ffmpeg: não encontrado: rode clipline preparar"]
+    assert mundo.rodar().mensagem.endswith("-m esteira preparar")
+
+
+def test_disco_cheio_para_antes_de_baixar_e_de_transcrever(mundo, monkeypatch):
+    chamadas = []
+    mundo.deps.baixar = _baixador(mundo, CANAL, chamadas)
+    mundo.ajustar(auto_canais=(CANAL,))
+    monkeypatch.setattr("esteira.preparar.downloads.livre", lambda pasta: 10**9)
+    monkeypatch.setattr("esteira.preparar.pesos.faltam", lambda nome: 0)
+    r = mundo.rodar("https://youtu.be/abcdefghijk")
+    assert r.estado == "parado" and "Falta espaço no disco" in r.mensagem and chamadas == [] == mundo.chamadas
+
+
+def test_sem_nenhuma_musica_avisa_no_comeco_e_termina(mundo):
+    from esteira.musica import Faixa, credito, gravar_catalogo
+
+    gravar_catalogo(mundo.musicas, [Faixa("A", "leve", 90.0, "leve/A.mp3", credito("A"))])
+    r = mundo.rodar(quantos=1)
+    assert r.estado == "pronto"
+    avisos = fazer.ler_andamento(r.pasta)["avisos"]
+    assert "os cortes vão sair sem música" in avisos[0] and "-m esteira preparar" in avisos[0]
+    assert "MacLeod" not in next(r.pasta.glob("*/post.md")).read_text("utf-8")
 
 
 @pytest.mark.parametrize("alvo, trecho", [("nao-existe.mp4", "Não achei"), ("PASTA", "não é um episódio")])

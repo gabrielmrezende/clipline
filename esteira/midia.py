@@ -1,19 +1,34 @@
 import json
+import os
 import re
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 from esteira.caminhos import BIN
 
 
+def _fora_do_path(nome: str) -> str | None:
+    """Onde o winget e o Homebrew deixam o ffmpeg. A janela aberta antes da instalação ainda não tem essa pasta no
+    PATH, e a fórmula ffmpeg-full (a que tem legenda) nunca entra nele."""
+    if os.name == "nt":
+        pacotes = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WinGet" / "Packages"
+        achados = sorted(pacotes.glob(f"Gyan.FFmpeg*/*/bin/{nome}.exe"), key=lambda a: a.stat().st_mtime)
+        return str(achados[-1]) if achados else None
+    pastas = (Path(raiz) / "opt" / "ffmpeg-full" / "bin" for raiz in ("/opt/homebrew", "/usr/local"))
+    return next((str(p / nome) for p in pastas if (p / nome).is_file()), None)
+
+
 def binario(nome: str) -> str:
-    """O ffmpeg/ffprobe de bin/ (Windows) ou, sem ele, o do PATH (Linux, macOS e CI)."""
+    """O ffmpeg/ffprobe de bin/ ou, sem ele, o do PATH. No macOS, o ffmpeg-full vem antes: o do PATH não tem legenda."""
     for candidato in (BIN / f"{nome}.exe", BIN / nome):
         if candidato.is_file():
             return str(candidato)
-    return shutil.which(nome) or str(BIN / f"{nome}.exe")
+    if sys.platform == "darwin" and (completo := _fora_do_path(nome)):
+        return completo
+    return shutil.which(nome) or _fora_do_path(nome) or str(BIN / f"{nome}.exe")
 
 
 class ErroMidia(Exception):

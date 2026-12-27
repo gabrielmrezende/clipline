@@ -1,9 +1,11 @@
 import json
+from dataclasses import replace
 from pathlib import Path
 
-from esteira import montar
+from esteira import autoria, montar
 from esteira.midia import ErroMidia, sondar
 from esteira.montar import montar_episodio
+from esteira.publicar.post import ler_post
 from esteira.receita import NOME_ARQUIVO, Musica, gravar_receita, ler_receita
 from tests.auxiliares import preparar_episodio_teste, preparar_teste
 
@@ -42,6 +44,58 @@ def test_receita_invalida_nao_para_os_outros(tmp_path):
     assert r[2].startswith("ok")
     assert not (corte / "corte.mp4").exists()
     assert json.loads((corte / "trabalho" / "registro.json").read_text("utf-8"))["resultado"] == r[1]
+
+
+def _corte_com_musica_que_sumiu(tmp_path):
+    from esteira.julgamento import texto_do_post
+    from esteira.musica import credito
+    from esteira.publicar.post import Textos
+
+    pasta, cartao = _preparado(tmp_path)
+    corte = pasta / "01-bom-corte"
+    musica = Musica(str(tmp_path / "nao-existe.mp3"), -20.0, "Ice Flow", credito("Ice Flow"))
+    gravar_receita(corte / "trabalho", replace(ler_receita(corte / "trabalho"), musica=musica))
+    textos = Textos("Um título", f"Descrição.\n\n{musica.credito}", f"Insta.\n\n{musica.credito}\n\n#f1", f"Tik. {musica.credito}. #f1")
+    (corte / "post.md").write_text(texto_do_post(textos, musica), "utf-8")
+    return pasta, cartao, corte
+
+
+def test_musica_que_sumiu_monta_sem_ela_e_tira_o_credito(tmp_path):
+    pasta, cartao, corte = _corte_com_musica_que_sumiu(tmp_path)
+    autoria.registrar(corte, *autoria.VIGIADOS, base=pasta)
+    resultado = montar_episodio(pasta, cartao=cartao, aceita_sem_musica=True)[1]
+    assert resultado.startswith("ok com alertas: ") and "sem música: o arquivo de Ice Flow não está neste computador" in resultado
+    assert resultado.count("sem música") == 2  # o do preparar, de antes de existir a receita com música, e este
+    assert sondar(corte / "corte.mp4").tem_audio
+    assert ler_receita(corte / "trabalho").musica is None
+    texto = (corte / "post.md").read_text("utf-8")
+    assert "Ice Flow" not in texto and "MacLeod" not in texto and "## Música\nSem música.\n" in texto
+    lido = ler_post(corte / "post.md")
+    assert (lido.youtube_descricao, lido.instagram, lido.tiktok) == ("Descrição.", "Insta.\n\n#f1", "Tik. #f1")
+    autoria.registrar(corte, "corte.mp4", base=pasta)
+    assert autoria.por_que_nao_refazer(corte, 1) is None  # segue sendo da esteira: o próximo fazer pode refazer
+
+
+def test_musica_que_sumiu_nao_apaga_o_que_a_pessoa_escreveu(tmp_path, monkeypatch):
+    pasta, cartao, corte = _corte_com_musica_que_sumiu(tmp_path)
+    autoria.registrar(corte, *autoria.VIGIADOS, base=pasta)
+    post = corte / "post.md"
+    post.write_text(post.read_text("utf-8").replace("Um título", "O meu título"), "utf-8")
+    monkeypatch.setattr(montar, "renderizar_final", lambda *args, **kwargs: ["sem música"])
+    assert montar_episodio(pasta, cartao=cartao, aceita_sem_musica=True)[1].startswith("ok")
+    assert "O meu título" in post.read_text("utf-8") and "Ice Flow" not in post.read_text("utf-8")
+    assert "post.md" in autoria.por_que_nao_refazer(corte, 1)  # a mudança dela continua valendo como dela
+
+
+def test_montagem_que_falha_nao_mexe_no_texto(tmp_path, monkeypatch):
+    pasta, cartao, corte = _corte_com_musica_que_sumiu(tmp_path)
+
+    def quebra(*args, **kwargs):
+        raise ErroMidia("ffmpeg falhou")
+
+    monkeypatch.setattr(montar, "renderizar_final", quebra)
+    assert montar_episodio(pasta, cartao=cartao, aceita_sem_musica=True)[1] == "erro: ffmpeg falhou"
+    assert "Ice Flow" in (corte / "post.md").read_text("utf-8") and ler_receita(corte / "trabalho").musica is not None
 
 
 def test_corte_sem_receita(tmp_path):
@@ -371,3 +425,28 @@ def test_sobreposicao_configurada_que_falta_e_erro_e_nada_e_gravado(tmp_path, mo
     monkeypatch.setattr(caminhos, "SOBREPOSICAO", None)
     assert montar._sobreposicao() is None
     assert geradas == []
+
+
+def test_canal_novo_nivela_a_voz_baixa_ja_na_primeira_montagem(tmp_path, monkeypatch):
+    """Gravação baixa (-27,5 LUFS) num canal recém-criado: o corte sai no volume das redes, sem montar duas vezes."""
+    from esteira import canal, caminhos, config
+    from esteira.conferencia import julgar_som, medir_som
+    from esteira.midia import executar_ffmpeg
+
+    pasta, cartao = _preparado(tmp_path)
+    baixo = tmp_path / "baixo.mp4"
+    fala = "aevalsrc=0.11*sin(2*PI*220*t)*(0.35+0.65*abs(sin(3*t))):s=44100:d=80"  # sobe e desce como uma fala
+    executar_ffmpeg(["-y", "-i", str(tmp_path / "v.mp4"), "-f", "lavfi", "-i", fala, "-map", "0:v", "-map", "1:a",
+                     "-c:v", "copy", "-c:a", "aac", str(baixo)])
+    baixo.replace(tmp_path / "v.mp4")
+    novo = canal.Canal("Meu Canal", "@meucanal", "")
+    (tmp_path / "clipline.toml").write_text(canal.texto_do_toml(novo, None, [], caminhos.LOGO_PADRAO), "utf-8")
+
+    ajustes = config.ler(tmp_path / "clipline.toml")
+    monkeypatch.setattr(config, "atual", lambda: ajustes)
+
+    gravado = medir_som(tmp_path / "v.mp4", 61.0)
+    assert -30 < gravado["lufs"] < -25 and julgar_som(gravado)[0].acao == "voz"  # como veio, pediria outra montagem
+    assert montar_episodio(pasta, cartao=cartao)[1].startswith("ok")
+    corte = medir_som(pasta / "01-bom-corte" / "corte.mp4", 61.0)
+    assert abs(corte["lufs"] + 14) < 1.5 and "voz" not in [i.acao for i in julgar_som(corte, ajustes.voz_lufs)]

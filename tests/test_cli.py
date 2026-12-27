@@ -79,6 +79,8 @@ def test_cli_musica(tmp_path, monkeypatch, capsys):
     pasta, _ = preparar_episodio_teste(tmp_path, [BOM, {**OUTRO, "clima": "tenso"}, novo])
     preparar_teste(pasta, {1, 2})
     gravar_catalogo(tmp_path / "musicas", [Faixa("Alegre", "leve", 200.0, "leve/Alegre.mp3", credito("Alegre"))])
+    (tmp_path / "musicas" / "leve").mkdir()
+    (tmp_path / "musicas" / "leve" / "Alegre.mp3").write_bytes(b"")
     assert cli.principal(["musica", str(pasta)]) == 1
     saida = capsys.readouterr().out
     assert "01: Alegre" in saida
@@ -223,8 +225,9 @@ def test_cli_montar_sem_imagens_repassa(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cli, "garantir_escrita", lambda caminho: caminho)
     chamadas = []
 
-    def falso(pasta, numeros, forcar, sem_imagens=False):
+    def falso(pasta, numeros, forcar, sem_imagens=False, aceita_sem_musica=False):
         chamadas.append((numeros, forcar, sem_imagens))
+        assert aceita_sem_musica
         return {1: "ok"}
 
     monkeypatch.setattr(cli, "montar_episodio", falso)
