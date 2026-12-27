@@ -24,7 +24,7 @@ from pathlib import Path
 
 from esteira import caminhos, config, idiomas
 from esteira.conferencia import JANELA_DO_GANCHO, _ouvir, _rostos, medir_som
-from esteira.entrada import AVISO_DIREITOS, ErroEntrada, _criar_ydl, _texto, baixar, canal_autorizado, ja_baixado, ler_origem
+from esteira.entrada import AVISO_DIREITOS, ErroEntrada, _texto, baixar, canal_autorizado, ja_baixado, ler_lista, ler_origem
 from esteira.legenda import _chave
 from esteira.midia import ErroMidia, executar_ffmpeg, saida_ffmpeg, sondar
 
@@ -226,17 +226,8 @@ def listar(url: str, criar=None, quantos: int = 0) -> tuple[list[Publicado], str
     endereco = url.strip().rstrip("/")
     if re.fullmatch(r"https?://(www\.|m\.)?youtube\.com/(@[^/?]+|channel/[^/?]+|c/[^/?]+)", endereco):
         endereco += "/shorts"
-    opcoes = {"quiet": True, "no_warnings": True, "skip_download": True, "extract_flat": "in_playlist"}
-    if quantos:
-        opcoes["playlistend"] = quantos
-    try:
-        with (criar or _criar_ydl)(opcoes) as ydl:
-            info = ydl.extract_info(endereco, download=False)
-    except ErroEntrada:
-        raise
-    except Exception as erro:  # DownloadError e afins
-        raise ErroEntrada(f"o yt-dlp falhou: {_texto(erro, 300)}") from None
-    if not isinstance(info, dict) or "entries" not in info:
+    info = ler_lista(endereco, criar, quantos)
+    if "entries" not in info:
         raise ErroEntrada("passe o link do canal ou da aba Shorts, por exemplo https://www.youtube.com/@canal/shorts")
     videos = []
     for e in info["entries"] or []:

@@ -28,6 +28,7 @@ from esteira.pedidos import pessoas_do_glossario
 from esteira.publicar import comandos as publicar
 from esteira.publicar.agendar import ErroAgendar
 from esteira.publicar.credenciais import ErroConexao
+from esteira.publicar.fila import Ocupado
 from esteira.publicar.http import ErroRede
 from esteira.publicar.post import ErroPost
 from esteira.receita import NOME_ARQUIVO
@@ -404,7 +405,7 @@ def _baixar(args) -> int:
             return 0
         print(entrada.AVISO_DIREITOS)
         video, _ = entrada.baixar(args.url, forcar=args.forcar)
-    except entrada.ErroEntrada as erro:
+    except (entrada.ErroEntrada, Ocupado) as erro:
         print(f"Erro: {erro}", file=sys.stderr)
         return 1
     print(f"Baixado: {video}")

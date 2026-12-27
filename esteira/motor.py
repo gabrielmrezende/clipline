@@ -76,6 +76,12 @@ def escolher(
     return achado
 
 
+def sem_conversa(configurado: str = "") -> str:
+    """O motor de um trabalho que roda sem ninguém conversando (painel, vigia): só o Claude Code ou o Codex instalado.
+    A `sessao` não serve: ninguém responderia à pergunta."""
+    return escolher("", "" if configurado == "sessao" else configurado, ambiente={})
+
+
 # --- os comandos ------------------------------------------------------------------------------------------------
 
 

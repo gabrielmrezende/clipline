@@ -8,13 +8,15 @@ informa. O yt-dlp é opcional (extra `[entrada]`) e só é importado na hora de 
 import json
 import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 
 from esteira import caminhos
 from esteira.midia import binario
+from esteira.publicar.fila import Ocupado, trava
 
 PASTA = caminhos.ENTRADA  # [pastas] entrada no clipline.toml; padrão: "0 - Entrada" na raiz
 SUFIXO_ORIGEM = ".origem.json"
@@ -23,6 +25,7 @@ FORMATO = "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<
 EXTENSOES = (".mp4", ".mkv", ".webm", ".mov")
 LIMITE_TEXTO = 200
 LIMITE_NOME = 60
+IDADE_DO_DOWNLOAD = 24 * 3600
 AVISO_DIREITOS = (
     "Atenção: só baixe e corte vídeos sobre os quais você tem direitos (o seu próprio canal, uma autorização por "
     "escrito ou uma licença que permita reutilizar e adaptar). A licença que o site informa fica no .origem.json, "
@@ -185,6 +188,31 @@ def _extrair(criar: CriarBaixador, opcoes: dict, url: str, baixar: bool) -> tupl
     return info, arquivo
 
 
+def ler_lista(endereco: str, criar: CriarBaixador | None = None, quantos: int = 0, mudo: bool = False) -> dict:
+    """O que o yt-dlp diz de uma lista ou aba de canal, sem abrir vídeo por vídeo. `mudo`: o erro só volta como exceção."""
+    opcoes: dict = {"quiet": True, "no_warnings": True, "skip_download": True, "extract_flat": "in_playlist"}
+    if quantos:
+        opcoes["playlistend"] = quantos
+    if mudo:
+        opcoes["logger"] = Mudo()
+    try:
+        with (criar or _criar_ydl)(opcoes) as ydl:
+            info = ydl.extract_info(endereco, download=False)
+    except ErroEntrada:
+        raise
+    except Exception as erro:  # DownloadError e afins
+        raise ErroEntrada(f"o yt-dlp falhou: {_texto(erro, 300)}") from None
+    return info if isinstance(info, dict) else {}
+
+
+class Mudo:
+    """Para o yt-dlp não escrever na tela um erro que quem chamou já trata."""
+
+    def debug(self, _texto_: str) -> None: ...
+
+    info = warning = error = debug
+
+
 def consultar(url: str, pasta: Path | None = None, criar: CriarBaixador | None = None) -> tuple[Origem, Path]:
     """Lê título, canal, data e licença sem baixar nada, e diz onde o vídeo ficaria."""
     # extract_flat: um link de lista volta como lista, sem abrir vídeo por vídeo, e é recusado.
@@ -227,11 +255,22 @@ def baixar(
     ffmpeg = Path(binario("ffmpeg"))
     if ffmpeg.is_file():
         opcoes["ffmpeg_location"] = str(ffmpeg)
-    _, arquivo = _extrair(criar, opcoes, origem.url or url, baixar=True)
-    video = caminhos.garantir_escrita(Path(arquivo or destino), base_extra=pasta)
-    if not video.is_file():
-        raise ErroEntrada(f"o yt-dlp terminou sem gravar o vídeo em {pasta}")
-    origem.baixado_em = agora().isoformat(timespec="seconds")
-    registro = caminhos.garantir_escrita(arquivo_de_origem(video), base_extra=pasta)
-    caminhos.gravar_atomico(registro, json.dumps(asdict(origem), ensure_ascii=False, indent=2) + "\n")
+    with _so_um_baixa(destino):
+        _, arquivo = _extrair(criar, opcoes, origem.url or url, baixar=True)
+        video = caminhos.garantir_escrita(Path(arquivo or destino), base_extra=pasta)
+        if not video.is_file():
+            raise ErroEntrada(f"o yt-dlp terminou sem gravar o vídeo em {pasta}")
+        origem.baixado_em = agora().isoformat(timespec="seconds")
+        registro = caminhos.garantir_escrita(arquivo_de_origem(video), base_extra=pasta)
+        caminhos.gravar_atomico(registro, json.dumps(asdict(origem), ensure_ascii=False, indent=2) + "\n")
     return video, origem
+
+
+@contextmanager
+def _so_um_baixa(destino: Path) -> Iterator[None]:
+    """O painel, o terminal e a vigia podem pedir o mesmo link ao mesmo tempo: dois yt-dlp no mesmo arquivo o estragam."""
+    try:
+        with trava(destino.with_suffix(".baixando"), IDADE_DO_DOWNLOAD):
+            yield
+    except Ocupado:
+        raise Ocupado("este vídeo já está sendo baixado em outra janela. Espere terminar") from None
