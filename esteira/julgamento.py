@@ -114,7 +114,7 @@ def pergunta_cortes(
     ja: Sequence[dict] = (),
 ) -> Pergunta:
     """`sobre`: o assunto que a pessoa pediu (ver `assunto.py`). `ja`: os cortes que o episódio já tem (ver `mais_cortes.py`)."""
-    from esteira import resultados
+    from esteira import eventos, resultados
 
     transcricao = Path(pasta) / "transcricao"
     arquivo = next((a for a in (transcricao / "texto-falantes.md", transcricao / "texto.md") if a.is_file()), None)
@@ -150,6 +150,12 @@ foi dito no corte, com as mesmas palavras."""
 Em <resultados> está o que este público já assistiu, em relação à mediana do canal. Use como indício do tipo de abertura,
 de duração e de assunto que prende aqui. É pouca amostra: não troque um trecho forte por um fraco só porque parece com um
 que foi bem, e nada ali justifica mudar o sentido da fala."""
+    if sons := eventos.para_o_agente(pasta):
+        tarefa += """
+
+Em <sons> estão as risadas, os aplausos e os gritos ouvidos na gravação, com a hora de cada um. A reação quase sempre vem
+logo depois da fala que a causou: use para achar trechos e para não cortar antes da graça. Quem ouviu foi um programa, que às
+vezes erra. Não descreva o som como se fosse fala."""
     palavras = _palavras_ouvidas(pasta)
     tarefa += pontos_raros(palavras) + certeza.para_o_agente(palavras)
     tarefa += assunto.TAREFA if sobre else ""
@@ -162,6 +168,7 @@ que foi bem, e nada ali justifica mudar o sentido da fala."""
  "descartados": [{{"titulo": "...", "inicio": 0.0, "fim": 0.0, "motivo": "..."}}]}}"""
     dados = f"<episodio>{json.dumps(ficha, ensure_ascii=False)}</episodio>\n\n<transcricao>\n{texto[:LIMITE_TRANSCRICAO]}{aviso}\n</transcricao>"
     dados += f"\n\n<resultados>\n{rendeu}\n</resultados>" if rendeu else ""
+    dados += f"\n\n<sons>\n{sons}\n</sons>" if sons else ""
     if sobre:
         resposta, dados = resposta + assunto.RESPOSTA, dados + assunto.bloco(sobre)
     if ja:

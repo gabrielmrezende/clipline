@@ -208,21 +208,38 @@ class Estudio:
     def parecidas(
         self,
         alvo: Annotated[str, Field(description="Palavras que descrevem a imagem, ou o caminho completo de uma foto ou vídeo.")],
-        pasta: Annotated[str, Field(description="O caminho completo da pasta onde procurar.")],
+        pasta: Annotated[str, Field(description="O caminho completo da pasta onde procurar, ou de um vídeo, para achar os momentos dele.")],
         quantas: Annotated[int, Field(description="Quantas devolver.", ge=1, le=50)] = 10,
     ) -> dict:
-        """Procura numa pasta as fotos e os vídeos mais parecidos com uma imagem ou com uma descrição. Nada sai deste computador."""
+        """Procura numa pasta as fotos e os vídeos mais parecidos com uma imagem ou com uma descrição; num vídeo, os momentos em que
+        aquilo aparece (de, ate). Nada sai deste computador."""
         from dataclasses import asdict
 
         from esteira import parecidas
         from esteira.midia import ErroMidia
 
-        if not Path(pasta).is_absolute() or not Path(pasta).is_dir():
-            raise ErroFerramenta(f"não achei a pasta {pasta}: mande o caminho completo")
+        if not Path(pasta).is_absolute() or not Path(pasta).exists():
+            raise ErroFerramenta(f"não achei a pasta ou o vídeo {pasta}: mande o caminho completo")
         if not parecidas.pronto():
             raise ErroFerramenta('falta o modelo de imagens (410 MB). Peça à pessoa que rode uma vez: clipline parecidas "rua" "<a pasta>"')
         try:
             return dados({"achadas": [asdict(a) for a in parecidas.procurar(alvo, Path(pasta), quantas)]})
+        except ErroMidia as erro:
+            raise ErroFerramenta(str(erro)) from None
+
+    @protegida
+    def sons(self, arquivo: Annotated[str, Field(description="O caminho completo do vídeo ou do som.")]) -> dict:
+        """Onde há risada, aplauso, grito e música no arquivo, com a hora de cada um. Nada sai deste computador."""
+        from dataclasses import asdict
+
+        from esteira import eventos
+        from esteira.midia import ErroMidia
+
+        origem = Path(self._arquivo(arquivo))
+        if not eventos.pronto():
+            raise ErroFerramenta('falta o modelo que ouve os sons (27 MB). Peça à pessoa que rode uma vez: clipline sons "<o vídeo>"')
+        try:
+            return dados({"sons": [asdict(e) for e in eventos.ouvir(origem)]})
         except ErroMidia as erro:
             raise ErroFerramenta(str(erro)) from None
 
@@ -235,4 +252,5 @@ FERRAMENTAS_DO_ESTUDIO = (
     ("exportar_video", False, True),
     ("separar", False, True),
     ("parecidas", True, False),
+    ("sons", True, False),
 )

@@ -1,5 +1,5 @@
-"""`clipline parecidas <imagem ou "palavras"> <pasta>`: as fotos e os vídeos da pasta mais parecidos com uma imagem, ou com o
-que as palavras dizem.
+"""`clipline parecidas <imagem ou "palavras"> <pasta ou vídeo>`: as fotos e os vídeos da pasta mais parecidos com uma imagem, ou
+com o que as palavras dizem. Com um vídeo no lugar da pasta, os momentos dele em que aquilo aparece.
 
 O modelo é o SigLIP 2 (Google, Apache-2.0), que entende dezenas de idiomas, rodado neste computador: nada é enviado. O que já
 foi visto fica guardado, e a segunda busca na mesma pasta é imediata."""
@@ -29,6 +29,8 @@ FOTOS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
 VIDEOS = {".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi"}
 QUADROS_DO_VIDEO = (0.15, 0.5, 0.85)
 LOTE = 8
+PASSO, VISTAS = 1.0, 2400  # num vídeo só: um quadro por segundo, até este tanto de quadros; o mais longo é visto mais espaçado
+QUASE = 0.02  # quanto a nota pode cair em volta do ponto mais forte e ainda ser o mesmo momento
 MAXIMO = 5000  # arquivos por pasta
 
 
@@ -37,6 +39,8 @@ class Parecida:
     arquivo: str
     semelhanca: float  # de -1 a 1; entre palavras e imagem, 0,1 já é bom. Só serve para comparar na mesma busca
     segundo: float | None = None  # em que ponto do vídeo
+    de: float | None = None  # só na busca dentro de um vídeo: onde o momento começa e acaba
+    ate: float | None = None
 
 
 def pronto(texto: bool = True) -> bool:
@@ -168,11 +172,69 @@ def _vetores_da_pasta(pasta: Path, avisar: Callable[[str], None]) -> tuple[list[
     return linhas, vetores
 
 
+def _vetores_do_video(video: Path, avisar: Callable[[str], None]) -> tuple[list[float], object]:
+    """(o segundo de cada quadro, os vetores) do vídeo inteiro. Fica guardado: a segunda pergunta não abre o vídeo."""
+    import numpy as np
+
+    from esteira.midia import sondar, som_cru
+
+    video = video.resolve()
+    chave = hashlib.sha256(f"{str(video).casefold()}|{_marca(video)}|{PASSO}|{VISTAS}".encode()).hexdigest()[:16]
+    guardado = MEMORIA / f"video-{chave}.npz"
+    if guardado.is_file():
+        try:
+            with np.load(guardado) as dados:
+                return dados["tempos"].tolist(), dados["vetores"]
+        except (OSError, ValueError, KeyError):
+            pass  # memória estragada: olha de novo
+    duracao = sondar(video).duracao
+    passo = max(PASSO, duracao / VISTAS)
+    por_vez, tamanho, inicio = 120, LADO * LADO * 3, 0
+    tempos, partes = [], []
+    while inicio * passo < duracao:
+        de = inicio * passo
+        cru = som_cru(["-ss", f"{de:.3f}", "-t", f"{por_vez * passo:.3f}", "-i", str(video), "-an", "-vf",
+                       f"fps=1/{passo:.4f}:round=down,scale={LADO}:{LADO}", "-pix_fmt", "bgr24", "-f", "rawvideo", "-"])
+        quadros = np.frombuffer(cru[:len(cru) // tamanho * tamanho], np.uint8).reshape(-1, LADO, LADO, 3)[:por_vez]
+        if len(quadros):
+            partes.append(das_imagens(list(quadros)))
+            tempos += [round(de + k * passo, 2) for k in range(len(quadros))]
+        inicio += por_vez
+        avisar(f"  visto até {min(inicio * passo, duracao) / 60:.0f} de {duracao / 60:.0f} min")
+    if not partes:
+        raise ErroMidia(f"não consegui ver nenhum quadro de {video.name}")
+    vetores = np.concatenate(partes).astype(np.float32)
+    MEMORIA.mkdir(parents=True, exist_ok=True)
+    np.savez(guardado, tempos=np.array(tempos), vetores=vetores)
+    return tempos, vetores
+
+
+def momentos(notas: Sequence[float], tempos: Sequence[float], quantos: int) -> list[tuple[int, int, int]]:
+    """[(primeiro, último, mais forte)] em índices: cada momento cresce para os lados enquanto a nota quase não cai."""
+    livres, saida = [True] * len(notas), []
+    for i in sorted(range(len(notas)), key=lambda k: -notas[k]):
+        if not livres[i]:
+            continue
+        a = b = i
+        while a > 0 and livres[a - 1] and notas[a - 1] >= notas[i] - QUASE:
+            a -= 1
+        while b + 1 < len(notas) and livres[b + 1] and notas[b + 1] >= notas[i] - QUASE:
+            b += 1
+        for k in range(max(0, a - 1), min(len(notas), b + 2)):
+            livres[k] = False
+        saida.append((a, b, i))
+        if len(saida) >= quantos:
+            break
+    return saida
+
+
 def procurar(alvo: str, pasta: Path, quantas: int = 10, avisar: Callable[[str], None] = lambda t: None) -> list[Parecida]:
-    """`alvo`: o caminho de uma imagem ou palavras. Cada arquivo aparece uma vez, no ponto em que mais se parece."""
+    """`alvo`: o caminho de uma imagem ou palavras. Numa pasta, cada arquivo aparece uma vez, no ponto em que mais se parece.
+    Num vídeo, vêm os momentos dele, do mais ao menos parecido."""
     pasta, imagem = Path(pasta), Path(alvo)
-    if not pasta.is_dir():
-        raise ErroMidia(f"não achei a pasta {pasta}")
+    no_video = pasta.is_file() and pasta.suffix.lower() in VIDEOS
+    if not pasta.is_dir() and not no_video:
+        raise ErroMidia(f"não achei a pasta ou o vídeo {pasta}")
     try:
         e_imagem = imagem.is_file() and imagem.suffix.lower() in FOTOS | VIDEOS
     except OSError:  # texto que não serve de caminho
@@ -185,6 +247,12 @@ def procurar(alvo: str, pasta: Path, quantas: int = 10, avisar: Callable[[str], 
         referencia = _unitarios(das_imagens([i for _, i in vistas]).mean(axis=0, keepdims=True))[0]
     else:
         referencia = do_texto(alvo)
+    if no_video:
+        tempos, vetores = _vetores_do_video(pasta, avisar)
+        notas = [float(n) for n in vetores @ referencia]
+        passo = tempos[1] - tempos[0] if len(tempos) > 1 else PASSO
+        return [Parecida(pasta.name, round(notas[i], 3), tempos[i], tempos[a], round(tempos[b] + passo, 2))
+                for a, b, i in momentos(notas, tempos, quantas)]
     linhas, vetores = _vetores_da_pasta(pasta, avisar)
     notas = vetores @ referencia
     proprio = imagem.resolve() if e_imagem else None
@@ -211,5 +279,8 @@ def do_terminal(args) -> int:
         print(json.dumps([asdict(a) for a in achadas], ensure_ascii=False, indent=2))
         return 0
     for n, a in enumerate(achadas, 1):
+        if a.de is not None:
+            print(f"{n:2}. de {int(a.de // 60)}:{a.de % 60:02.0f} a {int(a.ate // 60)}:{a.ate % 60:02.0f}  {a.semelhanca:.2f}")
+            continue
         print(f"{n:2}. {a.arquivo}" + (f" (aos {a.segundo:.0f} s)" if a.segundo is not None else "") + f"  {a.semelhanca:.2f}")
     return 0

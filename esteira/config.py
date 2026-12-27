@@ -95,6 +95,7 @@ class Config:
     escritas: frozenset = field(default=frozenset(), compare=False)  # campos que o clipline.toml traz escritos
     # Entrada e idiomas (docs/entrada-e-idiomas.md)
     transcricao_idioma: str = "auto"  # ou um código do Whisper; também escolhe as listas de esteira/idiomas.py (ver fala.py)
+    transcricao_sons: bool = False  # ouve risada, aplauso e grito, e conta a quem escolhe os cortes (eventos.py)
     imagens_licencas: tuple = LICENCAS_WIKIMEDIA  # licenças aceitas na busca de fotos do Wikimedia
     # "simples": um termo no Wikimedia, como sempre. "conferida": confirma quem é a pessoa e usa várias fontes
     imagens_busca: str = "simples"
@@ -154,7 +155,8 @@ SECOES = {
     ("musica", "efeitos"): "musica_efeitos",
     ("imagens", "entrada"): "imagens_entrada",
 }
-SECOES.update({("transcricao", "idioma"): "transcricao_idioma", ("imagens", "licencas"): "imagens_licencas"})
+SECOES.update({("transcricao", "idioma"): "transcricao_idioma", ("transcricao", "sons"): "transcricao_sons",
+                ("imagens", "licencas"): "imagens_licencas"})
 SECOES.update({("imagens", "disposicao"): "imagens_disposicao", ("imagens", "busca"): "imagens_busca", ("imagens", "recorte"): "imagens_recorte"})
 SECOES.update({
     ("automatico", chave): f"auto_{chave}"

@@ -582,10 +582,25 @@ def _transcricao(r: Rodada) -> None:
             r.andamento.aviso(f"{SEM_VOZES}. Motivo: {erro}")
 
 
+def _ouvir_sons(r: Rodada) -> None:
+    """Risada, aplauso e grito ajudam a escolher; sem eles, a escolha segue só pela fala."""
+    if not config.atual().transcricao_sons:
+        return
+    from esteira import eventos
+    from esteira.vozes import ErroVozes
+
+    r.andamento.passo("cortes", "ouvindo risadas e aplausos")
+    try:
+        eventos.do_episodio(r.video, r.pasta)
+    except (ErroVozes, ErroMidia, ImportError, OSError) as erro:
+        r.andamento.aviso(f"Não ouvi risadas e aplausos, e a escolha seguiu só pela fala. Motivo: {erro}")
+
+
 def _escolher_cortes(r: Rodada) -> None:
     if (r.pasta / "aprovados.json").is_file() and not (r.mais and not r.mais["escolhido"]):
         return
     ja = tuple(mais_cortes.existentes(r.pasta)) if r.mais else ()
+    _ouvir_sons(r)
     r.andamento.passo("cortes")
     minimo, maximo = config.atual().duracao_minima, config.atual().duracao_maxima
     palavras = ler_palavras(r.pasta)

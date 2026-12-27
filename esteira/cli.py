@@ -539,6 +539,12 @@ def _separar(args) -> int:
     return separar.do_terminal(args)
 
 
+def _sons(args) -> int:
+    from esteira import eventos
+
+    return eventos.do_terminal(args)
+
+
 def _parecidas(args) -> int:
     from esteira import parecidas
 
@@ -1018,9 +1024,15 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--json", action="store_true")
     c.set_defaults(funcao=_separar)
 
-    c = comandos.add_parser("parecidas", help="as fotos e os vídeos de uma pasta mais parecidos com uma imagem ou com o que você descrever")
+    c = comandos.add_parser("sons", help="onde há risada, aplauso, grito e música num vídeo ou som")
+    c.add_argument("arquivo")
+    c.add_argument("--tipo", choices=["risada", "aplauso", "grito", "musica"], help="só este som")
+    c.add_argument("--json", action="store_true")
+    c.set_defaults(funcao=_sons)
+
+    c = comandos.add_parser("parecidas", help="as fotos e os vídeos de uma pasta, ou os momentos de um vídeo, mais parecidos com o que você descrever")
     c.add_argument("alvo", help='o caminho de uma imagem, ou palavras: "rua cheia à noite"')
-    c.add_argument("pasta")
+    c.add_argument("pasta", help="a pasta onde procurar, ou um vídeo: aí vêm os momentos dele")
     c.add_argument("--quantas", type=_positivo, default=10)
     c.add_argument("--json", action="store_true")
     c.set_defaults(funcao=_parecidas)

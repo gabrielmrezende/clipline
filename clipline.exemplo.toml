@@ -57,6 +57,7 @@ limite_shorts = 180
 [transcricao]
 idioma = "auto"                    # descobre em cada episódio, ou um código ("pt", "en", "es"...); escolhe as listas da limpeza
                                    # e do filtro de pessoa real (docs/entrada-e-idiomas.md)
+# sons = true                      # ouve risada, aplauso e grito, e conta onde estão a quem escolhe os cortes (27 MB)
 
 [imagens]
 licencas = ["cc0", "dominio-publico", "cc-by", "cc-by-sa"]   # licenças aceitas nas fotos livres
