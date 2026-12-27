@@ -3,6 +3,7 @@ no tamanho que a tela pede. O ffmpeg lê; aqui só chegam os pontos da imagem.""
 
 import subprocess
 from collections.abc import Iterator
+from contextlib import closing
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -145,6 +146,24 @@ def ler_video(
         processo.wait()
 
 
+@lru_cache(maxsize=32)
+def _guardado(arquivo: str, _marca: tuple[int, int], entrada_us: int, fps: int, tamanho: tuple[int, int], repetir: bool) -> np.ndarray:
+    with closing(ler_video(Path(arquivo), entrada_us, 1, fps, tamanho, repetir=repetir)) as fluxo:
+        return next(fluxo)
+
+
+def um_quadro(
+    arquivo: Path, entrada_us: int, fps: int, tamanho: tuple[int, int], tratamento: str = "", forca: float = 1.0, repetir: bool = False,
+) -> np.ndarray:
+    """Um quadro solto, em BGR. A leitura fica guardada sem a cor: mudar um texto, a cor ou o lugar não abre o vídeo de novo."""
+    dados = Path(arquivo).stat()
+    lido = _guardado(str(arquivo), (dados.st_mtime_ns, dados.st_size), entrada_us, fps, tamanho, repetir)
+    if not tratamento or forca <= 0:
+        return lido
+    rgb = lido[..., ::-1].astype(np.float32) / 255
+    return np.ascontiguousarray(np.round(cor.tratar(rgb, tratamento, forca) * 255).clip(0, 255).astype(np.uint8)[..., ::-1])
+
+
 def ler_imagem(arquivo: Path, maior_lado: int, tratamento: str = "", forca: float = 1.0) -> np.ndarray:
     """A foto na posição certa, em BGR ou, quando tem transparência, BGRA. Menor que a original só se sobrar definição."""
     from PIL import Image, ImageOps
@@ -173,4 +192,4 @@ def duracao_do_som(arquivo: Path) -> float:
     return medir(arquivo).duracao
 
 
-__all__ = ["Medidas", "duracao_do_som", "e_imagem", "ler_imagem", "ler_video", "medir", "saida_ffmpeg"]
+__all__ = ["Medidas", "duracao_do_som", "e_imagem", "ler_imagem", "ler_video", "medir", "saida_ffmpeg", "um_quadro"]

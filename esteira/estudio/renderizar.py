@@ -5,6 +5,7 @@ Nada é dado como pronto antes de o arquivo existir, ter a duração certa e pas
 
 import hashlib
 import json
+import math
 import os
 import subprocess
 import threading
@@ -125,10 +126,11 @@ def _tamanho_de_leitura(item: Visual, medidas, largura: int, altura: int) -> tup
 
 
 class _Imagens:
-    """A imagem de cada item no quadro pedido. Os vídeos são lidos em ordem, uma vez só."""
+    """A imagem de cada item no quadro pedido. Os vídeos são lidos em ordem, uma vez só. `solto`: é um quadro só, e a
+    leitura fica guardada para o próximo ajuste no mesmo ponto."""
 
-    def __init__(self, linha: Linha, pasta: Path, de: int, ate: int, largura: int, altura: int, cores: Path):
-        self.linha, self.pasta, self.de, self.ate = linha, pasta, de, ate
+    def __init__(self, linha: Linha, pasta: Path, de: int, ate: int, largura: int, altura: int, cores: Path, solto: bool = False):
+        self.linha, self.pasta, self.de, self.ate, self.solto = linha, pasta, de, ate, solto
         self.largura, self.altura, self.cores = largura, altura, cores
         self.abertos: dict[str, list] = {}
         self.paradas: dict[str, np.ndarray] = {}
@@ -144,6 +146,12 @@ class _Imagens:
                 lado = max(w, h) * item.zoom * 1.35 * max(1.0, max(medidas.largura, medidas.altura) / min(medidas.largura, medidas.altura))
                 self.paradas[item.id] = quadros.ler_imagem(arquivo, round(lado), item.cor, item.forca_da_cor)
             return self.paradas[item.id]
+        if self.solto:
+            # Lido em degraus de meia aproximação: mudar um pouco o zoom não abre o vídeo de novo.
+            folgado = replace(item, zoom=math.ceil(item.zoom * 2) / 2)
+            return quadros.um_quadro(
+                arquivo, item.entrada_us + round(k / self.linha.fps * item.velocidade * 1_000_000), self.linha.fps,
+                _tamanho_de_leitura(folgado, medidas, self.largura, self.altura), item.cor, item.forca_da_cor, item.repetir)
         leitor = self.abertos.get(item.id)
         if leitor is None:
             comeca = max(0, self.de - item.inicio)
@@ -175,7 +183,7 @@ def desenhar(linha: Linha, pasta: Path, numero: int, largura: int = 0, altura: i
 
     largura, altura = largura or linha.largura, altura or linha.altura
     parte = _no_pedaco(linha, numero, numero + 1)
-    imagens = _Imagens(parte, Path(pasta), numero, numero + 1, largura, altura, Path(pasta) / PASTA_DOS_PEDACOS / "cores")
+    imagens = _Imagens(parte, Path(pasta), numero, numero + 1, largura, altura, Path(pasta) / PASTA_DOS_PEDACOS / "cores", solto=True)
     try:
         return compor.quadro(parte, numero, largura, altura, imagens, _letreiros(parte, largura, altura, idioma))
     finally:

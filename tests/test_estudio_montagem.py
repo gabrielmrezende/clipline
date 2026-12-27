@@ -155,3 +155,20 @@ def test_silencio_continua_silencio(pasta, tmp_path):
     linha = _principal(Visual("f", 0, 60, cor_lisa="#000000"))
     som.gravar(linha, pasta, tmp_path / "s.m4a")
     assert np.abs(som.ler(tmp_path / "s.m4a", 0, som.TAXA)).max() < 1e-4
+
+
+def test_mudar_o_texto_ou_a_cor_no_mesmo_ponto_nao_abre_o_video_de_novo(pasta, monkeypatch):
+    """É o quadro que a pessoa vê a cada ajuste: ler o vídeo de novo levaria segundos."""
+    from esteira.estudio import quadros
+
+    def com(texto, **campos):
+        fala = Texto("t", 0, 60, texto=texto, entrada="nenhuma", caixa=Caixa(0.1, 0.6, 0.8, 0.2))
+        return Linha(duracao=60, largura=360, altura=640, trilhas=(
+            Trilha("v", "visual", "principal", (Visual("a", 0, 60, arquivo="midias/lados.mp4", **campos),)),
+            Trilha("t", "texto", "legenda", (fala,))))
+
+    antes = renderizar.desenhar(com("um"), pasta, 47)
+    monkeypatch.setattr(quadros, "ler_video", lambda *a, **k: pytest.fail("leu o vídeo de novo"))
+    assert not np.array_equal(renderizar.desenhar(com("dois"), pasta, 47), antes)
+    sem_cor = renderizar.desenhar(com("um", cor="preto_e_branco"), pasta, 47)[100, 20].astype(int)
+    assert max(sem_cor) - min(sem_cor) < 4 and np.array_equal(renderizar.desenhar(com("um"), pasta, 47), antes)
