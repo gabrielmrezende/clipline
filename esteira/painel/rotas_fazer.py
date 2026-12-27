@@ -40,6 +40,7 @@ roteador = APIRouter(prefix="/api")
 
 TIPO = "refazer"
 TIPO_CAPAS = "capas"
+REVISAR = "revisar"  # em `cortes` do fazer.json, com um `motivo`: há vídeo, mas a esteira não confia nele
 CAPA = "capa.jpg"
 LARGURA_DA_CAPA = 360
 MENOS_VOLUME = 4.0  # dB
@@ -54,15 +55,27 @@ _TRAVA_DA_CAPA = threading.Lock()
 # --- a tela inicial ---------------------------------------------------------------------------------------------
 
 
-def _estado_do_corte(pasta: Path, corte: Corte, andamento: dict, montando: bool, vivo: bool) -> str:
-    """Uma palavra para a pessoa: "para ver", "aprovado", "fazendo" ou "erro"."""
+def _estado_do_corte(pasta: Path, corte: Corte, andamento: dict, montando: bool, vivo: bool) -> tuple[str, str]:
+    """Uma palavra para a pessoa ("para ver", "revisar", "aprovado", "fazendo" ou "erro") e o motivo do "revisar"."""
     destino = pasta_do_corte(pasta, corte)
+    contado = (andamento.get("cortes") or {}).get(str(corte.numero)) or {}
     if montando:
-        return "fazendo"
+        return "fazendo", ""
     if not (destino / CORTE_MP4).is_file():
-        contado = (andamento.get("cortes") or {}).get(str(corte.numero)) or {}
-        return "erro" if contado.get("estado") == "erro" or not vivo else "fazendo"
-    return "aprovado" if esta_aprovado(destino) else "para ver"
+        return "erro" if contado.get("estado") == "erro" or not vivo else "fazendo", ""
+    if esta_aprovado(destino):
+        return "aprovado", ""
+    if contado.get("estado") == REVISAR and not _refeito_depois(pasta, destino):
+        return REVISAR, str(contado.get("motivo") or "").strip()
+    return "para ver", ""
+
+
+def _refeito_depois(pasta: Path, destino: Path) -> bool:
+    """O corte foi montado de novo depois de a esteira pedir a revisão: o motivo era do vídeo de antes."""
+    try:
+        return (destino / CORTE_MP4).stat().st_mtime > (pasta / ANDAMENTO).stat().st_mtime
+    except OSError:
+        return False
 
 
 def _andamento(pasta: Path) -> tuple[dict, bool]:
@@ -135,9 +148,10 @@ def resumo_da_tela(pasta: Path, montando: Callable[[str, int], bool]) -> dict:
     itens, opinioes = [], _opinioes(pasta)
     for c in cortes:
         video = pasta_do_corte(pasta, c) / CORTE_MP4
+        estado, motivo = _estado_do_corte(pasta, c, andamento, montando(pasta.name, c.numero), vivo)
         itens.append({
             "numero": c.numero, "titulo": c.titulo, "inicio": c.inicio, "fim": c.fim, "data": c.data or "",
-            "estado": _estado_do_corte(pasta, c, andamento, montando(pasta.name, c.numero), vivo),
+            "estado": estado, "motivo": motivo,
             "video": str(video.stat().st_mtime_ns) if video.is_file() else None,  # muda quando o corte é refeito
             "nota": None, "porque": "", **opinioes.get(c.numero, {}),
         })

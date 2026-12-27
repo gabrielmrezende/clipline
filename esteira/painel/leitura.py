@@ -1,10 +1,13 @@
+import json
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
+from esteira.conferencia import ARQUIVO as CONFERENCIA
 from esteira.cortar import TRABALHO
+from esteira.nomes import _gravadas
 from esteira.publicar.post import ErroPost, conferir_textos, ler_post_completo
-from esteira.receita import ler_receita
+from esteira.receita import NOME_ARQUIVO, ler_receita
 from esteira.revisao import BlocoRevisao, dados_revisao
 
 FORMATO_DATA = "%Y-%m-%d %H:%M"
@@ -50,6 +53,49 @@ def _credito(pasta_corte: Path) -> str | None:
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return receita.musica.credito if receita.musica and receita.musica.credito else None
+
+
+def correcoes_da_legenda(pasta_corte: Path) -> list[dict]:
+    """O que a esteira ouviu de um jeito e escreveu de outro na legenda, na ordem do corte, com o motivo.
+
+    Junta as `correcoes` anotadas no relatório do corte e os nomes próprios trocados (`nomes.json`)."""
+    trabalho, lidas = Path(pasta_corte) / TRABALHO, []
+    for arquivo in (CONFERENCIA, NOME_ARQUIVO):
+        try:
+            anotadas = json.loads((trabalho / arquivo).read_text("utf-8")).get("correcoes")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(anotadas, list) and anotadas:
+            lidas = [_correcao(c) for c in anotadas if isinstance(c, dict)]
+            break
+    lidas = [c for c in lidas if c["antes"] and c["depois"] and c["antes"] != c["depois"]]
+    ditas = {(c["antes"], c["depois"]) for c in lidas}
+    lidas += [c for c in _nomes_trocados(trabalho) if (c["antes"], c["depois"]) not in ditas]
+    return sorted(lidas, key=lambda c: (c["tempo"] is None, c["tempo"] or 0.0))
+
+
+def _correcao(dados: dict) -> dict:
+    tempo = dados.get("tempo")
+    return {"tempo": float(tempo) if isinstance(tempo, (int, float)) and tempo >= 0 else None,
+            **{k: str(dados.get(k) or "").strip() for k in ("antes", "depois", "motivo")}}
+
+
+def _nomes_trocados(trabalho: Path) -> list[dict]:
+    """Os nomes que ainda estão na legenda: os tempos do nomes.json são de antes de qualquer frase tirada."""
+    trocas = _gravadas(trabalho)
+    if not trocas:
+        return []
+    try:
+        telas = [(cue.inicio, " ".join(cue.linhas).casefold()) for cue in ler_receita(trabalho).legenda]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    achadas = []
+    for t in trocas:
+        lugares = [inicio for inicio, texto in telas if t["certo"].casefold() in texto]
+        if lugares:
+            tempo = min(lugares, key=lambda s: abs(s - t["tempos"][0]))
+            achadas.append({"tempo": round(tempo, 2), "antes": t["ouvido"], "depois": t["certo"], "motivo": str(t.get("fonte") or "")})
+    return achadas
 
 
 def mensagem_post(erro: Exception) -> str:
