@@ -160,6 +160,8 @@ As opções de cada etapa (aqui, `--numero N` pode repetir):
 **`init`** aceita `--canal`, `--arroba`, `--perfil-tiktok`, `--idioma`, `--fuso`, `--duracao-minima`, `--duracao-maxima`, `--contexto`,
 `--programas`, `--cortes`, `--identidade`, `--prefixo-credenciais` e `--sem-perguntas`. O que cada uma faz está em
 [`configuracao.md`](configuracao.md). Ele roda antes da instalação, só com o Python: `py -3.13 -m esteira init`.
+Pergunta também se as fotos livres podem entrar sozinhas nos cortes. O dono pode responder direto na linha de comando, com
+`--fotos-livres --confirmar`. Sem resposta, elas ficam desligadas.
 
 ## Publicar
 

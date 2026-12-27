@@ -222,7 +222,7 @@ como cada estilo fica, `estilos --amostra <pasta>`.
 ## 7. Imagens
 
 Ler `trabalho/legenda.srt` de cada corte e gravar `trabalho/pedidos.json` com
-3 a 6 momentos, ou nenhum se nada na fala pede imagem. Os tempos ficam em segundos, na linha do tempo do `corte.mp4`.
+no máximo 6 momentos, ou nenhum se nada na fala pede imagem. Os tempos ficam em segundos, na linha do tempo do `corte.mp4`.
 Todo momento tem `nome`, um rótulo curto.
 
 ```json
