@@ -72,3 +72,23 @@ def test_enquadramento_com_tipo_errado(tmp_path):
     arquivo.write_text('[enquadramento]\nsuave = "sim"\n', "utf-8")
     with pytest.raises(config.ErroConfig, match="enquadramento_suave"):
         config.ler(arquivo)
+
+
+def test_vigia(tmp_path):
+    arquivo = tmp_path / "clipline.toml"
+    arquivo.write_text("[vigia]\npor_dia = 3\nminimo_minutos = 20\n", "utf-8")
+    c = config.ler(arquivo)
+    assert (c.vigia_por_dia, c.vigia_minimo_minutos, c.extras) == (3, 20, {})
+
+
+@pytest.mark.parametrize("texto, frase", [
+    ("[vigia]\npor_dia = 0\n", r"por_dia vai de 1 a 24.*--desligar"),
+    ("[vigia]\npor_dia = 25\n", "por_dia vai de 1 a 24"),
+    ("[vigia]\nminimo_minutos = 0\n", "minimo_minutos"),
+    ("[vigia]\npor_dias = 5\n", r"chave desconhecida em \[vigia\]: por_dias"),  # sem isto o limite seria outro, calado
+    ("[automatico]\ncanal = \"UC\"\n", r"chave desconhecida em \[automatico\]: canal")])
+def test_vigia_e_automatico_mal_escritos(tmp_path, texto, frase):
+    arquivo = tmp_path / "clipline.toml"
+    arquivo.write_text(texto, "utf-8")
+    with pytest.raises(config.ErroConfig, match=frase):
+        config.ler(arquivo)

@@ -75,3 +75,7 @@ olhar = true                       # o agente olha cada corte pronto e tira a im
 quadro = "Episódio"                # nome do quadro quando o comando não diz
 motor = ""                         # "claude", "codex", "sessao" ou "" (o que houver)
 modelo = ""                        # modelo do motor; "" = o padrão dele
+
+[vigia]                            # `clipline vigiar`: o episódio novo do canal vira cortes sozinho; ver docs/vigiar.md
+por_dia = 1                        # quantos episódios por dia; cada um gasta do limite da sua assinatura
+minimo_minutos = 10                # vídeo mais curto que isto não é episódio

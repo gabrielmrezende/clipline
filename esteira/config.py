@@ -70,6 +70,9 @@ class Config:
     auto_quadro: str = "Episódio"  # nome do quadro quando o pedido não diz
     auto_motor: str = ""  # "claude", "codex", "sessao" ou "" (o que houver)
     auto_modelo: str = ""  # modelo do motor; "" = o padrão dele
+    # Vigia ([vigia], docs/vigiar.md): só age depois de `clipline vigiar --ligar`, e só nos canais de [automatico] canais
+    vigia_por_dia: int = 1  # episódios por dia: cada um gasta do limite da assinatura do Claude ou do ChatGPT
+    vigia_minimo_minutos: int = 10  # vídeo mais curto que isto não é episódio
 
 
 _TIPOS = {f.name: f.type for f in fields(Config) if f.name != "extras"}
@@ -91,6 +94,8 @@ SECOES.update({
     ("automatico", chave): f"auto_{chave}"
     for chave in ("canais", "fotos_livres", "imagens_ia", "teto_ia_usd", "olhar", "quadro", "motor", "modelo")
 })
+SECOES.update({("vigia", chave): f"vigia_{chave}" for chave in ("por_dia", "minimo_minutos")})
+SECOES_CONFERIDAS = ("automatico", "vigia")  # chave desconhecida nelas é erro
 MOTORES = ("claude", "codex", "sessao")
 SECOES_DE_CAMINHOS = ("pastas", "identidade")  # lidas e conferidas por caminhos.py, fora da Config
 SECOES.update({
@@ -146,6 +151,7 @@ def ler(caminho: Path = ARQUIVO) -> Config:
         raise ErroConfig("clipline.toml: duracao_minima precisa ser positiva e menor que duracao_maxima")
     _validar_entrada_e_idiomas(config)
     _validar_automatico(config)
+    _validar_vigia(config)
     if not config.credenciais_prefixo.strip():
         raise ErroConfig("clipline.toml: [credenciais] prefixo não pode ser vazio")
     return config
@@ -161,9 +167,9 @@ def _validar_entrada_e_idiomas(config: Config) -> None:
 
 def _validar_automatico(config: Config) -> None:
     """Autorização mal escrita para tudo: uma chave desconhecida em [automatico] é quase sempre erro de digitação."""
-    desconhecidas = sorted(k for k in config.extras if k.startswith("automatico."))
-    if desconhecidas:
-        raise ErroConfig(f"clipline.toml: chave desconhecida em [automatico]: {desconhecidas[0].split('.', 1)[1]}")
+    for secao, _, chave in sorted(k.partition(".") for k in config.extras):
+        if secao in SECOES_CONFERIDAS:
+            raise ErroConfig(f"clipline.toml: chave desconhecida em [{secao}]: {chave}")
     for canal in config.auto_canais:
         if not re.fullmatch(r"UC[A-Za-z0-9_-]{22}", canal):
             raise ErroConfig(f"clipline.toml: [automatico] canais: {canal!r} não é um ID de canal do YouTube. Use o "
@@ -179,6 +185,13 @@ def _validar_automatico(config: Config) -> None:
         raise ErroConfig(f"clipline.toml: [automatico] motor deve ser um destes: {', '.join(MOTORES)}")
     if not config.auto_quadro.strip():
         raise ErroConfig("clipline.toml: [automatico] quadro não pode ser vazio")
+
+
+def _validar_vigia(config: Config) -> None:
+    if not 1 <= config.vigia_por_dia <= 24:
+        raise ErroConfig("clipline.toml: [vigia] por_dia vai de 1 a 24. Para a vigia parar: clipline vigiar --desligar")
+    if not 1 <= config.vigia_minimo_minutos <= 600:
+        raise ErroConfig("clipline.toml: [vigia] minimo_minutos vai de 1 a 600")
 
 
 @lru_cache(maxsize=1)

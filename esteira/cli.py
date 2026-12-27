@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from esteira import agente, canal, caminhos, config, contrato, diagnostico, entrada, falantes
+from esteira import agente, canal, caminhos, config, contrato, diagnostico, entrada, falantes, vigia_comandos
 
 from esteira.caminhos import CONTEXTO, CORTES, MUSICAS, EscritaProibida, garantir_escrita
 from esteira.cartao import gerar_cartao
@@ -787,6 +787,7 @@ def criar_parser() -> argparse.ArgumentParser:
 
     publicar.registrar(comandos)
     canal.registrar(comandos)
+    vigia_comandos.registrar(comandos)
     _registrar_agente(comandos)
     return parser
 
