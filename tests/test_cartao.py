@@ -64,4 +64,5 @@ def test_sobreposicao_sem_logo_nem_arroba_e_erro_claro(tmp_path, monkeypatch):
 def test_linha_fonte_no_idioma_do_canal():
     assert cartao.linha_fonte("BBC", "14/08/2002", idioma="en") == "Source: BBC, 14/08/2002"
     assert cartao.linha_fonte("El País", "14/08/2002", idioma="es") == "Fuente: El País, 14/08/2002"
-    assert cartao.linha_fonte("Le Monde", "14/08/2002", idioma="fr") == "Fonte: Le Monde, 14/08/2002"
+    assert cartao.linha_fonte("Le Monde", "14/08/2002", idioma="fr") == "Source: Le Monde, 14/08/2002"
+    assert cartao.linha_fonte("Gazeta", "14/08/2002", idioma="pl") == "Fonte: Gazeta, 14/08/2002"  # sem tradução, o português

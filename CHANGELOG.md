@@ -71,6 +71,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - Na imagem dividida, a foto entra e sai na troca de tela da legenda. Antes, a frase começava na emenda e pulava para o
   lugar de sempre na última palavra. Corte já montado não muda nem aparece como desatualizado.
 - Num corte de muitos pedaços, a parte de cima não pisca mais preta por um quadro na entrada da foto.
+- O crédito da foto e a fonte da notícia saem também em francês, italiano e alemão. Antes, saíam em português.
 - O `fazer` diz na primeira linha o que vai acontecer com as fotos e como liberar. O instalador e o `init` perguntam uma
   vez, para canal novo, se as de licença livre podem entrar sozinhas; o Enter vale não. Sem a permissão, a proposta sai numa
   procura só, e o último olhar vem depois do ok.
