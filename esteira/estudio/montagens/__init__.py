@@ -6,6 +6,9 @@ Cada módulo desta pasta tem quatro funções, e nada mais é preciso para uma m
 - `conferir(plano, c) -> list[str]`: o que está errado na resposta dele. A resposta só vale com a lista vazia.
 - `sem_agente(c) -> dict`: o mesmo plano, por regras simples, para quem não tem agente.
 - `montar(c, plano) -> Linha`: o plano vira timeline. É sempre a mesma para a mesma entrada.
+
+Uma quinta é opcional: `imagens(c) -> list[Path]`, as folhas de imagem que vão junto com a pergunta, gravadas na pasta do
+projeto, para quando o agente precisa ver o material para decidir.
 """
 
 import importlib
