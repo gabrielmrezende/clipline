@@ -36,6 +36,15 @@ def test_das_escolhas_so_ficam_as_que_tem_prova():
 def test_a_escolha_boa_guarda_o_que_foi_visto_e_onde():
     m = _aplicar(_momento(), {**CERTA, "onde": [0.1, 0.2, 0.9, 1.004]})
     assert m.escolhas == [2] and m.vejo == CERTA["vejo"] and m.candidatas[1]["onde"] == [0.1, 0.2, 0.9, 1.0]
+    assert m.combina == CERTA["combina"]
+
+
+def test_o_motivo_da_escolha_acompanha_a_foto():
+    m = _aplicar(_momento(), {**CERTA, "escolhas": [2, 1]})
+    escolha.aplicar_quadros({"quadros": {"1": {"fica": 1, "porque": "rosto inteiro"}}}, {1: m})
+    assert (m.vejo, m.combina) == (CERTA["vejo"], CERTA["combina"])
+    escolha.aplicar_quadros({"quadros": {"1": {"fica": 2, "porque": "na outra o prédio sumiu"}}}, {1: m})
+    assert m.escolhas == [1, 2] and (m.vejo, m.combina) == ("", "na outra o prédio sumiu")  # o que se via era na primeira
 
 
 def test_nada_serviu_tenta_uma_vez_com_termos_novos_e_para():

@@ -138,7 +138,7 @@ def _json_do_momento(m: Momento, destino: Path, pessoas: list[str] | None, escol
         "inicio": m.inicio, "fim": m.fim, "fala": m.fala, "tipo": m.tipo, "nome": m.nome,
         "busca": m.busca, "titulo": m.titulo, "veiculo": m.veiculo, "data": m.data,
         "prompt": m.prompt, "aprovado": m.aprovado, "descartar": m.descartar, "motivo": m.motivo,
-        "pendente": m.pendente, "identidade": m.identidade, "aviso": m.aviso,
+        "pendente": m.pendente, "identidade": m.identidade, "aviso": m.aviso, "vejo": m.vejo, "combina": m.combina,
         "candidatas": [_candidata(c) for c in m.candidatas],
         "escolhas": list(m.escolhas),
         "fotos_prontas": fotos_prontas(m, chave_momento(m), imagens, sugeridas, ler_creditos(destino / TRABALHO)),
@@ -283,6 +283,8 @@ def _aplicar(m: Momento, corpo: AlteracaoMomento, pessoas: list[str] | None) -> 
         _aplicar_tipo(m, corpo.tipo)
     if corpo.escolhas is not None:
         _validar_escolhas(m, corpo.escolhas)
+        if corpo.escolhas[:1] != m.escolhas[:1]:
+            m.vejo = m.combina = ""  # falavam da foto de antes
         m.escolhas = list(corpo.escolhas)
     if corpo.prompt is not None and corpo.prompt != m.prompt:
         m.prompt = corpo.prompt
