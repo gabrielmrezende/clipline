@@ -23,6 +23,7 @@ logs/
 publicar.trava
 *.tmp
 trabalho/.sugeridas-anteriores/
+.cache/
 clipline.egg-info/
 assets/encerramento*.png
 musicas/uso.json

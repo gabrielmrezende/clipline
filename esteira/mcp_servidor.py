@@ -300,6 +300,7 @@ class Ferramentas:
             antigo = por_chave.get(chave_momento(m))
             for campo in DA_ESTEIRA:
                 setattr(m, campo, list(getattr(antigo, campo)) if antigo else [])
+            m.pendente = antigo.pendente if antigo else ""
             aprovado = bool(antigo and antigo.aprovado and antigo.tipo == m.tipo == "ia" and antigo.prompt == m.prompt)
             if m.aprovado and not aprovado:
                 avisos.append(f"momentos[{i}]: aprovar o prompt é do dono, no painel; ficou aprovado=false")

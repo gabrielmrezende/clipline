@@ -6,7 +6,7 @@ import pytest
 from PIL import Image
 
 from esteira.fluxo_imagens import (
-    ErroBusca, buscar_episodio, chave_momento, escrever_guia, ler_ia, registrar_ia, resumir_episodio, sugerir_episodio)
+    buscar_episodio, chave_momento, escrever_guia, ler_ia, registrar_ia, resumir_episodio, sugerir_episodio)
 from esteira.pedidos import Momento, ajustar_tempos, gravar_pedidos, ler_pedidos
 from esteira.planos import Plano
 from esteira.receita import Receita, gravar_receita
@@ -77,11 +77,12 @@ def test_buscar_grava_candidatas_em_trabalho(tmp_path):
     assert not (corte / "candidatas").exists() and not (corte / "pedidos.json").exists()
 
 
-def test_buscar_api_fora_nao_grava(tmp_path):
+def test_buscar_sem_rede_deixa_o_momento_para_depois(tmp_path):
     ep, corte = _episodio(tmp_path, [_foto()])
-    with pytest.raises(ErroBusca):
-        buscar_episodio(ep, None, [], quebra, baixar)
-    assert ler_pedidos(corte / "trabalho")[0].candidatas == [] and not (corte / "trabalho" / "candidatas").exists()
+    resultado = buscar_episodio(ep, None, [], quebra, baixar)[1]
+    momento = ler_pedidos(corte / "trabalho")[0]
+    assert "ficou para depois" in resultado and "sem rede" in momento.pendente
+    assert momento.candidatas == [] and not momento.descartar and not momento.motivo
 
 
 def test_buscar_recusa_prompt_com_pessoa(tmp_path):

@@ -255,6 +255,7 @@ def _mudar_as_imagens(r: Rodada, corte: Corte, ajuste: Ajuste) -> None:
             m.descartar, m.motivo = True, TIRADA
         elif chave in ajuste.trocar_fotos and m.busca != ajuste.trocar_fotos[chave]:
             m.tipo, m.busca, m.descartar, m.motivo, m.no_video = "foto", ajuste.trocar_fotos[chave], False, "", ""
+            m.pendente = ""
             m.candidatas, m.escolhas, m.url, m.bytes, m.resumidas = [], [], [], [], []
     gravar_pedidos(trabalho, momentos)
     r.marcar(corte, f"{TRABALHO}/{PEDIDOS}")

@@ -17,6 +17,7 @@ from esteira.montar import montar_episodio
 from esteira.motor import Motor
 from esteira.publicar.post import conferir_textos, ler_post
 from esteira.rostos import Deteccao
+from esteira.servicos import Ocupado
 from tests.auxiliares import gerar_video_teste
 from tests.test_fluxo_imagens import baixar as baixar_foto, falso as wikimedia_falso
 
@@ -231,6 +232,37 @@ def test_wikimedia_fora_do_ar_nao_impede_o_corte(mundo):
     mundo.deps.buscar = fora
     r = mundo.rodar()
     assert r.estado == "pronto" and any("Wikimedia" in a for a in r.cortes[1]["avisos"])
+
+
+def test_fotos_que_ficaram_para_depois_sao_completadas_na_vez_seguinte(mundo):
+    """O serviço ocupado não tira o corte nem vira "não existe foto": a segunda rodada procura só o que falta."""
+    mundo.ajustar(auto_fotos_livres=True)
+    ocupado, buscados = [True], []
+
+    def consultar(params):
+        if "gsrsearch" in params:
+            buscados.append(params["gsrsearch"])
+            if ocupado[0]:
+                raise Ocupado("o Wikimedia")
+        return wikimedia_falso(params)
+
+    mundo.deps.buscar = lambda p, n, pessoas: buscar_episodio(p, {n}, pessoas, consultar, baixar_foto, so_faltam=True)[n]
+    r = mundo.rodar()
+    assert r.estado == "pronto" and (r.pasta / "01-o-primeiro" / "corte.mp4").is_file()
+    assert "2 fotos ficaram para depois, rode de novo para completar" in r.mensagem
+    assert r.cortes[1]["fotos_para_depois"] == 1
+    assert any("1 foto ficou para depois: o Wikimedia estava ocupado" in a for a in r.cortes[1]["avisos"])
+    momento = json.loads((r.pasta / "01-o-primeiro" / "trabalho" / "pedidos.json").read_text("utf-8"))["momentos"][0]
+    assert momento["pendente"] and not momento["descartar"]
+
+    ocupado[0], agente = False, Agente()
+    r = mundo.rodar(r.pasta, agente=agente)
+    assert agente.perguntas == ["fotos", "fotos"]  # os cortes e os textos não são perguntados de novo
+    assert mundo.chamadas[-4:] == ["fotos 1", "fotos 2", "montar 1", "montar 2"]
+    assert r.cortes[1]["fotos_para_depois"] == 0 and "para depois" not in r.mensagem
+    feitos = len(buscados)
+    mundo.rodar(r.pasta)
+    assert len(buscados) == feitos  # completo: não procura mais nada
 
 
 def test_nenhuma_foto_serviu(mundo):

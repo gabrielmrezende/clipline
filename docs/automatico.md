@@ -74,6 +74,17 @@ motivo no fim do pedido.
 
 Códigos de saída: `0` pronto, `3` esperando respostas, `1` parado ou com erro (a mensagem diz o que fazer).
 
+## Quando um serviço de fotos está ocupado
+
+O Wikimedia às vezes responde que a busca está ocupada. A procura das fotos de um corte dura no máximo 60 segundos, com
+as esperas. O momento que não teve resposta fica marcado como `pendente` no `pedidos.json`; os outros seguem com as fotos
+deles, e o corte sai pronto sem a que faltou. O aviso diz quantas ficaram para depois e por quê (`fotos_para_depois`, no
+`fazer.json`).
+
+Rode `fazer` de novo na pasta do episódio: ele procura só o que faltou, pergunta só dessas fotos e monta de novo só os
+cortes que mudaram. Isso é diferente de "nenhuma foto livre encontrada", que quer dizer que os serviços responderam e
+nada serviu. As respostas ficam guardadas por 7 dias em `.cache/fotos`, dentro do repositório; pode apagar quando quiser.
+
 ## Refazer um corte
 
 ```powershell

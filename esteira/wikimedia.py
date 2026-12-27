@@ -1,24 +1,18 @@
 import html
-import json
 import re
-import time
-import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from esteira import config
 from esteira.rede import abrir
+from esteira.servicos import Ocupado, Prazo, Servicos
 
-API_URL = "https://commons.wikimedia.org/w/api.php"
 MIMES_ACEITOS = {"image/jpeg", "image/png", "image/webp"}
 LADO_MINIMO = 800
 LARGURA_MINIATURA = 500  # largura padrão do Wikimedia (outras dão HTTP 400), dentro dos 640 px do CLAUDE.md
 LARGURA_FINAL = 1920
 RESULTADOS_BUSCA = 20
-INTERVALO_CONSULTAS = 2.0
-ERROS_TEMPORARIOS = {"cirrussearch-too-busy-error", "ratelimited", "maxlag"}
-TENTATIVAS_OCUPADA = 4
-ESPERA_OCUPADA = 10.0
+PACIENCIA = 20.0
 
 Consulta = Callable[[dict], dict]
 
@@ -34,25 +28,15 @@ class Candidata:
     licenca: str
 
 
-_ultima_consulta = 0.0
-
-
 def consultar(params: dict) -> dict:
-    global _ultima_consulta
-    consulta = urllib.parse.urlencode({**params, "format": "json", "formatversion": 2})
-    for tentativa in range(1, TENTATIVAS_OCUPADA + 1):
-        # A API limita pedidos seguidos; espaçar evita o 429.
-        time.sleep(max(0.0, _ultima_consulta + INTERVALO_CONSULTAS - time.monotonic()))
-        _ultima_consulta = time.monotonic()
-        with abrir(f"{API_URL}?{consulta}") as resposta:
-            dados = json.loads(resposta.read().decode("utf-8"))
-        if not (isinstance(dados, dict) and "error" in dados):
-            return dados
-        erro = dados["error"] if isinstance(dados["error"], dict) else {}
-        codigo = erro.get("code", "desconhecido")
-        if codigo not in ERROS_TEMPORARIOS or tentativa == TENTATIVAS_OCUPADA:
-            raise ValueError(f"Wikimedia: {codigo}: {erro.get('info', dados['error'])}")
-        time.sleep(ESPERA_OCUPADA * tentativa)
+    """Uma pergunta de quem espera na tela (painel, `imagens resumo`): insiste, mas só por PACIENCIA segundos."""
+    servicos = Servicos(Prazo(PACIENCIA))
+    while True:
+        try:
+            return servicos.commons(params)
+        except Ocupado as erro:
+            if not servicos.esperar({erro.porta}):
+                raise
 
 
 def tipo_de_licenca(nome: str) -> str | None:

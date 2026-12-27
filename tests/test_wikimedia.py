@@ -1,7 +1,10 @@
+import time
+
 import pytest
 
-from esteira import wikimedia
+from esteira import servicos, wikimedia
 from esteira.wikimedia import buscar_candidatas, licenca_aceita, tamanho, url_final
+from tests.auxiliares_fotos import OCUPADA, servidor_de_fotos
 
 
 def _pagina(titulo, indice, licenca="CC BY-SA 4.0", mime="image/jpeg", largura=3000, altura=2000,
@@ -111,14 +114,6 @@ class _Resposta:
         return b'{"query": {}}'
 
 
-def test_consultar_monta_url_da_api(monkeypatch):
-    chamadas = []
-    monkeypatch.setattr(wikimedia, "abrir", lambda url, metodo="GET": chamadas.append(url) or _Resposta())
-    assert wikimedia.consultar({"action": "query"}) == {"query": {}}
-    assert chamadas[0].startswith("https://commons.wikimedia.org/w/api.php?")
-    assert "format=json" in chamadas[0] and "formatversion=2" in chamadas[0]
-
-
 def test_tamanho_le_content_length_e_trata_erro(monkeypatch):
     metodos = []
     monkeypatch.setattr(wikimedia, "abrir", lambda url, metodo="GET": metodos.append(metodo) or _Resposta())
@@ -136,52 +131,33 @@ def test_autor_desescapa_entidades_html():
     assert buscar_candidatas("x", lambda p: _resposta(paginas))[0].autor == "Tom & Jerry Silva"
 
 
-def test_consultar_levanta_valueerror_com_chave_error(monkeypatch):
-    class Erro(_Resposta):
-        def read(self):
-            return b'{"error": {"code": "badvalue", "info": "devagar"}}'
-
-    monkeypatch.setattr(wikimedia, "abrir", lambda url, metodo="GET": Erro())
-    with pytest.raises(ValueError, match="Wikimedia: badvalue: devagar"):
-        wikimedia.consultar({"action": "query"})
+def _consultar_em(monkeypatch, servidor, paciencia=5.0):
+    """`wikimedia.consultar` falando com o servidor de mentira, em décimos de segundo."""
+    monkeypatch.setattr(wikimedia, "PACIENCIA", paciencia)
+    monkeypatch.setattr(servicos, "ESPERA_INICIAL", 0.1)
+    monkeypatch.setattr(wikimedia, "Servicos", lambda prazo: servidor.servicos(prazo.resta()))
 
 
-def test_consultar_espaca_consultas_seguidas(monkeypatch):
-    relogio = [100.0]
-    esperas = []
-    monkeypatch.setattr(wikimedia.time, "monotonic", lambda: relogio[0])
-    monkeypatch.setattr(wikimedia.time, "sleep", lambda s: esperas.append(s) or relogio.__setitem__(0, relogio[0] + s))
-    monkeypatch.setattr(wikimedia, "_ultima_consulta", 0.0)
-    monkeypatch.setattr(wikimedia, "abrir", lambda url, metodo="GET": _Resposta())
-    wikimedia.consultar({"action": "query"})
-    relogio[0] += 0.3
-    wikimedia.consultar({"action": "query"})
-    assert esperas[0] == 0.0
-    assert esperas[1] == pytest.approx(wikimedia.INTERVALO_CONSULTAS - 0.3)
+def test_consultar_pede_json_na_versao_2(monkeypatch):
+    with servidor_de_fotos(lambda p, vez: {"query": {}}) as s:
+        _consultar_em(monkeypatch, s)
+        assert wikimedia.consultar({"action": "query"}) == {"query": {}}
+        assert s.pedidos == [{"action": "query", "format": "json", "formatversion": "2"}]
 
 
-def test_consultar_repete_quando_busca_esta_ocupada(monkeypatch):
-    class Ocupada(_Resposta):
-        def read(self):
-            return b'{"error": {"code": "cirrussearch-too-busy-error", "info": "ocupada"}}'
-
-    respostas = [Ocupada(), Ocupada(), _Resposta()]
-    esperas = []
-    monkeypatch.setattr(wikimedia.time, "sleep", esperas.append)
-    monkeypatch.setattr(wikimedia, "abrir", lambda url, metodo="GET": respostas.pop(0))
-    assert wikimedia.consultar({"action": "query"}) == {"query": {}}
-    assert [e for e in esperas if e >= wikimedia.ESPERA_OCUPADA] == [wikimedia.ESPERA_OCUPADA, 2 * wikimedia.ESPERA_OCUPADA]
+def test_consultar_insiste_enquanto_a_busca_esta_ocupada(monkeypatch):
+    with servidor_de_fotos(lambda p, vez: OCUPADA if vez <= 2 else {"query": {}}) as s:
+        _consultar_em(monkeypatch, s)
+        assert wikimedia.consultar({"action": "query"}) == {"query": {}} and len(s.pedidos) == 3
 
 
-def test_consultar_desiste_se_busca_continua_ocupada(monkeypatch):
-    class Ocupada(_Resposta):
-        def read(self):
-            return b'{"error": {"code": "cirrussearch-too-busy-error", "info": "ocupada"}}'
-
-    monkeypatch.setattr(wikimedia.time, "sleep", lambda s: None)
-    monkeypatch.setattr(wikimedia, "abrir", lambda url, metodo="GET": Ocupada())
-    with pytest.raises(ValueError, match="too-busy"):
-        wikimedia.consultar({"action": "query"})
+def test_consultar_desiste_logo_se_a_busca_continua_ocupada(monkeypatch):
+    with servidor_de_fotos(lambda p, vez: OCUPADA) as s:
+        _consultar_em(monkeypatch, s, paciencia=0.5)
+        inicio = time.monotonic()
+        with pytest.raises(OSError, match="ocupado"):
+            wikimedia.consultar({"action": "query"})
+        assert time.monotonic() - inicio < 1.5
 
 
 @pytest.mark.parametrize("nome,tipo", [

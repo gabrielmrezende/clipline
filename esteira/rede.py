@@ -30,6 +30,12 @@ def abrir(url: str, metodo: str = "GET"):
             time.sleep(_espera(erro))
 
 
+def abrir_uma_vez(url: str, limite: float, cabecalhos: dict[str, str] | None = None):
+    """Abre a URL sem insistir: quem chama decide se e quando volta (ver `servicos.py`)."""
+    pedido = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(cabecalhos or {})})
+    return _urlopen(pedido, timeout=limite)
+
+
 def baixar_url(url: str, destino: Path) -> None:
     with abrir(url) as resposta:
         destino.write_bytes(resposta.read())

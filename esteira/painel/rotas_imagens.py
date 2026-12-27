@@ -136,6 +136,7 @@ def _json_do_momento(m: Momento, destino: Path, pessoas: list[str] | None, escol
         "inicio": m.inicio, "fim": m.fim, "fala": m.fala, "tipo": m.tipo, "nome": m.nome,
         "busca": m.busca, "titulo": m.titulo, "veiculo": m.veiculo, "data": m.data,
         "prompt": m.prompt, "aprovado": m.aprovado, "descartar": m.descartar, "motivo": m.motivo,
+        "pendente": m.pendente,
         "candidatas": [_candidata(c) for c in m.candidatas],
         "escolhas": list(m.escolhas),
         "fotos_prontas": fotos_prontas(m, chave_momento(m), imagens, sugeridas, ler_creditos(destino / TRABALHO)),
@@ -346,7 +347,7 @@ def buscar(ep: str, n: int, chave: str, corpo: PedidoBusca, requisicao: Request)
         m = _achar(lista, chave)
         m.busca = busca
         m.candidatas = [asdict(c) for c in candidatas]
-        m.escolhas, m.url, m.bytes, m.resumidas, m.motivo, m.no_video = [], [], [], [], "", ""
+        m.escolhas, m.url, m.bytes, m.resumidas, m.motivo, m.pendente, m.no_video = [], [], [], [], "", "", ""
         nova = _gravar(requisicao, caminho, lista)
     return _resposta(requisicao, destino, lista, m, nova)
 

@@ -29,6 +29,7 @@
           "aprovado": { "type": "boolean", "description": "ia: só o dono aprova, pelo painel." },
           "candidatas": { "type": "array" },
           "motivo": { "type": "string" },
+          "pendente": { "type": "string", "description": "Por que a busca ficou para depois (serviço ocupado). Vazio: não ficou." },
           "url": { "type": "array" },
           "bytes": { "type": "array" },
           "resumidas": { "type": "array" },
