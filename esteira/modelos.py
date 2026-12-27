@@ -6,6 +6,7 @@ class Palavra:
     texto: str
     inicio: float
     fim: float
+    voz: str = field(default="", compare=False)  # da diarização, quando o episódio tem vozes.json
 
 
 @dataclass
@@ -36,3 +37,6 @@ class Cue:
     # [início, fim] de cada palavra das linhas, na ordem; usado pela legenda "palavra". Fora da comparação:
     # duas telas com o mesmo texto e tempo continuam iguais.
     palavras: list[list[float]] | None = field(default=None, compare=False)
+    # Cada palavra como saiu da transcrição (caixa e pontuação) e quem a disse, para outro estilo quebrar de novo.
+    originais: list[str] | None = field(default=None, compare=False)
+    vozes: list[str] | None = field(default=None, compare=False)

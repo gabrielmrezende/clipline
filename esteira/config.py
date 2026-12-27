@@ -16,10 +16,11 @@ from dataclasses import dataclass, field, fields
 from functools import lru_cache
 from pathlib import Path
 
+from esteira import aparencia
 from esteira.caminhos import AUTOMACAO, ErroPastas, resolver
 
 ARQUIVO = AUTOMACAO / "clipline.toml"
-ESTILOS_LEGENDA = ("fixa", "palavra")
+ESTILOS_LEGENDA = aparencia.LEGENDAS
 LICENCAS_WIKIMEDIA = ("cc0", "dominio-publico", "cc-by", "cc-by-sa")  # todas aceitas por padrão, como sempre
 
 
@@ -37,10 +38,20 @@ class Config:
     # Cortes
     duracao_minima: float = 60.0
     duracao_maxima: float = 120.0
-    # Legenda: "fixa" (bloco branco, como sempre) ou "palavra" (a palavra falada acende na cor de destaque)
+    # Aparência (aparencia.py): um conjunto pronto; "" = a de sempre. As chaves de [legenda] e [gancho] valem mais.
+    visual_estilo: str = ""
+    # Legenda: "fixa" (bloco branco, como sempre), "palavra" (a palavra falada acende na cor de destaque) ou uma das
+    # novas: "impacto", "caixa" e "limpa"
     legenda_estilo: str = "fixa"
     legenda_cor_destaque: str = "&H0000E5FF"  # ASS, &HAABBGGRR: amarelo
     legenda_altura: int = 1530  # onde a legenda começa, em pixels do topo (de 1920)
+    legenda_tamanho: int = 100  # por cento do tamanho do estilo
+    legenda_enfase: bool = False  # destacar a palavra dita com mais força, no máximo uma a cada 8 s
+    legenda_sobre_imagens: bool = False  # a legenda continua por cima das fotos; sem a chave, some como sempre
+    legenda_quebra: str = ""  # "simples" (como sempre) ou "equilibrada"; "" = simples só na legenda "fixa"
+    # Gancho escrito na tela nos primeiros segundos (cartao.py)
+    gancho_ligado: bool = False
+    gancho_cartao: str = "papel"
     # Áudio: normalizar a voz para o mesmo volume percebido em todos os cortes
     normalizar_voz: bool = False
     voz_lufs: float = -14.0
@@ -57,6 +68,7 @@ class Config:
     enquadramento_suave: bool = False
     enquadramento_tela_dividida: bool = False
     extras: dict = field(default_factory=dict, compare=False)
+    escritas: frozenset = field(default=frozenset(), compare=False)  # campos que o clipline.toml traz escritos
     # Entrada e idiomas (docs/entrada-e-idiomas.md)
     transcricao_idioma: str = "auto"  # ou um código do Whisper; também escolhe as listas de esteira/idiomas.py (ver fala.py)
     imagens_licencas: tuple = LICENCAS_WIKIMEDIA  # licenças aceitas na busca de fotos do Wikimedia
@@ -72,14 +84,17 @@ class Config:
     auto_modelo: str = ""  # modelo do motor; "" = o padrão dele
 
 
-_TIPOS = {f.name: f.type for f in fields(Config) if f.name != "extras"}
+_TIPOS = {f.name: f.type for f in fields(Config) if f.name not in ("extras", "escritas")}
 # [seção] chave do clipline.toml -> campo da Config. No topo do arquivo, vale o próprio nome do campo.
 SECOES = {
     ("canal", "nome"): "canal", ("canal", "arroba"): "arroba", ("canal", "perfil_tiktok"): "perfil_tiktok",
     ("canal", "cor"): "cor",
     ("duracao", "minima"): "duracao_minima", ("duracao", "maxima"): "duracao_maxima",
     ("legenda", "estilo"): "legenda_estilo", ("legenda", "cor_destaque"): "legenda_cor_destaque",
-    ("legenda", "altura"): "legenda_altura",
+    ("legenda", "altura"): "legenda_altura", ("legenda", "tamanho"): "legenda_tamanho",
+    ("legenda", "enfase"): "legenda_enfase", ("legenda", "quebra"): "legenda_quebra",
+    ("legenda", "sobre_imagens"): "legenda_sobre_imagens",
+    ("visual", "estilo"): "visual_estilo", ("gancho", "ligado"): "gancho_ligado", ("gancho", "cartao"): "gancho_cartao",
     ("voz", "normalizar"): "normalizar_voz", ("voz", "lufs"): "voz_lufs",
     ("youtube", "categoria"): "youtube_categoria", ("youtube", "limite_shorts"): "limite_shorts",
     ("credenciais", "prefixo"): "credenciais_prefixo",
@@ -135,13 +150,15 @@ def ler(caminho: Path = ARQUIVO) -> Config:
         else:
             planos[secao] = valores
     conhecidos = {k: _converter(k, v, _TIPOS[k]) for k, v in planos.items() if k in _TIPOS}
-    config = Config(**conhecidos, extras={k: v for k, v in planos.items() if k not in _TIPOS})
+    config = Config(**conhecidos, extras={k: v for k, v in planos.items() if k not in _TIPOS},
+                    escritas=frozenset(conhecidos))
     if not re.fullmatch(r"#[0-9A-Fa-f]{6}", config.cor):
         raise ErroConfig('clipline.toml: [canal] cor precisa ser uma cor como "#1E50DC"')
     if config.legenda_estilo not in ESTILOS_LEGENDA:
         raise ErroConfig(f"clipline.toml: legenda_estilo deve ser um destes: {', '.join(ESTILOS_LEGENDA)}")
     if not 200 <= config.legenda_altura <= 1700:
         raise ErroConfig("clipline.toml: [legenda] altura vai de 200 a 1700 (pixels do topo; duas linhas ocupam 180)")
+    _validar_aparencia(config)
     if not 0 < config.duracao_minima < config.duracao_maxima:
         raise ErroConfig("clipline.toml: duracao_minima precisa ser positiva e menor que duracao_maxima")
     _validar_entrada_e_idiomas(config)
@@ -149,6 +166,19 @@ def ler(caminho: Path = ARQUIVO) -> Config:
     if not config.credenciais_prefixo.strip():
         raise ErroConfig("clipline.toml: [credenciais] prefixo não pode ser vazio")
     return config
+
+
+def _validar_aparencia(config: Config) -> None:
+    def um_destes(secao: str, valor: str, validos) -> None:
+        if valor and valor not in validos:
+            raise ErroConfig(f"clipline.toml: {secao} deve ser um destes: {', '.join(validos)}")
+
+    um_destes("[visual] estilo", config.visual_estilo, aparencia.ESTILOS)
+    um_destes("[legenda] quebra", config.legenda_quebra, aparencia.QUEBRAS)
+    um_destes("[gancho] cartao", config.gancho_cartao or "?", aparencia.CARTOES)
+    if not aparencia.TAMANHO_MINIMO <= config.legenda_tamanho <= aparencia.TAMANHO_MAXIMO:
+        raise ErroConfig(f"clipline.toml: [legenda] tamanho vai de {aparencia.TAMANHO_MINIMO} a "
+                         f"{aparencia.TAMANHO_MAXIMO} (por cento)")
 
 
 def _validar_entrada_e_idiomas(config: Config) -> None:

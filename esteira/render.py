@@ -3,8 +3,8 @@ import shutil
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from esteira import config
-from esteira.caminhos import FONTES
+from esteira import config, fala, gancho, legenda_animada
+from esteira.aparencia import Visual, resolver
 from esteira.dividida import intervalos_na_saida, legenda_no_meio, partir_legenda
 from esteira.legenda import escrever_ass, ocultar_durante
 from esteira.midia import ErroMidia, executar_ffmpeg, pico_de_audio, sondar, versao_ffmpeg
@@ -24,6 +24,7 @@ ENCODERS = [
     ["-c:v", "libx264", "-preset", "medium", "-crf", "18"],
 ]
 SAIDA_COMUM = ["-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2"]
+FILTRO_DA_LEGENDA = "[{entrada}]ass=.legenda_tmp/legenda.ass:fontsdir=.legenda_tmp[vass]"
 ALTURA_PAINEL = 960  # cada metade da tela dividida (1080x960)
 LIMITE_DO_FILTRO = 20000  # caracteres; filtro com trajetos acima disso vai num arquivo (a linha de comando do Windows
 # aceita 32767)
@@ -170,6 +171,51 @@ def _codificar(
         temporario.unlink(missing_ok=True)
 
 
+def escrever_legenda(
+    receita: Receita, visual: Visual, idioma: str, imagens: Sequence[ImagemNoVideo],
+    divididos: list[tuple[float, float]], ass: Path, fotos: Sequence[tuple[float, float, Path]] = (),
+) -> None:
+    """O .ass do corte, no estilo de `visual` e na emenda da tela dividida. Por cima das imagens (`fotos`, com o
+    arquivo de cada uma) ou, no jeito de sempre, sem o que elas cobrem."""
+    legenda = legenda_animada.telas(receita.legenda, visual, idioma)
+    if not visual.sobre_imagens:
+        legenda = ocultar_durante(legenda, [(i.inicio, i.fim) for i in imagens])
+    if divididos:
+        legenda = partir_legenda(legenda, divididos)
+    if visual.nova:
+        emendas = [(d[0], d[1], getattr(d, "y", ALTURA_PAINEL)) for d in divididos]
+        legenda_animada.escrever(legenda, ass, visual, emendas, fotos)
+        return
+    escrever_ass(legenda, ass, visual.legenda, visual.cor_ass, visual.altura, visual.tamanho)
+    if divididos:
+        ass.write_text(legenda_no_meio(ass.read_text("utf-8"), divididos), "utf-8", newline="\n")
+
+
+def gancho_do_corte(receita: Receita, visual: Visual) -> str:
+    """O texto do cartão: o que a pessoa pediu para o corte ou o que a escolha dos trechos gravou."""
+    if not visual.gancho:
+        return ""
+    return str(receita.visual.get("gancho_texto") or receita.gancho or "").strip()
+
+
+def _cartao_do_gancho(
+    texto: str, visual: Visual, segmentos: list[tuple[float, float, Plano]], quadro: list[str], entrada: list[str],
+    temporaria: Path,
+) -> gancho.Cartao | None:
+    """O cartão desenhado e com lugar marcado. Sem o modelo de rosto, só vale o quadro que deixa a faixa de cima livre."""
+    duracao = sum(ate - de for de, ate, _ in segmentos)
+    dividida = any(a < gancho.DURACAO for a, _ in intervalos_na_saida(segmentos))
+    rostos = gancho.rostos_do_comeco(quadro, entrada, duracao)
+    if rostos is None:
+        tela_cheia = getattr(config.atual(), "enquadramento_quadro", "faixa") != "faixa"
+        if dividida or tela_cheia:
+            return None
+        rostos = []
+    temporaria.mkdir(exist_ok=True)
+    return gancho.preparar(
+        texto, visual, fala.idioma(), rostos, dividida, duracao, temporaria / "gancho.png")
+
+
 def renderizar_final(
     receita: Receita,
     video: Path,
@@ -193,6 +239,7 @@ def renderizar_final(
     ]
     partes, rotulos = _filtro_segmentos(segmentos, origem.largura, origem.altura, deslocamento)
     ajustes = config.atual()
+    visual = resolver(ajustes, receita.visual)
     lufs = receita.lufs if receita.lufs is not None else ajustes.voz_lufs if ajustes.normalizar_voz else None
     if lufs is not None:
         partes.append(f"{rotulos}concat=n={len(segmentos)}:v=1:a=1[vprin][abruto]")
@@ -200,8 +247,12 @@ def renderizar_final(
     else:
         partes.append(f"{rotulos}concat=n={len(segmentos)}:v=1:a=1[vprin][aprin]")
 
-    partes.append("[vprin]ass=.legenda_tmp/legenda.ass:fontsdir=.legenda_tmp[vass]")
-    rotulo_video = "vass"
+    quadro = list(partes)  # só o vídeo enquadrado, sem legenda nem imagem: é onde o cartão do gancho procura os rostos
+    temporaria = saida.parent / ".legenda_tmp"
+    rotulo_video = "vprin"
+    if not visual.sobre_imagens:
+        partes.append(FILTRO_DA_LEGENDA.format(entrada=rotulo_video))
+        rotulo_video = "vass"
     for ordem, imagem in enumerate(imagens):
         arquivo = (Path(pasta) / imagem.arquivo).resolve()
         entradas.append(["-loop", "1", "-framerate", "30", "-t", f"{imagem.fim - imagem.inicio:.3f}", "-i", str(arquivo)])
@@ -211,9 +262,21 @@ def renderizar_final(
             f":eof_action=pass[vi{ordem}]"
         )
         rotulo_video = f"vi{ordem}"
+    if visual.sobre_imagens:
+        partes.append(FILTRO_DA_LEGENDA.format(entrada=rotulo_video))
+        rotulo_video = "vass"
+    alertas: list[str] = []
+    texto_do_gancho = gancho_do_corte(receita, visual)
+    if texto_do_gancho:
+        feito = _cartao_do_gancho(texto_do_gancho, visual, segmentos, quadro, entradas[0], temporaria)
+        if feito:
+            entradas.append(["-loop", "1", "-framerate", "30", "-t", f"{feito.duracao:.3f}", "-i", str(feito.arquivo)])
+            partes += gancho.filtros(len(entradas) - 1, rotulo_video, "vgancho", feito)
+            rotulo_video = "vgancho"
+        else:
+            alertas.append(gancho.SEM_LUGAR)
     partes.append(f"[{rotulo_video}]null[vleg]")
 
-    alertas: list[str] = []
     rotulo_audio = "aprin"
     if receita.musica:
         entradas.append(["-stream_loop", "-1", "-i", str(Path(receita.musica.arquivo).resolve())])
@@ -255,7 +318,6 @@ def renderizar_final(
         args += ["-filter_complex", grafo]
     args += ["-map", f"[{rotulo_video}]", "-map", f"[{rotulo_audio}]"]
     divididos = intervalos_na_saida(segmentos)
-    temporaria = saida.parent / ".legenda_tmp"
     temporaria.mkdir(exist_ok=True)
     pico = 0.0
 
@@ -264,16 +326,13 @@ def renderizar_final(
         pico = pico_de_audio(arquivo, duracao_principal(receita))
 
     try:
-        legenda = ocultar_durante(receita.legenda, [(i.inicio, i.fim) for i in imagens])
-        if divididos:
-            legenda = partir_legenda(legenda, divididos)
-        escrever_ass(legenda, temporaria / "legenda.ass", ajustes.legenda_estilo, ajustes.legenda_cor_destaque, ajustes.legenda_altura)
-        if divididos:
-            ass = temporaria / "legenda.ass"
-            ass.write_text(legenda_no_meio(ass.read_text("utf-8"), divididos), "utf-8", newline="\n")
+        fotos = [(i.inicio, i.fim, Path(pasta) / i.arquivo) for i in imagens]
+        escrever_legenda(
+            receita, visual, fala.idioma(), imagens, divididos, temporaria / "legenda.ass", fotos)
         if em_arquivo:
             (temporaria / "filtro.txt").write_text(grafo, "utf-8")
-        shutil.copy(FONTES / "Montserrat-Bold.ttf", temporaria / "Montserrat-Bold.ttf")
+        for fonte in legenda_animada.arquivos_de_fonte(visual):
+            shutil.copy(fonte, temporaria / fonte.name)
         _codificar(args, saida, esperado, cwd=saida.parent, verificar=medir)
     finally:
         shutil.rmtree(temporaria, ignore_errors=True)

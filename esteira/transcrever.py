@@ -5,7 +5,7 @@ import re
 import sys
 import sysconfig
 from collections.abc import Callable
-from dataclasses import asdict, replace
+from dataclasses import replace
 from difflib import SequenceMatcher
 from pathlib import Path
 
@@ -269,7 +269,8 @@ def transcrever(
         f"[{_tempo(b[0].inicio)}] " + " ".join(p.texto for p in b) for b in blocos if b
     ]
     _gravar(saida / "texto.md", "\n".join(linhas) + "\n")
-    _gravar(arquivo, json.dumps([asdict(p) for p in palavras], ensure_ascii=False, indent=0))
+    _gravar(arquivo, json.dumps(
+        [{"texto": p.texto, "inicio": p.inicio, "fim": p.fim} for p in palavras], ensure_ascii=False, indent=0))
     return palavras
 
 
@@ -287,5 +288,17 @@ def de_dez_em_dez(mostrar: Callable[[int], None]) -> Callable[[float], None]:
 
 
 def ler_palavras(pasta: Path) -> list[Palavra]:
+    """As palavras do episódio, com quem disse cada uma quando a diarização rodou."""
     dados = json.loads((Path(pasta) / "transcricao" / "palavras.json").read_text("utf-8"))
-    return [Palavra(**p) for p in dados]
+    return _com_vozes([Palavra(**p) for p in dados], pasta)
+
+
+def _com_vozes(palavras: list[Palavra], pasta: Path) -> list[Palavra]:
+    from esteira.falantes import rotular
+    from esteira.vozes import ErroVozes, ler_vozes
+
+    try:
+        rotulos = rotular(palavras, ler_vozes(pasta))
+    except (ErroVozes, OSError, ValueError, KeyError, TypeError):
+        return palavras
+    return [replace(p, voz=voz or "") for p, voz in zip(palavras, rotulos)]

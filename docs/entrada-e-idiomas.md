@@ -80,6 +80,7 @@ O código vai para o Whisper e escolhe as listas que dependem do idioma, em `est
 | Hesitações cortadas | limpeza (`preparar`) | hum, hã, ahn, éé, hmm, ãh, eh | um, umm, uh, uhm, er, erm, hmm, mm | eh, ehm, em, mmm, hmm, mm |
 | Repetições mantidas | limpeza | né, tá, não, muito, nunca, sim, isso | no, not, very, never, yes, yeah, really, so, that, had | no, sí, si, muy, nunca, eso, ya |
 | Cargos públicos | filtro de pessoa real nos prompts de IA | cargos em português | cargos em inglês | cargos em espanhol |
+| Fim de linha a evitar | quebra equilibrada da legenda | artigos, preposições, conjunções e pares como "por que" | idem, com "kind of", "going to" | idem |
 
 - Palavras com sentido próprio nunca entram como hesitação ("é", "né", "tipo"; "like"; "este", "pues"): cortá-las
   poderia mudar a fala. Em português, "um" é artigo e fica; em inglês, é hesitação.
@@ -88,7 +89,7 @@ O código vai para o Whisper e escolhe as listas que dependem do idioma, em `est
 - Idioma sem lista (`fr`, por exemplo) transcreve normalmente; a limpeza só corta pausas e repetições, e o filtro
   usa os cargos de todos os idiomas conhecidos (sobrar é melhor que faltar).
 
-Para acrescentar um idioma, inclua as três listas em `esteira/idiomas.py` com o código do Whisper.
+Para acrescentar um idioma, inclua as quatro listas em `esteira/idiomas.py` com o código do Whisper.
 
 ### O que continua em português
 
@@ -97,7 +98,8 @@ Conferido e ajustado:
 - **Glossário** (`Contexto/glossario.md`): os nomes valem em qualquer idioma. Os títulos das seções que contam como
   pessoas reais (`## Apresentadores`, `## Convidados`, `## Pessoas`, `## Apelidos`, `## Cargos`) são parte do formato
   do arquivo e continuam em português.
-- **Legenda**: a quebra em blocos é a mesma em qualquer idioma. O início de frase vai para minúscula (estilo do
+- **Legenda**: na `fixa`, a quebra em blocos é a mesma em qualquer idioma; na quebra equilibrada ela usa a lista do
+  idioma, e um idioma sem lista quebra só por pontuação, pausa e tamanho. O início de frase vai para minúscula (estilo do
   canal), menos o pronome "I" do inglês e as contrações dele ("I'm", "I'll"), que ficam maiúsculos.
 - **Cartões de notícia e encerramento**: os textos fixos seguem o idioma do canal: "Fonte:"/"Source:"/"Fuente:" no
   cartão e "SIGA"/"FOLLOW"/"SIGUE" no encerramento (`idiomas.TEXTOS_FIXOS`; idioma sem tradução usa o português).

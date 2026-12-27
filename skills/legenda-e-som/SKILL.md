@@ -1,6 +1,6 @@
 ---
 name: legenda-e-som
-description: Fixes captions (style, position, misspelled names) and sound (music, volume, uneven voice) of a clip. Corrige legenda, nomes próprios, música e volume de um corte. Use when the user says "the captions are wrong", "captions are covered", "music is too loud", "legenda errada", "escreveu o nome errado", "a legenda está atrás do texto", "música alta", "não dá para ouvir", "legenda palavra por palavra".
+description: Fixes captions (style, position, misspelled names) and sound (music, volume, uneven voice) of a clip. Corrige legenda, nomes próprios, música e volume de um corte. Use when the user says "the captions are wrong", "captions are covered", "music is too loud", "legenda errada", "escreveu o nome errado", "a legenda está atrás do texto", "música alta", "não dá para ouvir", "legenda palavra por palavra", "legenda maior", "bigger captions", "muda o estilo", "sem gancho", "no hook".
 ---
 
 # Legenda e som
@@ -14,8 +14,10 @@ aplicativo, se a voz está baixa e o que não se ouve.
 |---|---|
 | Nome próprio errado | Escreva a forma certa em `../Contexto/glossario.md`: vale para as próximas transcrições. No corte pronto, corrija o texto no painel, em Edição avançada |
 | Palavra errada num corte | Painel, Edição avançada, Legenda. Só o texto muda; os tempos ficam |
-| Atrás do nome da conta e do texto do post | `[legenda] altura = 1250` no `clipline.toml` (quem aplica é o dono) |
-| Quer a palavra falada acesa | `[legenda] estilo = "palavra"`, idem |
+| Atrás do nome da conta e do texto do post | Num corte: `esteira refazer "<pasta>" --numero N "legenda mais para cima"`. Em todos: `[legenda] altura = 1240` no `clipline.toml` (quem aplica é o dono) |
+| Pequena, grande, outro estilo ou sem gancho, num corte | `esteira refazer "<pasta>" --numero N` com `"legenda maior"`, `"muda o estilo para impacto"` ou `"sem gancho"` |
+| Outra cara em todos os cortes | `esteira estilos --amostra "<pasta>"` mostra os quatro no vídeo dele. O dono escolhe e cola `[visual] estilo` no `clipline.toml` |
+| Some enquanto há foto na tela | `[legenda] sobre_imagens = true`, idem. Nos estilos novos já é assim |
 
 A legenda diz o que a pessoa disse. Não melhore a frase, não troque palavrão, não complete o que ficou no ar.
 

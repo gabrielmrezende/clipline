@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from esteira import ajustes, caminhos, conferencia, config, entrada, motor
 from esteira.agente import ErroAgente
+from esteira.aparencia import resolver
 from esteira.aprovacao import DO_DONO, estado_aprovacao
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.fazer import ARQUIVO as ANDAMENTO
@@ -30,6 +31,7 @@ from esteira.painel.leitura import NaoEncontrado, resolver_episodio
 from esteira.painel.producao import INTERROMPIDO, JaPedido, Producao
 from esteira.painel.rotas import _pasta_do_corte
 from esteira.painel.troca_musica import Resultado
+from esteira.pedidos_visuais import BOTOES, do_botao
 from esteira.publicar.fila import travada
 from esteira.receita import VOLUME_MINIMO, ler_receita
 
@@ -299,7 +301,7 @@ def conferido(ep: str, n: int, requisicao: Request) -> dict:
 class PedidoRefazer(BaseModel):
     """Um dos dois: o botão pronto ou o pedido com as palavras da pessoa."""
 
-    botao: Literal["outra-musica", "musica-mais-baixa", "sem-imagens"] | None = None
+    botao: Literal["outra-musica", "musica-mais-baixa", "sem-imagens", *BOTOES] | None = None
     texto: str = Field("", max_length=2000)
 
 
@@ -308,6 +310,11 @@ def _do_botao(botao: str, pasta: Path, corte: Corte) -> ajustes.Ajuste:
         return ajustes.Ajuste(sem_imagens=True)
     if botao == "outra-musica":
         return ajustes.Ajuste(clima=corte.clima)
+    if botao in BOTOES:
+        receita = ler_receita(pasta_do_corte(pasta, corte) / TRABALHO)
+        if botao == "com-gancho" and not (receita.gancho or receita.visual.get("gancho_texto")):
+            raise HTTPException(422, "Este corte ainda não tem um gancho. Escreva: muda o gancho para \"a sua frase\".")
+        return ajustes.Ajuste(visual=do_botao(botao, resolver(config.atual(), receita.visual)))
     musica = ler_receita(pasta_do_corte(pasta, corte) / TRABALHO).musica
     if musica is None:
         raise HTTPException(422, "Este corte está sem música.")
@@ -331,11 +338,12 @@ def refazer(ep: str, n: int, corpo: PedidoRefazer, requisicao: Request):
     if bool(corpo.botao) == bool(texto):
         raise HTTPException(422, "Escreva o que mudar ou escolha um dos botões.")
     corte = next(c for c in ler_aprovados(pasta) if c.numero == n)
+    entendido = ajustes.sem_agente(pasta, n, texto) if texto else None
     try:
-        escolhido = estado.escolher_motor() if texto else motor.Motor("sessao")
+        escolhido = estado.escolher_motor() if texto and entendido is None else motor.Motor("sessao")
     except ErroAgente as erro:
         raise HTTPException(422, SEM_AGENTE) from erro
-    pedido = texto or _do_botao(corpo.botao, pasta, corte)
+    pedido = entendido or texto or _do_botao(corpo.botao, pasta, corte)
 
     def executar(progresso: Callable[[str], None]) -> Resultado:
         feito = ajustes.aplicar(pasta, n, pedido, escolhido, estado.deps_refazer(), dono=True,

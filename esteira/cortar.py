@@ -5,17 +5,18 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
-from esteira import fala
+from esteira import config, enfase, fala
+from esteira.aparencia import resolver
 from esteira.caminhos import CONTEXTO, ENCERRAMENTOS, MUSICAS, gravar_atomico
 from esteira.enquadrar import _mmss
 from esteira.episodio import slug
-from esteira.legenda import corrigir_palavras, escrever_srt, montar_cues
+from esteira.legenda import cues_do_canal, escrever_srt
 from esteira.limpeza import TemSom, planejar_limpeza, remapear, tem_som_pelos_silencios
 from esteira.midia import ErroMidia, silencios, versao_ffmpeg
 from esteira.modelos import Corte, Edicao, Palavra
 from esteira.musica import atualizar_musica, motivo_sem_musica
 from esteira.planos import ler_planos
-from esteira.receita import NOME_ARQUIVO, Receita, gravar_receita, ler_receita
+from esteira.receita import NOME_ARQUIVO, Receita, gravar_receita, ler_receita, visual_guardado
 from esteira.transcrever import carregar_glossario, ler_palavras
 from esteira.validar import validar_trecho
 
@@ -93,16 +94,31 @@ def registrar(
     gravar_atomico(pasta_de_trabalho(destino) / "registro.json", json.dumps(dados, ensure_ascii=False, indent=2))
 
 
+def _com_enfase(cues: list, trecho: list[Palavra], faixas: list, video: Path, visual: dict) -> list:
+    """A palavra dita com mais força, marcada quando o estilo do corte pede. Sem conseguir ouvir, nada muda."""
+    if not resolver(config.atual(), visual).enfase:
+        return cues
+    try:
+        return enfase.marcar(cues, trecho, faixas, video, fala.idioma())
+    except (ErroMidia, OSError, ValueError):
+        return cues
+
+
 def _preparar_um(
-    destino: Path, corte: Corte, palavras: list[Palavra], nomes: list[str], tem_som: TemSom | None = None
+    destino: Path, corte: Corte, palavras: list[Palavra], nomes: list[str], tem_som: TemSom | None = None,
+    video: Path | None = None,
 ) -> list:
     faixas, edicoes = planejar_limpeza(palavras, corte.inicio, corte.fim, tem_som)
     trecho = [p for p in palavras if p.fim > corte.inicio and p.inicio < corte.fim]
-    cues = montar_cues(corrigir_palavras(trecho, nomes), faixas, nomes)
     trabalho = pasta_de_trabalho(destino)
+    visual = visual_guardado(trabalho)
+    cues = cues_do_canal(trecho, faixas, nomes, visual)
+    if video is not None:
+        cues = _com_enfase(cues, trecho, faixas, video, visual)
     escrever_srt(cues, trabalho / "legenda.srt")
     _escrever_edicoes(edicoes, trabalho / "edicoes.md")
-    gravar_receita(trabalho, Receita(faixas, ler_planos(trabalho), cues))
+    gravar_receita(trabalho, Receita(
+        faixas, ler_planos(trabalho), cues, visual=visual, gancho=getattr(corte, "gancho", None) or ""))
     return faixas
 
 
@@ -196,7 +212,7 @@ def preparar_episodio(
             tem_som, aviso_silencio = _tem_som(medir_silencio, video, corte, vozes)
             if aviso_silencio:
                 alertas.append(aviso_silencio)
-            faixas = _preparar_um(destino, corte, palavras, nomes, tem_som)
+            faixas = _preparar_um(destino, corte, palavras, nomes, tem_som, video)
             alertas = [_no_tempo_do_corte(a, corte, faixas) for a in alertas]
             if not (destino / TRABALHO / "enquadramento.json").exists():
                 alertas.append(SEM_ENQUADRAMENTO)

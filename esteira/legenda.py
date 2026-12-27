@@ -3,6 +3,8 @@ import unicodedata
 from dataclasses import replace
 from pathlib import Path
 
+from esteira import aparencia, config, fala, letras
+from esteira import quebra as quebras
 from esteira.limpeza import remapear
 from esteira.modelos import Cue, Palavra
 
@@ -88,10 +90,16 @@ def _tamanho_do_bloco(textos: list[str], inicio: int) -> int:
 
 
 def montar_cues(
-    palavras: list[Palavra], faixas: list[tuple[float, float]], nomes: list[str] = ()
+    palavras: list[Palavra], faixas: list[tuple[float, float]], nomes: list[str] = (), quebra: str = "simples",
+    frase: bool = False, idioma: str = "pt",
 ) -> list[Cue]:
-    conhecidos = {_chave(parte) for nome in nomes for parte in nome.split() if parte[0].isupper()}
+    """As telas da legenda. `quebra` "simples" enche cada tela até o limite, como sempre; "equilibrada" divide a fala
+    inteira de uma vez (quebra.py). `frase`: guarda a maiúscula e a pontuação da fala (só na equilibrada)."""
+    if quebra == "equilibrada":
+        return _cues_equilibradas(palavras, faixas, nomes, frase, idioma)
+    conhecidos = _nomes_conhecidos(nomes)
     visiveis: list[tuple[str, float, float]] = []
+    originais: list[str] = []
     inicio_de_frase = True
     for palavra in palavras:
         meio = remapear((palavra.inicio + palavra.fim) / 2, faixas)
@@ -102,8 +110,10 @@ def montar_cues(
         if palavra.texto.startswith("-") and visiveis:
             texto, inicio, _ = visiveis[-1]
             visiveis[-1] = (texto + palavra.texto, inicio, meio if ate is None else ate)
+            originais[-1] += palavra.texto
             inicio_de_frase = palavra.texto.endswith((".", "?", "!"))
             continue
+        originais.append(palavra.texto)
         visiveis.append(
             (
                 _caixa(palavra.texto, inicio_de_frase, conhecidos),
@@ -122,8 +132,84 @@ def montar_cues(
         bloco[-1] = bloco[-1].rstrip(PONTUACAO_FINAL)
         linhas = _disposicao(bloco) or [" ".join(bloco)]
         tempos = [[round(v[1], 3), round(v[2], 3)] for v in visiveis[i : i + n]]
-        cues.append(Cue(visiveis[i][1], visiveis[i + n - 1][2], linhas, palavras=tempos))
+        cues.append(Cue(visiveis[i][1], visiveis[i + n - 1][2], linhas, palavras=tempos, originais=originais[i : i + n]))
         i += n
+    return cues
+
+
+def cues_do_canal(
+    palavras: list[Palavra], faixas: list[tuple[float, float]], nomes: list[str], do_corte: dict | None = None
+) -> list[Cue]:
+    """As telas de um corte no estilo e no idioma do canal. `do_corte`: o `visual` do montagem.json, quando há."""
+    ajustes = config.atual()
+    visual = aparencia.resolver(ajustes, do_corte)
+    return montar_cues(
+        corrigir_palavras(palavras, nomes), faixas, nomes, visual.quebra, visual.frase, fala.idioma()
+    )
+
+
+def lembrar_originais(cues: list[Cue], palavras: list[Palavra], faixas: list[tuple[float, float]]) -> list[Cue]:
+    """As telas de um corte preparado antes de o montagem.json guardar a maiúscula, a pontuação e a voz de cada
+    palavra, com isso trazido de volta da transcrição. Acha a palavra pelo tempo dela no corte."""
+    if all(c.originais for c in cues):
+        return cues
+    por_tempo = {(round(p.inicio, 2), round(p.fim, 2)): p for p in _no_corte(palavras, faixas)}
+    resultado = []
+    for cue in cues:
+        achadas = [por_tempo.get((round(a, 2), round(b, 2))) for a, b in cue.palavras or []]
+        if cue.originais or not achadas or not all(achadas):
+            resultado.append(cue)
+            continue
+        vozes = [p.voz for p in achadas]
+        resultado.append(replace(cue, originais=[p.texto for p in achadas], vozes=vozes if any(vozes) else None))
+    return resultado
+
+
+def _nomes_conhecidos(nomes: list[str]) -> set[str]:
+    return {_chave(parte) for nome in nomes for parte in nome.split() if parte[0].isupper()}
+
+
+MEDIDA = quebras.Medida(len, limite=MAX_CARACTERES, alvo=24)
+
+
+def _no_corte(palavras: list[Palavra], faixas: list[tuple[float, float]]) -> list[quebras.Falada]:
+    """As palavras que ficaram no corte, com os tempos dele. A que perdeu uma ponta numa pausa cortada usa o meio."""
+    faladas: list[quebras.Falada] = []
+    for p in palavras:
+        meio = remapear((p.inicio + p.fim) / 2, faixas)
+        if meio is None:
+            continue
+        de, ate = remapear(p.inicio, faixas), remapear(p.fim, faixas)
+        de, ate = meio if de is None else de, meio if ate is None else ate
+        if p.texto.startswith("-") and faladas:  # "pós" + "-crise"
+            faladas[-1] = replace(faladas[-1], texto=faladas[-1].texto + p.texto, fim=ate)
+        else:
+            faladas.append(quebras.Falada(p.texto, de, ate, p.voz))
+    return faladas
+
+
+def _cues_equilibradas(
+    palavras: list[Palavra], faixas: list[tuple[float, float]], nomes: list[str], frase: bool, idioma: str
+) -> list[Cue]:
+    conhecidos = _nomes_conhecidos(nomes)
+    faladas = quebras.limpar(_no_corte(palavras, faixas), idioma)
+    q = quebras.Quebra(faladas, idioma, nomes)
+    telas = quebras.dividir(q, MEDIDA)
+    cues = []
+    for (i, j), (inicio, fim) in zip(telas, quebras.tempos(q, telas)):
+        if frase:
+            textos = [p.texto for p in faladas[i:j]]
+        else:
+            textos = [_caixa(faladas[k].texto, k == 0 or quebras.fecha_frase(faladas[k - 1].texto), conhecidos)
+                      for k in range(i, j)]
+            textos[-1] = textos[-1].rstrip(PONTUACAO_FINAL)
+        disposicao = quebras.linhas_da_tela(q, i, j, MEDIDA)
+        linhas = [" ".join(textos[a - i:b - i]) for a, b in (disposicao[1] if disposicao else [(i, j)])]
+        vozes = [p.voz for p in faladas[i:j]]
+        cues.append(Cue(
+            inicio, fim, linhas, palavras=[[round(p.inicio, 3), round(p.fim, 3)] for p in faladas[i:j]],
+            originais=[p.texto for p in faladas[i:j]], vozes=vozes if any(vozes) else None,
+        ))
     return cues
 
 
@@ -209,13 +295,32 @@ def _eventos_por_palavra(c: Cue, cor: str, posicao: str) -> list[str] | None:
     return eventos or None
 
 
+FONTSIZE_PADRAO = 90  # o do CABECALHO_ASS
+LARGURA_MAXIMA = 1000  # px: a legenda aumentada volta a caber na tela
+
+
+def _posicao_com_tamanho(altura: int, linhas: list[str], tamanho: int) -> str:
+    fontsize = tamanho_que_cabe(linhas, FONTSIZE_PADRAO * tamanho / 100)
+    return _posicao(altura)[:-1] + rf"\fs{fontsize:.1f}}}"
+
+
+def tamanho_que_cabe(linhas: list[str], fontsize: float) -> float:
+    arquivo = letras.MONTSERRAT_BOLD
+    mais_larga = max(letras.largura(linha, arquivo) for linha in linhas) * letras.corpo_do_fontsize(fontsize, arquivo)
+    return fontsize * min(1.0, LARGURA_MAXIMA / max(mais_larga, 1.0))
+
+
 def escrever_ass(
     cues: list[Cue], caminho: Path, estilo: str = "fixa", cor_destaque: str = "&H0000E5FF", altura: int = ALTURA_PADRAO,
+    tamanho: int = 100,
 ) -> None:
-    """`estilo`: "fixa" (a tela inteira branca) ou "palavra" (a palavra falada acende em `cor_destaque`)."""
+    """`estilo`: "fixa" (a tela inteira branca) ou "palavra" (a palavra falada acende em `cor_destaque`).
+    `tamanho`: por cento do tamanho de sempre. Os estilos novos são de legenda_animada.py."""
     cor, posicao = _cor_ass(cor_destaque), _posicao(altura)
     eventos: list[str] = []
     for c in cues:
+        if tamanho != 100:
+            posicao = _posicao_com_tamanho(altura, c.linhas, tamanho)
         por_palavra = _eventos_por_palavra(c, cor, posicao) if estilo == "palavra" else None
         eventos += por_palavra or [
             f"Dialogue: 0,{_tempo_ass(c.inicio)},{_tempo_ass(c.fim)},Default,,0,0,0,,"

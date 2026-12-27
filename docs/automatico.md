@@ -87,9 +87,14 @@ Códigos de saída: `0` pronto, `3` esperando respostas, `1` parado ou com erro 
 .venv\Scripts\python.exe -m esteira refazer "..\2 - Cortes\Meu Podcast 12 - Nome" --numero 3 "mais curto e sem a foto do Senado"
 ```
 
-O texto livre vira uma mudança conferida: começo e fim (sempre em frase inteira), música, imagens e textos. Também dá
-para dizer direto: `--inicio`, `--fim`, `--clima tenso`, `--volume -24`, `--tirar-imagem 0012-senado`,
-`--foto "0012-senado=plenário vazio"`, `--sem-imagens`. Se a montagem falhar, o corte volta ao que era.
+O texto livre vira uma mudança conferida: começo e fim (sempre em frase inteira), música, imagens, aparência e textos.
+Também dá para dizer direto: `--inicio`, `--fim`, `--clima tenso`, `--volume -24`, `--tirar-imagem 0012-senado`,
+`--foto "0012-senado=plenário vazio"`, `--sem-imagens`, `--estilo impacto`, `--legenda-tamanho 115`,
+`--legenda-altura 1120`, `--gancho "a frase"`, `--sem-gancho`. Se a montagem falhar, o corte volta ao que era.
+
+Pedido só de aparência ("legenda maior", "legenda mais para cima", "sem gancho", "muda o estilo para impacto", "bigger
+captions", "no hook") é entendido na hora, em português ou inglês, sem gastar uma pergunta ao agente. A mudança vale só para
+aquele corte e continua valendo se você trocar o trecho ou a música depois.
 
 Pelo terminal, `refazer` só mexe no que o automático fez e ninguém tocou. No painel, o clique é seu, então vale para
 qualquer corte.

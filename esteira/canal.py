@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from esteira import caminhos
+from esteira.aparencia import ALTURA_LIVRE, ESTILO_DE_CANAL_NOVO
 
 AUTOMACAO = caminhos.AUTOMACAO
 EXEMPLO_CONTEXTO = AUTOMACAO / "Contexto.exemplo"
@@ -146,6 +147,15 @@ def texto_do_toml(canal: Canal, raiz: str | None, encerramentos: list[str], logo
 nome = {_texto(canal.nome)}
 arroba = {_texto(canal.arroba)}             # vai no cartão de notícia e na sobreposição do encerramento
 perfil_tiktok = {_texto(canal.perfil_tiktok)}
+# cor = "#1E50DC"                  # a cor da marca: acende a legenda e pinta o cartão do gancho (sem a chave: amarelo)
+
+[visual]
+# A cara dos cortes: "podcast", "impacto", "sobrio" ou "classico". Para ver os quatro no seu vídeo:
+#   python -m esteira estilos --amostra "<pasta do episódio>"
+estilo = "{ESTILO_DE_CANAL_NOVO}"
+
+[legenda]
+altura = {ALTURA_LIVRE}                      # pixels do topo (de 1920): fora do nome da conta e do texto do post nos aplicativos
 
 [duracao]
 minima = {_numero(canal.duracao_minima)}                        # segundos; o validar recusa cortes fora da faixa

@@ -1,4 +1,4 @@
-"""Refazer um corte pronto: outro começo ou fim, outra música, outra imagem, outros textos.
+"""Refazer um corte pronto: outro começo ou fim, outra música, outra imagem, outra aparência, outros textos.
 
 É o que está atrás do botão "Refazer" do painel, do `clipline refazer` e das correções automáticas da conferência. O
 pedido em texto livre ("mais curto e sem a foto do Senado") vira um `Ajuste` pelo motor, e o `Ajuste` é conferido aqui
@@ -12,8 +12,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from esteira import autoria, caminhos, config, fala, julgamento
+from esteira import autoria, caminhos, config, fala, julgamento, mudar_visual, pedidos_visuais
+from esteira.aparencia import ALTURA_MAXIMA, ALTURA_MINIMA, ESTILOS, LEGENDAS, TAMANHO_MAXIMO, TAMANHO_MINIMO, resolver
 from esteira.agente import ErroAgente
+from esteira.cartao import GANCHO_MAXIMO
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.falantes import palavras_do_intervalo
 from esteira.fazer import ENQUADRAMENTO, IDADE_DA_TRAVA, TRAVA, Andamento, Dependencias, Opcoes, Rodada, completar_imagens
@@ -49,6 +51,7 @@ class Ajuste:
     tirar_imagens: tuple[str, ...] = ()  # chaves dos momentos (MMSS-nome)
     trocar_fotos: dict[str, str] = field(default_factory=dict)  # chave do momento -> nova busca
     textos: dict[str, str] = field(default_factory=dict)
+    visual: dict = field(default_factory=dict)  # legenda, estilo e gancho na tela: os campos de aparencia.CAMPOS_DO_CORTE
 
     @property
     def muda_o_video(self) -> bool:
@@ -96,18 +99,29 @@ def ler_ajuste(dados: dict, chaves: set[str]) -> Ajuste:
         raise ErroAjuste("cada foto trocada precisa de um termo de busca")
     if any(c not in CAMPOS_DE_TEXTO or not isinstance(t, str) or not t.strip() for c, t in textos.items()):
         raise ErroAjuste(f"textos aceita só {', '.join(CAMPOS_DE_TEXTO)}, sem nenhum vazio")
+    visual = dados.get("visual") or {}
+    if problemas := mudar_visual.problemas(visual):
+        raise ErroAjuste("; ".join(problemas))
     return Ajuste(_numero(dados, "inicio"), _numero(dados, "fim"), clima, volume, dados.get("sem_imagens") is True,
-                  tuple(map(str, tirar)), {k: " ".join(b.split()) for k, b in fotos.items()}, dict(textos))
+                  tuple(map(str, tirar)), {k: " ".join(b.split()) for k, b in fotos.items()}, dict(textos), dict(visual))
 
 
 # --- do texto livre para o ajuste -------------------------------------------------------------------------------
+
+
+def sem_agente(pasta: Path, numero: int, pedido: str) -> Ajuste | None:
+    """O pedido que é só de aparência ("legenda maior", "no hook"), entendido aqui mesmo. None: precisa do motor."""
+    visual = pedidos_visuais.entender(pedido, mudar_visual.visual_do_corte(Path(pasta), numero))
+    return Ajuste(visual=visual) if visual else None
 
 
 def _estado_do_corte(pasta: Path, corte: Corte) -> str:
     destino = pasta_do_corte(pasta, corte)
     partes = [f"Corte {corte.numero}: {corte.titulo}", f"Trecho no episódio: {corte.inicio:g} a {corte.fim:g} s",
               f"Clima da música: {corte.clima}"]
-    musica = ler_receita(destino / TRABALHO).musica
+    receita = ler_receita(destino / TRABALHO)
+    musica = receita.musica
+    partes += mudar_visual.descrever(resolver(config.atual(), receita.visual), receita.visual.get("gancho_texto") or receita.gancho)
     if musica:
         partes.append(f"Volume da música: {musica.volume_db:g} dB (de {VOLUME_MINIMO:g} a {VOLUME_MAXIMO:g})")
     for m in _momentos(destino):
@@ -134,8 +148,12 @@ terminar em frase inteira e não mudar o sentido da fala. Se o pedido não coube
     resposta = f"""{{"inicio": 731.2, "fim": 790.0,
  "clima": "{'|'.join(CLIMAS_VALIDOS)}", "volume_db": -26,
  "sem_imagens": false, "tirar_imagens": ["0012-senado"], "trocar_fotos": {{"0012-senado": "novo termo de busca"}},
- "textos": {{"youtube_titulo": "...", "youtube_descricao": "...", "instagram": "...", "tiktok": "..."}}}}
-Ponha só os campos que mudam. "inicio" e "fim" são segundos do episódio; "clima" troca a música por outra desse clima."""
+ "textos": {{"youtube_titulo": "...", "youtube_descricao": "...", "instagram": "...", "tiktok": "..."}},
+ "visual": {{"estilo": "{'|'.join(ESTILOS)}", "legenda": "{'|'.join(LEGENDAS)}", "tamanho": 115, "altura": 1120,
+  "gancho": true, "gancho_texto": "até {GANCHO_MAXIMO} caracteres"}}}}
+Ponha só os campos que mudam. "inicio" e "fim" são segundos do episódio; "clima" troca a música por outra desse clima.
+"visual" é a aparência: "tamanho" da legenda em por cento ({TAMANHO_MINIMO} a {TAMANHO_MAXIMO}), "altura" em pixels do topo ({ALTURA_MINIMA} a
+{ALTURA_MAXIMA}; menor sobe) e "gancho" liga ou desliga a frase escrita nos primeiros segundos, que tem de ser fiel à fala."""
     return Pergunta(f"{corte.numero:02d}-refazer", julgamento._pedido(tarefa, resposta, (), _estado_do_corte(pasta, corte), contexto))
 
 
@@ -292,7 +310,7 @@ def aplicar(
                 raise ErroAjuste(f"o corte {numero} {motivo}. Para mudar assim mesmo, use o painel")
             if isinstance(ajuste, str):
                 avisar("Entendendo o pedido")
-                ajuste = interpretar(pasta, numero, ajuste, motor)
+                ajuste = sem_agente(pasta, numero, ajuste) or interpretar(pasta, numero, ajuste, motor)
             if ajuste.vazio:
                 raise ErroAjuste("nada para mudar")
             video = Path(json.loads((pasta / "episodio.json").read_text("utf-8"))["video"])
@@ -329,17 +347,26 @@ def _aplicar(r: Rodada, corte: Corte, ajuste: Ajuste, pasta_musicas: Path, avisa
     if ajuste.sem_imagens or ajuste.tirar_imagens or ajuste.trocar_fotos:
         avisar("Mudando as imagens")
         _mudar_as_imagens(r, corte, ajuste)
+    aparencia_de_antes: dict = {}
+    if ajuste.visual:
+        avisar("Mudando a aparência")
+        aparencia_de_antes = mudar_visual.mudar(r.pasta, corte, ajuste.visual, r.video, _nomes())
     muda_trecho = ajuste.inicio is not None or ajuste.fim is not None
     muda_musica = bool(ajuste.clima) or ajuste.volume_db is not None
-    if muda_trecho:
-        avisar("Mudando o começo e o fim")
-        avisos += _trocar_o_trecho(r, corte, ajuste, pasta_musicas)
-    if muda_musica:
-        avisar("Trocando a música")
-        avisos += _trocar_a_musica(r, corte, ajuste, pasta_musicas)
-    if ajuste.muda_o_video and not muda_musica and not muda_trecho:
-        avisar("Montando o corte de novo")
-        resultado = r.deps.remontar(r.pasta, corte.numero)
-        if resultado.startswith("erro"):
-            raise ErroAjuste(resultado.removeprefix("erro: "))
+    try:
+        if muda_trecho:
+            avisar("Mudando o começo e o fim")
+            avisos += _trocar_o_trecho(r, corte, ajuste, pasta_musicas)
+            aparencia_de_antes = {}  # a receita já é a do trecho novo: não há como voltar só a aparência
+        if muda_musica:
+            avisar("Trocando a música")
+            avisos += _trocar_a_musica(r, corte, ajuste, pasta_musicas)
+        if ajuste.muda_o_video and not muda_musica and not muda_trecho:
+            avisar("Montando o corte de novo")
+            resultado = r.deps.remontar(r.pasta, corte.numero)
+            if resultado.startswith("erro"):
+                raise ErroAjuste(resultado.removeprefix("erro: "))
+    except Exception:
+        mudar_visual.desfazer(aparencia_de_antes)
+        raise
     return avisos
