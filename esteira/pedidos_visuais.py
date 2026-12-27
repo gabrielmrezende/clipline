@@ -1,0 +1,141 @@
+"""O que a pessoa pede sobre a aparência de um corte, em português ou inglês, sem gastar uma pergunta ao agente.
+
+"legenda maior", "sem gancho", "muda o estilo para impacto", "captions higher and bigger" viram o `visual` do corte
+aqui mesmo. Só vale quando o pedido inteiro foi entendido: sobrou uma parte, e o pedido todo vai para o motor.
+"""
+
+import re
+import unicodedata
+
+from esteira.aparencia import (
+    ALTURA_MAXIMA, ALTURA_MINIMA, ESTILOS, LEGENDAS, TAMANHO_MAXIMO, TAMANHO_MINIMO, Visual,
+)
+from esteira.cartao import GANCHO_MAXIMO
+
+PASSO_DO_TAMANHO, PASSO_DA_ALTURA = 15, 120  # por cento e pixels de 1920
+POUCO, MUITO = 0.5, 1.8
+SOBE_ATE, DESCE_ATE = 460, 1500  # sem entrar no lugar do cartão nem no texto do post
+BOTOES = {
+    "legenda-maior": "legenda maior", "legenda-menor": "legenda menor", "legenda-mais-alta": "legenda mais alta",
+    "legenda-mais-baixa": "legenda mais baixa", "sem-gancho": "sem gancho", "com-gancho": "com gancho",
+    **{f"estilo-{nome}": f"estilo {nome}" for nome in ESTILOS},
+}
+
+_LEGENDA = r"(?:legendas?|letras?|fontes?|captions?|subtitles?|subs|font|text)"
+_GANCHO = r"(?:gancho|titulo(?: na tela)?|cartao(?: do gancho)?|texto do comeco|hook|title(?: card)?|on ?screen hook)"
+_APELIDOS = {"classic": "classico", "classica": "classico", "impact": "impacto", "sober": "sobrio", "sobria": "sobrio"}
+_LEGENDAS = {"box": "caixa", "boxed": "caixa", "clean": "limpa", "word": "palavra"}
+_ENFEITE = re.compile(
+    r"\b(?:por favor|please|pf|deixa|deixe|deixar|quero|queria|coloca|coloque|colocar|bota|bote|poe|ponha|por|faz|faca|"
+    r"make|put|want|i|a|o|as|os|the|um|uma|an|it|ela|ele|corte|clip|do|da|dos|das|of|on|in|na|no|deste|desse|this|"
+    r"muda|mude|mudar|troca|troque|trocar|change|switch|set|use|usa|usar|move|mova|mover|para|pra|pro|to|ficar|fica|be|mais|more|bem)\b")
+
+
+def _simples(texto: str) -> str:
+    sem_acento = unicodedata.normalize("NFD", texto.lower())
+    limpo = re.sub(r"[^\w\s,;+&-]", " ", "".join(c for c in sem_acento if unicodedata.category(c) != "Mn"))
+    return " ".join(limpo.split())
+
+
+def _quanto(parte: str) -> float:
+    if re.search(r"\b(?:um pouco|um pouquinho|pouco|pouquinho|a bit|a little|slightly)\b", parte):
+        return POUCO
+    return MUITO if re.search(r"\b(?:muito|bem mais|much|a lot|way)\b", parte) else 1.0
+
+
+def _sem_quanto(parte: str) -> str:
+    return re.sub(r"\b(?:um pouco|um pouquinho|pouco|pouquinho|a bit|a little|slightly|muito|much|a lot|way)\b", " ", parte)
+
+
+def _estilo(parte: str) -> dict | None:
+    achado = re.search(r"\b(?:estilo|visual|aparencia|cara|style|look)\b", parte)
+    palavras = parte.split()
+    for palavra in palavras:
+        nome = _APELIDOS.get(palavra, palavra)
+        if nome in ESTILOS and (achado or len(_ENFEITE.sub(" ", parte).split()) == 1):
+            return {"estilo": nome} if not _sobra(parte, rf"estilo|visual|aparencia|cara|style|look|{_LEGENDA}|{palavra}") else None
+    for palavra in palavras:
+        nome = _LEGENDAS.get(palavra, palavra)
+        if nome in LEGENDAS and re.search(rf"\b{_LEGENDA}\b", parte):
+            return {"legenda": nome} if not _sobra(parte, rf"estilo|style|em|with|com|{_LEGENDA}|{palavra}") else None
+    return None
+
+
+def _sobra(parte: str, conhecidas: str) -> str:
+    """O que resta do pedido depois de tirar o que já foi entendido."""
+    return " ".join(_ENFEITE.sub(" ", re.sub(rf"\b(?:{conhecidas})\b", " ", _sem_quanto(parte))).split())
+
+
+def _gancho(parte: str) -> dict | None:
+    if not re.search(rf"\b{_GANCHO}\b", parte):
+        return None
+    tira = r"sem|tira|tire|tirar|remove|remova|remover|apaga|apague|esconde|without|no|hide|drop|delete|get rid of"
+    poe = r"com|mostra|mostre|volta|liga|add|adiciona|show|with|bring back"
+    if re.search(rf"\b(?:{tira})\b", parte) and not re.search(r"\bno (?:gancho|cartao|titulo|comeco)\b", parte):
+        return {"gancho": False} if not _sobra(parte, f"{tira}|{_GANCHO}") else None
+    if re.search(rf"\b(?:{poe}|poe|ponha|coloca|coloque|put)\b", parte):
+        return {"gancho": True} if not _sobra(parte, f"{poe}|{_GANCHO}") else None
+    return None
+
+
+def _tamanho_e_altura(parte: str, visual: Visual, em_legenda: bool) -> dict | None:
+    """`em_legenda`: a parte anterior falava da legenda ("legenda maior e mais para cima")."""
+    if not em_legenda and not re.search(rf"\b{_LEGENDA}\b", parte):
+        return None
+    listas = {
+        ("tamanho", 1): r"maior(?:es)?|grande|grandes|aumenta|aumente|aumentar|bigger|larger|increase|enlarge|big",
+        ("tamanho", -1): r"menor(?:es)?|pequena|pequenas|diminui|diminua|diminuir|smaller|decrease|reduce|small",
+        ("altura", -1): r"cima|acima|alta|altas|sobe|suba|subir|higher|up|raise|above",
+        ("altura", 1): r"baixo|abaixo|baixa|baixas|desce|desca|descer|abaixa|lower|down",
+    }
+    for (chave, sinal), palavras in listas.items():
+        if not re.search(rf"\b(?:{palavras})\b", parte):
+            continue
+        if _sobra(parte, f"{palavras}|{_LEGENDA}"):
+            return None
+        if chave == "tamanho":
+            novo = round(visual.tamanho + sinal * PASSO_DO_TAMANHO * _quanto(parte))
+            return {"tamanho": min(TAMANHO_MAXIMO, max(TAMANHO_MINIMO, novo))}
+        novo = round(visual.altura + sinal * PASSO_DA_ALTURA * _quanto(parte))
+        # Nunca passa do limite do lado para onde anda, e nunca anda para o lado contrário do pedido.
+        limite = max(SOBE_ATE, novo) if sinal < 0 else min(DESCE_ATE, novo)
+        limite = min(limite, visual.altura) if sinal < 0 else max(limite, visual.altura)
+        return {"altura": min(ALTURA_MAXIMA, max(ALTURA_MINIMA, limite))}
+    return None
+
+
+def _texto_do_gancho(pedido: str) -> dict | None:
+    """'muda o gancho para "Ela largou tudo"': o texto vem entre aspas, com as palavras da pessoa."""
+    achado = re.fullmatch(r"[^\"“”]*\b(?:gancho|título|titulo|hook|title)\b[^\"“”]*[\"“]([^\"“”]+)[\"”]\s*[.!]?\s*", pedido, re.I)
+    if not achado:
+        return None
+    texto = " ".join(achado[1].split())
+    return {"gancho": True, "gancho_texto": texto} if 0 < len(texto) <= GANCHO_MAXIMO else None
+
+
+def entender(pedido: str, visual: Visual) -> dict | None:
+    """O `visual` que o pedido muda, ou None se alguma parte dele não é sobre a aparência ou não foi entendida."""
+    if com_texto := _texto_do_gancho(" ".join(pedido.split())):
+        return com_texto
+    mudancas: dict = {}
+    em_legenda = False
+    for parte in re.split(r"\s*(?:,|;|\+|&|\be\b|\band\b|\bmas\b|\bbut\b)\s*", _simples(pedido)):
+        if not _ENFEITE.sub(" ", parte).split():
+            continue
+        achada = _gancho(parte) or _estilo(parte) or _tamanho_e_altura(parte, visual, em_legenda)
+        if achada is None:
+            return None
+        em_legenda = bool(re.search(rf"\b{_LEGENDA}\b", parte)) or em_legenda
+        mudancas.update(achada)
+    return mudancas or None
+
+
+def do_botao(botao: str, visual: Visual) -> dict:
+    """O pedido de um dos botões prontos de BOTOES."""
+    return entender(BOTOES[botao], visual) or {}
+
+
+def juntar(guardado: dict, mudancas: dict) -> dict:
+    """O `visual` do corte com as mudanças. Um estilo novo traz a legenda dele: a escolhida antes deixa de valer."""
+    antes = {c: v for c, v in guardado.items() if not (c == "legenda" and "estilo" in mudancas)}
+    return {**antes, **mudancas}

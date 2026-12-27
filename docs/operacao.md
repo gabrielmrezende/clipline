@@ -213,7 +213,9 @@ Volume da música: padrão -26 dB (`volume_db` no `montagem.json`), aceito de
 Para trocar a faixa ou o volume de um corte, usar o painel (bloco Música na tela
 do corte). Ele monta o corte de novo e troca o crédito no `post.md`.
 
-A legenda é toda branca. Não marcar destaques.
+Não marcar destaques à mão: quem decide a cor e o destaque é o estilo do canal
+(`[visual]` e `[legenda]`, em [`configuracao.md`](configuracao.md)). Para ver
+como cada estilo fica, `estilos --amostra <pasta>`.
 
 ## 7. Imagens
 

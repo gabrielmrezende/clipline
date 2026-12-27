@@ -8,6 +8,7 @@ from pathlib import Path
 
 from esteira import agente, canal, caminhos, config, contrato, diagnostico, entrada, falantes
 
+from esteira.aparencia import ESTILOS
 from esteira.caminhos import CONTEXTO, CORTES, MUSICAS, EscritaProibida, garantir_escrita
 from esteira.cartao import gerar_cartao
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_de_trabalho, pasta_do_corte, preparar_episodio
@@ -449,15 +450,20 @@ def _refazer(args) -> int:
         fotos = dict(par.split("=", 1) for par in args.foto or [] if "=" in par)
         corte = next((c for c in ler_aprovados(pasta) if c.numero == args.numero), None)
         momentos = ajustes._momentos(pasta_do_corte(pasta, corte)) if corte else []
+        visual = {"estilo": args.estilo, "tamanho": args.legenda_tamanho, "altura": args.legenda_altura,
+                  "gancho": False if args.sem_gancho else True if args.gancho else None, "gancho_texto": args.gancho}
         try:
             pedido = ajustes.ler_ajuste(
                 {"inicio": args.inicio, "fim": args.fim, "clima": args.clima, "volume_db": args.volume,
-                 "sem_imagens": args.sem_imagens, "tirar_imagens": args.tirar_imagem, "trocar_fotos": fotos},
+                 "sem_imagens": args.sem_imagens, "tirar_imagens": args.tirar_imagem, "trocar_fotos": fotos,
+                 "visual": {c: v for c, v in visual.items() if v is not None}},
                 {chave_momento(m) for m in momentos})
         except ajustes.ErroAjuste as erro:
             print(f"Erro: {erro}", file=sys.stderr)
             return 1
         escolhido = motor.Motor("sessao")  # sem texto livre, só a escolha de uma foto nova pergunta algo
+    elif entendido := ajustes.sem_agente(pasta, args.numero, pedido):
+        pedido, escolhido = entendido, motor.Motor("sessao")
     if isinstance(pedido, str) or pedido.trocar_fotos:
         escolhido = motor.Motor(motor.escolher(args.motor or "", padrao.auto_motor), args.modelo or padrao.auto_modelo)
     resultado = ajustes.aplicar(pasta, args.numero, pedido, escolhido, avisar=print)
@@ -470,6 +476,34 @@ def _refazer(args) -> int:
     for p in resultado.pedidos:
         print(f"  {p.pedido}\n    -> {p.resposta.name}\nDepois rode de novo o mesmo comando.")
     return CODIGOS_DO_FAZER[resultado.estado]
+
+
+def _estilos(args) -> int:
+    """Os estilos prontos: a lista ou, com --amostra, como cada um fica num corte de verdade."""
+    from esteira import amostra
+
+    if args.amostra is None:
+        estilos, avisos = amostra.listar(), amostra.presas()
+        if args.json:
+            print(json.dumps({"estilos": estilos, "avisos": avisos}, ensure_ascii=False, indent=2))
+            return 0
+        for e in estilos:
+            print(f"{'*' if e['ativo'] else ' '} {e['nome']:<9} {e['descricao']}")
+        print("\nPara todos os cortes, escreva no clipline.toml:\n  [visual]\n  estilo = \"podcast\"", *avisos, sep="\n")
+        return 0
+    pasta = garantir_escrita(Path(args.amostra))
+    try:
+        feita = amostra.gerar(pasta, args.numero, [args.estilo] if args.estilo else tuple(ESTILOS),
+                              avisar=lambda texto: print(texto, file=sys.stderr))
+    except (ErroMidia, OSError, ValueError, KeyError, TypeError) as erro:
+        print(f"Erro: {erro}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps({"folha": str(feita.folha) if feita.folha else None,
+                          "videos": {n: str(v) for n, v in feita.videos.items()}}, ensure_ascii=False, indent=2))
+    else:
+        print(*([feita.folha] if feita.folha else []), *feita.videos.values(), sep="\n")
+    return 0
 
 
 def _conferir_corte(args) -> int:
@@ -727,7 +761,7 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--json", action="store_true", help="resposta em JSON; o andamento vai para o stderr")
     c.set_defaults(funcao=_fazer)
 
-    c = comandos.add_parser("refazer", help="muda um corte que o fazer deixou pronto (trecho, música, imagens, textos)")
+    c = comandos.add_parser("refazer", help="muda um corte que o fazer deixou pronto (trecho, música, imagens, aparência, textos)")
     c.add_argument("pasta")
     c.add_argument("pedido", nargs="?", help='em texto livre: "mais curto e sem a foto do Senado"')
     c.add_argument("--numero", type=_positivo, required=True)
@@ -738,9 +772,21 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--tirar-imagem", action="append", metavar="CHAVE", help="ex.: 0012-senado (ver imagens-sugeridas/)")
     c.add_argument("--sem-imagens", action="store_true")
     c.add_argument("--foto", action="append", metavar="CHAVE=BUSCA", help="procura outra foto para esse momento")
+    c.add_argument("--estilo", choices=list(ESTILOS), help="a aparência deste corte (veja com o comando estilos)")
+    c.add_argument("--legenda-tamanho", type=int, metavar="POR_CENTO", help="70 a 140; 100 é o tamanho do estilo")
+    c.add_argument("--legenda-altura", type=int, metavar="PIXELS", help="onde a legenda começa, do topo (de 1920)")
+    c.add_argument("--gancho", metavar="FRASE", help="a frase escrita na tela nos primeiros segundos (até 60 letras)")
+    c.add_argument("--sem-gancho", action="store_true")
     c.add_argument("--motor", choices=["claude", "codex", "sessao"])
     c.add_argument("--modelo")
     c.set_defaults(funcao=_refazer)
+
+    c = comandos.add_parser("estilos", help="os estilos prontos de legenda e gancho, e uma amostra de cada um no seu vídeo")
+    c.add_argument("--amostra", metavar="PASTA", help="a pasta de um episódio ou de um corte já preparado")
+    c.add_argument("--numero", type=_positivo, help="qual corte do episódio (sem isto, o primeiro preparado)")
+    c.add_argument("--estilo", choices=list(ESTILOS), help="só este, num vídeo de 4 segundos")
+    c.add_argument("--json", action="store_true")
+    c.set_defaults(funcao=_estilos)
 
     c = comandos.add_parser("conferir-corte", help="confere os cortes prontos: formato, som, rosto, legenda, fala e créditos")
     c.add_argument("pasta")

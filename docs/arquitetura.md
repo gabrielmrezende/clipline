@@ -206,6 +206,14 @@ flowchart TB
 | `fluxo_planos.py` | Orquestra o comando `planos`. |
 | `limpeza.py` | Decide o que remover (pausas, hesitações, repetições) e remapeia tempos. |
 | `legenda.py` | Monta as telas de legenda, aplica glossário e caixa, escreve SRT e ASS. |
+| `quebra.py` | Divide a fala em telas e linhas, sem palavra sozinha nem fim de linha em artigo ou preposição. |
+| `aparencia.py` | Os estilos de `[visual]`, qual chave manda e as contas de cor. |
+| `legenda_animada.py` / `letras.py` | As legendas `impacto`, `caixa` e `limpa`, com cada palavra no seu lugar, e as medidas das fontes. |
+| `enfase.py` | Mede no áudio a palavra dita com mais força. |
+| `gancho.py` | O cartão do gancho: lugar livre de rosto, entrada e saída. |
+| `pedidos_visuais.py` / `mudar_visual.py` | Os pedidos de aparência do `refazer`: entender e gravar no corte. |
+| `amostra.py` | Comando `estilos`: a folha e os vídeos de 4 segundos. |
+| `conferencia_visual.py` | Contraste, lugar, hora e falta de legenda e o cartão do gancho, medidos no corte pronto. |
 | `receita.py` | O `montagem.json`: tudo o que o render precisa. |
 | `musica.py` | Biblioteca de música: proposta, download, normalização, escolha por clima. |
 | `cortar.py` | Comando `preparar`, mais utilidades de pasta de corte. |
@@ -411,6 +419,9 @@ linha do episódio. Cada remoção vai para `edicoes.md`, para revisão humana.
   pontuação natural e equilibrando as duas linhas. Sem pontuação no fim.
 - Grava `legenda.srt`. No render vira ASS: Montserrat 90, branca, contorno
   preto 3, posição `(540, 1530)`, cerca de 80% da altura.
+- Isso é a legenda `fixa`. Com outro estilo, `quebra.py` divide a fala inteira
+  de uma vez, a tela guarda a maiúscula e a pontuação (`originais`) e
+  `legenda_animada.py` desenha palavra por palavra no render.
 
 **3. Receita (`montagem.json`).** Junta faixas, planos do
 `enquadramento.json`, telas de legenda, música e `encerramento: true`.
@@ -640,8 +651,9 @@ Pontos conhecidos:
    (recorte central fixo, `corte-sem-legenda.mp4`, sem detecção de rosto). O
    que vale hoje é `docs/operacao.md` e a spec de 2026-11-05.
 6. **Código remanescente.** `legenda.py` e `receita.py` ainda suportam
-   `destaque` (palavra em amarelo), mas a regra atual é legenda toda branca e
-   o `preparar` nunca preenche esse campo.
+   `destaque` (palavra em amarelo). Na legenda `fixa` o `preparar` nunca
+   preenche esse campo; com `[legenda] enfase` ele marca a palavra dita com
+   mais força.
 7. **`musicas/uso.json` é compartilhado** entre episódios e é gravado pelo
    `preparar`. Refazer o `preparar` de um corte antigo muda a ordem de
    rodízio das músicas dos próximos.
