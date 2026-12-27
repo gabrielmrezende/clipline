@@ -27,7 +27,7 @@ from esteira.fazer import FAZENDO, IDADE_DA_TRAVA, PASSOS, TRAVA, Dependencias, 
 from esteira.midia import ErroMidia, executar_ffmpeg
 from esteira.modelos import Corte
 from esteira.painel.fila import PedidoAtivo
-from esteira.painel.leitura import NaoEncontrado, resolver_episodio
+from esteira.painel.leitura import NaoEncontrado, motivo_curto, resolver_episodio
 from esteira.painel.producao import INTERROMPIDO, JaPedido, Producao
 from esteira.painel.rotas import _pasta_do_corte
 from esteira.painel.troca_musica import Resultado
@@ -366,7 +366,7 @@ def separar_capas(ep: str, n: int, corpo: Clique, requisicao: Request):
         try:
             quantas = len(capas.garantir(pasta / bloco.pasta, base=estado.cortes)["capas"])
         except (ErroMidia, OSError, ValueError, ImportError) as erro:
-            return Resultado("erro", f"não separei quadros para a capa: {erro}", [], None)
+            return Resultado("erro", f"não separei quadros para a capa: {motivo_curto(erro)}", [], None)
         return Resultado("pronto", f"{quantas} {'quadro separado' if quantas == 1 else 'quadros separados'} para a capa", [], None)
 
     try:

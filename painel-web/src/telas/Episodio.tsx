@@ -4,7 +4,6 @@ import {
   Bloco,
   Calendario as DadosCalendario,
   EpisodioDetalhe,
-  ErroApi,
   caminhoEpisodio,
   pedir,
 } from "../api";
@@ -12,19 +11,15 @@ import { Calendario } from "../componentes/Calendario";
 import { EsqueletoCartoes, EsqueletoLinhas } from "../componentes/Esqueleto";
 import { ImagensDoEpisodio } from "../componentes/ImagensDoEpisodio";
 import { Markdown } from "../componentes/Markdown";
+import { mensagem } from "../componentes/imagensComum";
 import { Selo } from "../componentes/Selo";
+import { NOMES } from "../motivos";
+import { quandoCurto } from "../quando";
+import { doServidor } from "../servidor";
+import { textos } from "../textos";
 
-const ABAS = [
-  { id: "cortes", rotulo: "Cortes" },
-  { id: "calendario", rotulo: "Calendário" },
-  { id: "imagens", rotulo: "Imagens" },
-  { id: "descartados", rotulo: "Descartados" },
-] as const;
-type AbaId = (typeof ABAS)[number]["id"];
-
-function mensagem(x: unknown): string {
-  return x instanceof ErroApi ? x.detail : "Erro inesperado.";
-}
+const ABAS = ["cortes", "calendario", "imagens", "descartados"] as const;
+type AbaId = (typeof ABAS)[number];
 
 function Erro({ texto }: { texto: string }) {
   return (
@@ -35,7 +30,8 @@ function Erro({ texto }: { texto: string }) {
 }
 
 function Cortes({ ep, cortes }: { ep: string; cortes: Bloco[] }) {
-  if (cortes.length === 0) return <p>Nenhum corte neste episódio.</p>;
+  const t = textos().episodio;
+  if (cortes.length === 0) return <p>{t.nenhum}</p>;
   return (
     <ul className="cartoes grade">
       {cortes.map((c) => (
@@ -44,9 +40,9 @@ function Cortes({ ep, cortes }: { ep: string; cortes: Bloco[] }) {
             <h3 className="corte-titulo">
               <span className="corte-num">{c.numero}.</span> {c.titulo}
             </h3>
-            <p>{c.montando ? <span className="suave">montando…</span> : <Selo valor={c.selo} />}</p>
-            <p>{c.data ? `Publica em ${c.data}` : "Sem data"}</p>
-            <p className="redes">{c.redes.join(", ")}</p>
+            <p>{c.montando ? <span className="suave">{t.montando}</span> : <Selo valor={c.selo} />}</p>
+            <p>{c.data ? t.publica(quandoCurto(c.data)) : t.semData}</p>
+            <p className="redes">{c.redes.map((r) => NOMES[r] ?? r).join(", ")}</p>
           </Link>
         </li>
       ))}
@@ -63,7 +59,7 @@ function PainelCalendario({ ep }: { ep: string }) {
       .catch((x) => setErro(mensagem(x)));
   }, [ep]);
   if (erro) return <Erro texto={erro} />;
-  if (!dados) return <EsqueletoLinhas rotulo="Carregando o calendário…" linhas={4} />;
+  if (!dados) return <EsqueletoLinhas rotulo={textos().episodio.carregandoCalendario} linhas={4} />;
   return <Calendario itens={dados.itens} />;
 }
 
@@ -76,15 +72,16 @@ function PainelDescartados({ ep }: { ep: string }) {
       .catch((x) => setErro(mensagem(x)));
   }, [ep]);
   if (erro) return <Erro texto={erro} />;
-  if (texto === null) return <EsqueletoLinhas rotulo="Carregando os descartados…" />;
-  if (!texto.trim()) return <p>Nenhum candidato descartado.</p>;
+  if (texto === null) return <EsqueletoLinhas rotulo={textos().episodio.carregandoDescartados} />;
+  if (!texto.trim()) return <p>{textos().episodio.nenhumDescartado}</p>;
   return <Markdown texto={texto} />;
 }
 
 export function Episodio() {
+  const t = textos().episodio;
   const { ep = "" } = useParams();
   const [params, setParams] = useSearchParams();
-  const aba: AbaId = ABAS.find((a) => a.id === params.get("aba"))?.id ?? "cortes";
+  const aba: AbaId = ABAS.find((a) => a === params.get("aba")) ?? "cortes";
   const [detalhe, setDetalhe] = useState<EpisodioDetalhe | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const lista = useRef<HTMLDivElement>(null);
@@ -94,7 +91,11 @@ export function Episodio() {
   useLayoutEffect(() => {
     function medir() {
       const ativa = lista.current?.querySelector<HTMLElement>('[aria-selected="true"]');
-      if (ativa) setIndicador({ x: ativa.offsetLeft, w: ativa.offsetWidth });
+      if (!ativa || !lista.current) return;
+      setIndicador({ x: ativa.offsetLeft, w: ativa.offsetWidth });
+      const { scrollLeft, clientWidth } = lista.current;
+      const fim = ativa.offsetLeft + ativa.offsetWidth;
+      if (ativa.offsetLeft < scrollLeft || fim > scrollLeft + clientWidth) lista.current.scrollLeft = fim - clientWidth;
     }
     medir();
     window.addEventListener("resize", medir);
@@ -122,39 +123,39 @@ export function Episodio() {
     else if (e.key === "End") alvo = ABAS.length - 1;
     if (alvo < 0) return;
     e.preventDefault();
-    escolher(ABAS[alvo].id);
-    document.getElementById(`aba-${ABAS[alvo].id}`)?.focus();
+    escolher(ABAS[alvo]);
+    document.getElementById(`aba-${ABAS[alvo]}`)?.focus();
   }
 
   return (
     <main className="coluna">
       <p className="voltar">
         <Link to="/" className="alvo-inline">
-          ← Episódios
+          {t.voltar}
         </Link>
       </p>
       <h1>{ep}</h1>
-      {detalhe?.resumo.aviso ? <p className="aviso">⚠ {detalhe.resumo.aviso}</p> : null}
-      <div role="tablist" aria-label="Seções do episódio" className="abas" ref={lista}>
+      {detalhe?.resumo.aviso ? <p className="aviso">⚠ {doServidor(detalhe.resumo.aviso)}</p> : null}
+      <div role="tablist" aria-label={t.secoes} className="abas" ref={lista}>
         {ABAS.map((a, i) => (
           <button
-            key={a.id}
+            key={a}
             role="tab"
-            id={`aba-${a.id}`}
-            aria-selected={aba === a.id}
-            aria-controls={aba === a.id ? `painel-${a.id}` : undefined}
-            tabIndex={aba === a.id ? 0 : -1}
-            onClick={() => escolher(a.id)}
+            id={`aba-${a}`}
+            aria-selected={aba === a}
+            aria-controls={aba === a ? `painel-${a}` : undefined}
+            tabIndex={aba === a ? 0 : -1}
+            onClick={() => escolher(a)}
             onKeyDown={(e) => teclas(e, i)}
           >
-            {a.rotulo}
+            {t.abas[a]}
           </button>
         ))}
         {indicador ? (
           <span
             className="abas-indicador"
             aria-hidden="true"
-            style={{ transform: `translateX(${indicador.x}px)`, width: indicador.w }}
+            style={{ transform: `translateX(${indicador.x}px) scaleX(${indicador.w})` }}
           />
         ) : null}
       </div>
@@ -168,7 +169,7 @@ export function Episodio() {
           detalhe ? (
             <ImagensDoEpisodio ep={ep} cortes={detalhe.cortes} />
           ) : (
-            <EsqueletoLinhas rotulo="Carregando as imagens…" linhas={4} />
+            <EsqueletoLinhas rotulo={t.carregandoImagens} linhas={4} />
           )
         ) : null}
         {aba === "descartados" ? <PainelDescartados ep={ep} /> : null}

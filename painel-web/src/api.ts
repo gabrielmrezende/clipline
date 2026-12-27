@@ -1,3 +1,5 @@
+import { lerIdioma } from "./textos";
+
 export interface Resumo {
   nome: string;
   total: number;
@@ -63,6 +65,16 @@ export interface CorteDetalhe {
   aprovacao?: Aprovacao;
   /** As imagens previstas agora diferem das que estão no corte.mp4. */
   montagem_desatualizada?: boolean;
+  correcoes?: Correcao[];
+}
+
+/** Uma palavra que a transcrição ouviu de um jeito e a legenda traz de outro. */
+export interface Correcao {
+  /** Segundo do vídeo pronto; null quando não se sabe. */
+  tempo: number | null;
+  antes: string;
+  depois: string;
+  motivo: string;
 }
 
 export interface CamposPost {
@@ -245,6 +257,9 @@ export interface Momento {
   no_video?: string | null;
   /** Os arquivos prontos do momento, em ordem de preferência. */
   prontas?: string[];
+  /** O que o agente viu na foto escolhida e por que ela combina com a fala; vazio numa escolha da pessoa. */
+  vejo?: string;
+  combina?: string;
   /** Tempos de tela (depois do ajuste de 2 a 5 s); null = descartado pelo ajuste. */
   inicio_tela?: number | null;
   fim_tela?: number | null;
@@ -400,15 +415,13 @@ export function plural(n: number, singular: string, pluralTexto: string): string
   return `${n} ${n === 1 ? singular : pluralTexto}`;
 }
 
-/** 12,3 MB (vírgula decimal, uma casa). */
-export function formatarMb(mb: number): string {
-  return `${mb.toFixed(1).replace(".", ",")} MB`;
-}
+const comCasas = (n: number, casas: number) => (lerIdioma() === "pt" ? n.toFixed(casas).replace(".", ",") : n.toFixed(casas));
 
-/** ~US$ 0,10 (vírgula decimal, duas casas). */
-export function formatarDolar(usd: number): string {
-  return `~US$ ${usd.toFixed(2).replace(".", ",")}`;
-}
+/** 12,3 MB; em inglês, 12.3 MB. */
+export const formatarMb = (mb: number) => `${comCasas(mb, 1)} MB`;
+
+/** ~US$ 0,10; em inglês, ~US$ 0.10. */
+export const formatarDolar = (usd: number) => `~US$ ${comCasas(usd, 2)}`;
 
 export function tempoTexto(segundos: number): string {
   const total = Math.max(0, Math.floor(segundos));
@@ -640,7 +653,8 @@ export function segundosTexto(segundos: number): string {
 
 // --- telas principais: colar o link, acompanhar e refazer ---------------------------------------------------------
 
-export type EstadoDoCorte = "para ver" | "aprovado" | "fazendo" | "erro";
+/** "revisar": há vídeo, mas a esteira não confia nele e diz o motivo. */
+export type EstadoDoCorte = "para ver" | "revisar" | "aprovado" | "fazendo" | "erro";
 
 export interface CorteDaFita {
   numero: number;
@@ -649,6 +663,8 @@ export interface CorteDaFita {
   fim: number;
   data: string;
   estado: EstadoDoCorte;
+  /** Por que o corte precisa de revisão, em uma frase; vazio nos outros estados. */
+  motivo?: string;
   /** Muda quando o corte.mp4 é refeito; null sem vídeo. */
   video: string | null;
   /** De 0 a 10, a média das notas que o agente deu ao escolher o trecho; null num corte escolhido à mão. */
@@ -726,8 +742,102 @@ export const continuarEpisodio = (ep: string, fotos = false) =>
   enviarJson<PedidoFazer>(`${caminhoEpisodio(ep)}/continuar`, "POST", { confirmado: true, fotos });
 export const lerConferencia = (ep: string, n: number | string) =>
   pedir<Conferencia>(`${caminhoCorte(ep, n)}/conferencia`);
-export const refazerCorte = (ep: string, n: number | string, pedido: { botao: string } | { texto: string }) =>
+/** `botoes`: vários da aparência de uma vez, numa montagem só. */
+export const refazerCorte = (ep: string, n: number | string, pedido: { botao: string } | { botoes: string[] } | { texto: string }) =>
   enviarJson<Pedido>(`${caminhoCorte(ep, n)}/refazer`, "POST", pedido);
+export const urlDoPacote = (ep: string, n: number | string, versao: string) =>
+  `${caminhoCorte(ep, n)}/pacote.zip?v=${encodeURIComponent(versao)}`;
+
+/** Um quadro separado para servir de capa. */
+export interface QuadroDaCapa {
+  numero: number;
+  /** Segundo do vídeo pronto. */
+  tempo: number;
+  nota: number;
+  rosto: boolean;
+  olhos: "parecem abertos" | "conferir" | "não medidos";
+  imagem: string;
+}
+export interface Capas {
+  prontas: boolean;
+  /** Havia quadros separados, e o vídeo mudou depois deles. */
+  mudou: boolean;
+  /** null: cada rede usa a capa dela. */
+  escolhida: number | null;
+  capas: QuadroDaCapa[];
+}
+export const lerCapas = (ep: string, n: number | string) => pedir<Capas>(`${caminhoCorte(ep, n)}/capas`);
+export const separarCapas = (ep: string, n: number | string) =>
+  enviarJson<Pedido>(`${caminhoCorte(ep, n)}/capas`, "POST", CONFIRMADO);
+export const escolherCapa = (ep: string, n: number | string, numero: number | null) =>
+  enviarJson<Capas>(`${caminhoCorte(ep, n)}/capas`, "PUT", { numero });
+
+export interface EstiloDoCorte {
+  nome: string;
+  /** Com os ajustes pedidos, fica igual ao corte de agora. */
+  igual: boolean;
+  /** O gancho está ligado. */
+  gancho: boolean;
+  /** Há lugar para ele no começo do corte, sem cobrir o rosto. */
+  cabe?: boolean;
+  /** Os ajustes de legenda que ainda mudam alguma coisa. */
+  pode: string[];
+  imagem: string;
+}
+export interface Aparencia {
+  em_uso: string;
+  /** A frase do gancho; vazia num corte sem gancho. */
+  gancho: string;
+  /** false: o vídeo do episódio não está aqui, e a amostra sai num fundo liso. */
+  tem_video: boolean;
+  estilos: EstiloDoCorte[];
+}
+export const lerAparencia = (ep: string, n: number | string, ajustes: string[] = []) =>
+  pedir<Aparencia>(`${caminhoCorte(ep, n)}/aparencia${ajustes.length ? `?${ajustes.map((a) => `ajuste=${encodeURIComponent(a)}`).join("&")}` : ""}`);
+
+/** Uma parte do quadro original: o centro e o zoom, em frações dele. */
+export interface JanelaDoQuadro {
+  x: number;
+  y: number;
+  /** 1 usa a altura inteira do quadro; 2, a metade. */
+  zoom: number;
+  /** Largura dividida pela altura da janela, em frações do quadro original. */
+  proporcao: number;
+  /** Onde ela aparece na tela do celular, em frações da altura. */
+  topo: number;
+  altura: number;
+}
+export interface CenaDoCorte {
+  numero: number;
+  /** Segundo do vídeo pronto em que ela começa e quanto dura. */
+  em: number;
+  dura: number;
+  tela: "cheio" | "medio" | "faixa" | "dupla" | "dividida" | "inteiro";
+  /** A janela acompanha a pessoa. */
+  segue: boolean;
+  janelas: JanelaDoQuadro[];
+  imagem: string;
+}
+export interface Cenas {
+  disponivel: boolean;
+  motivo: string;
+  versao: string;
+  /** A altura da legenda na tela, em fração. */
+  legenda: number;
+  /** Largura dividida pela altura do vídeo original. */
+  forma: number;
+  cenas: CenaDoCorte[];
+}
+export interface MudancaDeCena {
+  numero: number;
+  /** "cheio" ou "inteiro" troca o jeito de mostrar; "" mantém. */
+  tela: "cheio" | "inteiro" | "";
+  janelas: { x: number; y: number; zoom: number }[];
+}
+export const lerCenas = (ep: string, n: number | string) => pedir<Cenas>(`${caminhoCorte(ep, n)}/cenas`);
+export const reenquadrar = (ep: string, n: number | string, versao: string, cenas: MudancaDeCena[]) =>
+  enviarJson<Pedido>(`${caminhoCorte(ep, n)}/cenas`, "POST", { confirmado: true, versao, cenas });
+
 /** Uma frase do corte; os tempos são do episódio, menos `em`, que é do vídeo pronto. */
 export interface FraseDoCorte {
   inicio: number;
@@ -740,6 +850,9 @@ export interface FraseDoCorte {
   porque_fica: string;
   /** O começo que a pessoa repetiu e que pode sair sozinho. */
   recomeco: { inicio: number; fim: number; texto: string } | null;
+  palavras?: { texto: string; inicio: number; fim: number }[];
+  /** As palavras que podem sair sem levar a frase: [primeira, última], nas posições de `palavras`. */
+  soltas?: [number, number][];
 }
 export type PedidoFrases = { tirar: [number, number][] } | { devolver: [number, number][] };
 export const lerFrases = (ep: string, n: number | string) =>

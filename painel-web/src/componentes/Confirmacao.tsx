@@ -1,4 +1,5 @@
 import { ReactNode, createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import { textos } from "../textos";
 import { Dialogo } from "./Dialogo";
 
 /** "custo": gasta dinheiro; "irreversivel": apaga ou substitui algo que não volta. */
@@ -141,12 +142,13 @@ function DialogoConfirmacao({
   origem: Element | null;
   responder: (sim: boolean) => void;
 }) {
+  const t = textos().tela;
   const id = useId();
   const botaoConfirmar = useRef<HTMLButtonElement>(null);
   const botaoCancelar = useRef<HTMLButtonElement>(null);
   const { titulo, resumo, aviso, itens = [], custo } = opcoes;
   const tom: TomConfirmacao = opcoes.tom ?? (custo ? "custo" : "normal");
-  const rotulo = opcoes.confirmar ?? "Confirmar";
+  const rotulo = opcoes.confirmar ?? t.confirmar;
   const descricao = [aviso || resumo ? `${id}-descricao` : "", custo ? `${id}-custo` : ""].filter(Boolean).join(" ");
 
   return (
@@ -181,13 +183,13 @@ function DialogoConfirmacao({
       ) : null}
       {custo ? (
         <p id={`${id}-custo`} className="dialogo-custo">
-          <span>Custo estimado</span>
+          <span>{t.custo}</span>
           <strong>{custo}</strong>
         </p>
       ) : null}
       <div className="dialogo-acoes">
         <button ref={botaoCancelar} type="button" onClick={() => responder(false)}>
-          {opcoes.cancelar ?? "Cancelar"}
+          {opcoes.cancelar ?? t.cancelar}
         </button>
         <button
           ref={botaoConfirmar}
@@ -195,7 +197,7 @@ function DialogoConfirmacao({
           className={`dialogo-confirmar tom-${tom}`}
           onClick={() => responder(true)}
         >
-          {custo ? `${rotulo} por ${custo}` : rotulo}
+          {custo ? t.porCusto(rotulo, custo) : rotulo}
         </button>
       </div>
     </Dialogo>

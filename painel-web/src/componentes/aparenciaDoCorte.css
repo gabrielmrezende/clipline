@@ -1,0 +1,46 @@
+.aparencia-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 1.25rem;
+}
+.aparencia-legenda > span:first-child {
+  font-weight: 620;
+}
+.aparencia-par {
+  display: inline-flex;
+  gap: 0.5rem;
+}
+.aparencia-gancho {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  max-width: 40rem;
+  min-height: 44px;
+  margin: 0.75rem 0 0;
+  padding: 0.6rem 0;
+  font-weight: 560;
+}
+.aparencia-gancho input {
+  flex: none;
+  margin-top: 0.2rem;
+}
+.aparencia-gancho q {
+  color: var(--grafite);
+  font-weight: 400;
+}
+.aparencia-gancho small {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--grafite);
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+/* A amostra de antes continua na tela enquanto a nova é desenhada: só fica mais fraca. */
+.quadros[aria-busy="true"] .quadro-opcao-imagem img {
+  opacity: 0.55;
+}
+.quadros .quadro-opcao-imagem img {
+  transition: opacity 0.18s ease;
+}

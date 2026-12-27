@@ -22,14 +22,30 @@ publicado.
 4. **Aprove ou refaça.** Em `Refazer`, escreva o que mudar ("começa mais tarde e tira a segunda foto") ou use um dos três
    botões prontos (outra música, música mais baixa, tirar as imagens), que não gastam nada do seu agente. O pedido por
    texto usa o Claude Code ou o Codex. Se falhar, o corte fica como estava.
-5. **Tire uma frase.** Em `O que é dito`, na tela do corte, toque numa frase: a tela mostra como a fala fica sem ela, e
-   `Tirar a frase` monta o corte de novo. A que muda o sentido não sai, e a tela diz por quê. `Trazer de volta` desfaz
-   ([regras](automatico.md#tirar-uma-frase)).
+5. **Mude o que quiser, tocando.** Na tela do corte, cada parte abre com um toque e monta o corte de novo só quando você
+   manda. Num corte já aprovado, o painel pergunta antes: o vídeo final não muda, e você precisa aprovar de novo.
+   - **O que é dito.** Toque numa frase para tirar do corte, ou numa palavra sublinhada ("né", "tipo", uma palavra
+     repetida) para tirar só ela. A tela mostra como a fala fica. O que muda o sentido não sai, e a tela diz por quê.
+     `Trazer de volta` desfaz ([regras](automatico.md#tirar-uma-frase)).
+   - **Aparência.** Os quatro estilos desenhados no começo deste corte. Dá para aumentar, subir ou descer a legenda e
+     ligar o gancho escrito; a amostra acompanha.
+   - **Enquadramento.** Cada cena do corte, com o quadro original e a parte que aparece no celular. Arraste para o lado de
+     quem fala, aproxime, ou mostre a imagem inteira. As mudanças de várias cenas vão numa montagem só. Precisa do vídeo do
+     episódio no computador.
+   - **Fotos e imagens.** O que entrou, por que cada foto foi escolhida e de quem ela é, e os momentos que ficaram sem
+     imagem, com o motivo. `Tirar do vídeo` e `Pôr de volta` valem na próxima montagem.
+6. **Escolha a capa.** Três quadros bons do corte; a parte escura é a que o perfil do Instagram corta. Sem escolha, cada
+   rede usa a dela.
+
+A tela também conta o que a esteira decidiu: por que escolheu o trecho, o que corrigiu na legenda ("Ouvi Wikipedia,
+corrigi para Wikipédia") e o que vale olhar antes de aprovar. Um corte que a conferência não liberou aparece como
+`Precisa de revisão`, com o motivo em uma frase.
 
 Um episódio feito pelo terminal, sem essa autorização, chega com as fotos escolhidas e ainda fora do vídeo. A tela diz
 quantas são, e `Colocar nos cortes` baixa todas e monta de novo o que falta.
 
-`Baixar o vídeo` e `Copiar`, na tela do corte, servem para postar pelo celular. Os dois funcionam pela Wi-Fi.
+Para postar à mão, `Baixar tudo para postar à mão` entrega um zip com o vídeo, a capa e um arquivo de texto por rede.
+`Baixar o vídeo` e `Copiar` servem para postar direto do celular. Os três funcionam pela Wi-Fi.
 
 Aprovar guarda o corte como final. **Nada é publicado aqui**: publicar é outra decisão, em `Programar os 6 aprovados`
 (abaixo), no bloco Publicar da edição avançada ou no terminal.
@@ -261,13 +277,21 @@ O que cada rede recebe está em [`publicacao.md`](publicacao.md#capa).
 ## Aparência
 
 A API mostra como a abertura do corte fica em cada estilo antes de montar de novo. Quem desenha são as funções da
-montagem, num quadro parado dos primeiros segundos; o corte não muda. As telas ainda não usam estas rotas.
+montagem, num quadro parado dos primeiros segundos; o corte não muda.
 
 | Pedido | O que faz |
 |---|---|
-| `GET /api/episodios/{ep}/cortes/{n}/aparencia` | o estilo em uso e os quatro estilos, cada um com o endereço da amostra, se é igual ao vídeo (`igual`) e os ajustes que ainda mudam algo (`pode`) |
+| `GET /api/episodios/{ep}/cortes/{n}/aparencia` | o estilo em uso e os quatro estilos, cada um com o endereço da amostra, se é igual ao vídeo (`igual`), se o gancho tem lugar sem cobrir o rosto (`cabe`) e os ajustes que ainda mudam algo (`pode`) |
 | o mesmo, com `?ajuste=legenda-maior&ajuste=sem-gancho` | os quatro estilos com esses ajustes, na ordem |
 | `POST /api/episodios/{ep}/cortes/{n}/refazer`, com `{"botoes": ["estilo-podcast", "legenda-maior"]}` | monta uma vez só com tudo o que foi escolhido |
+
+## Enquadramento e pacote
+
+| Pedido | O que faz |
+|---|---|
+| `GET /api/episodios/{ep}/cortes/{n}/cenas` | as cenas do corte, com o quadro original de cada uma e as janelas que aparecem no celular; `"disponivel": false` e o motivo, sem o vídeo do episódio |
+| `POST` no mesmo endereço, com `{"confirmado": true, "versao": "...", "cenas": [{"numero": 1, "tela": "", "janelas": [{"x": 0.4, "y": 0.5, "zoom": 1.2}]}]}` | monta com o novo enquadramento; 409 se ele mudou desde que a tela abriu |
+| `GET /api/episodios/{ep}/cortes/{n}/pacote.zip` | o vídeo (o final, se já foi aprovado), a capa e os textos de cada rede |
 
 ## Publicar
 

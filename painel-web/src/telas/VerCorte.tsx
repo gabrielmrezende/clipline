@@ -6,29 +6,38 @@ import {
   CorteDetalhe,
   EpisodioDaTela,
   Pedido,
-  PedidoFrases,
   Post,
   aprovarCorte,
   caminhoCorte,
   lerConferencia,
   lerInicio,
   listarTarefas,
+  montarCorte,
   mudarFrases,
   pedir,
+  reenquadrar,
   refazerCorte,
   relogio,
   urlDaCapa,
+  urlDoPacote,
 } from "../api";
 import { gravarAvancado, lerAvancado } from "../avancado";
+import { AparenciaDoCorte } from "../componentes/AparenciaDoCorte";
+import { CapaDoCorte } from "../componentes/CapaDoCorte";
 import { ChamarProgramar } from "../componentes/ChamarProgramar";
+import { useConfirmar } from "../componentes/Confirmacao";
+import { CorrecoesDaLegenda } from "../componentes/CorrecoesDaLegenda";
 import { EditorPost } from "../componentes/EditorPost";
+import { EnquadramentoDoCorte } from "../componentes/EnquadramentoDoCorte";
 import { EsqueletoLinhas } from "../componentes/Esqueleto";
 import { Fita } from "../componentes/Fita";
+import { FotosDoCorte } from "../componentes/FotosDoCorte";
 import { FotosEsperando } from "../componentes/FotosEsperando";
 import { FrasesDoCorte } from "../componentes/FrasesDoCorte";
 import { esperando } from "../componentes/ParaVer";
 import { copiarTexto } from "../copiar";
 import { frase } from "../frase";
+import { abreFrase, doServidor } from "../servidor";
 import { numero, textos } from "../textos";
 import { abrirCorte, lerPrevia } from "../transicao";
 import { useAcompanharPedido } from "../useTarefas";
@@ -169,6 +178,7 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
   const [erroAcao, setErroAcao] = useState<string | null>(null);
   const previa = lerPrevia(useLocation().state);
   const navegar = useNavigate();
+  const confirmar = useConfirmar();
   const video = useRef<HTMLVideoElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
 
@@ -243,7 +253,7 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
         <div className="ver-folha">
           <div className="ver-onde">{voltar}</div>
           {previa ? <h1>{previa.titulo}</h1> : null}
-          <EsqueletoLinhas rotulo="Carregando o corte…" linhas={5} />
+          <EsqueletoLinhas rotulo={t.carregando} linhas={5} />
         </div>
       </main>
     );
@@ -257,9 +267,14 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
   const fila = (episodio ? esperando([episodio]) : []).map((e) => e.corte).filter((c) => c.numero !== bloco.numero);
   const proximo = fila.find((c) => c.numero > bloco.numero) ?? fila[0];
   const refazendo = pedido !== null;
+  const ocupado = enviando || refazendo;
   const temVideo = !(bloco.erro && bloco.video_final.length === 0);
   const meuVideo = bloco.video_final.find((v) => v !== "corte-aprovado.mp4");
   const aprovado = aprovacao?.estado === "aprovado" || Boolean(meuVideo);
+  const este = irmaos[posicao] as (typeof irmaos)[number] | undefined;
+  const revisar = este?.estado === "revisar" && !aprovado;
+  const motivo = este?.motivo ?? "";
+  const achados = (conferencia?.itens ?? []).filter((i) => i.mensagem !== motivo); // o motivo já abre a lista
   const base = caminhoCorte(ep, n);
   const arquivo = meuVideo ? `${base}/video-final/${encodeURIComponent(meuVideo)}` : `${base}/video?v=${versao}`;
   const endereco = (numero: number) => `/episodios/${encodeURIComponent(ep)}/cortes/${numero}`;
@@ -286,7 +301,9 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
     }
   }
 
-  async function refazer(oQue: { botao: string } | { texto: string } | PedidoFrases) {
+  /** Manda o corte ser montado de novo. Num corte aprovado, só depois de a pessoa confirmar. */
+  async function refazer(enviar: () => Promise<Pedido>) {
+    if (aprovado && !(await confirmar(t.mudarAprovado))) return;
     setErroAcao(null);
     setFinal(null);
     setAcabouDeAprovar(false);
@@ -294,7 +311,7 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
     // No Windows, um arquivo aberto no player não pode ser trocado.
     video.current?.pause?.();
     try {
-      setPedido(await ("tirar" in oQue || "devolver" in oQue ? mudarFrases(ep, n, oQue) : refazerCorte(ep, n, oQue)));
+      setPedido(await enviar());
     } catch (x) {
       setErroAcao(frase(x));
     } finally {
@@ -304,7 +321,7 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
 
   function enviarTexto(e: FormEvent) {
     e.preventDefault();
-    if (texto.trim()) void refazer({ texto });
+    if (texto.trim()) void refazer(() => refazerCorte(ep, n, { texto }));
   }
 
   let quadro: ReactNode;
@@ -312,14 +329,14 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
     quadro = (
       <p role="status" className="ver-quadro-texto">
         <strong>{t.refazendo}</strong>
-        {pedido.progresso ? <span>{pedido.progresso}</span> : null}
+        {pedido.progresso ? <span>{doServidor(pedido.progresso)}</span> : null}
       </p>
     );
   } else if (!temVideo) {
     quadro = (
       <p className="ver-quadro-texto">
         <strong>{t.semVideo}</strong>
-        {bloco.erro ? <span>{bloco.erro}</span> : null}
+        {bloco.erro ? <span>{doServidor(bloco.erro)}</span> : null}
       </p>
     );
   } else {
@@ -369,18 +386,19 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
         {final && !refazendo ? (
           <div role="status" className={final.estado === "pronto" ? "ver-feito" : "mensagem-erro"}>
             <p>{final.estado === "pronto" ? t.refeito : t.falhou}</p>
-            {final.estado === "pronto" ? final.avisos.filter((a) => /^(Tirei|Voltou)/.test(a)).map((a) => <p key={a}>{a}</p>) : null}
-            {final.estado !== "pronto" && final.mensagem ? <p>{final.mensagem}</p> : null}
+            {final.estado === "pronto" ? final.avisos.filter((a) => /^(Tirei|Voltou)/.test(a)).map((a) => <p key={a}>{doServidor(a)}</p>) : null}
+            {final.estado !== "pronto" && final.mensagem ? <p>{abreFrase(final.mensagem)}</p> : null}
           </div>
         ) : null}
 
-        {conferencia && conferencia.itens.length > 0 && !aprovado && !refazendo ? (
-          <section className="ver-olhar" aria-labelledby={`${id}-olhar`}>
-            <h2 id={`${id}-olhar`}>{t.olhar}</h2>
+        {(revisar || achados.length > 0) && !aprovado && !refazendo ? (
+          <section className="ver-olhar" aria-labelledby={`${id}-olhar`} data-revisar={revisar || undefined}>
+            <h2 id={`${id}-olhar`}>{revisar ? t.revisar : t.olhar}</h2>
+            {revisar ? <p>{motivo ? abreFrase(motivo) : t.revisarSemMotivo}</p> : null}
             <ul>
-              {conferencia.itens.map((i, k) => (
+              {achados.map((i, k) => (
                 <li key={k} data-grave={i.grave || undefined}>
-                  {i.mensagem}
+                  {abreFrase(i.mensagem)}
                   {i.em !== null ? (
                     <button type="button" className="discreto" aria-label={t.irPara(relogio(i.em))} onClick={() => irPara(i.em!)}>
                       {relogio(i.em)}
@@ -403,7 +421,7 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
             <button
               type="button"
               className="primario"
-              disabled={enviando || refazendo || !aprovacao || aprovacao.estado === "bloqueado" || dados.montagem_desatualizada}
+              disabled={ocupado || !aprovacao || aprovacao.estado === "bloqueado" || dados.montagem_desatualizada}
               onClick={() => void aprovar()}
             >
               {aprovacao?.estado === "aprovar de novo" ? t.denovo : t.aprovar}
@@ -459,9 +477,17 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
         ) : null}
 
         {temVideo && !refazendo ? (
-          <a className="ver-baixar" href={arquivo} download={nomeDoArquivo(bloco.numero, bloco.titulo)}>
-            {t.baixar}
-          </a>
+          <div className="ver-levar">
+            <a className="ver-baixar" href={arquivo} download={nomeDoArquivo(bloco.numero, bloco.titulo)}>
+              {t.baixar}
+            </a>
+            <a className="ver-baixar" href={urlDoPacote(ep, n, versao)} download aria-describedby={`${id}-pacote`}>
+              {t.pacote}
+            </a>
+            <p id={`${id}-pacote`} className="ver-suave">
+              {t.pacoteTexto}
+            </p>
+          </div>
         ) : null}
 
         {abrirRefazer && !refazendo ? (
@@ -482,7 +508,7 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
             <p id={`${id}-prontos`}>{t.prontos}</p>
             <div className="ver-prontos" role="group" aria-labelledby={`${id}-prontos`}>
               {Object.entries(t.botoes).map(([botao, rotulo]) => (
-                <button key={botao} type="button" disabled={enviando} onClick={() => void refazer({ botao })}>
+                <button key={botao} type="button" disabled={enviando} onClick={() => void refazer(() => refazerCorte(ep, n, { botao }))}>
                   {rotulo}
                 </button>
               ))}
@@ -491,17 +517,24 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
         ) : null}
 
         {temVideo && !meuVideo ? (
-          <FrasesDoCorte ep={ep} n={n} sinal={sinal} ocupado={enviando || refazendo} aoOuvir={irPara} aoMudar={(corpo) => void refazer(corpo)} />
+          <div className="ajustes">
+            <FrasesDoCorte ep={ep} n={n} sinal={sinal} ocupado={ocupado} aoOuvir={irPara} aoMudar={(corpo) => void refazer(() => mudarFrases(ep, n, corpo))} />
+            <AparenciaDoCorte ep={ep} n={n} sinal={sinal} ocupado={ocupado} aoMontar={(botoes) => void refazer(() => refazerCorte(ep, n, { botoes }))} />
+            <EnquadramentoDoCorte ep={ep} n={n} sinal={sinal} ocupado={ocupado} aoMontar={(lida, cenas) => void refazer(() => reenquadrar(ep, n, lida, cenas))} />
+            <FotosDoCorte ep={ep} n={n} sinal={sinal} ocupado={ocupado} aoMudar={() => void ler()} aoMontar={() => void refazer(() => montarCorte(ep, n))} />
+          </div>
         ) : null}
 
-        {irmaos[posicao]?.porque ? (
+        {este?.porque ? (
           <section className="ver-porque" aria-labelledby={`${id}-porque`}>
             <h2 id={`${id}-porque`}>{t.porque}</h2>
-            <p>{irmaos[posicao].porque}</p>
-            {irmaos[posicao].nota != null ? <p className="ver-suave">{t.nota(numero(irmaos[posicao].nota!))}</p> : null}
+            <p>{este.porque}</p>
+            {este.nota != null ? <p className="ver-suave">{t.nota(numero(este.nota))}</p> : null}
           </section>
         ) : null}
+        <CorrecoesDaLegenda correcoes={dados.correcoes ?? []} aoOuvir={temVideo && !refazendo ? irPara : undefined} />
 
+        {temVideo ? <CapaDoCorte ep={ep} n={n} sinal={sinal} ocupado={ocupado} /> : null}
         <TextosDoPost ep={ep} n={n} sinal={sinal} />
 
         <section className="ver-avancada">

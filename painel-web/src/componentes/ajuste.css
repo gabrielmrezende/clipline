@@ -1,0 +1,135 @@
+/* As partes de mexer no corte: uma pilha de linhas que abrem, na mesma folha, sem caixas em volta. */
+.ajustes {
+  margin-top: 2.25rem;
+  border-bottom: 1px solid var(--linha);
+}
+.ajuste {
+  border-top: 1px solid var(--linha);
+}
+.ajuste > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3.5rem;
+  color: var(--tinta);
+  font-size: 1.125rem;
+  font-weight: 680;
+  letter-spacing: -0.012em;
+  list-style: none;
+  cursor: pointer;
+}
+.ajuste > summary::-webkit-details-marker {
+  display: none;
+}
+.ajuste > summary svg {
+  flex: none;
+  color: var(--grafite);
+  transition: transform 0.18s var(--ease-out);
+}
+.ajuste[open] > summary svg {
+  transform: rotate(180deg);
+}
+.ajuste-dentro {
+  padding-bottom: 1.5rem;
+}
+.ajuste-dentro > .ver-suave:first-child {
+  margin: 0 0 1rem;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ajuste > summary:hover {
+    color: var(--azul-texto);
+  }
+}
+.ajuste-fim {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+.ajuste-fim .ver-suave {
+  margin: 0;
+}
+
+/* Quadros em pé para escolher um: a imagem é o botão. */
+.quadros {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.quadros.tres {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 27rem;
+}
+.quadros.quatro {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 40rem;
+}
+@media (min-width: 560px) {
+  .quadros.quatro {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.quadro-opcao {
+  position: relative;
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+  font-weight: 560;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.quadro-opcao input {
+  position: absolute;
+  opacity: 0;
+}
+.quadro-opcao-imagem {
+  position: relative;
+  display: block;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #16213d;
+  transition: transform 0.16s var(--ease-out);
+}
+.quadro-opcao:active .quadro-opcao-imagem {
+  transform: scale(0.97);
+}
+.quadro-opcao-imagem img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.quadro-opcao:has(input:checked) .quadro-opcao-imagem {
+  outline: 3px solid var(--azul);
+  outline-offset: 2px;
+}
+.quadro-opcao:has(input:checked) .quadro-opcao-nome {
+  color: var(--azul-texto);
+}
+.quadro-opcao:has(input:focus-visible) .quadro-opcao-imagem {
+  outline: 3px solid var(--tinta);
+  outline-offset: 2px;
+}
+.quadro-opcao:has(input:disabled) {
+  cursor: default;
+}
+.quadro-opcao small {
+  display: block;
+  color: var(--grafite);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ajuste > summary svg,
+  .quadro-opcao-imagem {
+    transition: none;
+  }
+  .quadro-opcao:active .quadro-opcao-imagem {
+    transform: none;
+  }
+}

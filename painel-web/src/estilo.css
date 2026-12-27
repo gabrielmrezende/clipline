@@ -500,6 +500,7 @@ label {
   border-radius: 0;
   color: var(--grafite);
   font-weight: 560;
+  white-space: nowrap;
 }
 .abas button:hover:not(:disabled) {
   color: var(--tinta);
@@ -512,12 +513,20 @@ label {
   position: absolute;
   left: 0;
   bottom: 0;
+  width: 1px;
   height: 2px;
   background: var(--azul);
-  border-radius: 2px;
-  transition:
-    transform 0.3s var(--curva),
-    width 0.3s var(--curva);
+  transform-origin: left;
+  transition: transform 0.25s var(--curva);
+}
+@media (max-width: 400px) {
+  .abas {
+    gap: 0;
+  }
+  .abas button {
+    padding: 0 0.4rem;
+    font-size: 0.875rem;
+  }
 }
 
 /* Cortes do episódio: cartões só aqui, porque cada um é uma peça com selo e data. */

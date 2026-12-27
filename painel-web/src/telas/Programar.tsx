@@ -24,6 +24,7 @@ import { enderecoDoCorte } from "../componentes/Capa";
 import { frase } from "../frase";
 import { NOMES, explicar, explicarTodos, motivoDeData, redeDoMotivo } from "../motivos";
 import { diaCurto, diaDaSemana, quando } from "../quando";
+import { doServidor } from "../servidor";
 import { lerIdioma, textos } from "../textos";
 import { useAcompanharPedido } from "../useTarefas";
 
@@ -250,7 +251,7 @@ function ProgramarEpisodio({ ep }: { ep: string }) {
         {fim.estado === "cancelado" ? <p>{t.parou}</p> : null}
         {fim.estado !== "cancelado" && !falhas.length && certos < total ? (
           <p role="alert" className="mensagem-erro">
-            {fim.mensagem}
+            {doServidor(fim.mensagem)}
           </p>
         ) : null}
         {falhas.length ? (
@@ -368,12 +369,14 @@ function ProgramarEpisodio({ ep }: { ep: string }) {
   );
 }
 
+// A lista de fusos está em inglês ("America/New_York"); o servidor manda a cidade em português.
+// Brasília tem o mesmo nome nas duas línguas, e não é a cidade que dá nome ao fuso dela.
+const cidadeDe = (dados: Programacao) =>
+  lerIdioma() === "pt" || dados.fuso_id === "America/Sao_Paulo" ? dados.fuso : dados.fuso_id.split("/").pop()!.replace(/_/g, " ");
+
 function Controles({ ritmo, dados, doCalendario, aoMudar }: { ritmo: Ritmo; dados: Programacao; doCalendario: number; aoMudar: (m: Partial<Ritmo>) => void }) {
   const t = textos().programar;
   const id = useId();
-  // A lista de fusos está em inglês ("America/New_York"); o servidor manda a cidade em português.
-  // Brasília tem o mesmo nome nas duas línguas, e não é a cidade que dá nome ao fuso dela.
-  const cidade = lerIdioma() === "pt" || dados.fuso_id === "America/Sao_Paulo" ? dados.fuso : dados.fuso_id.split("/").pop()!.replace(/_/g, " ");
   return (
     <div className="prog-controles">
       <div>
@@ -395,7 +398,7 @@ function Controles({ ritmo, dados, doCalendario, aoMudar }: { ritmo: Ritmo; dado
         </select>
       </div>
       <p id={`${id}-fuso`} className="prog-fuso">
-        {t.fuso(cidade)}
+        {t.fuso(cidadeDe(dados))}
       </p>
       {doCalendario ? (
         <label className="prog-calendario">
@@ -502,16 +505,25 @@ function Linha({ ep, corte, edicao, hoje, fora, aoMudar, aoTirar }: PropsDaLinha
   );
 }
 
-/** O texto do servidor em pedaços: as linhas do alto e o corpo de cada rede. Nada é cortado nem reescrito. */
+const linhaALinha = (texto: string) => texto.split("\n").map(doServidor).join("\n");
+
+/** O texto do servidor em pedaços: as linhas do alto e o corpo de cada rede. O que vai para a rede fica como está. */
 export function partesDoResumo(texto: string): { alto: string; redes: { titulo: string; corpo: string }[] } {
   const [primeiro, ...resto] = texto.split(/\n\n(?=== (?:YouTube|Instagram|TikTok)(?: \(.*\))?\n)/);
   return {
-    alto: primeiro.split("\n").slice(1).join("\n"), // a primeira linha é o título, que já está no alto do corte
+    alto: linhaALinha(primeiro.split("\n").slice(1).join("\n")), // a primeira linha é o título, que já está no alto do corte
     redes: resto.map((parte) => {
       const fim = parte.indexOf("\n");
-      return { titulo: parte.slice(3, fim), corpo: parte.slice(fim + 1) };
+      const [titulo, corpo] = [parte.slice(3, fim), parte.slice(fim + 1)];
+      return { titulo: doServidor(titulo), corpo: titulo.startsWith("YouTube") ? comCampos(corpo) : corpo };
     }),
   };
+}
+
+/** No YouTube, os campos (título, tags, playlist) vêm antes da linha em branco; depois dela é a descrição. */
+function comCampos(corpo: string): string {
+  const fim = corpo.indexOf("\n\n");
+  return fim < 0 ? corpo : linhaALinha(corpo.slice(0, fim)) + corpo.slice(fim);
 }
 
 interface PropsDoResumo {
@@ -543,7 +555,6 @@ function Resumo({ ep, resumo, dados, ocupado, alerta, aoVoltar, aoConfirmar }: P
         {usadas.has("youtube") ? <li>{t.youtube[resumo.modos.youtube]}</li> : null}
         {naHora.length ? <li>{t.naHora(naHora)}</li> : null}
         {usadas.has("tiktok") && resumo.modos.tiktok === "rascunho" ? <li>{t.rascunho}</li> : null}
-        {t.emPortugues ? <li>{t.emPortugues}</li> : null}
       </ul>
       <button type="button" className="discreto prog-abrir-tudo" aria-expanded={aberto} onClick={abrirTudo}>
         {aberto ? t.fecharTextos : t.abrirTextos}
@@ -558,8 +569,7 @@ function Resumo({ ep, resumo, dados, ocupado, alerta, aoVoltar, aoConfirmar }: P
                 <h2>
                   {i.numero}. {i.titulo}
                 </h2>
-                {t.emPortugues ? <p className="prog-dia">{quando(i.data)}</p> : null}
-                <p className="prog-alto">{alto}</p>
+                <p className="prog-alto">{alto.replace(`(${dados.fuso}`, `(${cidadeDe(dados)}`)}</p>
                 <details>
                   <summary>{t.textosDe(i.redes.map((r) => NOMES[r]).join(", "))}</summary>
                   {redes.map((r) => (

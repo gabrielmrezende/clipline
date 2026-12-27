@@ -1,4 +1,6 @@
 import json
+import re
+import sys
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
@@ -96,6 +98,15 @@ def _nomes_trocados(trabalho: Path) -> list[dict]:
             tempo = min(lugares, key=lambda s: abs(s - t["tempos"][0]))
             achadas.append({"tempo": round(tempo, 2), "antes": t["ouvido"], "depois": t["certo"], "motivo": str(t.get("fonte") or "")})
     return achadas
+
+
+def motivo_curto(erro: Exception) -> str:
+    """O motivo que cabe na tela. O do ffmpeg traz linhas técnicas e o caminho do computador: vai para a janela do painel."""
+    texto = str(erro).strip()
+    if texto and not re.search(r"[\\/\n]", texto) and len(texto) <= 120:
+        return texto
+    print(f"Painel: {texto or type(erro).__name__}", file=sys.stderr)
+    return "não consegui ler o vídeo do corte"
 
 
 def mensagem_post(erro: Exception) -> str:

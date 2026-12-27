@@ -1,0 +1,57 @@
+.fotos-do-corte {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 42rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fotos-do-corte > li {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.fotos-do-corte img {
+  display: block;
+  width: 100%;
+  max-height: 9rem;
+  border-radius: 8px;
+  background: var(--nevoa);
+  object-fit: cover;
+}
+.fotos-do-corte [data-fora] img {
+  opacity: 0.4;
+}
+.fotos-do-corte p {
+  margin: 0 0 0.35rem;
+  overflow-wrap: anywhere;
+}
+.foto-nome {
+  font-weight: 650;
+}
+.foto-nome span {
+  margin-left: 0.25rem;
+  color: var(--grafite);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.fotos-do-corte [data-fora] .foto-nome {
+  text-decoration: line-through;
+}
+.fotos-do-corte button {
+  margin-top: 0.25rem;
+}
+.fotos-sem {
+  max-width: 42rem;
+  margin-top: 1.5rem;
+}
+.fotos-sem h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+.fotos-sem ul {
+  margin: 0;
+  padding-left: 1.15rem;
+  color: var(--grafite);
+}

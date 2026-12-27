@@ -21,6 +21,7 @@ import { ChamarProgramar } from "../componentes/ChamarProgramar";
 import { FotosEsperando } from "../componentes/FotosEsperando";
 import { frase } from "../frase";
 import { gravarFotos, lerFotos } from "../preferencias";
+import { doServidor } from "../servidor";
 import { textos } from "../textos";
 
 const ANDANDO = ["na fila", "fazendo", "parando"];
@@ -341,7 +342,7 @@ function Andando({ trabalho, passos, aoMudar }: { trabalho: Trabalho; passos: st
       ) : (
         <>
           <p className={estado === "interrompido" || estado === "esperando" ? undefined : "trabalho-motivo"}>
-            {estado === "interrompido" ? `${t.parou}. ${t.parouTexto}` : estado === "esperando" ? t.esperando : trabalho.mensagem}
+            {estado === "interrompido" ? `${t.parou}. ${t.parouTexto}` : estado === "esperando" ? t.esperando : doServidor(trabalho.mensagem)}
           </p>
           <div className="trabalho-acoes">
             {continuar ? (
@@ -372,6 +373,7 @@ function Episodio({ episodio, aoMudar }: { episodio: EpisodioDaTela; aoMudar: ()
   const conta = (estado: string) => episodio.cortes.filter((c) => c.estado === estado).length;
   const resumo = [
     conta("para ver") ? t.ver(conta("para ver")) : "",
+    conta("revisar") ? t.revisar(conta("revisar")) : "",
     conta("aprovado") ? t.aprovados(conta("aprovado")) : "",
     conta("erro") ? t.erros(conta("erro")) : "",
   ].filter(Boolean);

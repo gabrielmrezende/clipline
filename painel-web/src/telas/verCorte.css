@@ -203,6 +203,18 @@
 .ver-olhar h2 {
   margin: 0 0 0.35rem;
 }
+.ver-olhar > p {
+  max-width: 62ch;
+  margin: 0 0 0.35rem;
+}
+.ver-olhar[data-revisar] {
+  padding: 0.9rem 1.1rem;
+  border-radius: var(--raio);
+  background: var(--alerta-fundo);
+}
+.ver-olhar[data-revisar] h2 {
+  color: var(--alerta);
+}
 .ver-olhar ul {
   max-width: 62ch;
   margin: 0;
@@ -264,6 +276,33 @@
 .ver-porque p {
   margin: 0;
 }
+.ver-corrigi ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ver-corrigi li {
+  padding: 0.2rem 0;
+}
+.ver-corrigi li button {
+  min-height: 32px;
+  color: var(--azul-texto);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  font-variant-numeric: tabular-nums;
+}
+.ver-corrigi small {
+  display: block;
+  color: var(--grafite);
+  font-size: 0.9375rem;
+}
+.ver-corrigi summary {
+  min-height: 44px;
+  color: var(--azul-texto);
+  font-weight: 620;
+  line-height: 44px;
+  cursor: pointer;
+}
 .ver-textos {
   margin-top: 2.25rem;
 }
@@ -291,10 +330,19 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  margin-top: 0.5rem;
   color: var(--azul-texto);
   font-weight: 620;
   text-underline-offset: 0.2em;
+}
+.ver-levar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin-top: 0.5rem;
+}
+.ver-levar .ver-suave {
+  width: 100%;
+  margin: 0;
 }
 .ver-avancada {
   margin-top: 2.5rem;

@@ -91,8 +91,20 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   está fazendo; num episódio com fotos já escolhidas, `Colocar nos cortes` baixa todas e monta de novo. Sempre de licença
   livre e com crédito. No terminal, `fazer --fotos-livres` só funciona com o `--confirmar` do dono, e `[automatico]
   fotos_livres` continua valendo como autorização permanente.
-- `Baixar o vídeo` na tela do corte, e o botão de copiar também funciona no celular pela Wi-Fi.
-- Telas principais em português e inglês. Ver `docs/painel.md`.
+- `Baixar o vídeo` na tela do corte, e o botão de copiar também funciona no celular pela Wi-Fi. `Baixar tudo para postar à
+  mão` entrega um zip com o vídeo, a capa e o texto de cada rede.
+- **Tire uma palavra só.** Em `O que é dito`, além da frase inteira, dá para tocar num "né", num "tipo" ou numa palavra
+  repetida e tirar só ela. A tela mostra como a fala fica.
+- **Reenquadre à mão.** Cada cena do corte aparece com o quadro original: arraste para quem fala, aproxime ou mostre a
+  imagem inteira, e monte tudo de uma vez.
+- **Aparência antes de montar.** Os quatro estilos desenhados no começo do seu corte, com o tamanho e a altura da legenda e o
+  gancho; a tela avisa quando ele não cabe sem cobrir o rosto.
+- **Capa e fotos na tela do corte.** Três quadros para escolher a capa, com a parte que o perfil do Instagram corta; e as
+  fotos que entraram, com o motivo da escolha, o autor e a licença, para tirar ou pôr de volta.
+- **A esteira conta o que decidiu**: por que escolheu o trecho, o que corrigiu na legenda e, num corte que precisa de
+  revisão, o motivo em uma frase.
+- Todas as telas em português e inglês, também os avisos e as respostas que vêm da esteira; só a edição avançada continua em
+  português. Ver `docs/painel.md`.
 
 ### Projeto universal
 - **Mudança de padrão.** Sem `clipline.toml`, o Clipline não assume mais a identidade de um canal: nome, arroba, perfil do

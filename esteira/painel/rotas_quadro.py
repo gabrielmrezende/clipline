@@ -20,7 +20,7 @@ from esteira.midia import ErroMidia, executar_ffmpeg
 from esteira.montar import _planos_do_corte
 from esteira.painel import troca_quadro
 from esteira.painel.fila import PedidoAtivo
-from esteira.painel.leitura import NaoEncontrado
+from esteira.painel.leitura import NaoEncontrado, motivo_curto
 from esteira.painel.rotas import _pasta_do_corte
 from esteira.painel.troca_musica import Resultado, resumir_erro
 from esteira.planos import Plano, gravar_planos
@@ -76,7 +76,7 @@ def cenas(ep: str, n: int, requisicao: Request) -> dict:
         saida = troca_quadro.para_a_tela(lista, fonte)
         legenda = resolver(config.atual(), receita.visual).altura
     except ERROS as erro:
-        raise HTTPException(422, f"Não consegui ler o enquadramento deste corte: {erro}") from erro
+        raise HTTPException(422, f"Não consegui ler o enquadramento deste corte: {motivo_curto(erro)}") from erro
     endereco = f"/api/episodios/{quote(ep)}/cortes/{n}/cenas"
     for cena, dados in zip(lista, saida):
         dados["imagem"] = f"{endereco}/{dados['numero']}.jpg?v={round(cena.instante * 1000)}"
@@ -99,7 +99,7 @@ def quadro(ep: str, n: int, numero: int, requisicao: Request) -> FileResponse:
             guarda.mkdir(exist_ok=True)
             requisicao.app.state.tirar_quadro(video, lista[numero - 1].instante, arquivo)
     except ERROS as erro:
-        raise HTTPException(422, f"Não consegui ler um quadro do vídeo: {erro}") from erro
+        raise HTTPException(422, f"Não consegui ler um quadro do vídeo: {motivo_curto(erro)}") from erro
     return FileResponse(arquivo, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
 
 
@@ -195,5 +195,5 @@ def _depois_de_montar(deps: Dependencias, pasta: Path, n: int, destino: Path, pr
         try:
             deps.capas(destino)
         except (*ERROS, RuntimeError, ImportError) as erro:
-            avisos.append(f"não separei quadros para a capa: {erro}")
+            avisos.append(f"não separei quadros para a capa: {motivo_curto(erro)}")
     return avisos

@@ -387,6 +387,16 @@ def test_capa_refeita_so_quando_o_corte_muda(tela):
     assert cliente.get(_url("/cortes/2/capa")).status_code == 404
 
 
+def test_o_erro_da_capa_cabe_numa_frase_e_nao_mostra_o_caminho_do_computador(tela):
+    cliente, cortes, _ = tela
+    destino = pasta_do_corte(_corte(cortes), Corte(1, "Um", 10, 20, "tenso"))
+    (destino / "corte.mp4").write_bytes(b"")
+    id = cliente.post(_url("/cortes/1/capas"), json={"confirmado": True}).json()["id"]
+    _esperar(lambda: cliente.get(f"/api/tarefas/{id}").json()["estado"] == "erro")
+    assert cliente.get(f"/api/tarefas/{id}").json()["mensagem"] == (
+        "não separei quadros para a capa: não consegui ler o vídeo do corte")
+
+
 def test_escolher_a_capa_pelo_painel(tela, monkeypatch):
     cliente, cortes, app = tela
     destino = pasta_do_corte(_corte(cortes), Corte(1, "Um", 10, 20, "tenso"))

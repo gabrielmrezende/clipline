@@ -12,7 +12,7 @@ export interface Espera {
 /** Os cortes prontos que esperam a pessoa, do episódio mais novo para o mais antigo. */
 export function esperando(episodios: EpisodioDaTela[]): Espera[] {
   return episodios.flatMap((e) =>
-    e.cortes.filter((c) => c.estado === "para ver" && c.video).map((corte) => ({ ep: e.nome, corte })),
+    e.cortes.filter((c) => (c.estado === "para ver" || c.estado === "revisar") && c.video).map((corte) => ({ ep: e.nome, corte })),
   );
 }
 

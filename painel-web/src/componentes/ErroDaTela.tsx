@@ -1,4 +1,5 @@
 import { Component, ReactNode } from "react";
+import { textos } from "../textos";
 
 interface Estado {
   erro: Error | null;
@@ -14,17 +15,18 @@ export class ErroDaTela extends Component<{ children: ReactNode }, Estado> {
 
   render() {
     if (!this.state.erro) return this.props.children;
+    const t = textos();
     return (
       <main className="coluna">
-        <h1>Algo deu errado nesta tela</h1>
+        <h1>{t.tela.quebrou}</h1>
         <p role="alert" className="mensagem-erro">
-          {this.state.erro.message || "Erro inesperado."}
+          {this.state.erro.message || t.erro}
         </p>
         <p>
           <button type="button" className="primario" onClick={() => location.reload()}>
-            Recarregar
+            {t.tela.recarregar}
           </button>{" "}
-          <a href="/">Voltar aos episódios</a>
+          <a href="/">{t.tela.voltar}</a>
         </p>
       </main>
     );
