@@ -37,7 +37,7 @@ class RedeFalsa:
 
 @pytest.fixture(scope="module")
 def video(tmp_path_factory):
-    return gerar_video_teste(tmp_path_factory.mktemp("v") / "v.mp4", 1, 1080, 1920).read_bytes()
+    return gerar_video_teste(tmp_path_factory.mktemp("v") / "v.mp4", 3, 1080, 1920).read_bytes()  # o Reels pede 3 s
 
 
 @pytest.fixture
