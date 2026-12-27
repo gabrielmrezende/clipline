@@ -5,17 +5,21 @@ from pathlib import Path
 
 from esteira import config
 from esteira.caminhos import FONTES
+from esteira.enquadrar import TrechoVoz
 from esteira.dividida import intervalos_na_saida, legenda_no_meio, partir_legenda
 from esteira.legenda import escrever_ass, ocultar_durante
+from esteira.microfones import juntar_lados
 from esteira.midia import ErroMidia, executar_ffmpeg, pico_de_audio, sondar, versao_ffmpeg
 from esteira.planos import PROPORCAO_PAINEL, Plano, dividir_em_segmentos, paineis, recorte_no_tempo
 from esteira.receita import ImagemNoVideo, Musica, Receita, duracao_principal
+from esteira.volume import filtro_por_pessoa, nivelar
 
 ZOOM_IMAGEM = 1.08
 TRANSICAO_ENCERRAMENTO = 0.5
 FADE_MUSICA_ENTRADA = 0.5
 FADE_MUSICA_SAIDA = 1.5
 LIMIAR_PICO = -0.5
+PICO_SEM_LOUDNORM = 0.84  # -1,5 dB, o mesmo teto do loudnorm
 Y_FAIXA = 442
 ALTURA_FAIXA = 1036
 FOLGA_BUSCA = 1.0
@@ -99,9 +103,10 @@ def _falas_seguidas(segmentos: Sequence[tuple[float, float, Plano | None]]) -> l
 
 
 def _filtro_das_falas(
-    segmentos: Sequence[tuple[float, float, Plano | None]], deslocamento: float, saida: str
+    segmentos: Sequence[tuple[float, float, Plano | None]], deslocamento: float, saida: str, lados: str = ""
 ) -> list[str]:
-    """O som dos segmentos emendado em [saida], com o tamanho exato dos quadros e sem estalo onde o tempo pula."""
+    """O som dos segmentos emendado em [saida], com o tamanho exato dos quadros e sem estalo onde o tempo pula.
+    `lados`: o filtro de microfones.py, quando a voz está num lado só."""
     partes: list[str] = []
     rotulos = ""
     for i, (de, ate, n) in enumerate(_falas_seguidas(segmentos)):
@@ -109,7 +114,7 @@ def _filtro_das_falas(
         partes.append(
             f"[0:a]atrim=start={de - deslocamento:.3f}:end={ate - deslocamento + FOLGA_DO_TRECHO:.3f},"
             f"asetpts=PTS-STARTPTS,aresample={TAXA_DO_SOM},aformat=channel_layouts=stereo,"
-            f"apad=whole_len={amostras},atrim=end_sample={amostras},afade=t=in:d={FADE_EMENDA},"
+            f"{lados}{',' if lados else ''}apad=whole_len={amostras},atrim=end_sample={amostras},afade=t=in:d={FADE_EMENDA},"
             f"afade=t=out:st={amostras / TAXA_DO_SOM - FADE_EMENDA:.6f}:d={FADE_EMENDA}[a{i}]"
         )
         rotulos += f"[a{i}]"
@@ -118,7 +123,7 @@ def _filtro_das_falas(
 
 
 def _filtro_segmentos(
-    segmentos: list[tuple[float, float, Plano]], largura: int, altura: int, deslocamento: float
+    segmentos: list[tuple[float, float, Plano]], largura: int, altura: int, deslocamento: float, lados: str = ""
 ) -> list[str]:
     """Os segmentos emendados: a imagem em [vprin] e o som em [abruto], os dois com a mesma conta de quadros."""
     partes: list[str] = []
@@ -134,7 +139,7 @@ def _filtro_segmentos(
         partes.append(_filtro_do_plano(f"t{i}", f"v{i}", plano, largura, altura, de, ate))
         imagens += f"[v{i}]"
     partes.append(f"{imagens}concat=n={imagens.count('[')}:v=1:a=0[vprin]")
-    return partes + _filtro_das_falas(segmentos, deslocamento, "abruto")
+    return partes + _filtro_das_falas(segmentos, deslocamento, "abruto", lados)
 
 
 def filtro_voz_normalizada(entrada: str, saida: str, lufs: float) -> str:
@@ -226,9 +231,10 @@ def renderizar_final(
     saida: Path,
     sobreposicao: Path | None = None,
     imagens: Sequence[ImagemNoVideo] = (),
+    vozes: Sequence[TrechoVoz] = (),
 ) -> list[str]:
     """Monta o corte. `imagens` (arquivos relativos a `pasta`) cobrem o vídeo legendado nos seus tempos,
-    e a legenda some nesses intervalos."""
+    e a legenda some nesses intervalos. `vozes` (quem fala quando, no tempo do episódio) iguala o volume das pessoas."""
     video, saida = Path(video).resolve(), Path(saida).resolve()
     imagens = sorted(imagens, key=lambda i: i.inicio)
     origem = sondar(video)
@@ -239,13 +245,20 @@ def renderizar_final(
     entradas = [
         ["-ss", f"{deslocamento:.3f}", "-t", f"{faixas[-1][1] - deslocamento + FOLGA_BUSCA:.3f}", "-i", str(video)]
     ]
-    partes = _filtro_segmentos(segmentos, origem.largura, origem.altura, deslocamento)
     ajustes = config.atual()
+    lados = juntar_lados(video, faixas) if ajustes.voz_juntar_lados and origem.tem_audio else ""
+    partes = _filtro_segmentos(segmentos, origem.largura, origem.altura, deslocamento, lados)
     lufs = receita.lufs if receita.lufs is not None else ajustes.voz_lufs if ajustes.normalizar_voz else None
+    curva = nivelar(video, faixas, vozes, lados)
+    if curva:
+        partes.append(filtro_por_pessoa("abruto", "anivelado", curva))
+    voz = "anivelado" if curva else "abruto"
     if lufs is not None:
-        partes.append(filtro_voz_normalizada("abruto", "aprin", lufs))
+        partes.append(filtro_voz_normalizada(voz, "aprin", lufs))
+    elif curva or lados:  # quem subiu ou foi somado pode ter picos maiores: sem o loudnorm, o limitador segura
+        partes.append(f"[{voz}]alimiter=limit={PICO_SEM_LOUDNORM}:level=disabled[aprin]")
     else:
-        partes.append("[abruto]anull[aprin]")
+        partes.append(f"[{voz}]anull[aprin]")
 
     partes.append("[vprin]ass=.legenda_tmp/legenda.ass:fontsdir=.legenda_tmp[vass]")
     rotulo_video = "vass"
@@ -376,7 +389,8 @@ def gerar_previa(
     ponto_da_musica = inicio_no_corte % duracao_musica if duracao_musica else inicio_no_corte
     duracao_real = sum(ate - de for de, ate in trechos)
     deslocamento = max(0.0, trechos[0][0] - FOLGA_BUSCA)
-    partes = _filtro_das_falas([(de, ate, None) for de, ate in trechos], deslocamento, "aprin")
+    lados = juntar_lados(video, trechos) if config.atual().voz_juntar_lados else ""
+    partes = _filtro_das_falas([(de, ate, None) for de, ate in trechos], deslocamento, "aprin", lados)
     partes += _filtro_musica(1, musica, duracao_real)
     args = [
         "-y",

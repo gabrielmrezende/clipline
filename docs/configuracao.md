@@ -90,6 +90,8 @@ encerramentos, em ordem de nome, e a logo de `Logos/` entra em `logo`.
 |---|---|---|---|
 | `normalizar` | sim/não | `false` | `true`: a voz de todos os cortes fica no mesmo volume percebido |
 | `lufs` | número | `-14.0` | Alvo de volume integrado quando `normalizar = true` |
+| `juntar_lados` | sim/não | `false` | `true`: quando cada pessoa foi gravada num canal, ou um canal está mudo ou invertido, a voz sai dos dois lados. Medido em cada corte; estéreo de verdade não muda. Ligada no canal criado pelo `init` |
+| `por_pessoa` | sim/não | `false` | `true`: quem fala mais baixo sobe, no máximo 12 dB, até o volume de quem fala mais alto. Precisa do `vozes.json` (comando `vozes`); sem ele, nada muda. Ligada no canal criado pelo `init` |
 
 ### `[youtube]`
 

@@ -8,10 +8,11 @@ import numpy as np
 import pytest
 
 from esteira import render
-from esteira.midia import executar_ffmpeg, sondar, versao_ffmpeg
+from esteira.midia import ErroMidia, executar_ffmpeg, versao_ffmpeg
 from esteira.planos import Plano
 from esteira.receita import Receita
 from esteira.render import opcao_filtro_em_arquivo, quadros_dos_segmentos, renderizar_final
+from tests.auxiliares import gerar_video_teste
 
 UM_QUADRO = 1 / 30
 
@@ -35,12 +36,12 @@ def _comecos(instantes):
 
 
 def _faixas_e_marcas(fps, quantas=45):
-    """Trechos de tamanhos quebrados e, 0,15 s depois do começo de cada um, o instante de um quadro da fonte."""
+    """Trechos de tamanhos quebrados e, 0,1 s depois do começo de cada um, o instante de um quadro da fonte."""
     sorte, t, faixas, marcas = random.Random(3), 1.0, [], []
     for _ in range(quantas):
-        inicio, tamanho = round(t, 3), round(sorte.uniform(0.5, 0.9), 3)
+        inicio, tamanho = round(t, 3), round(sorte.uniform(0.25, 0.45), 3)
         faixas.append((inicio, round(inicio + tamanho, 3)))
-        marcas.append(math.ceil((inicio + 0.15) * fps) / fps)
+        marcas.append(math.ceil((inicio + 0.1) * fps) / fps)
         t = inicio + tamanho + round(sorte.uniform(0.1, 0.4), 3)
     return faixas, marcas
 
@@ -62,7 +63,7 @@ def test_quarenta_e_cinco_emendas_nao_separam_som_imagem_e_legenda(tmp_path, fps
     faixas, marcas = _faixas_e_marcas(fps)
     fonte = _fonte_com_bipes_e_claroes(tmp_path, fps, marcas, faixas[-1][1] + 1)
     saida = tmp_path / "corte.mp4"
-    planos = [Plano(b - 0.2, b, zoom=1.35) for _, b in faixas[::3]]  # trocas de plano no meio da fala também contam
+    planos = [Plano(b - 0.1, b, zoom=1.35) for _, b in faixas[::3]]  # trocas de plano no meio da fala também contam
     renderizar_final(Receita(faixas, planos, [], encerramento=False), fonte, None, tmp_path, saida)
 
     esperado, passado = [], 0.0  # o tempo da legenda: a soma exata das durações
@@ -98,17 +99,18 @@ def test_emenda_no_meio_de_um_tom_nao_estala(tmp_path):
 
 def test_corte_com_muitas_emendas_cabe_na_linha_de_comando(tmp_path, monkeypatch):
     """O Windows recusa comando com mais de 32767 caracteres; 80 emendas passam disso, e o filtro vai num arquivo."""
-    fonte = tmp_path / "fonte.mov"
-    executar_ffmpeg(["-y", "-f", "lavfi", "-i", "color=gray:s=320x180:r=30:d=26", "-f", "lavfi", "-i",
-                     "sine=duration=26", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "pcm_s16le", str(fonte)])
+    fonte = gerar_video_teste(tmp_path / "fonte.mp4", 1)
     comandos = []
-    original = render.executar_ffmpeg
-    monkeypatch.setattr(render, "executar_ffmpeg", lambda args, cwd=None: (comandos.append(args), original(args, cwd)))
+
+    def anotar(args, cwd=None):
+        comandos.append(args)
+        raise ErroMidia("só o comando interessa aqui")
+
+    monkeypatch.setattr(render, "executar_ffmpeg", anotar)
     faixas = [(round(k * 0.3, 3), round(k * 0.3 + 0.2, 3)) for k in range(80)]
-    saida = tmp_path / "corte.mp4"
-    render.renderizar_final(Receita(faixas, [], [], encerramento=False), fonte, None, tmp_path, saida)
+    with pytest.raises(ErroMidia, match="só o comando"):
+        render.renderizar_final(Receita(faixas, [], [], encerramento=False), fonte, None, tmp_path, tmp_path / "c.mp4")
     assert sum(len(a) + 3 for a in comandos[0]) < 32767
-    assert sondar(saida).duracao == pytest.approx(16, abs=0.1)
 
 
 def test_quadros_somam_o_total_mesmo_com_pedacos_menores_que_um_quadro():

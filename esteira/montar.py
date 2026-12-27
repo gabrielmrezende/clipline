@@ -15,11 +15,13 @@ from esteira.cortar import (
     pasta_do_corte,
     registrar,
 )
+from esteira.enquadrar import TrechoVoz
 from esteira.imagens_no_video import imagens_do_corte
 from esteira.midia import ErroMidia
 from esteira.planos import Plano, ler_planos
 from esteira.receita import NOME_ARQUIVO, ImagemNoVideo, Receita, ler_receita, validar_receita
 from esteira.render import renderizar_final
+from esteira.vozes import ErroVozes, ler_vozes
 
 ERROS_DA_RECEITA = (ErroMidia, OSError, ValueError, KeyError, TypeError)
 ZOOM_MINIMO = 1.0
@@ -52,7 +54,13 @@ def _sobreposicao() -> Path | None:
 
 
 def _renderizar(
-    receita: Receita, destino: Path, video: Path, numero: int, cartao: Path | None, imagens: Sequence[ImagemNoVideo]
+    receita: Receita,
+    destino: Path,
+    video: Path,
+    numero: int,
+    cartao: Path | None,
+    imagens: Sequence[ImagemNoVideo],
+    vozes: Sequence[TrechoVoz] = (),
 ) -> list[str]:
     problemas = validar_receita(receita, destino)
     if problemas:
@@ -61,7 +69,17 @@ def _renderizar(
     if fim is None:  # [identidade] encerramentos = []: o corte termina na última fala
         receita = replace(receita, encerramento=False)
     sobreposicao = _sobreposicao() if receita.encerramento else None
-    return renderizar_final(receita, video, fim, destino, destino / CORTE_MP4, sobreposicao, imagens=imagens)
+    return renderizar_final(receita, video, fim, destino, destino / CORTE_MP4, sobreposicao, imagens=imagens, vozes=vozes)
+
+
+def _vozes_para_nivelar(pasta: Path) -> list[TrechoVoz]:
+    """Vazia com a chave desligada ou sem vozes.json (separar as vozes é opcional): o volume fica como na gravação."""
+    if not config.atual().voz_por_pessoa:
+        return []
+    try:
+        return ler_vozes(pasta)
+    except ErroVozes:
+        return []
 
 
 def _alertas_gravados(destino: Path) -> tuple[list[str], list[str] | None]:
@@ -87,6 +105,7 @@ def montar_episodio(
     """Monta o corte.mp4 de cada corte, com as imagens prontas de cada momento (nenhuma com `sem_imagens`)."""
     pasta = Path(pasta)
     video = Path(json.loads((pasta / "episodio.json").read_text("utf-8"))["video"])
+    vozes = _vozes_para_nivelar(pasta)
     resultados: dict[int, str] = {}
     for corte in ler_aprovados(pasta):
         if numeros is not None and corte.numero not in numeros:
@@ -109,7 +128,7 @@ def montar_episodio(
             faixas = receita.faixas
             receita.planos = _planos_do_corte(destino, receita)
             escolhidas, das_imagens = ([], []) if sem_imagens else imagens_do_corte(destino)
-            do_render = _renderizar(receita, destino, video, corte.numero, cartao, escolhidas)
+            do_render = _renderizar(receita, destino, video, corte.numero, cartao, escolhidas, vozes)
             if any(a.startswith("sem música") for a in anteriores):
                 do_render = [a for a in do_render if not a.startswith("sem música")]
             alertas = anteriores + [a for a in do_render + das_imagens if a not in anteriores]

@@ -137,7 +137,7 @@ def texto_do_toml(canal: Canal, raiz: str | None, encerramentos: list[str], logo
     pastas = "\n".join(f"{chave} = {_texto(canal.pastas[chave])}" for chave in caminhos.PASTAS_PADRAO)
     lista = ", ".join(_texto(e) for e in encerramentos)
     return f"""# Configuração do canal, criada pelo clipline init. Todas as chaves: docs/configuracao.md.
-# Outras seções (legenda, voz, youtube) estão comentadas em clipline.exemplo.toml.
+# Outras seções e chaves (legenda, voz, youtube) estão comentadas em clipline.exemplo.toml.
 
 [canal]
 nome = {_texto(canal.nome)}
@@ -150,6 +150,10 @@ maxima = {_numero(canal.duracao_maxima)}
 
 [transcricao]
 idioma = {_texto(canal.idioma)}                      # o que se fala nos vídeos; os textos dos posts saem nele também
+
+[voz]
+juntar_lados = true                # voz gravada num canal só sai dos dois lados; estéreo de verdade não muda
+por_pessoa = true                  # quem fala mais baixo sobe até o volume de quem fala mais alto (usa o vozes.json)
 
 [pastas]
 # A raiz é relativa ao repositório; as outras, à raiz (caminho absoluto também vale).
