@@ -1,0 +1,449 @@
+"""As legendas "impacto", "caixa" e "limpa": cada palavra tem o seu lugar na tela e a sua animação.
+
+As telas do montagem.json viram de novo uma fala só, que é dividida outra vez pelo tamanho da letra de cada estilo.
+Depois, cada palavra ganha uma posição fixa (`\\pos`), medida com a mesma fonte que o libass desenha: a palavra falada
+cresce e acende sem empurrar as vizinhas.
+
+A ideia da palavra que cresce 14% e volta ao tamanho vem do herk-edit-kit (MIT, Copyright (c) Nate Herk;
+ver THIRD_PARTY_NOTICES.md), escrita de novo para o libass.
+"""
+
+import difflib
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass, field, replace
+from functools import lru_cache
+from pathlib import Path
+
+from esteira import letras
+from esteira import quebra as quebras
+from esteira.aparencia import Visual, cor_acesa, cor_do_texto, para_ass
+from esteira.caminhos import FONTES
+from esteira.legenda import PONTUACAO_FINAL, _caixa, _chave, _escapar_ass, _tempo_ass
+from esteira.modelos import Cue
+from esteira.quebra import Falada
+
+LARGURA, ALTURA = 1080, 1920
+LARGURA_SEGURA = 696  # x de 192 a 888: a coluna de botões do Shorts começa em 888, e a legenda fica no centro
+
+FOLGA_DA_MANCHA = 30
+MANCHA_MAXIMA = 0.88
+DETALHE_CALMO, DETALHE_CHEIO = 5.0, 11.0  # tons de cinza entre pixels vizinhos
+ENTRADA = 0.067  # a tela aparece dois quadros antes da primeira palavra
+MINIMO_ACESA = 0.067
+ESCALA_MINIMA = 0.36
+DESTAQUE_MAIOR = 1.08  # a palavra de ênfase, no impacto
+
+
+@dataclass(frozen=True)
+class Letra:
+    """Uma fonte de assets/fonts e as medidas dela que o libass usa."""
+
+    arquivo: str
+    familia: str
+
+
+@dataclass(frozen=True)
+class Estilo:
+    letra: Letra
+    corpo: float  # tamanho da letra em pixels
+    entrelinha: float  # distância entre linhas, em corpos
+    espaco: float  # entre palavras, em espaços da fonte
+    contorno: float
+    folga: float  # o que o contorno ou a caixa passam da letra, de cada lado
+    linhas: int
+    palavras: int
+    alvo: float  # largura total confortável de uma tela, em pixels
+    minimo_bom: float
+    encolhe: float = 1.0  # até quanto a letra pode diminuir para não deixar uma palavrinha sozinha
+    cresce: float = 0.0  # quanto a palavra falada aumenta no pico
+    pausa_quebra: bool = False
+
+
+ANTON = Letra("Anton-Regular.ttf", "Anton")
+MONTSERRAT = Letra("Montserrat-ExtraBold.ttf", "Montserrat ExtraBold")
+INTER = Letra("Inter-SemiBold.ttf", "Inter SemiBold")
+ESTILOS = {
+    "impacto": Estilo(ANTON, 124, 1.15, 1.6, 9, 9, 1, 3, 540, 0.6, encolhe=0.72, cresce=0.12, pausa_quebra=True),
+    "caixa": Estilo(MONTSERRAT, 64, 1.4, 1.35, 6, 16, 2, 7, 880, 0.8, encolhe=0.9),
+    "limpa": Estilo(INTER, 64, 1.28, 1.0, 1.5, 4, 2, 8, 940, 0.9),
+}
+
+
+def _espaco(estilo: Estilo) -> float:
+    return letras.largura(" ", estilo.letra.arquivo) * estilo.espaco
+
+
+def largura_do_texto(texto: str, estilo: Estilo) -> float:
+    """Em corpos, com o espaço do estilo entre as palavras."""
+    palavras = texto.split()
+    return sum(letras.largura(p, estilo.letra.arquivo) for p in palavras) + _espaco(estilo) * (len(palavras) - 1)
+
+
+# --- das telas guardadas para as telas do estilo ------------------------------------------------------------------
+
+
+def _na_tela(texto: str, legenda: str) -> str:
+    """A palavra como o estilo a mostra. O sinal de pergunta e o de exclamação ficam: mudam como se lê."""
+    if legenda == "limpa":
+        return texto
+    limpo = re.sub(r"[.,;:…]+(?=[\"”’')\]]*$)", "", texto) or texto
+    return limpo.upper() if legenda == "impacto" else limpo
+
+
+def _igual(escrita: str, original: str, inicio_de_frase: bool) -> bool:
+    """A palavra da tela é a da transcrição, só com a caixa e a pontuação que a esteira mudou."""
+    sem_ponto = original.rstrip(PONTUACAO_FINAL)
+    formas = {original, sem_ponto, _caixa(original, True, set()), _caixa(sem_ponto, True, set())}
+    return escrita in formas
+
+
+def _tempos_estimados(textos: list[str], inicio: float, fim: float) -> list[tuple[float, float]]:
+    """Sem o tempo de cada palavra (tela reescrita à mão): reparte o da tela pelo tamanho das palavras."""
+    pesos = [len(t) + 1 for t in textos]
+    passo, t, saida = (fim - inicio) / sum(pesos), inicio, []
+    for peso in pesos:
+        saida.append((t, t + peso * passo))
+        t += peso * passo
+    return saida
+
+
+def _tempos_da_tela(cue: Cue, textos: list[str]) -> list[tuple[float, float]]:
+    if cue.palavras and len(cue.palavras) == len(textos):
+        return [(float(a), float(b)) for a, b in cue.palavras]
+    return _tempos_estimados(textos, cue.inicio, cue.fim)
+
+
+def faladas_das_telas(cues: list[Cue]) -> list[Falada]:
+    """As telas do montagem.json de volta a uma fala só. O que a pessoa corrigiu no painel vale mais que a
+    transcrição; no resto voltam a maiúscula e a pontuação da fala, que dizem onde a frase acaba."""
+    saida: list[Falada] = []
+    for cue in cues:
+        textos = [p for linha in cue.linhas for p in linha.split()]
+        if not textos:
+            continue
+        originais = cue.originais or []
+        vozes = cue.vozes or [""] * len(originais)
+        casadas = _casar(textos, originais)
+        marcada = _chave(cue.destaque) if cue.destaque else ""
+        for k, (texto, (inicio, fim)) in enumerate(zip(textos, _tempos_da_tela(cue, textos))):
+            o = casadas.get(k)
+            voz = vozes[o] if o is not None and o < len(vozes) else ""
+            if o is not None and _igual(texto, originais[o], k == 0):
+                # A última palavra da transcrição que deixou de ser a última da tela perde o ponto final.
+                fechava = o + 1 == len(originais) and k + 1 < len(textos)
+                texto = originais[o].rstrip(PONTUACAO_FINAL) if fechava else originais[o]
+            elif k + 1 == len(textos) and originais and re.search(r"\w$", texto):
+                texto += re.search(r"\W*$", originais[-1]).group()  # a palavra corrigida ainda fecha a frase
+            destaque = bool(marcada) and _chave(texto) == marcada
+            if destaque:
+                marcada = ""
+            saida.append(Falada(texto, inicio, fim, voz, destaque))
+    return saida
+
+
+def _casar(textos: list[str], originais: list[str]) -> dict[int, int]:
+    """Posição na tela -> posição na transcrição."""
+    if len(textos) == len(originais):
+        return {k: k for k in range(len(textos))}
+    casadas: dict[int, int] = {}
+    blocos = difflib.SequenceMatcher(None, [_chave(t) for t in textos], [_chave(o) for o in originais], autojunk=False)
+    for a, b, tamanho in blocos.get_matching_blocks():
+        casadas.update({a + n: b + n for n in range(tamanho)})
+    return casadas
+
+
+def telas(cues: list[Cue], visual: Visual, idioma: str) -> list[Cue]:
+    """As telas como aparecem no vídeo. Nos estilos de sempre, são as próprias `cues`."""
+    if not visual.nova:
+        return cues
+    faladas = quebras.em_ordem(faladas_das_telas(cues))
+    if not faladas:
+        return []
+    estilo, corpo = ESTILOS[visual.legenda], _corpo(visual)
+    medida = quebras.Medida(
+        lambda texto: largura_do_texto(" ".join(_na_tela(p, visual.legenda) for p in texto.split()), estilo) * corpo,
+        limite=(LARGURA_SEGURA - 2 * estilo.folga) / estilo.encolhe, alvo=estilo.alvo * visual.tamanho / 100,
+        linhas=estilo.linhas, palavras=estilo.palavras, minimo_bom=estilo.minimo_bom, pausa_quebra=estilo.pausa_quebra,
+    )
+    q = quebras.Quebra(faladas, idioma)
+    divisao = quebras.dividir(q, medida)
+    saida = []
+    for (i, j), (inicio, fim) in zip(divisao, _adiantar(quebras.tempos(q, divisao))):
+        disposicao = quebras.linhas_da_tela(q, i, j, medida)
+        textos = [_na_tela(p.texto, visual.legenda) for p in faladas[i:j]]
+        if visual.legenda == "limpa":
+            textos[-1] = textos[-1].rstrip(",;:")
+        saida.append(Cue(
+            inicio, fim, [" ".join(textos[a - i:b - i]) for a, b in (disposicao[1] if disposicao else [(i, j)])],
+            destaque=next((t for t, p in zip(textos, faladas[i:j]) if p.destaque), None),
+            palavras=[[p.inicio, p.fim] for p in faladas[i:j]], originais=[p.texto for p in faladas[i:j]],
+        ))
+    return saida
+
+
+def _adiantar(tempos: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Cada tela entra dois quadros antes da fala, e a anterior sai na mesma hora."""
+    inicios = [max(0.0, a - ENTRADA) for a, _ in tempos]
+    return [(a, min(b, inicios[n + 1]) if n + 1 < len(tempos) else b) for n, (a, (_, b)) in enumerate(zip(inicios, tempos))]
+
+
+# --- onde cada palavra fica ---------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class NaTela:
+    texto: str
+    x: float  # centro
+    base: float  # y da linha de base
+    largura: float
+    linha: int
+    inicio: float
+    fim: float
+    destaque: bool
+
+
+@dataclass
+class Montada:
+    inicio: float
+    fim: float
+    corpo: float
+    palavras: list[NaTela] = field(default_factory=list)
+    caixa: tuple[float, float, float, float] = (0, 0, 0, 0)  # x0, y0, x1, y1 do bloco, com o contorno
+
+
+def _corpo(visual: Visual) -> float:
+    return ESTILOS[visual.legenda].corpo * visual.tamanho / 100
+
+
+def montar_tela(cue: Cue, visual: Visual, emenda: float | None = None) -> Montada:
+    """`emenda`: o y onde as duas metades da tela dividida se encontram; a legenda fica centrada nela."""
+    estilo, corpo = ESTILOS[visual.legenda], _corpo(visual)
+    limite = LARGURA_SEGURA - 2 * estilo.folga
+    marcada, k = _chave(cue.destaque) if cue.destaque else "", 0
+    mais_larga = max(_largura_no_pico(linha, estilo, marcada) for linha in cue.linhas) * corpo
+    corpo *= max(ESCALA_MINIMA, min(1.0, limite / mais_larga)) if mais_larga else 1.0  # palavra comprida encolhe
+    arquivo = estilo.letra.arquivo
+    maiuscula = letras.medidas(arquivo)[2] * corpo
+    passo = estilo.entrelinha * corpo
+    altura = maiuscula + passo * (len(cue.linhas) - 1)
+    topo = emenda - altura / 2 if emenda is not None else visual.altura + (passo - maiuscula) / 2
+    textos = [p for linha in cue.linhas for p in linha.split()]
+    tempos = _acesas(cue, _tempos_da_tela(cue, textos))
+    tela = Montada(cue.inicio, cue.fim, corpo)
+    for n, linha in enumerate(cue.linhas):
+        x = LARGURA / 2 - largura_do_texto(linha, estilo) * corpo / 2
+        for texto in linha.split():
+            largura = letras.largura(texto, arquivo) * corpo
+            destaque = bool(marcada) and _chave(texto) == marcada
+            marcada = "" if destaque else marcada
+            tela.palavras.append(NaTela(texto, x + largura / 2, topo + maiuscula + passo * n, largura, n, *tempos[k], destaque))
+            x, k = x + largura + _espaco(estilo) * corpo, k + 1
+    meias = [p.largura / 2 * _escala(p.destaque, estilo) * (1 + estilo.cresce) for p in tela.palavras]
+    folga, cresce, descida = estilo.folga, estilo.cresce / 2 * maiuscula, 0.22 * corpo
+    tela.caixa = (
+        min(p.x - m for p, m in zip(tela.palavras, meias)) - folga, topo - 0.12 * corpo - cresce - folga,
+        max(p.x + m for p, m in zip(tela.palavras, meias)) + folga, topo + altura + descida + cresce + folga,
+    )
+    return tela
+
+
+def _largura_no_pico(linha: str, estilo: Estilo, marcada: str) -> float:
+    """A linha com a palavra da ponta no maior tamanho que ela alcança, em corpos."""
+    ponta = max((_escala(_chave(p) == marcada, estilo) * (1 + estilo.cresce) - 1) * letras.largura(p, estilo.letra.arquivo)
+                for p in (linha.split()[0], linha.split()[-1]))
+    return largura_do_texto(linha, estilo) + max(0.0, ponta)
+
+
+def _escala(destaque: bool, estilo: Estilo) -> float:
+    return DESTAQUE_MAIOR if destaque and estilo.cresce else 1.0
+
+
+def _acesas(cue: Cue, tempos: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Quando cada palavra fica acesa: do começo dela ao começo da próxima, sem passar das pontas da tela."""
+    inicios = [min(max(a, cue.inicio), cue.fim) for a, _ in tempos]
+    return [(a, inicios[n + 1] if n + 1 < len(inicios) else cue.fim) for n, a in enumerate(inicios)]
+
+
+# --- o arquivo .ass -----------------------------------------------------------------------------------------------
+
+
+CABECALHO = """[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Legenda,{familia},{corpo:.2f},&H00FFFFFF,&H00FFFFFF,&H000F0B0B,&H000F0B0B,0,0,0,0,100,100,0,0,1,{contorno:g},0,5,0,0,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+
+
+def _evento(camada: int, inicio: float, fim: float, texto: str) -> str:
+    return f"Dialogue: {camada},{_tempo_ass(inicio)},{_tempo_ass(fim)},Legenda,,0,0,0,,{texto}"
+
+
+def _meio(base: float, corpo: float, arquivo: str) -> float:
+    """O y do centro da linha para o libass (`\\an5`), dada a linha de base."""
+    subida, descida, _ = letras.medidas(arquivo)
+    return base - (subida - descida) / 2 * corpo
+
+
+def _ms(t: float, tela: Montada) -> int:
+    return max(0, round((t - tela.inicio) * 1000))
+
+
+def _eventos_impacto(tela: Montada, estilo: Estilo, visual: Visual) -> list[str]:
+    acesa = para_ass(cor_acesa(visual.cor))
+    eventos = []
+    for p in tela.palavras:
+        y, tam = _meio(p.base, tela.corpo, estilo.letra.arquivo), round(100 * _escala(p.destaque, estilo))
+        pico = round(tam * (1 + estilo.cresce))
+        a, b = _ms(p.inicio, tela), _ms(p.fim, tela)
+        subir = min(80, max(1, (b - a) // 2))
+        tags = rf"\pos({p.x:.1f},{y:.1f})\fs{letras.fontsize_do_corpo(tela.corpo, estilo.letra.arquivo):.2f}\fscx{tam}\fscy{tam}"
+        tags += rf"\t({a},{a + 1},\c{acesa})\t({a},{a + subir},0.6,\fscx{pico}\fscy{pico})"
+        tags += rf"\t({a + subir},{a + subir + 110},\fscx{tam + 5}\fscy{tam + 5})"
+        if p.fim < tela.fim - 0.001:
+            tags += rf"\t({b},{b + 70},\fscx{tam}\fscy{tam})" + ("" if p.destaque else rf"\t({b},{b + 1},\c&HFFFFFF&)")
+        eventos.append(_evento(1, tela.inicio, tela.fim, "{" + tags + "}" + _escapar_ass(p.texto)))
+    return eventos
+
+
+def _retangulo(largura: float, altura: float, raio: float) -> str:
+    """Um retângulo de cantos redondos como desenho do .ass, com a origem no canto de cima à esquerda."""
+    w, h, r = largura, altura, min(raio, largura / 2, altura / 2)
+    k = r * 0.4477  # controle da curva que imita um quarto de círculo
+    pontos = (
+        f"m {r:.1f} 0 l {w - r:.1f} 0 b {w - k:.1f} 0 {w:.1f} {k:.1f} {w:.1f} {r:.1f} "
+        f"l {w:.1f} {h - r:.1f} b {w:.1f} {h - k:.1f} {w - k:.1f} {h:.1f} {w - r:.1f} {h:.1f} "
+        f"l {r:.1f} {h:.1f} b {k:.1f} {h:.1f} 0 {h - k:.1f} 0 {h - r:.1f} "
+        f"l 0 {r:.1f} b 0 {k:.1f} {k:.1f} 0 {r:.1f} 0"
+    )
+    return pontos
+
+
+def _eventos_caixa(tela: Montada, estilo: Estilo, visual: Visual) -> list[str]:
+    corpo, maiuscula = tela.corpo, letras.medidas(estilo.letra.arquivo)[2] * tela.corpo
+    escrita = para_ass(cor_do_texto(visual.cor))
+    fundo, marcada = para_ass(visual.cor), para_ass(cor_acesa(visual.cor))
+    lado, cima, baixo = 0.24 * corpo, 0.25 * corpo, 0.29 * corpo
+    altura = maiuscula + cima + baixo
+    eventos, anterior = [], None
+    for p in tela.palavras:
+        y = _meio(p.base, corpo, estilo.letra.arquivo)
+        lugar = rf"\pos({p.x:.1f},{y:.1f})\fs{letras.fontsize_do_corpo(corpo, estilo.letra.arquivo):.2f}"
+        cor = rf"\c{marcada}" if p.destaque else ""
+        eventos.append(_evento(1, tela.inicio, tela.fim, "{" + lugar + cor + "}" + _escapar_ass(p.texto)))
+        if p.fim - p.inicio < 0.01:
+            continue
+        x0, y0, largura = p.x - p.largura / 2 - lado, p.base - maiuscula - cima, p.largura + 2 * lado
+        anda, corte = rf"\pos({x0:.1f},{y0:.1f})", ""
+        if anterior and anterior[2] == p.linha:
+            # A caixa desliza da palavra anterior para esta; a letra só escurece onde a caixa já chegou.
+            passo = min(90, round((p.fim - p.inicio) * 500))
+            anda = rf"\move({anterior[0]:.1f},{y0:.1f},{x0:.1f},{y0:.1f},0,{passo})"
+            anda += rf"\fscx{anterior[1] / largura * 100:.1f}\t(0,{passo},\fscx100)"
+            corte = _recorte(anterior[0], y0, anterior[1], altura)
+            corte += rf"\t(0,{passo},{_recorte(x0, y0, largura, altura)})"
+            eventos.append(_evento(3, p.inicio, p.inicio + passo / 1000, "{" + anterior[3] + corte
+                                   + rf"\bord0\shad0\c{escrita}" + "}" + anterior[4]))
+        eventos.append(_evento(2, p.inicio, p.fim, "{\\an7" + anda + rf"\bord0\shad0\c{fundo}\p1" + "}"
+                               + _retangulo(largura, altura, 0.26 * corpo)))
+        eventos.append(_evento(3, p.inicio, p.fim, "{" + lugar + corte + rf"\bord0\shad0\c{escrita}" + "}"
+                               + _escapar_ass(p.texto)))
+        anterior = (x0, largura, p.linha, lugar, _escapar_ass(p.texto))
+    return eventos
+
+
+def _recorte(x: float, y: float, largura: float, altura: float) -> str:
+    return rf"\clip({x:.0f},{y:.0f},{x + largura:.0f},{y + altura:.0f})"
+
+
+def _eventos_limpa(tela: Montada, estilo: Estilo, visual: Visual) -> list[str]:
+    marcada = para_ass(cor_acesa(visual.cor, minimo=9.0))
+    eventos = []
+    for p in tela.palavras:
+        lugar = rf"\pos({p.x:.1f},{_meio(p.base, tela.corpo, estilo.letra.arquivo):.1f})" + \
+            rf"\fs{letras.fontsize_do_corpo(tela.corpo, estilo.letra.arquivo):.2f}\fad(60,0)"
+        texto = _escapar_ass(p.texto)
+        sombra = rf"\bord{0.13 * tela.corpo:.1f}\blur{0.1 * tela.corpo:.1f}\1a&HFF&\3a&H48&"
+        eventos.append(_evento(1, tela.inicio, tela.fim, "{" + lugar + sombra + "}" + texto))
+        cor = rf"\c{marcada}" if p.destaque else ""
+        eventos.append(_evento(2, tela.inicio, tela.fim, "{" + lugar + r"\blur0.6" + cor + "}" + texto))
+    return eventos
+
+
+_DESENHAR = {"impacto": _eventos_impacto, "caixa": _eventos_caixa, "limpa": _eventos_limpa}
+
+
+def emenda_da_tela(cue: Cue, emendas: Sequence[tuple[float, float, float]]) -> float | None:
+    meio = (cue.inicio + cue.fim) / 2
+    return next((y for a, b, y in emendas if a <= meio < b), None)
+
+
+def _fundo_da_foto(tela: Montada, fotos: Sequence[tuple[float, float, Path]]) -> list[str]:
+    """Uma mancha escura e macia atrás da legenda, só onde a foto tem texto ou detalhe demais para ler por cima."""
+    eventos = []
+    for inicio, fim, arquivo in fotos:
+        de, ate = max(inicio, tela.inicio), min(fim, tela.fim)
+        if ate - de < 0.02:
+            continue
+        x0, y0, x1, y1 = tela.caixa
+        try:
+            data = Path(arquivo).stat().st_mtime_ns  # a foto trocada pelo painel guarda o mesmo nome
+        except OSError:
+            data = 0
+        forca = _detalhe_da_foto(str(arquivo), round(y0 / 60) * 60, round(y1 / 60) * 60, data)
+        if forca <= 0:
+            continue
+        lugar = rf"\an7\pos({x0 - FOLGA_DA_MANCHA:.0f},{y0 - FOLGA_DA_MANCHA:.0f})\bord0\shad0\blur14"
+        eventos.append(_evento(0, de, ate, "{" + lugar + rf"\c&H000000&\1a&H{round(255 * (1 - forca)):02X}&\p1" + "}"
+                               + _retangulo(x1 - x0 + 2 * FOLGA_DA_MANCHA, y1 - y0 + 2 * FOLGA_DA_MANCHA, 40)))
+    return eventos
+
+
+@lru_cache(maxsize=128)
+def _detalhe_da_foto(arquivo: str, y0: int, y1: int, data: int = 0) -> float:
+    """De 0 (céu, parede) a MANCHA_MAXIMA (página de jornal): a mudança média entre pixels vizinhos na altura da
+    legenda, com a foto do jeito que o render a corta (cobrindo 1080x1920)."""
+    from PIL import Image, ImageChops, ImageOps, ImageStat
+
+    try:
+        with Image.open(arquivo) as aberta:
+            foto = ImageOps.fit(aberta.convert("L"), (LARGURA // 2, ALTURA // 2), Image.BILINEAR)
+    except (OSError, ValueError):
+        return MANCHA_MAXIMA
+    faixa = foto.crop(((LARGURA - LARGURA_SEGURA) // 4, y0 // 2, (LARGURA + LARGURA_SEGURA) // 4, max(y0 + 60, y1) // 2))
+    vizinha = ImageChops.offset(faixa, 1, 1)
+    mudanca = ImageStat.Stat(ImageChops.difference(faixa, vizinha).crop((1, 1, faixa.width, faixa.height))).mean[0]
+    return MANCHA_MAXIMA * min(1.0, max(0.0, (mudanca - DETALHE_CALMO) / (DETALHE_CHEIO - DETALHE_CALMO)))
+
+
+def escrever(
+    cues: list[Cue], caminho: Path, visual: Visual, emendas: Sequence[tuple[float, float, float]] = (),
+    fotos: Sequence[tuple[float, float, Path]] = (),
+) -> None:
+    """`cues`: as de `telas`. `emendas`: (de, até, y) dos trechos de tela dividida, para a legenda ficar entre as
+    metades. `fotos`: (de, até, arquivo) das imagens que ficam por baixo da legenda."""
+    estilo = ESTILOS[visual.legenda]
+    eventos: list[str] = []
+    for cue in cues:
+        if cue.fim - cue.inicio < 0.02:
+            continue
+        tela = montar_tela(cue, visual, emenda_da_tela(cue, emendas))
+        eventos += _fundo_da_foto(tela, fotos) + _DESENHAR[visual.legenda](tela, estilo, visual)
+    cabecalho = CABECALHO.format(familia=estilo.letra.familia, corpo=letras.fontsize_do_corpo(_corpo(visual), estilo.letra.arquivo),
+                                 contorno=estilo.contorno)
+    Path(caminho).write_text(cabecalho + "\n".join(eventos) + "\n", "utf-8", newline="\n")
+
+
+def arquivos_de_fonte(visual: Visual) -> list[Path]:
+    """As fontes que o ffmpeg precisa achar ao lado do .ass."""
+    return [FONTES / ESTILOS[visual.legenda].letra.arquivo] if visual.nova else [FONTES / letras.MONTSERRAT_BOLD]
