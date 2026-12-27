@@ -236,6 +236,12 @@ describe("Programar", () => {
     expect(screen.getByText("Instagram", { exact: false, selector: "li" }).textContent).toBe("Instagram: vai tentar de novo");
   });
 
+  it("em inglês, o fuso de Brasília continua com o nome do resumo", async () => {
+    gravarIdioma("en");
+    abrir();
+    expect(await screen.findByText("Brasília time")).toBeTruthy();
+  });
+
   it("em inglês", async () => {
     gravarIdioma("en");
     atual = proposta({ fuso: "Nova York", fuso_id: "America/New_York", itens: [item(1, { problemas: ["video-final/ sem vídeo"] }), item(2)] });
