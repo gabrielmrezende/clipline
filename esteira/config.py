@@ -21,6 +21,7 @@ from esteira.caminhos import AUTOMACAO, ErroPastas, resolver
 ARQUIVO = AUTOMACAO / "clipline.toml"
 ESTILOS_LEGENDA = ("fixa", "palavra")
 QUADROS = ("faixa", "cheio")
+DISPOSICOES = ("cheia", "dividida")
 LICENCAS_WIKIMEDIA = ("cc0", "dominio-publico", "cc-by", "cc-by-sa")  # todas aceitas por padrão, como sempre
 
 
@@ -58,6 +59,7 @@ class Config:
     enquadramento_suave: bool = False
     enquadramento_tela_dividida: bool = False
     enquadramento_achar_quem_fala: bool = False  # pela boca e pela voz; no quadro cheio, vale sempre
+    imagens_disposicao: str = "cheia"  # "cheia" (cobre a tela, como sempre) ou "dividida" (em cima, com quem fala embaixo)
     enquadramento_quadro: str = "faixa"  # "faixa" (1080x1036 sobre o desfoque, como sempre) ou "cheio" (a tela inteira)
     extras: dict = field(default_factory=dict, compare=False)
     # Entrada e idiomas (docs/entrada-e-idiomas.md)
@@ -96,6 +98,7 @@ SECOES = {
     ("enquadramento", "quadro"): "enquadramento_quadro",
 }
 SECOES.update({("transcricao", "idioma"): "transcricao_idioma", ("imagens", "licencas"): "imagens_licencas"})
+SECOES[("imagens", "disposicao")] = "imagens_disposicao"
 SECOES.update({
     ("automatico", chave): f"auto_{chave}"
     for chave in ("canais", "fotos_livres", "imagens_ia", "teto_ia_usd", "quadro", "motor", "modelo")
@@ -151,6 +154,8 @@ def ler(caminho: Path = ARQUIVO) -> Config:
         raise ErroConfig(f"clipline.toml: legenda_estilo deve ser um destes: {', '.join(ESTILOS_LEGENDA)}")
     if config.enquadramento_quadro not in QUADROS:
         raise ErroConfig(f"clipline.toml: [enquadramento] quadro deve ser um destes: {', '.join(QUADROS)}")
+    if config.imagens_disposicao not in DISPOSICOES:
+        raise ErroConfig(f"clipline.toml: [imagens] disposicao deve ser um destes: {', '.join(DISPOSICOES)}")
     if not 200 <= config.legenda_altura <= 1700:
         raise ErroConfig("clipline.toml: [legenda] altura vai de 200 a 1700 (pixels do topo; duas linhas ocupam 180)")
     if not 0 < config.duracao_minima < config.duracao_maxima:

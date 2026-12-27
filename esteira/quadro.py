@@ -21,6 +21,7 @@ from esteira.planos import Plano
 
 LARGURA, ALTURA = 1080, 1920
 FAIXA, CHEIO, MEDIO, DUPLA, INTEIRO = "faixa", "cheio", "medio", "dupla", "inteiro"
+APOIO = "apoio"  # só na montagem, nunca no enquadramento.json: quem fala na parte de baixo, com uma imagem em cima
 FUNDO_LIMPO = "limpo"
 DIVIDIDA = "dividida"  # a tela dividida de `tela_dividida = true`: duas metades iguais
 UM_QUADRO = (CHEIO, MEDIO)
@@ -54,6 +55,7 @@ ROSTO_PEQUENO = 0.09  # nenhum rosto maior que isso: a cena não é de alguém f
 MARGEM_DO_GRUPO = 1.1  # larguras de rosto de cada lado, para os ombros caberem
 LARGURA_DO_GRUPO = 0.78  # fração do quadro original; menos que isso cortaria o cenário sem ganhar tamanho
 EM_PE = 0.85  # largura / altura
+OLHAR_EM_PE = 0.38  # centro do que se vê de um vídeo em pé quando ele divide a tela com uma imagem
 CENA_CURTA = 1.0  # s; cena sem rosto mais curta que isso segue a disposição da vizinha
 
 Medir = Callable[[Cena, list[Rosto]], "Olhar"]
@@ -91,7 +93,7 @@ def disposicao(plano: Plano) -> str:
         return FAIXA
     primeiro = plano.divisao[0] if isinstance(plano.divisao, list) else None
     nome = primeiro.get("quadro", DIVIDIDA) if isinstance(primeiro, dict) else None
-    if nome not in (CHEIO, MEDIO, DUPLA, INTEIRO, DIVIDIDA):
+    if nome not in (CHEIO, MEDIO, DUPLA, INTEIRO, DIVIDIDA, APOIO):
         raise ValueError(f"enquadramento.json: quadro {nome!r} não existe (use cheio, medio, dupla ou inteiro)")
     return nome
 
@@ -125,7 +127,7 @@ def caixa_na_folha(plano: Plano, fonte: "Fonte") -> tuple[float, float, float, f
 
 def emenda(plano: Plano) -> int | None:
     """A altura da emenda das duas pessoas empilhadas (a legenda vai em cima dela), ou None."""
-    return {DUPLA: ALTURA_DE_CIMA, DIVIDIDA: ALTURA // 2}.get(disposicao(plano))
+    return {DUPLA: ALTURA_DE_CIMA, APOIO: ALTURA_DE_CIMA, DIVIDIDA: ALTURA // 2}.get(disposicao(plano))
 
 
 # --- geometria --------------------------------------------------------------------------------------------------
@@ -260,6 +262,38 @@ def plano_de_dois(
         if abs(outro.x - painel["x"]) - outro.largura / 2 < metade:
             return None
     return Plano(inicio, fim, round((cima.x + baixo.x) / 2, 4), 0.5, 1.0, None, paineis)
+
+
+def plano_de_apoio(plano: Plano, fonte: Fonte) -> Plano:
+    """O mesmo plano na parte de baixo da tela (1080x1036, o tamanho da faixa), para a imagem ocupar a de cima."""
+    nome, rostos = disposicao(plano), rostos_do_plano(plano)
+    if nome == FAIXA:
+        return replace(plano, divisao=[{"quadro": APOIO}])
+    if nome == INTEIRO and fonte.em_pe:
+        return replace(plano, x=0.5, y=OLHAR_EM_PE, zoom=1.0, trajeto=None, divisao=[{"quadro": APOIO}])
+    if nome in UM_QUADRO and rostos:
+        return _apoio_de_um(plano, rostos[0], fonte)
+    area = area_do_grupo(rostos) if rostos else area_do_plano(plano)
+    painel = {"quadro": APOIO, "area": list(area)}
+    if (plano.divisao or [{}])[0].get("fundo"):
+        painel["fundo"] = plano.divisao[0]["fundo"]
+    return replace(plano, trajeto=None, divisao=[painel])
+
+
+def _apoio_de_um(plano: Plano, rosto: Rosto, fonte: Fonte) -> Plano:
+    """A pessoa do quadro cheio ou do 4:5, sem ampliar mais do que ele já ampliava, e seguida do mesmo jeito."""
+    de_antes = ampliacao(plano.zoom, fonte, LARGURA, ALTURA if disposicao(plano) == CHEIO else ALTURA_MEDIO)
+    alvo = min(max(ROSTO_NA_DUPLA / rosto.altura, ZOOM_MINIMO), ZOOM_NA_DUPLA)
+    zoom = max(1.0, min(alvo, de_antes / ampliacao(1.0, fonte, LARGURA, ALTURA_DE_BAIXO)))
+    janela = tamanho_do_recorte(zoom, fonte, LARGURA, ALTURA_DE_BAIXO)
+    y = _centro_vertical(rosto, janela.altura, OLHOS_DE_BAIXO, QUEIXO_DE_BAIXO)
+
+    def centro(px: float, py: float) -> tuple[float, float]:
+        return _preso(px, janela.largura), _preso(y + py - plano.y, janela.altura)
+
+    trajeto = [[t, *centro(px, py)] for t, px, py in plano.trajeto] if plano.trajeto else None
+    x, y0 = centro(plano.x, plano.y)
+    return replace(plano, x=x, y=y0, zoom=zoom, trajeto=trajeto, divisao=[{**plano.divisao[0], "quadro": APOIO}])
 
 
 def area_do_grupo(rostos: list[Rosto]) -> tuple[float, float, float, float]:

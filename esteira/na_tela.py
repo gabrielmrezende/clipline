@@ -7,10 +7,10 @@ from dataclasses import dataclass
 
 from esteira.planos import Plano, centro_em, paineis
 from esteira.quadro import (
-    ALTURA, ALTURA_DE_BAIXO, ALTURA_DE_CIMA, ALTURA_MEDIO, CHEIO, DIVIDIDA, DUPLA, INTEIRO, LARGURA, MEDIO, TOPO_DA_FAIXA,
+    ALTURA, ALTURA_DE_BAIXO, ALTURA_DE_CIMA, ALTURA_MEDIO, APOIO, CHEIO, DIVIDIDA, DUPLA, INTEIRO, LARGURA, MEDIO, TOPO_DA_FAIXA,
     TOPO_MEDIO, Fonte, area_do_plano, disposicao, tamanho_do_recorte,
 )
-from esteira.quadro_filtros import lugar_do_inteiro
+from esteira.quadro_filtros import lugar_do_apoio, lugar_do_inteiro
 
 Rosto = tuple[float, float, float, float]  # centro x, centro y, largura e altura, em frações do quadro do episódio
 Caixa = tuple[float, float, float, float]  # x0, y0, x1, y1 em pixels da tela
@@ -41,6 +41,11 @@ def _janela(alvo: Plano, tempo: float, fonte: Fonte, largura: int, altura: int, 
 def janelas(plano: Plano, tempo: float, fonte: Fonte, topo_da_legenda: int) -> list[Janela]:
     """O que se vê da imagem do episódio em `tempo`, sem contar o fundo desfocado."""
     nome = disposicao(plano)
+    if nome == APOIO:
+        if "area" in plano.divisao[0]:
+            largura, altura, x, y = lugar_do_apoio(plano, fonte)
+            return [Janela(area_do_plano(plano), (x, y, largura, altura))]
+        return [_janela(plano, tempo, fonte, LARGURA, ALTURA_DE_BAIXO, ALTURA_DE_CIMA)]
     if nome == INTEIRO or fonte.em_pe:
         largura, altura, x, y = lugar_do_inteiro(plano, fonte, topo_da_legenda)
         return [Janela(area_do_plano(plano), (x, y, largura, altura))]

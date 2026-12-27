@@ -20,7 +20,7 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
-from esteira import caminhos, config, idiomas
+from esteira import caminhos, config, foto_em_cima, idiomas
 from esteira.caminhos import FONTES
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.dividida import intervalos_na_saida
@@ -31,7 +31,7 @@ from esteira.modelos import Corte, Cue, Palavra
 from esteira.na_tela import janelas, onde_aparece
 from esteira.planos import Plano, dividir_em_segmentos
 from esteira.quadro import Fonte
-from esteira.receita import VOLUME_MINIMO, Receita, duracao_principal, ler_receita
+from esteira.receita import VOLUME_MINIMO, ImagemNoVideo, Receita, duracao_principal, ler_receita
 from esteira.transcrever import ler_palavras
 
 ARQUIVO = "conferencia.json"
@@ -554,6 +554,21 @@ def _registro(destino: Path) -> list[dict]:
     return [i for i in imagens or [] if isinstance(i, dict)]
 
 
+def _fonte_do_episodio(pasta: Path) -> Fonte:
+    episodio = Path(json.loads((pasta / "episodio.json").read_text("utf-8"))["video"])
+    return Fonte(*tamanho_do_video(episodio))
+
+
+def _segmentos(pasta: Path, receita: Receita, imagens: list[dict]) -> list[tuple[float, float, Plano]]:
+    """Os segmentos como foram montados: com quem fala embaixo enquanto uma imagem ocupa a parte de cima."""
+    segmentos = dividir_em_segmentos(receita.faixas, receita.planos)
+    divididas = [
+        ImagemNoVideo(float(i["inicio"]), float(i["fim"]), str(i.get("arquivo", "")), disposicao=foto_em_cima.DIVIDIDA)
+        for i in imagens if i.get("disposicao") == foto_em_cima.DIVIDIDA
+    ]
+    return foto_em_cima.abrir_espaco(segmentos, divididas, _fonte_do_episodio(pasta)) if divididas else segmentos
+
+
 def conferir_corte(
     pasta: Path, numero: int, rostos: Callable[[Path, float], list | None] | None = _rostos,
     ouvir: Callable[[Path, float], list[str] | None] | None = _ouvir,
@@ -574,8 +589,11 @@ def conferir_corte(
     receita = ler_receita(destino / TRABALHO)
     duracao = duracao_principal(receita)
     imagens = _registro(destino)
-    cobertos = [(float(i["inicio"]), float(i["fim"])) for i in imagens if "inicio" in i and "fim" in i]
-    divididos = intervalos_na_saida(dividir_em_segmentos(receita.faixas, receita.planos))
+    com_tempo = [i for i in imagens if "inicio" in i and "fim" in i]
+    na_tela = [(float(i["inicio"]), float(i["fim"])) for i in com_tempo]
+    cobertos = [t for t, i in zip(na_tela, com_tempo) if i.get("disposicao") != foto_em_cima.DIVIDIDA]
+    segmentos = _segmentos(pasta, receita, com_tempo)
+    divididos = intervalos_na_saida(segmentos)
     visiveis = ocultar_durante(receita.legenda, cobertos)
     relatorio = Relatorio(numero, video=marca_do_video(video), data=agora().isoformat(timespec="seconds"))
     itens, caixas = relatorio.itens, {}
@@ -595,9 +613,7 @@ def conferir_corte(
         quem = quem_fala(pasta, corte) if quem_fala else None
         if quem is None:
             return [Item("quem-fala", PULADO, "se quem fala está na tela: " + ("faltam os modelos de rosto (clipline doctor)" if quem_fala else "não foi pedido"))]
-        episodio = Path(json.loads((pasta / "episodio.json").read_text("utf-8"))["video"])
-        segmentos = dividir_em_segmentos(receita.faixas, receita.planos)
-        instantes = acompanhar_quem_fala(quem, segmentos, Fonte(*tamanho_do_video(episodio)), ajustes.legenda_altura)
+        instantes = acompanhar_quem_fala(quem, segmentos, _fonte_do_episodio(pasta), ajustes.legenda_altura)
         relatorio.medidas["quem_fala"] = [
             [round(i.tempo, 2), i.plano.inicio, i.pessoa, i.na_tela] for i in instantes if i.na_fonte and not i.na_tela]
         return julgar_quem_fala(instantes, cobertos, ajustes.acha_quem_fala)
@@ -622,7 +638,7 @@ def conferir_corte(
     _isolado(itens, "pontas", lambda: julgar_pontas(ler_palavras(pasta), corte))
     _isolado(itens, "palavras", das_palavras)
     _isolado(itens, "gancho", lambda: julgar_gancho(receita.legenda, ajustes.transcricao_idioma))
-    _isolado(itens, "ritmo", lambda: julgar_ritmo(receita, cobertos, _maior_plano_do_canal()))
+    _isolado(itens, "ritmo", lambda: julgar_ritmo(receita, na_tela, _maior_plano_do_canal()))
     _isolado(itens, "creditos", dos_creditos)
     trabalho = caminhos.garantir_escrita(destino / TRABALHO, base_extra=pasta)
     if folha:

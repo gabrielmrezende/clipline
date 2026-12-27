@@ -3,12 +3,13 @@ import shutil
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from esteira import config
+from esteira import config, foto_em_cima
 from esteira.caminhos import FONTES
 from esteira.dividida import intervalos_na_saida, legenda_no_meio, partir_legenda
 from esteira.legenda import escrever_ass, ocultar_durante
 from esteira.midia import ErroMidia, executar_ffmpeg, pico_de_audio, sondar, versao_ffmpeg
 from esteira.planos import PROPORCAO_PAINEL, Plano, dividir_em_segmentos, paineis, recorte_no_tempo
+from esteira.quadro import Fonte
 from esteira.quadro_filtros import filtro_do_quadro, so_no_quadro
 from esteira.receita import ImagemNoVideo, Musica, Receita, duracao_principal
 
@@ -232,14 +233,16 @@ def renderizar_final(
     imagens: Sequence[ImagemNoVideo] = (),
 ) -> list[str]:
     """Monta o corte. `imagens` (arquivos relativos a `pasta`) cobrem o vídeo legendado nos seus tempos,
-    e a legenda some nesses intervalos."""
+    e a legenda some nesses intervalos; as de disposição "dividida" ficam em cima, com quem fala e a legenda na tela."""
     video, saida = Path(video).resolve(), Path(saida).resolve()
     imagens = sorted(imagens, key=lambda i: i.inicio)
     origem = sondar(video)
     fim = sondar(cartao) if receita.encerramento else None
     faixas = receita.faixas
     deslocamento = max(0.0, faixas[0][0] - FOLGA_BUSCA)
+    divididas = [i for i in imagens if foto_em_cima.e_dividida(i)]
     segmentos = dividir_em_segmentos(faixas, receita.planos)
+    segmentos = foto_em_cima.abrir_espaco(segmentos, divididas, Fonte(origem.largura, origem.altura))
     entradas = [
         ["-ss", f"{deslocamento:.3f}", "-t", f"{faixas[-1][1] - deslocamento + FOLGA_BUSCA:.3f}", "-i", str(video)]
     ]
@@ -251,9 +254,19 @@ def renderizar_final(
     else:
         partes.append("[abruto]anull[aprin]")
 
-    partes.append("[vprin]ass=.legenda_tmp/legenda.ass:fontsdir=.legenda_tmp[vass]")
+    temporaria = saida.parent / ".legenda_tmp"
+    rotulo_video = "vprin"
+    for ordem, imagem in enumerate(divididas):  # antes da legenda, que fica por cima da emenda
+        temporaria.mkdir(exist_ok=True)
+        foto = foto_em_cima.compor(Path(pasta) / imagem.arquivo, imagem.tipo, temporaria / f"foto{ordem}.png")
+        entradas.append(["-loop", "1", "-framerate", "30", "-t", f"{imagem.fim - imagem.inicio + 0.1:.3f}", "-i", str(foto)])
+        partes.append(foto_em_cima.filtro_da_foto(len(entradas) - 1, f"foto{ordem}", ordem, imagem))
+        partes.append(foto_em_cima.colar(rotulo_video, f"foto{ordem}", f"vf{ordem}", imagem))
+        rotulo_video = f"vf{ordem}"
+    partes.append(f"[{rotulo_video}]ass=.legenda_tmp/legenda.ass:fontsdir=.legenda_tmp[vass]")
     rotulo_video = "vass"
-    for ordem, imagem in enumerate(imagens):
+    cheias = [i for i in imagens if not foto_em_cima.e_dividida(i)]
+    for ordem, imagem in enumerate(cheias):
         arquivo = (Path(pasta) / imagem.arquivo).resolve()
         entradas.append(["-loop", "1", "-framerate", "30", "-t", f"{imagem.fim - imagem.inicio:.3f}", "-i", str(arquivo)])
         partes.append(_filtro_imagem(len(entradas) - 1, f"img{ordem}", ordem, imagem))
@@ -305,7 +318,6 @@ def renderizar_final(
         args += ["-filter_complex", grafo]
     args += ["-map", f"[{rotulo_video}]", "-map", f"[{rotulo_audio}]"]
     divididos = intervalos_na_saida(segmentos)
-    temporaria = saida.parent / ".legenda_tmp"
     temporaria.mkdir(exist_ok=True)
     pico = 0.0
 
@@ -314,7 +326,7 @@ def renderizar_final(
         pico = pico_de_audio(arquivo, duracao_principal(receita))
 
     try:
-        legenda = ocultar_durante(receita.legenda, [(i.inicio, i.fim) for i in imagens])
+        legenda = ocultar_durante(receita.legenda, [(i.inicio, i.fim) for i in cheias])
         if divididos:
             legenda = partir_legenda(legenda, divididos)
         escrever_ass(legenda, temporaria / "legenda.ass", ajustes.legenda_estilo, ajustes.legenda_cor_destaque, ajustes.legenda_altura)

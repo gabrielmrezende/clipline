@@ -4,8 +4,8 @@ from dataclasses import replace
 
 from esteira.planos import PROPORCAO_FAIXA, Plano, _conferir_trajeto, _expressao, _interpolar, paineis
 from esteira.quadro import (
-    ALTURA, ALTURA_DE_BAIXO, ALTURA_DE_CIMA, ALTURA_MEDIO, CHEIO, DIVIDIDA, DUPLA, FAIXA, FUNDO_LIMPO, INTEIRO, LARGURA,
-    MEDIO, TOPO_DA_FAIXA, TOPO_LIVRE, TOPO_MEDIO, Fonte, ampliacao, area_do_plano, caber, disposicao, tamanho_do_recorte,
+    ALTURA, ALTURA_DE_BAIXO, ALTURA_DE_CIMA, ALTURA_MEDIO, APOIO, CHEIO, DIVIDIDA, DUPLA, FAIXA, FUNDO_LIMPO, INTEIRO,
+    LARGURA, MEDIO, TOPO_DA_FAIXA, TOPO_LIVRE, TOPO_MEDIO, Fonte, ampliacao, area_do_plano, caber, disposicao, tamanho_do_recorte,
 )
 
 FIM_DO_FILTRO = "fps=30,setsar=1,format=yuv420p"
@@ -15,6 +15,7 @@ DISSOLVER = 110  # px da borda do recorte 4:5 que somem no desfoque
 ALTURA_MAXIMA_DO_INTEIRO = 1036  # a da faixa
 FOLGA_ACIMA_DA_LEGENDA = 24
 LINHA_DA_EMENDA = 6  # px
+ABAIXO_DA_EMENDA, BASE_DO_APOIO = 100, 1620  # px; a legenda ocupa até 90 px abaixo da emenda
 ACIMA_DO_MEIO = 0.8  # um vídeo 4:5 fica um pouco acima do meio: embaixo é onde os aplicativos cobrem mais
 
 
@@ -129,6 +130,26 @@ def _dupla(entrada: str, saida: str, plano: Plano, fonte: Fonte, de: float, ate:
     )
 
 
+def lugar_do_apoio(plano: Plano, fonte: Fonte) -> tuple[int, int, int, int]:
+    """Onde a imagem inteira (grupo, slide) entra na parte de baixo: entre a legenda da emenda e a área que o TikTok cobre."""
+    return caber(area_do_plano(plano), fonte, ALTURA_DE_CIMA + ABAIXO_DA_EMENDA, BASE_DO_APOIO)
+
+
+def _apoio(entrada: str, saida: str, plano: Plano, fonte: Fonte, de: float, ate: float) -> str:
+    """Quem fala na parte de baixo. A de cima sai preta: é onde entra a foto (`foto_em_cima.py`)."""
+    fim = f"pad={LARGURA}:{ALTURA}:0:{ALTURA_DE_CIMA}:black,{FIM_DO_FILTRO}[{saida}]"
+    painel = plano.divisao[0]
+    if "area" not in painel:
+        return f"[{entrada}]fps=30,{recortar(plano, (LARGURA, ALTURA_DE_BAIXO), fonte, de, ate)},{fim}"
+    largura, altura, x, y = lugar_do_apoio(plano, fonte)
+    lados = LARGURA, ALTURA_DE_BAIXO
+    fundo = cor_da_imagem(*lados) if painel.get("fundo") == FUNDO_LIMPO else desfocar(*lados)
+    return (
+        f"[{entrada}]{_recorte_da_area(plano, fonte)},split=2[{saida}a][{saida}b];[{saida}a]{fundo}[{saida}f];"
+        f"[{saida}b]scale={largura}:{altura}:flags=lanczos[{saida}c];[{saida}f][{saida}c]overlay={x}:{y - ALTURA_DE_CIMA},{fim}"
+    )
+
+
 def _faixa_estreita(entrada: str, saida: str, plano: Plano, fonte: Fonte, de: float, ate: float) -> str:
     """A faixa de um vídeo quadrado: o recorte certo é mais baixo que o quadro, senão a imagem sairia achatada."""
     return (
@@ -153,6 +174,8 @@ def filtro_do_quadro(
         return f"[{entrada}]{recortar(plano, (LARGURA, ALTURA), fonte, de, ate)},{FIM_DO_FILTRO}[{saida}]"
     if nome == MEDIO:
         return _medio(entrada, saida, plano, fonte, de, ate)
+    if nome == APOIO:
+        return _apoio(entrada, saida, plano, fonte, de, ate)
     if nome == DUPLA:
         return _dupla(entrada, saida, plano, fonte, de, ate)
     if nome != INTEIRO and not fonte.em_pe:
