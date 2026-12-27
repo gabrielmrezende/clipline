@@ -15,6 +15,7 @@ from esteira.caminhos import AUTOMACAO
 PASTA = AUTOMACAO / "estudio" / "skills"
 COMUNS = "comuns.toml"
 TIPOS_DE_ENTRADA = ("video", "imagem", "audio", "texto")
+PORTAS = ("", "cortes")
 MEDIDAS = ("fala", "silencios", "cenas", "rostos", "ritmo", "volume")
 TIPOS_DE_PARAMETRO = ("numero", "escolha", "sim_nao", "texto", "cor", "lista")
 IDIOMAS = ("pt", "en")
@@ -114,6 +115,7 @@ class Skill:
     regras: str = ""
     combina_com: tuple[str, ...] = ()
     precisa: tuple[str, ...] = ()  # "transcricao", "voz", "agente": o que falta aparece antes de começar
+    porta: str = ""  # "cortes": quem faz é o `fazer`, do vídeo longo aos cortes; aqui ficam só a escolha e os ajustes
     pasta: Path = field(default=PASTA, compare=False)
 
     def parametro(self, identificador: str) -> Parametro:
@@ -188,11 +190,13 @@ def ler_skill(pasta: Path) -> Skill:
     from esteira.estudio.linha import FORMATOS
 
     aceitos = {"id", "versao", "nome", "descricao", "resultado", "categoria", "montagem", "entradas", "parametros", "presets",
-               "formatos", "regras", "combina_com", "precisa", "comuns"}
+               "formatos", "regras", "combina_com", "precisa", "comuns", "porta"}
     if estranhos := sorted(set(dados) - aceitos):
         raise ErroSkill(f"{onde}.{estranhos[0]}: campo desconhecido")
     if dados.get("categoria") not in CATEGORIAS:
         raise ErroSkill(f"{onde}.categoria: use um destes: {', '.join(CATEGORIAS)}")
+    if dados.get("porta", "") not in PORTAS:
+        raise ErroSkill(f"{onde}.porta: use {' ou '.join(p for p in PORTAS if p)}, ou não ponha")
     formatos = tuple(dados.get("formatos", ["9:16"]))
     if not formatos or not set(formatos) <= set(FORMATOS):
         raise ErroSkill(f"{onde}.formatos: use alguns destes: {', '.join(FORMATOS)}")
@@ -237,7 +241,7 @@ def ler_skill(pasta: Path) -> Skill:
         identificador, int(dados.get("versao", 1)), _dois_idiomas(dados, "nome", onde), _dois_idiomas(dados, "descricao", onde),
         _dois_idiomas(dados, "resultado", onde), dados["categoria"], str(dados.get("montagem", "")), tuple(entradas), parametros,
         tuple(presets), formatos, str(dados.get("regras", "")).strip(), tuple(dados.get("combina_com", ())),
-        tuple(dados.get("precisa", ())), pasta)
+        tuple(dados.get("precisa", ())), str(dados.get("porta", "")), pasta)
 
 
 @lru_cache(maxsize=4)

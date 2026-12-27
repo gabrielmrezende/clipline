@@ -231,6 +231,20 @@ def test_skill_nova_e_so_uma_pasta_e_o_pedido_da_pessoa_vence_o_preset(tmp_path)
         registro.achar("outra", tmp_path)
 
 
+def test_skill_que_e_uma_porta_para_os_cortes_nao_vira_projeto(tmp_path, monkeypatch):
+    from esteira.estudio import projeto as projetos
+
+    raiz = _pasta(tmp_path)
+    arquivo = raiz / "exemplo" / "skill.toml"
+    arquivo.write_text(arquivo.read_text("utf-8").replace('montagem = "fala"', 'porta = "cortes"'), "utf-8")
+    porta = registro.ler_skill(arquivo.parent)
+    assert porta.porta == "cortes"
+    monkeypatch.setattr(registro, "achar", lambda nome: porta)
+    with pytest.raises(projetos.ErroProjeto, match="clipline fazer"):
+        projetos.criar("exemplo", onde=tmp_path / "estudio")
+    assert not (tmp_path / "estudio").exists()
+
+
 @pytest.mark.parametrize(("de", "para", "campo"), [
     ('categoria = "texto"', 'categoria = "x"', "categoria"),
     ('formatos = ["9:16", "1:1"]', 'formatos = ["9:17"]', "formatos"),

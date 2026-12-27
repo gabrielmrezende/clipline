@@ -180,6 +180,8 @@ def criar(
     pedido: str = "", ajustes: Mapping[str, object] | None = None, onde: Path | None = None,
 ) -> Projeto:
     escolhida = registro.achar(skill)
+    if escolhida.porta:
+        raise ErroProjeto(f"{escolhida.nome['pt']} é feito pelo `clipline fazer`, que transforma um vídeo longo em vários cortes")
     escolhida.ajustes(preset, ajustes)  # recusa antes de criar a pasta
     if formato and formato not in escolhida.formatos:
         raise ErroProjeto(f"formato {formato} não serve nesta Skill; use {', '.join(escolhida.formatos)}")

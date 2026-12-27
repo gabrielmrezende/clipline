@@ -75,7 +75,7 @@ def como_dict(skill) -> dict:
             ("unidade", p.unidade), ("grupo", p.grupo), ("nome", dict(p.nome)), ("ajuda", dict(p.ajuda)),
             ("opcoes", [{"id": i, "nome": dict(n)} for i, n in p.opcoes])) if valor not in (None, "", [])} for p in skill.parametros],
         "presets": [{"id": p.id, "nome": dict(p.nome), "descricao": dict(p.descricao), "valores": dict(p.valores)} for p in skill.presets],
-        "combina_com": list(skill.combina_com),
+        "combina_com": list(skill.combina_com), "porta": skill.porta,
     }
 
 
