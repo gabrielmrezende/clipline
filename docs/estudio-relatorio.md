@@ -58,7 +58,8 @@ flowchart LR
 | Serviço | Quando | O que vai |
 |---|---|---|
 | Claude Code ou Codex | Em cada proposta, se houver um dos dois | O texto da fala ou do roteiro, as medidas e folhas de miniaturas |
-| Wikimedia Commons | Com o ajuste "Buscar fotos livres" e a autorização | As palavras da busca |
+| Wikimedia Commons | Com "Buscar fotos livres" ou "Buscar vídeos livres" e a autorização | As palavras da busca |
+| Pexels | Só com a sua chave guardada e "Buscar vídeos livres" ligado | As palavras da busca e a chave |
 | Hugging Face e GitHub | Ao instalar um modelo | O pedido do arquivo |
 
 Nenhuma variável de ambiente nova é obrigatória. As chaves de conta continuam no cofre do sistema.
@@ -73,13 +74,15 @@ Escrito em 27/12/2026. O dono do projeto pediu para terminar o código antes de 
 | Cinematográfico, antes e depois, sem rosto e história | Só a sintaxe e a leitura do `skill.toml` foram conferidas. **Nenhum vídeo foi montado com elas** |
 | Fotos livres, `--otio`, `--qualidade`, `procurar`, `kit`, `pacote` | Só a sintaxe foi conferida |
 | `[legenda] palavrao`, `[imagens] entrada`, `[enquadramento] aproximacao`, `[musica] na_batida` e `efeitos` | Só a sintaxe foi conferida. Desligados em canal já configurado |
+| Emoji na legenda, `separar`, `parecidas`, vídeos livres | Uma execução curta de cada peça, fora de um vídeo completo. Sem testes automáticos |
 | Página Criar, Mais cortes e Traduzir a legenda | Compilam. Não foram vistas no navegador depois da última mudança |
 
 ## 6. Limites conhecidos
 
 - A voz do computador soa pior que uma gravação sua. O programa recomenda a gravação e avisa quando a voz é sintética.
 - As fontes da legenda não têm letras árabes, hebraicas, hindis, tailandesas, chinesas, japonesas nem coreanas.
-- Não há separação de voz e música de um arquivo já misturado, nem busca por imagem parecida.
+- A voz separada da música perde um pouco do brilho: por isso o ajuste nasce desligado e pede para você ouvir antes.
+- O emoji da legenda existe em português, inglês e espanhol; nos outros idiomas, nenhum aparece.
 - Sequência dentro de sequência não existe na linha do tempo.
 - Sem agente instalado, a proposta sai por regras simples, e a tela diz isso.
 - Tudo é desenhado no processador. A placa de vídeo acelera a transcrição e, nos cortes, a gravação do vídeo.

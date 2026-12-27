@@ -22,6 +22,8 @@ para um corte só, e o resultado sai por corte: `ok`, `ok com alertas: ...` ou `
 | `traduzir <pasta> --para en` | A legenda dos cortes prontos em outro idioma, num arquivo `.srt` ou na tela |
 | `procurar "a frase"` | Em que episódio e segundo alguém disse isso, e se já virou corte. `"impost*"` vale para as variações |
 | `pacote <pasta>` | Uma pasta por corte, com o vídeo, a capa e o texto de cada rede, para postar à mão sem conta de desenvolvedor |
+| `separar <arquivo>` | A voz de um lado e a música do outro, de um vídeo ou som já misturado. Grava dois arquivos novos em `4 - Estudio/sons-separados` (ou em `--para`) |
+| `parecidas <imagem ou "palavras"> <pasta>` | As fotos e os vídeos da pasta mais parecidos com uma imagem, ou com o que você descrever. `--quantas` muda o número. Na primeira vez baixa um modelo de 410 MB |
 | `kit <pasta>` | Títulos, descrição, capítulos, frases para citar e carrossel do episódio inteiro, em `kit-do-episodio.md` |
 | `conferir-corte <pasta>` | Mede os cortes prontos e diz o que está errado, em que segundo e o conserto |
 | `estilos` | Mostra as aparências de legenda. Com `--amostra`, desenha cada uma num vídeo seu |

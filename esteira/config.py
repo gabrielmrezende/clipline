@@ -65,12 +65,14 @@ class Config:
     legenda_segunda_escuta: bool = True  # ouve cada corte de novo e pergunta ao agente onde as escutas não combinam
     legenda_corrigir_nomes: bool = False  # troca o nome próprio que a transcrição errou, se outra fonte confirmar
     legenda_palavrao: str = ""  # "legenda": sai com asteriscos; "som": a voz também cala naquele instante (palavrao.py)
+    legenda_emoji: bool = False  # um desenho acima da legenda quando a fala cita uma coisa concreta (emojis.py)
     # Áudio: normalizar a voz para o mesmo volume percebido em todos os cortes
     normalizar_voz: bool = False
     voz_lufs: float = -14.0
     voz_juntar_lados: bool = False  # voz num canal só vai para os dois lados (microfones.py)
     voz_por_pessoa: bool = False  # quem fala mais baixo sobe até o volume de quem fala mais alto (volume.py)
     voz_limpar_ruido: bool = False  # rua, ar-condicionado e chiado baixam quando atrapalham a fala (ruido.py)
+    voz_tirar_musica: bool = False  # a gravação já veio com música: fica só a voz (separar.py)
     # YouTube
     youtube_categoria: str = "22"
     limite_shorts: float = 180.0
@@ -103,6 +105,7 @@ class Config:
     # Tudo desligado sem a seção: nada é baixado nem gasto sem um clique.
     auto_canais: tuple = ()  # IDs do YouTube (UC...) de onde o `fazer` baixa sem perguntar
     auto_fotos_livres: bool = False  # baixar sem pausa as fotos do Wikimedia com licença aceita
+    auto_videos_livres: bool = False  # o mesmo, para vídeo de apoio (Wikimedia e, com a chave do dono, Pexels)
     auto_imagens_ia: bool = False  # gerar imagem de IA sem aprovar cada prompt, dentro do teto
     auto_teto_ia_usd: float = 0.0  # gasto máximo com imagem de IA por episódio, em dólares
     auto_olhar: bool = True  # o agente vê cada corte pronto, tira a imagem que não combina e aponta o que está errado
@@ -135,6 +138,7 @@ SECOES = {
     ("legenda", "enfase"): "legenda_enfase", ("legenda", "quebra"): "legenda_quebra",
     ("legenda", "sobre_imagens"): "legenda_sobre_imagens", ("legenda", "corrigir_nomes"): "legenda_corrigir_nomes",
     ("legenda", "queimada"): "legenda_queimada", ("legenda", "palavrao"): "legenda_palavrao",
+    ("legenda", "emoji"): "legenda_emoji", ("voz", "tirar_musica"): "voz_tirar_musica",
     ("legenda", "segunda_escuta"): "legenda_segunda_escuta",
     ("visual", "estilo"): "visual_estilo", ("gancho", "ligado"): "gancho_ligado", ("gancho", "cartao"): "gancho_cartao",
     ("voz", "normalizar"): "normalizar_voz", ("voz", "lufs"): "voz_lufs",
@@ -154,7 +158,7 @@ SECOES.update({("transcricao", "idioma"): "transcricao_idioma", ("imagens", "lic
 SECOES.update({("imagens", "disposicao"): "imagens_disposicao", ("imagens", "busca"): "imagens_busca", ("imagens", "recorte"): "imagens_recorte"})
 SECOES.update({
     ("automatico", chave): f"auto_{chave}"
-    for chave in ("canais", "fotos_livres", "imagens_ia", "teto_ia_usd", "olhar", "recomecos", "quadro", "motor", "modelo")
+    for chave in ("canais", "fotos_livres", "videos_livres", "imagens_ia", "teto_ia_usd", "olhar", "recomecos", "quadro", "motor", "modelo")
 })
 SECOES.update({("vigia", chave): f"vigia_{chave}" for chave in ("por_dia", "minimo_minutos")})
 SECOES.update({("aviso", chave): f"aviso_{chave}" for chave in ("ntfy", "servidor", "mostrar_nome")})

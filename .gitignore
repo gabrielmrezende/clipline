@@ -11,6 +11,7 @@ __pycache__/
 *.WAV
 *.mp3
 modelos/*.onnx
+modelos/*/
 modelos/*.parcial
 modelos/*.trava
 dist/

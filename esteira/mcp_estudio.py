@@ -185,6 +185,47 @@ class Estudio:
         """Monta o vídeo final, em qualidade cheia, e confere o arquivo pronto. Nada é publicado."""
         return self._comecar(["criar", f"--projeto={self._do_estudio(projeto).id}", "--motor=sessao", "--json"])
 
+    @protegida
+    def separar(self, arquivo: Annotated[str, Field(description="O caminho completo do vídeo ou do som.")]) -> dict:
+        """Separa a voz da música de um som já misturado, em dois arquivos novos. O original não muda. Leva de um a poucos minutos."""
+        from esteira import caminhos, separar
+        from esteira.midia import ErroMidia
+        from esteira.vozes import ErroVozes
+
+        origem = Path(self._arquivo(arquivo))
+        pasta = caminhos.PASTAS.estudio / "sons-separados"
+        voz, fundo = (pasta / f"{origem.stem}-{nome}.wav" for nome in ("voz", "fundo"))
+        if voz.exists() or fundo.exists():
+            return dados({"voz": str(voz), "fundo": str(fundo), "aviso": "já existiam: nada foi refeito"})
+        pasta.mkdir(parents=True, exist_ok=True)
+        try:
+            db = separar.separar(origem, voz, fundo)
+        except (ErroVozes, ErroMidia) as erro:
+            raise ErroFerramenta(str(erro)) from None
+        return dados({"voz": str(voz), "fundo": str(fundo), "fundo_db": round(db, 1)})
+
+    @protegida
+    def parecidas(
+        self,
+        alvo: Annotated[str, Field(description="Palavras que descrevem a imagem, ou o caminho completo de uma foto ou vídeo.")],
+        pasta: Annotated[str, Field(description="O caminho completo da pasta onde procurar.")],
+        quantas: Annotated[int, Field(description="Quantas devolver.", ge=1, le=50)] = 10,
+    ) -> dict:
+        """Procura numa pasta as fotos e os vídeos mais parecidos com uma imagem ou com uma descrição. Nada sai deste computador."""
+        from dataclasses import asdict
+
+        from esteira import parecidas
+        from esteira.midia import ErroMidia
+
+        if not Path(pasta).is_absolute() or not Path(pasta).is_dir():
+            raise ErroFerramenta(f"não achei a pasta {pasta}: mande o caminho completo")
+        if not parecidas.pronto():
+            raise ErroFerramenta('falta o modelo de imagens (410 MB). Peça à pessoa que rode uma vez: clipline parecidas "rua" "<a pasta>"')
+        try:
+            return dados({"achadas": [asdict(a) for a in parecidas.procurar(alvo, Path(pasta), quantas)]})
+        except ErroMidia as erro:
+            raise ErroFerramenta(str(erro)) from None
+
 
 FERRAMENTAS_DO_ESTUDIO = (
     ("tipos_de_video", True, False),
@@ -192,4 +233,6 @@ FERRAMENTAS_DO_ESTUDIO = (
     ("mudar_video", False, True),
     ("ver_video", True, False),
     ("exportar_video", False, True),
+    ("separar", False, True),
+    ("parecidas", True, False),
 )

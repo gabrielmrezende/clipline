@@ -12,6 +12,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - Cada decisão da proposta diz o motivo e de que trecho do arquivo ela saiu. Até três versões para comparar.
 - Nas Skills narradas, `fotos_livres` procura no Wikimedia uma foto de coisa ou lugar para a frase sem imagem, com o crédito. Desligado
   por padrão, e só baixa com a autorização do dono do canal ou o pedido feito no painel.
+- `videos_livres`: o mesmo para vídeo de apoio, do Wikimedia Commons e, com a sua chave gratuita, do Pexels. Desligado por padrão.
+- `emoji` e `tirar_musica`, ajustes das Skills com fala: um desenho acima da legenda quando a fala cita uma coisa concreta, e só a
+  voz de uma gravação que já veio com música. Desligados por padrão.
 - `clipline criar --otio`: a edição em OpenTimelineIO e a legenda em `.srt`, para continuar em outro editor. `--qualidade leve` ou
   `maxima` muda quanto o vídeo final ocupa.
 - Narração por computador, na sua máquina, em fase experimental. O vídeo avisa que a voz é de computador.
@@ -21,6 +24,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `clipline kit "<pasta>"`: títulos, descrição, capítulos com o tempo, frases para citar, perguntas e carrossel do episódio inteiro.
   Cada frase citada é conferida contra a fala. Nada é publicado.
 - `clipline pacote "<pasta>"`: uma pasta por corte com o vídeo, a capa e o texto de cada rede, para postar à mão.
+- `clipline separar <arquivo>` e `[voz] tirar_musica`: a voz e a música de um som já misturado, separadas neste computador.
+- `clipline parecidas <imagem ou "descrição"> <pasta>`: acha numa pasta as fotos e os vídeos parecidos. Nada é enviado.
+- `[legenda] emoji`: um desenho pequeno acima da legenda. Desligado por padrão, e nenhum em assunto pesado.
 - `[musica] efeitos`: um sopro baixo quando a imagem entra. Desligado por padrão.
 - `clipline procurar "a frase"`: em que episódio e segundo alguém disse isso, e se já virou corte.
 - `[legenda] palavrao`: palavrão com asteriscos na legenda ou, com `"som"`, também calado na voz. Desligado por padrão.

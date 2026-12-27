@@ -76,10 +76,13 @@ class Contexto:
         return self.ajustes[ajuste]
 
     def linha(self, trilhas, duracao: int, fundo: str = "") -> Linha:
+        from esteira.estudio.montagens import extras
+
+        trilhas = extras.aplicar(self, trilhas)
         largura, altura = self.tamanho
         return Linha(
             largura=largura, altura=altura, fps=self.fps, duracao=duracao, fundo=fundo or Linha.fundo,
-            trilhas=tuple(t for t in trilhas if t is not None and t.itens), skill=self.skill.id, preset=self.projeto.preset,
+            trilhas=tuple(trilhas), skill=self.skill.id, preset=self.projeto.preset,
             notas=tuple(dict.fromkeys([*self.avisos, *self.creditos])))
 
 

@@ -33,9 +33,10 @@ maxima = 120
                                    # lugar; "desviar" deixa as duas, longe uma da outra; "original" deixa só a que já vinha
 # quebra = "simples"               # "equilibrada": não deixa palavra sozinha nem termina a tela em artigo ou preposição
 # palavrao = "legenda"             # palavrão com asteriscos na legenda; "som" = a voz também cala naquele instante
+# emoji = false                    # true: um desenho pequeno acima da legenda quando a fala cita uma coisa (café, avião)
 # corrigir_nomes = false           # true: nome próprio que a transcrição errou sai certo na legenda, depois de confirmado
-# segunda_escuta = true            # ouve cada corte de novo e acerta a fala que a transcrição errou; false = desliga
                                    # no glossário, no título ou na descrição do vídeo, ou na Wikipédia
+# segunda_escuta = true            # ouve cada corte de novo e acerta a fala que a transcrição errou; false = desliga
 
 [gancho]
 # ligado = false                   # true: a frase do gancho escrita na tela nos primeiros 2,8 segundos
@@ -47,6 +48,7 @@ lufs = -14.0                       # alvo de volume integrado
 juntar_lados = false               # true: voz gravada num canal só (um microfone em cada lado) sai dos dois lados
 por_pessoa = false                 # true: quem fala mais baixo sobe até o volume de quem fala mais alto (usa o vozes.json)
 limpar_ruido = false               # true: rua, ar-condicionado e chiado baixam, só quando atrapalham a fala
+tirar_musica = false               # true: o episódio já veio com música por baixo; fica só a voz
 
 [youtube]
 categoria = "22"
@@ -110,6 +112,7 @@ tela_dividida = false              # true: diálogo rápido entre duas pessoas n
 [automatico]                       # o que `clipline fazer` pode fazer sem perguntar; ver docs/automatico.md
 canais = []                        # IDs dos seus canais no YouTube (UC...): baixa os vídeos deles sem perguntar
 fotos_livres = false               # true: as fotos de licença livre entram no vídeo sozinhas, com o crédito no post
+videos_livres = false              # true: o mesmo para vídeo de apoio, nas Skills narradas do Estúdio
 imagens_ia = false                 # true: gera imagem de IA sem você ler cada prompt (exige o teto e o classificador)
 teto_ia_usd = 0                    # máximo gasto com imagem de IA por episódio, em dólares
 olhar = true                       # o agente olha cada corte pronto, tira a imagem que não combina e aponta o que está errado

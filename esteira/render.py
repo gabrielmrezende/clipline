@@ -393,6 +393,30 @@ def _sem_barulho(video: Path, inicio: float, fim: float, pasta: Path, lados: str
     return (limpo.arquivo if limpo else None), ""
 
 
+def _sem_musica(video: Path, inicio: float, fim: float, pasta: Path, lados: str) -> tuple[Path | None, str]:
+    """(só a voz, o que avisar), para o episódio que já veio com música por baixo."""
+    from esteira import separar
+    from esteira.vozes import ErroVozes
+
+    try:
+        return separar.so_a_voz(video, pasta, inicio, fim, lados), ""
+    except (ErroVozes, ErroMidia) as erro:
+        return None, f"a música que já vinha no vídeo não foi tirada: {erro}"
+
+
+def _emojis(partes: list[str], entradas: list[list[str]], rotulo: str, arranjo: lugar_da_legenda.Arranjo) -> str:
+    """Os desenhos por cima do vídeo legendado. Devolve o rótulo de saída."""
+    from esteira import emojis
+
+    telas = [(t.inicio, t.fim, " ".join(t.linhas).split()) for t in arranjo.telas]
+    alturas = {t.inicio: y for t, y in zip(arranjo.telas, arranjo.alturas)}
+    for n, e in enumerate(emojis.escolher(telas, fala.idioma())):
+        entradas.append(["-loop", "1", "-framerate", str(QUADROS), "-t", f"{e.fim - e.inicio:.3f}", "-i", str(e.arquivo)])
+        partes += emojis.filtros(len(entradas) - 1, rotulo, f"vemoji{n}", e, alturas[e.inicio], n)
+        rotulo = f"vemoji{n}"
+    return rotulo
+
+
 def renderizar_final(
     receita: Receita,
     video: Path,
@@ -430,7 +454,10 @@ def renderizar_final(
     lados = juntar_lados(video, faixas) if ajustes.voz_juntar_lados and origem.tem_audio else ""
     alertas: list[str] = []
     limpo = None
-    if ajustes.voz_limpar_ruido and origem.tem_audio:
+    if ajustes.voz_tirar_musica and origem.tem_audio:
+        limpo, alerta = _sem_musica(video, deslocamento, faixas[-1][1] + FOLGA_BUSCA, Path(pasta), lados)
+        alertas += [alerta] if alerta else []
+    if limpo is None and ajustes.voz_limpar_ruido and origem.tem_audio:
         limpo, alerta = _sem_barulho(video, deslocamento, faixas[-1][1] + FOLGA_BUSCA, Path(pasta), lados)
         alertas += [alerta] if alerta else []
     if limpo:
@@ -504,7 +531,9 @@ def renderizar_final(
     if visual.sobre_imagens:
         partes.append(FILTRO_DA_LEGENDA.format(entrada=rotulo_video))
         rotulo_video = "vass"
-    alertas = list(arranjo.alertas)
+    if ajustes.legenda_emoji:
+        rotulo_video = _emojis(partes, entradas, rotulo_video, arranjo)
+    alertas += arranjo.alertas
     if texto_do_gancho:
         feito = _cartao_do_gancho(texto_do_gancho, visual, segmentos, quadro, entrada_do_quadro, temporaria, arranjo)
         if feito:

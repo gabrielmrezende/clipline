@@ -245,7 +245,7 @@ def _montar(args) -> int:
 
 
 def _imagens_conectar(provedor: str) -> int:
-    if provedor not in PROVEDORES and provedor != agente.PROVEDOR_ANTHROPIC:  # anthropic: revisão visual e classificador
+    if provedor not in PROVEDORES and provedor not in (agente.PROVEDOR_ANTHROPIC, "pexels"):  # anthropic: revisão visual e classificador; pexels: vídeos livres
         print(f"Provedor desconhecido: {provedor}. Use um destes: {', '.join(PROVEDORES)}.", file=sys.stderr)
         return 2
     chave = getpass.getpass(f"Chave da API ({provedor}): ").strip()
@@ -531,6 +531,18 @@ def _procurar(args) -> int:
     from esteira import procurar
 
     return procurar.do_terminal(args)
+
+
+def _separar(args) -> int:
+    from esteira import separar
+
+    return separar.do_terminal(args)
+
+
+def _parecidas(args) -> int:
+    from esteira import parecidas
+
+    return parecidas.do_terminal(args)
 
 
 def _kit(args) -> int:
@@ -999,6 +1011,19 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--episodio", help="só nos episódios com isto no nome")
     c.add_argument("--json", action="store_true")
     c.set_defaults(funcao=_procurar)
+
+    c = comandos.add_parser("separar", help="a voz de um lado e a música do outro, de um vídeo ou som já misturado")
+    c.add_argument("arquivo")
+    c.add_argument("--para", help="em que pasta gravar; sem isto, em sons-separados, dentro da pasta do Estúdio")
+    c.add_argument("--json", action="store_true")
+    c.set_defaults(funcao=_separar)
+
+    c = comandos.add_parser("parecidas", help="as fotos e os vídeos de uma pasta mais parecidos com uma imagem ou com o que você descrever")
+    c.add_argument("alvo", help='o caminho de uma imagem, ou palavras: "rua cheia à noite"')
+    c.add_argument("pasta")
+    c.add_argument("--quantas", type=_positivo, default=10)
+    c.add_argument("--json", action="store_true")
+    c.set_defaults(funcao=_parecidas)
 
     c = comandos.add_parser("kit", help="títulos, descrição, capítulos, frases e carrossel do episódio inteiro, a partir da fala")
     c.add_argument("pasta")

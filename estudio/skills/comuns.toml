@@ -57,6 +57,20 @@ opcoes = [
   { id = "meio", nome = { pt = "No meio", en = "Middle" } },
 ]
 
+[parametros.emoji]
+tipo = "sim_nao"
+padrao = false
+grupo = "texto"
+nome = { pt = "Emoji na legenda", en = "Caption emoji" }
+ajuda = { pt = "Um desenho pequeno quando a fala cita uma coisa concreta, como café ou avião. Em assunto pesado não entra nenhum. Em português, inglês e espanhol.", en = "A small picture when the speech names something concrete, like coffee or a plane. None on heavy topics. In Portuguese, English and Spanish." }
+
+[parametros.tirar_musica]
+tipo = "sim_nao"
+padrao = false
+grupo = "som"
+nome = { pt = "Tirar a música da gravação", en = "Remove music from the recording" }
+ajuda = { pt = "Para a gravação que já veio com música por baixo: fica só a voz. Na primeira vez baixa um modelo de 35 MB.", en = "For a recording that already has music under it: only the voice stays. The first use downloads a 35 MB model." }
+
 [parametros.palavras_por_tela]
 tipo = "numero"
 minimo = 1
@@ -133,6 +147,13 @@ padrao = false
 grupo = "imagem"
 nome = { pt = "Buscar fotos livres", en = "Find free photos" }
 ajuda = { pt = "Para a frase sem imagem sua, procura no Wikimedia uma foto de coisa ou lugar que pode ser usada, e põe o crédito no arquivo de créditos. Confira cada uma.", en = "For sentences without an image of yours, looks on Wikimedia for a reusable photo of a thing or place and adds the credit to the credits file. Check each one." }
+
+[parametros.videos_livres]
+tipo = "sim_nao"
+padrao = false
+grupo = "imagem"
+nome = { pt = "Buscar vídeos livres", en = "Find free videos" }
+ajuda = { pt = "Para a frase sem imagem sua, procura um vídeo de coisa ou lugar que pode ser usado: Wikimedia e, com uma chave gratuita sua, Pexels. O crédito vai no arquivo de créditos. Confira cada um.", en = "For sentences without an image of yours, looks for a reusable video of a thing or place: Wikimedia and, with your own free key, Pexels. The credit goes in the credits file. Check each one." }
 
 [parametros.voz]
 tipo = "escolha"

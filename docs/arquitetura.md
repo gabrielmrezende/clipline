@@ -211,12 +211,17 @@ flowchart TB
 | `procurar.py` | Comando `procurar`: onde uma frase foi dita, nos episódios e nos projetos do Estúdio. |
 | `estudio/intercambio.py` | A linha do tempo em OpenTimelineIO e a legenda em `.srt`, para abrir em outro editor. |
 | `pacote.py` | Comando `pacote`: uma pasta por corte com vídeo, capa e textos, para postar à mão. |
+| `emojis.py` | Emoji na legenda, só com `[legenda] emoji` ou o ajuste da Skill: escolhe o desenho pela palavra e o põe acima do texto. |
+| `separar.py` | Comando `separar` e `[voz] tirar_musica`: a voz e a música de um som misturado, com o Spleeter, neste computador. |
+| `parecidas.py` | Comando `parecidas`: busca por imagem ou por descrição numa pasta, com o SigLIP 2, neste computador. |
+| `videos_livres.py` | Vídeo de apoio de licença livre: Wikimedia Commons e, com a chave do dono, Pexels. |
+| `estudio/montagens/extras.py` | O que vale para várias Skills depois da montagem: emoji acima da legenda e a voz sem a música da gravação. |
 | `kit.py` | Comando `kit`: títulos, descrição, capítulos, frases e carrossel do episódio inteiro; confere tempos e citações. |
 | `volume.py` | Volume por pessoa: mede cada voz do corte e sobe quem fala mais baixo. |
 | `ruido.py` | Barulho de fundo: mede cada corte e, só quando atrapalha a fala, deixa rua e chiado 14 dB mais baixos. |
 | `microfones.py` | Voz gravada num canal só: mede os dois lados e junta. Estéreo de verdade não muda. |
 | `vozes_locais.py` | Diarização na CPU, sem conta: turnos, assinatura de voz e agrupamento. Baixa e confere os modelos. |
-| `estudio/montagens/fotos_livres.py` | Foto de coisa ou lugar no Wikimedia para a frase sem imagem, com o crédito; só com autorização. |
+| `estudio/montagens/fotos_livres.py` | Foto ou vídeo livre de coisa ou lugar para a frase sem imagem, com o crédito; só com autorização. |
 | `estudio/montagens/cinema.py`, `comparacao.py` | As Skills cinematográfico (planos com papel, corte na batida) e antes e depois (alinhamento e revelação). |
 | `estudio/montagens/cenas.py`, `locucao.py` | As Skills sem rosto e história: a narração em frases com tempo, e uma cena para cada uma. |
 | `estudio/voz.py` | A narração do Estúdio, por computador e na CPU: vozes genéricas, download do modelo, uma frase por vez no WAV, com o tempo de cada uma. |

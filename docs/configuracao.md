@@ -141,6 +141,7 @@ Um corte só pode ter outra aparência: peça em Refazer ("muda o estilo para im
 | `corrigir_nomes` | sim/não | `false` | `true`: no `fazer`, o nome próprio que a transcrição errou sai certo na legenda, depois de confirmado em outra fonte. O `clipline init` já cria canal novo com `true`. Ver [`automatico.md`](automatico.md#nomes-que-a-transcrição-errou) |
 | `segunda_escuta` | sim/não | `true` | No `fazer`, ouve de novo só o trecho de cada corte e pergunta ao agente o que a pessoa disse onde as escutas não combinam. Mais 15 a 30 segundos por minuto de corte na placa de vídeo. `false`: a legenda fica só com a primeira transcrição. Ver [automatico.md](automatico.md#fala-que-a-transcrição-errou). |
 | `palavrao` | texto | sem a chave | `"legenda"`: o palavrão sai com asteriscos na legenda e no gancho (`p***a`). `"som"`: a voz também cala naquele instante. A transcrição e a receita continuam com a fala como ela é |
+| `emoji` | sim/não | `false` | `true`: um desenho pequeno acima da legenda quando a fala cita uma coisa concreta (café, avião, dinheiro). No máximo 12 por corte, com 4 segundos entre eles, e nenhum quando o assunto é morte, violência ou doença. Nunca carinha nem gesto: eles dariam opinião sobre a fala. Em português, inglês e espanhol |
 
 ### `[gancho]`
 
@@ -163,6 +164,7 @@ aviso.
 | `juntar_lados` | sim/não | `false` | `true`: quando cada pessoa foi gravada num canal, ou um canal está mudo ou invertido, a voz sai dos dois lados. Medido em cada corte; estéreo de verdade não muda. Ligada no canal criado pelo `init` |
 | `por_pessoa` | sim/não | `false` | `true`: quem fala mais baixo sobe, no máximo 12 dB, até o volume de quem fala mais alto. Precisa do `vozes.json` (comando `vozes`); sem ele, nada muda. Ligada no canal criado pelo `init` |
 | `limpar_ruido` | sim/não | `false` | `true`: rua, ar-condicionado e chiado ficam 14 dB mais baixos, com um modelo que roda no computador. Cada corte é medido antes: com a fala 15 dB ou mais acima do barulho, ou com música de fundo, o som não muda. Pede o extra `vozes-locais`; o modelo (10 MB) vem no primeiro uso. Ligada no canal criado pelo `init` |
+| `tirar_musica` | sim/não | `false` | `true`: para o episódio que já veio com música por baixo. Fica só a voz, separada neste computador. Cada corte é medido, e onde não há música o som não muda. Na primeira vez baixa um modelo de 35 MB; pede o extra `vozes-locais` |
 
 ### `[youtube]`
 
@@ -192,6 +194,7 @@ O que o `clipline fazer` pode fazer sem perguntar. Tudo desligado sem a seção;
 |---|---|---|---|
 | `canais` | lista | `[]` | IDs de canais do YouTube (`UC` + 22 caracteres) de onde pode baixar. Nome e arroba são recusados |
 | `fotos_livres` | sim/não | `false` | `true`: baixa sem pausa as fotos do Wikimedia (e da NASA, na busca conferida) com licença aceita, e elas entram no vídeo com o crédito no post. O `init` pergunta isso uma vez para um canal novo |
+| `videos_livres` | sim/não | `false` | `true`: nas Skills narradas do Estúdio com "Buscar vídeos livres" ligado, baixa sem pausa vídeo de apoio do Wikimedia Commons e, se você guardou uma chave, do Pexels |
 | `imagens_ia` | sim/não | `false` | `true`: gera imagem de IA sem aprovar cada prompt. Exige `teto_ia_usd` e `[ia] classificador = true` |
 | `teto_ia_usd` | número | `0` | Máximo por episódio, em dólares, contando as imagens que ele já tem |
 | `olhar` | sim/não | `true` | O agente olha cada corte pronto, tira a imagem que não combina com a fala e aponta o que está errado. `false`: ninguém olha antes de você |

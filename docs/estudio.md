@@ -31,6 +31,14 @@ Também em `sem-rosto` e `historia`, o ajuste "Buscar fotos livres" procura no W
 Ela só procura coisa e lugar, nunca pessoa. O crédito vai para `creditos.txt`, e a proposta pede que você confira cada foto. Pelo
 terminal, o download só acontece com `[automatico] fotos_livres = true`.
 
+"Buscar vídeos livres" faz o mesmo com vídeo de apoio, e usa a foto quando não acha um que sirva. Procura no Wikimedia Commons. Se
+você tiver uma chave gratuita do Pexels, guarde-a uma vez com `clipline imagens conectar pexels`, e ele também entra na busca. Pelo
+terminal, pede `[automatico] videos_livres = true`. Com o modelo do comando `parecidas` já baixado, a ordem dos achados passa a ser
+decidida pela imagem, e não só pelo título.
+
+Nas Skills com legenda, "Emoji na legenda" põe um desenho pequeno quando a fala cita uma coisa concreta. Em fala com legenda, anúncio
+e tela dividida, "Tirar a música da gravação" deixa só a voz de um vídeo que já veio com trilha.
+
 Em `cinematografico`, a câmera lenta só entra em vídeo gravado com 50 quadros por segundo ou mais. Em `antes-e-depois`, as
 fotos só são alinhadas quando o programa tem certeza de que mostram o mesmo ângulo; senão, ele avisa.
 

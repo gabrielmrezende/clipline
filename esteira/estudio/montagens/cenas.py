@@ -51,7 +51,7 @@ def perguntar(c: Contexto) -> str:
 """ if _e_historia(c) else f"""- `titulo`: até {TITULO_MAXIMO} letras, só com palavras do roteiro. Vazio, se a primeira frase já prende sozinha.
 """
     campos = '"gancho": 1, "virada": 0, ' if _e_historia(c) else ""
-    livres = f"""  `tela` "busca": uma foto de licença livre da internet, quando nenhuma imagem da pessoa serve. `busca` tem de 1 a 5 palavras em inglês
+    livres = f"""  `tela` "busca": {"um vídeo ou uma foto" if fotos_livres.pede_video(c) else "uma foto"} de licença livre da internet, quando nenhuma imagem da pessoa serve. `busca` tem de 1 a 5 palavras em inglês
   que dizem o objeto, o lugar ou a cena, como "old bakery oven". Nunca o nome nem a descrição de uma pessoa, uma marca ou um fato que a
   foto pareceria provar. No máximo {fotos_livres.NO_MAXIMO} buscas diferentes.
 """ if fotos_livres.pedida(c) else ""

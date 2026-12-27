@@ -9,7 +9,7 @@ nome = { pt = "Fala com legenda viva", en = "Talking video with live captions" }
 descricao = { pt = "Tira as pausas, aproxima nas palavras fortes e escreve a fala na tela, no tempo certo.", en = "Cuts the pauses, moves in on the strong words and writes the speech on screen, in time." }
 resultado = { pt = "Um vídeo de até dez minutos, pronto para postar.", en = "A video of up to ten minutes, ready to post." }
 regras = "Uma pessoa falando. O começo precisa fazer sentido sozinho: nada de 'como eu disse' ou 'oi, gente' antes do assunto."
-comuns = ["duracao_maxima", "legenda", "tamanho_da_legenda", "lugar_da_legenda", "legenda_modo", "palavras_por_tela", "cor_de_destaque", "cor", "musica", "volume_da_musica", "efeitos", "barra"]
+comuns = ["duracao_maxima", "legenda", "tamanho_da_legenda", "emoji", "tirar_musica", "lugar_da_legenda", "legenda_modo", "palavras_por_tela", "cor_de_destaque", "cor", "musica", "volume_da_musica", "efeitos", "barra"]
 
 [[entradas]]
 papel = "principal"

@@ -8,7 +8,7 @@ nome = { pt = "Tela dividida", en = "Split screen" }
 descricao = { pt = "Dois vídeos na mesma tela, cada rosto enquadrado, no mesmo instante e com quem fala na frente.", en = "Two videos on one screen, each face framed, in sync, with whoever is speaking up front." }
 resultado = { pt = "Uma reação, uma conversa, um jogo com fala ou uma comparação, em um vídeo só.", en = "A reaction, a conversation, gameplay with speech or a comparison, in a single video." }
 regras = "Os dois vídeos dividem a atenção: só dê a tela inteira a um quando o outro não acrescenta nada. Numa conversa, a pergunta fica com a resposta."
-comuns = ["duracao_maxima", "legenda", "tamanho_da_legenda", "legenda_modo", "palavras_por_tela", "cor_de_destaque", "cor", "musica", "volume_da_musica", "efeitos", "barra"]
+comuns = ["duracao_maxima", "legenda", "tamanho_da_legenda", "emoji", "tirar_musica", "legenda_modo", "palavras_por_tela", "cor_de_destaque", "cor", "musica", "volume_da_musica", "efeitos", "barra"]
 
 [[entradas]]
 papel = "principal"

@@ -131,6 +131,22 @@ License 2.0), the optional extra `vozes-locais`.
 Downloaded by `clipline preparar` from the OpenCV Zoo (commit `48b10fa`), never stored in this repository: **PP-OCRv3
 text detection** (Apache License 2.0, Copyright (c) 2016 PaddlePaddle Authors), used in `esteira/texto_na_imagem.py` to
 find where there is text in the picture. It does not read the words.
+
+## Emoji / Emoji
+
+The pictures in `assets/emoji/` come from **Noto Emoji** (Google, https://github.com/googlefonts/noto-emoji, commit `3f09871`, 128 px
+PNG files, Apache License 2.0). They were not changed.
+
+## Voice and music separation / Separação de voz e música
+
+Downloaded on first use from the sherpa-onnx releases, never stored in this repository: **Spleeter 2 stems** (Deezer, MIT License), in
+the version converted by sherpa-onnx. Used in `esteira/separar.py`.
+
+## Image search model / Modelo de busca por imagem
+
+Downloaded on first use from Hugging Face (`onnx-community/siglip2-base-patch16-224-ONNX`, commit `dedd1e3`), never stored in this
+repository: **SigLIP 2** (Google, Apache License 2.0). Used in `esteira/parecidas.py`.
+
 ## Narration voice / Voz da narração
 
 Downloaded only when the owner asks for a narration, never stored in this repository: **Supertonic 3** (Copyright 2025
