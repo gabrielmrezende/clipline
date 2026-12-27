@@ -39,6 +39,8 @@ maxima = 120
 [voz]
 normalizar = false                 # true: a voz de todos os cortes fica no mesmo volume percebido
 lufs = -14.0                       # alvo de volume integrado
+juntar_lados = false               # true: voz gravada num canal só (um microfone em cada lado) sai dos dois lados
+por_pessoa = false                 # true: quem fala mais baixo sobe até o volume de quem fala mais alto (usa o vozes.json)
 
 [youtube]
 categoria = "22"

@@ -168,6 +168,8 @@ quadro = "cheio"                   # quem fala ocupa a tela inteira; "faixa" = u
 
 [imagens]
 disposicao = "dividida"            # a foto em cima e quem fala embaixo; "cheia" = a foto cobre a tela
+busca = "conferida"                # só usa foto de pessoa com a identidade confirmada, e procura em mais lugares
+recorte = "assunto"                # a foto enche a tela em volta do rosto ou do objeto, quando ele cabe inteiro
 
 [duracao]
 minima = {_numero(canal.duracao_minima)}                        # segundos; o validar recusa cortes fora da faixa
@@ -175,13 +177,11 @@ maxima = {_numero(canal.duracao_maxima)}
 
 [voz]
 normalizar = true                  # a voz de todos os cortes sai no mesmo volume (-14 LUFS, o das redes)
+juntar_lados = true                # voz gravada num canal só sai dos dois lados; estéreo de verdade não muda
+por_pessoa = true                  # quem fala mais baixo sobe até o volume de quem fala mais alto (usa o vozes.json)
 
 [transcricao]
 idioma = {_texto(canal.idioma)}                      # o que se fala nos vídeos; os textos dos posts saem nele também
-
-[imagens]
-busca = "conferida"                # só usa foto de pessoa com a identidade confirmada, e procura em mais lugares
-recorte = "assunto"                # a foto enche a tela em volta do rosto ou do objeto, quando ele cabe inteiro
 
 [pastas]
 # A raiz é relativa ao repositório; as outras, à raiz (caminho absoluto também vale).

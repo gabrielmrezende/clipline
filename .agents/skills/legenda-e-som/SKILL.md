@@ -25,9 +25,11 @@ A legenda diz o que a pessoa disse. Não melhore a frase, não troque palavrão,
 
 | Problema | Conserto |
 |---|---|
-| Música alta | `esteira refazer "<pasta>" --numero N --volume -24` (mais negativo, mais baixo) |
+| Música alta | `esteira refazer "<pasta>" --numero N --volume -28` (o padrão é -26; mais negativo, mais baixo; vai de -30 a -18) |
 | Música não combina | `--clima leve`, `tenso`, `inspirador` ou `reflexivo` |
 | Voz baixa ou volumes diferentes entre cortes | `[voz] normalizar = true` no `clipline.toml` |
+| Uma pessoa bem mais baixa que a outra | `[voz] por_pessoa = true`, idem (precisa do `vozes.json`, do comando `vozes`) |
+| Voz só num lado do fone | `[voz] juntar_lados = true`, idem |
 | Faixa sem crédito | Não use. A biblioteca (`esteira musicas baixar`) traz o crédito, que vai exato para os textos |
 
 Em fala tensa ou emocionada, menos música é melhor. Se ela disputa a atenção com a voz, está alta.

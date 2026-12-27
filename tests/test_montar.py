@@ -135,7 +135,7 @@ def test_erro_de_sistema_nao_para_os_outros(tmp_path, monkeypatch):
     pasta, cartao = _preparado(tmp_path, [BOM, OUTRO])
     original = montar.renderizar_final
 
-    def falhar_no_primeiro(receita, video, cartao, pasta_corte, saida, sobreposicao=None, imagens=()):
+    def falhar_no_primeiro(receita, video, cartao, pasta_corte, saida, sobreposicao=None, imagens=(), vozes=()):
         if "01-" in str(saida):
             raise PermissionError("arquivo aberto")
         return original(receita, video, cartao, pasta_corte, saida, sobreposicao, imagens=imagens)
@@ -336,7 +336,7 @@ def test_montar_sem_imagens(tmp_path):
 
 
 def _render_que_guarda(chamadas):
-    def renderizar(receita, video, cartao, pasta, saida, sobreposicao=None, imagens=()):
+    def renderizar(receita, video, cartao, pasta, saida, sobreposicao=None, imagens=(), vozes=()):
         chamadas.append((receita.encerramento, cartao, sobreposicao))
         return []
 
