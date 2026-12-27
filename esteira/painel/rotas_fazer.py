@@ -17,7 +17,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from esteira import ajustes, caminhos, conferencia, config, entrada, motor
+from esteira import ajustes, assunto, caminhos, conferencia, config, entrada, motor
 from esteira.agente import ErroAgente
 from esteira.aprovacao import DO_DONO, estado_aprovacao
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
@@ -105,6 +105,11 @@ def _fotos_esperando(pasta: Path) -> int:
         return 0  # um pedidos.json ilegível aparece na edição avançada, com o motivo
 
 
+def _assunto_pedido(andamento: dict) -> dict:
+    opcoes = andamento.get("opcoes") or {}
+    return {"sobre": str(opcoes.get("sobre") or ""), "sem_assunto": [str(a) for a in opcoes.get("sem_assunto") or []]}
+
+
 def resumo_da_tela(pasta: Path, montando: Callable[[str, int], bool]) -> dict:
     andamento, vivo = _andamento(pasta)
     try:
@@ -123,7 +128,7 @@ def resumo_da_tela(pasta: Path, montando: Callable[[str, int], bool]) -> dict:
         })
     return {
         "nome": pasta.name, "duracao": _duracao(pasta), "cortes": itens, "aviso": aviso,
-        "fotos_esperando": 0 if vivo or aviso or not cortes else _fotos_esperando(pasta),
+        **_assunto_pedido(andamento), "fotos_esperando": 0 if vivo or aviso or not cortes else _fotos_esperando(pasta),
         "modificado": max((a.stat().st_mtime for a in (pasta / ANDAMENTO, pasta / "aprovados.json", pasta / "episodio.json")
                            if a.is_file()), default=0.0),
         "andamento": {
@@ -169,6 +174,7 @@ class PedidoFazer(Alvo):
     quantos: int | None = Field(None, ge=1, le=20)
     direito: bool = False  # "este vídeo é meu ou posso usar", marcado na tela
     fotos: bool = False  # "baixar as fotos livres que combinam", marcado na tela
+    sobre: str | None = Field(None, max_length=assunto.LIMITE)  # só trechos sobre isto; vazio: os melhores
 
 
 def _exigir_pasta(requisicao: Request) -> None:
@@ -219,7 +225,7 @@ def fazer(corpo: PedidoFazer, requisicao: Request) -> dict:
             raise HTTPException(403, "Confirme que o vídeo é seu ou que você pode usá-lo.")
         titulo = dados["titulo"]
     return _pedir(requisicao.app.state.producao, alvo, titulo, corpo.quantos, e_link(alvo) and corpo.direito,
-                  fotos=corpo.fotos)
+                  fotos=corpo.fotos, sobre=None if corpo.sobre is None else assunto.limpar(corpo.sobre))
 
 
 def _pedir(producao: Producao, *pedido, **extra) -> dict:

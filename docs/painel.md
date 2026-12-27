@@ -12,7 +12,8 @@ publicado.
 1. **Cole o link** na tela inicial e clique em `Fazer os cortes`, ou escolha um vídeo da pasta `1 - Programas`. O painel
    lê o título e o canal antes de baixar. Se o canal não está em `[automatico] canais`, ele pergunta se o vídeo é seu ou
    se você pode usar, e só baixa depois do sim. `Colocar fotos que combinam com a fala` autoriza, para esse pedido, baixar
-   as fotos que o agente escolher: só de licença livre e com crédito.
+   as fotos que o agente escolher: só de licença livre e com crédito. Em `Sobre o quê?`, que é opcional, escreva um
+   assunto para receber só trechos sobre ele ([como funciona](automatico.md#cortes-sobre-um-assunto)).
 2. **Acompanhe.** A tela diz o que está sendo feito e em que passo está. Pode fechar o navegador; o painel precisa
    continuar aberto no computador. `Parar` guarda o que já ficou pronto e `Continuar` segue dali. Um pedido por vez: os
    outros esperam na fila.

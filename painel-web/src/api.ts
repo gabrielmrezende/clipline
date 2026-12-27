@@ -564,6 +564,9 @@ export interface EpisodioDaTela {
   duracao: number;
   cortes: CorteDaFita[];
   aviso: string | null;
+  /** O assunto pedido, e o que dele não apareceu na conversa. */
+  sobre: string;
+  sem_assunto: string[];
   /** Fotos já escolhidas pelo agente que ainda não foram baixadas: falta o ok do dono. */
   fotos_esperando: number;
   andamento: {
@@ -585,6 +588,9 @@ export interface PedidoFazer {
   mensagem: string;
   episodio: string;
   fotos: boolean;
+  quantos: number | null;
+  /** O assunto pedido; vazio sem assunto. */
+  sobre: string | null;
 }
 
 export interface Inicio {
@@ -610,8 +616,8 @@ export interface Conferencia {
 
 export const lerInicio = () => pedir<Inicio>("/api/inicio");
 export const consultarVideo = (alvo: string) => enviarJson<VideoLido>("/api/fazer/consultar", "POST", { alvo });
-export const pedirCortes = (alvo: string, quantos: number | null, direito: boolean, fotos: boolean) =>
-  enviarJson<PedidoFazer>("/api/fazer", "POST", { alvo, quantos, direito, fotos });
+export const pedirCortes = (alvo: string, quantos: number | null, direito: boolean, fotos: boolean, sobre: string) =>
+  enviarJson<PedidoFazer>("/api/fazer", "POST", { alvo, quantos, direito, fotos, sobre });
 export const pararFazer = (id: string) =>
   enviarJson<PedidoFazer>(`/api/fazer/${encodeURIComponent(id)}/parar`, "POST", { confirmado: true });
 export const continuarEpisodio = (ep: string, fotos = false) =>

@@ -148,6 +148,30 @@
 .pedir .pedir-linha input::placeholder {
   color: #5b6780;
 }
+.pedir-sobre {
+  display: grid;
+  max-width: 45.5rem;
+  gap: 0.35rem;
+  margin-top: 1rem;
+  font-weight: 560;
+}
+.pedir .pedir-sobre input {
+  min-height: 3rem;
+  margin: 0;
+  padding: 0 0.9rem;
+  border-color: rgba(255, 255, 255, 0.6);
+  background: transparent;
+  color: #ffffff;
+  font-size: 1.0625rem;
+}
+.pedir .pedir-sobre input::placeholder {
+  color: rgba(255, 255, 255, 0.78);
+}
+.pedir-sobre small {
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
 .pedir .pedir-botao {
   min-height: 3.75rem;
   padding: 0 1.75rem;
@@ -397,6 +421,11 @@
 .rolo-cabeca p {
   margin: 0;
   color: var(--grafite);
+}
+.rolo-nota {
+  max-width: 62ch;
+  margin: 0 0 1.1rem;
+  overflow-wrap: anywhere;
 }
 .fotos-esperando {
   display: flex;

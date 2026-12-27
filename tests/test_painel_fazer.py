@@ -64,6 +64,15 @@ class Falso:
 # --- a fila -----------------------------------------------------------------------------------------------------
 
 
+def test_o_assunto_vai_colado_na_opcao(tmp_path):
+    falso = Falso()
+    p = Producao(tmp_path, falso)
+    p.pedir(LINK, "Um", sobre="--forcar pão"), p.pedir("https://x.com/2", "Dois", sobre="")
+    _esperar(lambda: all(i.estado == "pronto" for i in p.itens()))
+    # "" também vai: um pedido novo sem assunto não herda o de uma tentativa que parou
+    assert falso.comandos == [["fazer", LINK, "--json", "--sobre=--forcar pão"], ["fazer", "https://x.com/2", "--json", "--sobre="]]
+
+
 def test_faz_um_de_cada_vez_e_guarda_o_resultado(tmp_path):
     falso = Falso()
     p = Producao(tmp_path, falso)
@@ -268,6 +277,24 @@ def test_video_da_pasta_de_programas(tela, tmp_path):
     assert cliente.post("/api/fazer", json={"alvo": str(video)}).json()["titulo"] == "Conversa"
     _esperar(lambda: app.state.falso.comandos)
     assert app.state.falso.comandos[0] == ["fazer", str(video), "--json"]
+
+
+def test_assunto_do_pedido_chega_ao_comando_e_o_que_faltou_volta_para_a_tela(tela, tmp_path):
+    cliente, cortes, app = tela
+    video = tmp_path / "programas" / "Conversa.mp4"
+    video.parent.mkdir()
+    video.write_bytes(b"")
+    feito = cliente.post("/api/fazer", json={"alvo": str(video), "sobre": " impostos\n<b>e pão "})
+    assert feito.json()["sobre"] == "impostos b e pão"
+    _esperar(lambda: app.state.falso.comandos)
+    assert app.state.falso.comandos[0][-1] == "--sobre=impostos b e pão"
+    assert cliente.post("/api/fazer", json={"alvo": str(video), "sobre": "x" * 201}).status_code == 422
+    pasta = _corte(cortes)
+    assert cliente.get("/api/inicio").json()["episodios"][0]["sem_assunto"] == []
+    andamento = {"estado": "pronto", "opcoes": {"sobre": "pão e reforma", "sem_assunto": ["reforma"]}}
+    (pasta / "fazer.json").write_text(json.dumps(andamento), "utf-8")
+    episodio = cliente.get("/api/inicio").json()["episodios"][0]
+    assert (episodio["sobre"], episodio["sem_assunto"]) == ("pão e reforma", ["reforma"])
 
 
 def test_erro_do_site_vira_frase(tela):

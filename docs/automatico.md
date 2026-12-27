@@ -33,8 +33,27 @@ O alvo pode ser um link, um arquivo de vídeo ou a pasta de um episódio já com
   imagem, não muda texto nem trecho. É uma pergunta a mais por corte; para desligar, `olhar = false`.
 - Sem token do pyannote, o enquadramento segue o rosto que aparece, sem separar as vozes.
 
-Opções: `--quantos 5`, `--quadro "Meu Podcast"`, `--numero 12`, `--convidado "Nome"`, `--pessoas 2`,
-`--motor claude|codex|sessao`, `--modelo`, `--json`.
+Opções: `--quantos 5`, `--sobre "impostos e pão"`, `--quadro "Meu Podcast"`, `--numero 12`, `--convidado "Nome"`,
+`--pessoas 2`, `--motor claude|codex|sessao`, `--modelo`, `--json`.
+
+## Cortes sobre um assunto
+
+```powershell
+.venv\Scripts\python.exe -m esteira fazer "<link>" --sobre "impostos e pão"
+```
+
+No painel é o campo **Sobre o quê?**, logo abaixo do link. Só entram trechos em que o assunto é de fato tratado; citar a
+palavra de passagem não conta. Com vários assuntos no pedido, cada corte trata de pelo menos um.
+
+- O agente copia, para cada corte, a frase que mostra o assunto, e a esteira confere que ela está no trecho. Sem essa
+  frase, o corte fica de fora e o motivo vai para o `candidatos.md`.
+- O que não apareceu na conversa vira aviso: "Não achei trecho sobre “reforma” neste episódio". Se nada apareceu, o
+  comando para com essa frase e **não faz corte nenhum**.
+- `--quantos` vira o máximo: a conta não é completada com outro assunto.
+- Mudou de ideia antes de os cortes serem escolhidos? Rode com outro `--sobre`, ou com `--sobre ""` para voltar aos
+  melhores trechos. Depois de escolhidos, eles ficam como estão.
+
+A esteira confere que a frase foi dita, não se ela responde ao que você queria: isso você vê ao assistir.
 
 ## O que você libera uma vez só
 

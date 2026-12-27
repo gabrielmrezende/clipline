@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from esteira import autoria, caminhos, config, diagnostico, entrada, julgamento, motor as motores
+from esteira import assunto, autoria, caminhos, config, diagnostico, entrada, escolha, julgamento, motor as motores
 from esteira.agente import ErroAgente
 from esteira.conferencia import Relatorio
 from esteira.consertos import conferir_e_consertar
@@ -69,6 +69,7 @@ class Opcoes:
     quantos: int | None = None
     pessoas: int = 3
     fotos_livres: bool = False  # a pessoa autorizou, só nesta rodada, baixar as fotos escolhidas
+    sobre: str | None = None  # o assunto dos cortes; "" tira o de uma rodada anterior, None deixa como estava
 
 
 @dataclass
@@ -368,6 +369,21 @@ def _abrir_episodio(video: Path, opcoes: Opcoes, deps: Dependencias) -> Path:
     return deps.criar(video, quadro, opcoes.numero or max(usados, default=0) + 1, convidado)
 
 
+def _conferir_assunto(pasta: Path, opcoes: Opcoes) -> None:
+    """Com os cortes já escolhidos, só vale o assunto com que eles foram pedidos: é o mesmo comando, rodado de novo."""
+    if opcoes.sobre is None:
+        return
+    opcoes.sobre = assunto.limpar(opcoes.sobre)
+    if len(opcoes.sobre) > assunto.LIMITE:
+        raise Parado(f"O assunto precisa caber em {assunto.LIMITE} letras. Diga só do que você quer os cortes.")
+    if not (pasta / "aprovados.json").is_file():
+        return
+    if opcoes.sobre and opcoes.sobre != ((ler_andamento(pasta) or {}).get("opcoes") or {}).get("sobre"):
+        raise Parado(f"Este episódio já tem cortes. Para receber outros sobre “{opcoes.sobre}”, use “Pedir mais cortes” no "
+                     "painel, ou --mais 3 junto do --sobre no terminal.")
+    opcoes.sobre = None
+
+
 # --- os passos --------------------------------------------------------------------------------------------------
 
 
@@ -425,18 +441,26 @@ def _escolher_cortes(r: Rodada) -> None:
         raise Parado("A transcrição saiu vazia: não achei fala neste vídeo.")
     quantos = r.opcoes.quantos
     r.deps.resultados(r.pasta.parent, config.atual().auto_canais, r.deps.agora())
-    pergunta = julgamento.pergunta_cortes(r.pasta, minimo, maximo, quantos)
-    dados = r.motor.perguntar(
-        r.pasta, pergunta, lambda d: julgamento.conferir_cortes(d, palavras, minimo, maximo, quantos))
-    escolhidos, _ = julgamento.montar_cortes(dados, palavras, minimo, maximo, quantos)
+    sobre = r.opcoes.sobre or ""
+    pedido = escolha.Pedido(minimo, maximo, quantos, sobre)
+    pergunta = julgamento.pergunta_cortes(r.pasta, minimo, maximo, quantos, sobre=sobre)
+    dados = r.motor.perguntar(r.pasta, pergunta, lambda d: escolha.conferir(d, palavras, pedido))
+    if escolha.nada_novo(dados, pedido):
+        raise Parado(f"{assunto.frase_do_que_faltou(assunto.faltaram(dados))} Nenhum corte foi feito. Peça outro assunto, ou "
+                     "peça sem assunto (no terminal, --sobre \"\") para receber os melhores trechos.")
+    escolhidos, _ = escolha.montar(dados, palavras, pedido)
     origem = {"modelo": r.motor.rotulo, "data": r.deps.agora().isoformat(timespec="minutes"),
               "regras": diagnostico.hash_das_regras(), "skill": "escolher-cortes",
-              "observacao": "escolhido sozinho pelo clipline fazer"}
+              "observacao": "escolhido sozinho pelo clipline fazer" + (f", sobre: {sobre}" if sobre else "")}
     candidatos = caminhos.garantir_escrita(r.pasta / "candidatos.md", base_extra=r.pasta)
     if not candidatos.exists():
-        caminhos.gravar_atomico(candidatos, julgamento.texto_dos_candidatos(escolhidos), newline="\n")
+        cabeca = assunto.cabeca_dos_candidatos(sobre, dados) if sobre else ""
+        caminhos.gravar_atomico(candidatos, cabeca + julgamento.texto_dos_candidatos(escolhidos), newline="\n")
     texto = json.dumps({"origem": origem, "cortes": escolhidos.cortes}, ensure_ascii=False, indent=2) + "\n"
     caminhos.gravar_atomico(caminhos.garantir_escrita(r.pasta / "aprovados.json", base_extra=r.pasta), texto, newline="\n")
+    if sobre and (faltou := assunto.faltaram(dados)):
+        r.andamento.dados["opcoes"]["sem_assunto"] = faltou  # a tela inicial mostra
+        r.andamento.aviso(assunto.frase_do_que_faltou(faltou))
 
 
 def _preparar_cortes(r: Rodada, cortes: list[Corte]) -> list[Corte]:
@@ -751,10 +775,14 @@ def fazer(
         pasta = pasta.resolve()
         video = Path(json.loads((pasta / "episodio.json").read_text("utf-8"))["video"])
         with trava(caminhos.garantir_escrita(pasta / TRAVA, base_extra=deps.pasta_cortes), IDADE_DA_TRAVA):
+            _conferir_assunto(pasta, opcoes)
             if opcoes.quantos:
                 andamento.dados["opcoes"]["quantos"] = opcoes.quantos
+            if opcoes.sobre is not None:
+                andamento.dados["opcoes"]["sobre"] = opcoes.sobre
             andamento.abrir(pasta)
             opcoes.quantos = andamento.dados["opcoes"].get("quantos")  # rodar de novo sem a opção não muda a pergunta
+            opcoes.sobre = andamento.dados["opcoes"].get("sobre")
             rodada = Rodada(pasta, video, motor, deps, andamento, opcoes, pedidos)
             resultado = _concluir(rodada)
     except Exception as erro:  # fronteira do comando: a pessoa lê a frase, o fazer.json guarda o estado

@@ -425,7 +425,8 @@ def _fazer(args) -> int:
         return 2
     ajustes = config.atual()
     escolhido = motor.Motor(motor.escolher(args.motor or "", ajustes.auto_motor), args.modelo or ajustes.auto_modelo)
-    opcoes = fazer.Opcoes(args.quadro or "", args.numero, args.convidado or "", args.quantos, args.pessoas, args.fotos_livres)
+    opcoes = fazer.Opcoes(args.quadro or "", args.numero, args.convidado or "", args.quantos, args.pessoas, args.fotos_livres,
+                          sobre=args.sobre)
     avisar = (lambda texto: print(texto, file=sys.stderr, flush=True)) if args.json else (lambda texto: print(texto, flush=True))
     resultado = fazer.fazer(args.alvo, escolhido, opcoes, avisar=avisar)
     if args.json:
@@ -746,6 +747,7 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--numero", type=_positivo, help="número do episódio (padrão: o próximo do quadro)")
     c.add_argument("--convidado", help="quem ou o que dá nome à pasta (padrão: o título do vídeo)")
     c.add_argument("--quantos", type=_positivo, help="quantos cortes (padrão: 8 a 10)")
+    c.add_argument("--sobre", metavar="ASSUNTO", help='só trechos sobre isto: "impostos e pão" ("" volta aos melhores trechos)')
     c.add_argument("--pessoas", type=_positivo, default=3, help="quantas pessoas falam no vídeo (padrão: 3)")
     c.add_argument("--motor", choices=["claude", "codex", "sessao"],
                    help="quem escolhe os trechos, as imagens e os textos (padrão: o que houver)")

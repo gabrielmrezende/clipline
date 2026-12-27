@@ -9,7 +9,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from esteira import caminhos, config, idiomas
+from esteira import assunto, caminhos, config, idiomas
 from esteira.agente import LIMITE_TRANSCRICAO, _contexto
 from esteira.contrato import conferir_aprovados, conferir_pedidos
 from esteira.modelos import Palavra
@@ -85,8 +85,9 @@ class Escolhidos:
 
 
 def pergunta_cortes(
-    pasta: Path, minimo: float, maximo: float, quantos: int | None = None, contexto: Path | None = None,
+    pasta: Path, minimo: float, maximo: float, quantos: int | None = None, contexto: Path | None = None, sobre: str = "",
 ) -> Pergunta:
+    """`sobre`: o assunto que a pessoa pediu (ver `assunto.py`)."""
     from esteira import resultados
 
     transcricao = Path(pasta) / "transcricao"
@@ -96,6 +97,8 @@ def pergunta_cortes(
     episodio = json.loads((Path(pasta) / "episodio.json").read_text("utf-8"))
     ficha = {k: episodio.get(k) for k in ("quadro", "numero", "convidado", "duracao")}
     quantidade = f"Escolha {quantos} cortes" if quantos else "Escolha de 8 a 10 cortes, ou menos se o episódio não render"
+    if sobre:
+        quantidade = f"Escolha até {quantos or 10} cortes"
     tarefa = f"""{quantidade}. Cada um precisa se entender sozinho e durar de {minimo:g} a {maximo:g} segundos.
 Os tempos são em segundos do episódio. Comece e termine em fronteira de frase; a esteira ajusta alguns segundos para
 encaixar na frase inteira. Ordene do mais forte para o mais fraco.
@@ -109,6 +112,7 @@ vem antes e depois. Um corte com "contexto" abaixo de {NOTA_DE_CONTEXTO} não en
 Em <resultados> está o que este público já assistiu, em relação à mediana do canal. Use como indício do tipo de abertura,
 de duração e de assunto que prende aqui. É pouca amostra: não troque um trecho forte por um fraco só porque parece com um
 que foi bem, e nada ali justifica mudar o sentido da fala."""
+    tarefa += assunto.TAREFA if sobre else ""
     resposta = f"""{{"cortes": [{{"titulo": "até {LIMITE_TITULO} caracteres", "inicio": 724.1, "fim": 801.4,
   "clima": "{'|'.join(CLIMAS_VALIDOS)}", "instagram": true,
   "notas": {{"gancho": 8, "autonomia": 9, "clareza": 7, "contexto": 9, "interesse": 8}},
@@ -117,6 +121,8 @@ que foi bem, e nada ali justifica mudar o sentido da fala."""
  "descartados": [{{"titulo": "...", "inicio": 0.0, "fim": 0.0, "motivo": "..."}}]}}"""
     dados = f"<episodio>{json.dumps(ficha, ensure_ascii=False)}</episodio>\n\n<transcricao>\n{texto[:LIMITE_TRANSCRICAO]}{aviso}\n</transcricao>"
     dados += f"\n\n<resultados>\n{rendeu}\n</resultados>" if rendeu else ""
+    if sobre:
+        resposta, dados = resposta + assunto.RESPOSTA, dados + assunto.bloco(sobre)
     return Pergunta("cortes", _pedido(tarefa, resposta, ("escolher-cortes", "gancho-e-ritmo/references/ganchos.md"), dados, contexto))
 
 

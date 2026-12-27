@@ -18,6 +18,8 @@ esteira fazer "<link, arquivo ou pasta do episódio>" --motor sessao
 
 - **Não pergunte nada antes.** Quadro, número e convidado saem do título ou da configuração. Se a pessoa disse, passe
   `--quadro`, `--numero`, `--convidado`, `--quantos`.
+- **Pediu cortes sobre um assunto?** `--sobre "impostos e pão"`, com as palavras dela. Se o comando disser que não achou o
+  assunto, diga isso a ela; não troque o assunto por conta própria.
 - Transcrever e montar levam minutos: rode em segundo plano, se puder, e conte o andamento em linguagem comum.
 
 | Código | O que fazer |
