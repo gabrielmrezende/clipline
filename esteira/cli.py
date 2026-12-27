@@ -595,8 +595,7 @@ def _registrar_agente(comandos) -> None:
     c.set_defaults(funcao=_revisao_visual)
 
 
-def principal(argv: list[str] | None = None) -> int:
-    sys.stdout.reconfigure(encoding="utf-8")
+def criar_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="esteira")
     comandos = parser.add_subparsers(required=True)
 
@@ -756,8 +755,12 @@ def principal(argv: list[str] | None = None) -> int:
     publicar.registrar(comandos)
     canal.registrar(comandos)
     _registrar_agente(comandos)
+    return parser
 
-    args = parser.parse_args(argv)
+
+def principal(argv: list[str] | None = None) -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    args = criar_parser().parse_args(argv)
     erro_config = None if args.funcao in (_doctor, canal.executar) else _erro_de_configuracao()
     if erro_config:  # doctor mostra o erro; init cria as pastas mesmo assim
         print(f"Erro: {erro_config}. Corrija o clipline.toml (clipline doctor mostra o que está em uso).",

@@ -7,7 +7,7 @@ Este documento diz o que impede o pior e onde estão os limites.
 
 | Camada | Onde | O que garante |
 |---|---|---|
-| Regras em texto | `CLAUDE.md`, skills em `.claude/skills/` | Orientação. O modelo costuma seguir, mas não é garantia. |
+| Regras em texto | `AGENTS.md`, `CLAUDE.md`, skills em `skills/` | Orientação. O modelo costuma seguir, mas não é garantia. |
 | Travas determinísticas | `.claude/hooks/travas.py` (hook `PreToolUse`) | Nega `--confirmar`, `--forcar`, `--religar`, `publicar conectar/marcar/cancelar`, leitura de credenciais e tokens, escrita em `1 - Programas/`, `video-final/`, fila e travas. Falha fechada. |
 | Confirmação fora do terminal | Painel: blocos **Publicar**, **Imagens**, **Aprovar** | O sim é um clique humano sobre o resumo exato que foi mostrado (a marca do resumo vai junto). |
 | Autorização permanente | `[automatico]` no `clipline.toml` | O `fazer` só baixa de canal liberado pelo ID, só baixa fotos se ligado e só gasta até o teto. O arquivo é do dono: o agente não escreve nele. |
@@ -74,3 +74,11 @@ O `.claude/settings.json` do repositório não mudou. Tirar o shell do agente é
   O `doctor` ainda não diz se ela está guardada.
 - Não há fallback de modelo: se o modelo configurado sair do ar, a revisão daquele corte vira erro e o classificador
   recusa a geração. Troca-se o modelo no `clipline.toml`.
+
+## No Codex
+
+O repositório traz `.codex/hooks.json`, que roda `travas/travas.py` antes de cada comando e de cada edição. O Codex só usa
+um hook depois que você o aprova: abra a sessão **na pasta do clipline** e rode `/hooks`. Sem essa aprovação, o Codex segue
+só as regras do `AGENTS.md`. Ele pede a sua permissão para gravar em `../2 - Cortes` e para usar a rede, o que é esperado.
+
+O plugin (Claude Code ou Codex) instala só as skills. As travas vêm com o repositório e valem dentro dele.

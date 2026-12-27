@@ -27,6 +27,12 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   com os cortes da esteira e propõe o `clipline.toml`, com o motivo de cada linha. Só baixa de canal liberado. Ver
   `docs/estilo.md`.
 
+### Skills e agentes
+- Nove skills em `skills/`, a fonte única, copiadas por `scripts/copiar_skills.py` para `.claude/skills` e `.agents/skills`.
+  Novas: `editar-video`, `preparar-ambiente`, `aprender-estilo`, `gancho-e-ritmo`, `legenda-e-som` e `conferir-corte`.
+- `AGENTS.md` com as regras comuns ao Claude Code e ao Codex; o `CLAUDE.md` aponta para ele.
+- Instalação como plugin nos dois (`.claude-plugin/`, `.codex-plugin/`) e travas no Codex (`.codex/hooks.json`).
+
 ### Segurança
 - `travas/travas.py`: a versão nova das travas nega também a escrita pelo terminal no `clipline.toml`, nas próprias
   travas, na fila e na aprovação, e entende o `apply_patch` do Codex. A cópia do Claude Code só o dono atualiza:

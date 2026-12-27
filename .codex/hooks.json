@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 travas/travas.py",
+            "commandWindows": "python travas\\travas.py",
+            "timeout": 30,
+            "statusMessage": "Conferindo as travas do clipline"
+          }
+        ]
+      }
+    ]
+  }
+}

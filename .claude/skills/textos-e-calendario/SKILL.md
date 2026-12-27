@@ -1,6 +1,6 @@
 ---
 name: textos-e-calendario
-description: Etapa 9 do clipline. Use para escrever o post.md de cada corte (YouTube, Instagram, TikTok) e o calendario.md do episódio.
+description: Writes the title, description and captions of each clip for YouTube Shorts, Instagram and TikTok, plus the posting calendar. Escreve os textos das redes (post.md) e o calendário do episódio (etapa 9 do clipline). Use when the user says "write the post", "title and description", "when should I post", "escreve a legenda do post", "faz o título", "monta o calendário".
 ---
 
 # Textos e calendário

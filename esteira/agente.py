@@ -24,7 +24,7 @@ from esteira.musica import CLIMAS_VALIDOS
 PROPOSTA = "aprovados.proposta.json"
 CANDIDATOS_PROPOSTA = "candidatos.proposta.md"
 APRENDIZADO = "aprendizado.md"
-SKILL = caminhos.AUTOMACAO / ".claude" / "skills" / "escolher-cortes" / "SKILL.md"
+SKILL = caminhos.AUTOMACAO / "skills" / "escolher-cortes" / "SKILL.md"
 LIMITE_TRANSCRICAO = 400_000  # caracteres; um episódio de 2 h fica bem abaixo
 TEMPO_LIMITE = 900
 

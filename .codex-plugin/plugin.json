@@ -1,0 +1,25 @@
+{
+  "name": "clipline",
+  "version": "0.3.0",
+  "description": "Turn a long video or podcast into finished vertical clips: transcript, speaker zoom, captions, music, images, checks and post texts, on your own computer. Do link do episódio aos cortes prontos.",
+  "author": { "name": "Gabriel Rezende", "url": "https://github.com/gabrielmrezende" },
+  "homepage": "https://github.com/gabrielmrezende/clipline",
+  "repository": "https://github.com/gabrielmrezende/clipline",
+  "license": "MIT",
+  "keywords": ["shorts", "clips", "podcast", "video-editing", "reels", "tiktok", "whisper", "ffmpeg", "captions", "cortes"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "clipline",
+    "shortDescription": "Long video in, finished vertical clips out",
+    "longDescription": "Picks the best moments, cuts, zooms on the speaker, adds captions, music and images, checks every clip and writes the post texts. Runs on your own computer with Python and ffmpeg. Nothing is published without you.",
+    "developerName": "Gabriel Rezende",
+    "category": "Productivity",
+    "capabilities": ["Interactive", "Read", "Write"],
+    "websiteURL": "https://github.com/gabrielmrezende/clipline",
+    "defaultPrompt": [
+      "Make clips from this episode: https://www.youtube.com/watch?v=...",
+      "Faz os cortes deste episódio: <link>",
+      "Deixa os cortes no estilo dos Shorts que eu já publiquei"
+    ]
+  }
+}
