@@ -22,6 +22,9 @@ publicado.
 4. **Aprove ou refaça.** Em `Refazer`, escreva o que mudar ("começa mais tarde e tira a segunda foto") ou use um dos três
    botões prontos (outra música, música mais baixa, tirar as imagens), que não gastam nada do seu agente. O pedido por
    texto usa o Claude Code ou o Codex. Se falhar, o corte fica como estava.
+5. **Tire uma frase.** Em `O que é dito`, na tela do corte, toque numa frase: a tela mostra como a fala fica sem ela, e
+   `Tirar a frase` monta o corte de novo. A que muda o sentido não sai, e a tela diz por quê. `Trazer de volta` desfaz
+   ([regras](automatico.md#tirar-uma-frase)).
 
 Um episódio feito pelo terminal, sem essa autorização, chega com as fotos escolhidas e ainda fora do vídeo. A tela diz
 quantas são, e `Colocar nos cortes` baixa todas e monta de novo o que falta.

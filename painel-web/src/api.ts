@@ -626,6 +626,24 @@ export const lerConferencia = (ep: string, n: number | string) =>
   pedir<Conferencia>(`${caminhoCorte(ep, n)}/conferencia`);
 export const refazerCorte = (ep: string, n: number | string, pedido: { botao: string } | { texto: string }) =>
   enviarJson<Pedido>(`${caminhoCorte(ep, n)}/refazer`, "POST", pedido);
+/** Uma frase do corte; os tempos são do episódio, menos `em`, que é do vídeo pronto. */
+export interface FraseDoCorte {
+  inicio: number;
+  fim: number;
+  texto: string;
+  /** Já foi tirada do corte e pode voltar. */
+  fora: boolean;
+  em: number | null;
+  /** Por que ela não pode sair; vazio quando pode. */
+  porque_fica: string;
+  /** O começo que a pessoa repetiu e que pode sair sozinho. */
+  recomeco: { inicio: number; fim: number; texto: string } | null;
+}
+export type PedidoFrases = { tirar: [number, number][] } | { devolver: [number, number][] };
+export const lerFrases = (ep: string, n: number | string) =>
+  pedir<{ frases: FraseDoCorte[] }>(`${caminhoCorte(ep, n)}/frases`).then((r) => r.frases);
+export const mudarFrases = (ep: string, n: number | string, corpo: PedidoFrases) =>
+  enviarJson<Pedido>(`${caminhoCorte(ep, n)}/frases`, "POST", { confirmado: true, ...corpo });
 export const urlDaCapa = (ep: string, n: number | string, versao: string) =>
   `${caminhoCorte(ep, n)}/capa?v=${encodeURIComponent(versao)}`;
 /** 1:32:10, ou 4:05 quando não chega a uma hora. */

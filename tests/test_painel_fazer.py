@@ -454,6 +454,21 @@ def test_refazer_recusas(tela, pedidos):
     assert pedidos == []
 
 
+def test_tirar_frase_pelo_toque_nao_precisa_de_agente(tela, pedidos):
+    cliente, cortes, app = tela
+    _corte(cortes)
+    app.state.escolher_motor = lambda: pytest.fail("não devia procurar o agente")
+    pedido = cliente.post(_url("/cortes/1/frases"), json={"confirmado": True, "tirar": [[12, 14.5]]})
+    assert pedido.status_code == 202, pedido.text
+    _esperar(lambda: app.state.fila.pedido(pedido.json()["id"]).estado == "pronto")
+    cliente.post(_url("/cortes/1/frases"), json={"confirmado": True, "devolver": [[12, 14.5]]})
+    _esperar(lambda: len(pedidos) == 2)
+    assert [a for _, a, _, _ in pedidos] == [ajustes.Ajuste(tirar_frases=((12, 14.5),)), ajustes.Ajuste(devolver_frases=((12, 14.5),))]
+    assert all(dono for *_, dono in pedidos)
+    assert cliente.post(_url("/cortes/1/frases"), json={"confirmado": True}).status_code == 422
+    assert cliente.get(_url("/cortes/9/frases")).status_code == 404
+
+
 def test_motor_do_painel_nunca_e_a_conversa(monkeypatch):
     from esteira import config
 

@@ -456,7 +456,8 @@ def _refazer(args) -> int:
         try:
             pedido = ajustes.ler_ajuste(
                 {"inicio": args.inicio, "fim": args.fim, "clima": args.clima, "volume_db": args.volume,
-                 "sem_imagens": args.sem_imagens, "tirar_imagens": args.tirar_imagem, "trocar_fotos": fotos},
+                 "sem_imagens": args.sem_imagens, "tirar_imagens": args.tirar_imagem, "trocar_fotos": fotos,
+                 "tirar_frases": args.tirar, "devolver_frases": args.devolver},
                 {chave_momento(m) for m in momentos})
         except ajustes.ErroAjuste as erro:
             print(f"Erro: {erro}", file=sys.stderr)
@@ -766,6 +767,9 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--fim", type=float)
     c.add_argument("--clima", help="outra música, deste clima")
     c.add_argument("--volume", type=float, help="volume da música em dB (-30 a -18)")
+    c.add_argument("--tirar", action="append", metavar="FRASE",
+                   help='tira do meio uma frase inteira, como foi dita (repita para mais de uma): "a frase"')
+    c.add_argument("--devolver", action="append", metavar="FRASE", help='traz de volta uma frase tirada, ou "tudo"')
     c.add_argument("--tirar-imagem", action="append", metavar="CHAVE", help="ex.: 0012-senado (ver imagens-sugeridas/)")
     c.add_argument("--sem-imagens", action="store_true")
     c.add_argument("--foto", action="append", metavar="CHAVE=BUSCA", help="procura outra foto para esse momento")

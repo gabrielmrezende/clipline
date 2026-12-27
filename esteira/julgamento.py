@@ -9,7 +9,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from esteira import assunto, caminhos, config, idiomas
+from esteira import assunto, caminhos, config, idiomas, recomecos
 from esteira.agente import LIMITE_TRANSCRICAO, _contexto
 from esteira.contrato import conferir_aprovados, conferir_pedidos
 from esteira.modelos import Palavra
@@ -263,6 +263,7 @@ class DadosDoCorte:
     musica: Musica | None
     pessoas: list[str]
     aceita_ia: bool = False
+    recomecos: bool = False  # [automatico] recomecos: perguntar também onde a pessoa recomeça a mesma frase
 
     @property
     def credito(self) -> str:
@@ -286,6 +287,8 @@ Textos: não escreva o crédito da música nem aviso de IA (a esteira põe). Nã
    "nome": "rótulo curto", "busca": "National Congress of Brazil building"}],
  "youtube_titulo": "...", "youtube_descricao": "...", "instagram": "...", "tiktok": "...",
  "nomes_suspeitos": ["Massa: conferir 'Felipe Massa'"]}"""
+    if d.recomecos:
+        tarefa, resposta = tarefa + recomecos.TAREFA, resposta + recomecos.RESPOSTA
     dados = f"<legenda>\n{d.legenda.strip()}\n</legenda>"
     return Pergunta(f"{d.numero:02d}-corte", _pedido(tarefa, resposta, ("momentos-de-imagem", "textos-e-calendario"), dados, contexto))
 

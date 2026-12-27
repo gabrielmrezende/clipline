@@ -163,6 +163,9 @@ logo = {_texto(logo)}       # PNG com fundo transparente: cartão de notícia e 
 # sobreposicao = "Encerramentos/sobreposicao.png"
 #   sem a chave: a esteira gera a imagem (logo + "SIGA @arroba") na primeira montagem; "" = nada por cima
 
+[automatico]
+recomecos = true                   # tira do corte o começo de frase que a pessoa repete ("eu acho que, eu acho que...")
+
 [credenciais]
 # Prefixo dos nomes no Gerenciador de Credenciais (chaves de IA, contas das redes, código do painel).
 # Trocar depois de conectar as contas esconde o que já foi guardado: conecte de novo.

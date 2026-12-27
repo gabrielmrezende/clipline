@@ -96,7 +96,7 @@ def test_o_mesmo_comando_de_novo_nao_pergunta_e_outro_assunto_nao_mexe_no_episod
     feitas = len(agente.perguntas)
     assert com_falas.rodar(agente=agente, sobre=" pão ").estado == "pronto" and len(agente.perguntas) == feitas
     outro = com_falas.rodar(r.pasta, agente=agente, sobre="futebol")
-    assert outro.estado == "parado" and "--mais" in outro.mensagem and "Pedir mais cortes" in outro.mensagem
+    assert outro.estado == "parado" and "já tem os cortes escolhidos" in outro.mensagem
     assert _titulos(r.pasta) == ["Pão mais caro?"] and len(agente.perguntas) == feitas
     assert fazer.ler_andamento(r.pasta)["estado"] == "pronto"
 

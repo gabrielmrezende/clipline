@@ -37,6 +37,10 @@ precisa ler mais nada.
 esteira refazer "<pasta do episódio>" --numero 3 "começa mais tarde e tira a foto do Senado"
 ```
 
+Para tirar uma frase do meio, use a frase como foi dita: `--tirar "deixa eu beber uma água"` (pode repetir). Só sai frase
+inteira ou começo repetido, e nunca negação nem ressalva. Leia a emenda que o comando mostra: se o sentido mudou, desfaça
+com `--devolver "a mesma frase"` e avise a pessoa.
+
 Passe o que a pessoa disse, com as palavras dela. Se o comando recusar porque o corte já foi mexido ou aprovado, diga que
 ela pode pedir o mesmo no painel, em **Refazer**.
 

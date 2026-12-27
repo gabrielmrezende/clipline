@@ -17,7 +17,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from esteira import ajustes, assunto, caminhos, conferencia, config, entrada, motor
+from esteira import ajustes, assunto, caminhos, conferencia, config, entrada, motor, tirar
 from esteira.agente import ErroAgente
 from esteira.aprovacao import DO_DONO, estado_aprovacao
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
@@ -31,7 +31,7 @@ from esteira.painel.producao import INTERROMPIDO, JaPedido, Producao
 from esteira.painel.rotas import _pasta_do_corte
 from esteira.painel.troca_musica import Resultado
 from esteira.publicar.fila import travada
-from esteira.receita import VOLUME_MINIMO, ler_receita
+from esteira.receita import NOME_ARQUIVO, VOLUME_MINIMO, ler_receita
 
 roteador = APIRouter(prefix="/api")
 
@@ -341,8 +341,10 @@ def refazer(ep: str, n: int, corpo: PedidoRefazer, requisicao: Request):
         escolhido = estado.escolher_motor() if texto else motor.Motor("sessao")
     except ErroAgente as erro:
         raise HTTPException(422, SEM_AGENTE) from erro
-    pedido = texto or _do_botao(corpo.botao, pasta, corte)
+    return _refazer_na_fila(estado, pasta, n, texto or _do_botao(corpo.botao, pasta, corte), escolhido)
 
+
+def _refazer_na_fila(estado, pasta: Path, n: int, pedido: ajustes.Ajuste | str, escolhido: motor.Motor):
     def executar(progresso: Callable[[str], None]) -> Resultado:
         feito = ajustes.aplicar(pasta, n, pedido, escolhido, estado.deps_refazer(), dono=True,
                                 pasta_musicas=estado.pasta_musicas, avisar=progresso)
@@ -352,6 +354,38 @@ def refazer(ep: str, n: int, corpo: PedidoRefazer, requisicao: Request):
         return estado.fila.pedir_tarefa(TIPO, pasta, [n], executar).como_dict()
     except PedidoAtivo:
         return JSONResponse({"detail": "Este corte já está sendo montado. Espere terminar."}, status_code=409)
+
+
+# --- tirar uma frase --------------------------------------------------------------------------------------------
+
+
+@roteador.get("/episodios/{ep}/cortes/{n}/frases")
+def frases_do_corte(ep: str, n: int, requisicao: Request) -> dict:
+    """O que é dito no corte, frase por frase, e quais podem sair. Vazio num corte ainda não preparado."""
+    pasta, _ = _pasta_do_corte(requisicao, ep, n)
+    corte = next(c for c in ler_aprovados(pasta) if c.numero == n)
+    if not (pasta_do_corte(pasta, corte) / TRABALHO / NOME_ARQUIVO).is_file():
+        return {"frases": []}
+    try:
+        return {"frases": tirar.para_a_tela(pasta, corte, ajustes._nomes())}
+    except (OSError, ValueError, KeyError, TypeError) as erro:
+        raise HTTPException(422, f"Não consegui ler as frases deste corte: {erro}") from erro
+
+
+class PedidoFrases(Clique):
+    """As frases tocadas, pelo começo e pelo fim no episódio."""
+
+    tirar: list[tuple[float, float]] = Field(default_factory=list, max_length=20)
+    devolver: list[tuple[float, float]] = Field(default_factory=list, max_length=20)
+
+
+@roteador.post("/episodios/{ep}/cortes/{n}/frases", status_code=202)
+def mudar_frases(ep: str, n: int, corpo: PedidoFrases, requisicao: Request):
+    pasta, _ = _pasta_do_corte(requisicao, ep, n)
+    if not corpo.tirar and not corpo.devolver:
+        raise HTTPException(422, "Toque numa frase primeiro.")
+    ajuste = ajustes.Ajuste(tirar_frases=tuple(corpo.tirar), devolver_frases=tuple(corpo.devolver))
+    return _refazer_na_fila(requisicao.app.state, pasta, n, ajuste, motor.Motor("sessao"))
 
 
 def preparar_estado(

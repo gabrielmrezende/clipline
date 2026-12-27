@@ -5,6 +5,7 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
+from esteira import tiradas
 from esteira.caminhos import CONTEXTO, ENCERRAMENTOS, MUSICAS, gravar_atomico
 from esteira.enquadrar import _mmss
 from esteira.episodio import slug
@@ -95,7 +96,8 @@ def registrar(
 def _preparar_um(
     destino: Path, corte: Corte, palavras: list[Palavra], nomes: list[str], tem_som: TemSom | None = None
 ) -> list:
-    faixas, edicoes = planejar_limpeza(palavras, corte.inicio, corte.fim, tem_som)
+    faixas, edicoes = planejar_limpeza(
+        palavras, corte.inicio, corte.fim, tem_som, tiradas=tiradas.valendo(Path(destino) / TRABALHO))
     trecho = [p for p in palavras if p.fim > corte.inicio and p.inicio < corte.fim]
     cues = montar_cues(corrigir_palavras(trecho, nomes), faixas, nomes)
     trabalho = pasta_de_trabalho(destino)

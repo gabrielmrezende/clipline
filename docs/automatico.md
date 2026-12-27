@@ -110,5 +110,26 @@ O texto livre vira uma mudança conferida: começo e fim (sempre em frase inteir
 para dizer direto: `--inicio`, `--fim`, `--clima tenso`, `--volume -24`, `--tirar-imagem 0012-senado`,
 `--foto "0012-senado=plenário vazio"`, `--sem-imagens`. Se a montagem falhar, o corte volta ao que era.
 
+### Tirar uma frase
+
+```powershell
+.venv\Scripts\python.exe -m esteira refazer "..\2 - Cortes\Meu Podcast 12 - Nome" --numero 3 --tirar "deixa eu beber uma água"
+```
+
+Escreva a frase como foi dita. Maiúscula, acento e pontuação não importam, e `--tirar` pode repetir. O vídeo é emendado no
+silêncio mais próximo, a legenda sai junto e a imagem que ficava em cima da frase também. O comando mostra como a fala
+ficou na emenda: leia antes de aprovar.
+
+- Só sai **frase inteira** ou **recomeço** (a pessoa começa, para e começa de novo a mesma frase).
+- Frase com negação ou ressalva ("não", "mas", "só", "se") fica. Pergunta e resposta saem juntas ou não saem. Essa
+  conferência olha as palavras, não o sentido: quem confere o sentido é você.
+- Se a frase aparece mais de uma vez, o comando pede qual: `--tirar "eu acho que #1"`.
+- Se ela não aparece, ele recusa e mostra as mais parecidas.
+- Para desfazer: `--devolver "deixa eu beber uma água"`, ou `--devolver tudo`.
+
+Com `recomecos = true` em `[automatico]`, o `fazer` tira os recomeços sozinho. O agente aponta, e o código só aceita quando
+as mesmas palavras voltam logo em seguida, ditas pela mesma pessoa. O que saiu aparece no aviso do corte e em
+`edicoes.md`, e volta do mesmo jeito.
+
 Pelo terminal, `refazer` só mexe no que o automático fez e ninguém tocou. No painel, o clique é seu, então vale para
 qualquer corte.

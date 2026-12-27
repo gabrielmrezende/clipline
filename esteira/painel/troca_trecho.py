@@ -27,6 +27,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
+from esteira import tiradas
 from esteira.aprovacao import EXTENSOES_VIDEO, da_esteira
 from esteira.caminhos import EscritaProibida, garantir_escrita, gravar_atomico
 from esteira.cortar import CORTE_MP4, IMAGENS_SUGERIDAS, TRABALHO, VIDEO_FINAL, ler_aprovados, pasta_do_corte
@@ -375,7 +376,8 @@ def prever(
     except (OSError, ValueError, KeyError, TypeError):
         previsao.avisos.append("montagem.json ilegível: a música, a legenda e as imagens não puderam ser conferidas.")
         return previsao
-    faixas_novas, _ = planejar_limpeza(palavras, inicio, fim)  # as pausas com som só mudam os tempos, não o texto
+    # as pausas com som só mudam os tempos, não o texto
+    faixas_novas, _ = planejar_limpeza(palavras, inicio, fim, tiradas=tiradas.valendo(trabalho))
     _prever_musica(receita.musica, previsao)
     _prever_legenda(palavras, corte, receita, faixas_novas, inicio, fim, nomes, previsao)
     _prever_momentos(trabalho, receita.faixas, faixas_novas, inicio, fim, previsao)
@@ -774,16 +776,17 @@ class _Troca:
         aprovados = self.pasta / "aprovados.json"
         guarda.guardar(
             aprovados, trabalho / ALERTAS_PLANOS, trabalho / NOME_ARQUIVO, trabalho / "registro.json",
-            trabalho / "legenda.srt", trabalho / "edicoes.md",
+            trabalho / "legenda.srt", trabalho / "edicoes.md", trabalho / tiradas.ARQUIVO,
         )
         guardou_uso = guarda.guardar_uso(self.pasta_musicas, f"{self.pasta.name}/{self.pasta_corte.name}")
         montado = (self.pasta_corte / CORTE_MP4).is_file()
         if montado and not guarda.por_de_lado_o_video():
             raise _Falhou(VIDEO_ABERTO)
         progresso("Preparando o trecho novo…")
-        copiar_aprovados(self.pasta, conteudo, agora, self.base, guarda)
         novo = self.novo
-        gravar_atomico(aprovados, aprovados_com_trecho(conteudo, novo.numero, novo.inicio, novo.fim), newline="\n")
+        if novo != self.corte:  # tirar uma frase do meio não muda o aprovados.json
+            copiar_aprovados(self.pasta, conteudo, agora, self.base, guarda)
+            gravar_atomico(aprovados, aprovados_com_trecho(conteudo, novo.numero, novo.inicio, novo.fim), newline="\n")
         self._deslocar_alertas_dos_planos()
         resultado = preparar(self.pasta, novo.numero, self.nomes)
         if not str(resultado).startswith("ok"):
@@ -865,6 +868,9 @@ class _Troca:
             momentos, self.receita_antiga.faixas, faixas_novas, self.novo.inicio, self.novo.fim
         )
         avisos = [f"Momento de imagem fora do trecho novo, descartado: {rotulo}." for rotulo in saidos]
+        novos, na_frase = tiradas.acertar_momentos(momentos, novos, tiradas.ler(self.trabalho), chave_momento,
+                                                   lambda t: no_corte(t, faixas_novas))
+        avisos += [f"A imagem “{nome}” saiu junto com a frase em que aparecia." for nome in na_frase]
         imagens = self.pasta_corte / IMAGENS_SUGERIDAS
         existentes = {a.name for a in imagens.iterdir() if a.is_file()} if imagens.is_dir() else set()
         sugeridas = _ler_sugeridas(self.trabalho)

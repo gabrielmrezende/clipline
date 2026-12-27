@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from esteira import assunto, autoria, caminhos, config, diagnostico, entrada, escolha, julgamento, motor as motores
+from esteira import assunto, autoria, caminhos, config, diagnostico, entrada, escolha, julgamento, motor as motores, recomecos
 from esteira.agente import ErroAgente
 from esteira.conferencia import Relatorio
 from esteira.consertos import conferir_e_consertar
@@ -30,7 +30,7 @@ from esteira.motor import Motor, Pendente
 from esteira.pedidos import ARQUIVO as PEDIDOS, gravar_pedidos, ler_pedidos, pessoas_do_glossario
 from esteira.publicar.fila import trava
 from esteira.receita import NOME_ARQUIVO, duracao_principal, ler_receita
-from esteira.transcrever import ler_palavras
+from esteira.transcrever import carregar_glossario, ler_palavras
 
 ARQUIVO = "fazer.json"
 PEDIDO_DO_PAINEL = "CLIPLINE_PEDIDO"  # o painel marca o processo com o pedido dele, para achar o episódio que nasceu
@@ -379,8 +379,8 @@ def _conferir_assunto(pasta: Path, opcoes: Opcoes) -> None:
     if not (pasta / "aprovados.json").is_file():
         return
     if opcoes.sobre and opcoes.sobre != ((ler_andamento(pasta) or {}).get("opcoes") or {}).get("sobre"):
-        raise Parado(f"Este episódio já tem cortes. Para receber outros sobre “{opcoes.sobre}”, use “Pedir mais cortes” no "
-                     "painel, ou --mais 3 junto do --sobre no terminal.")
+        raise Parado("Este episódio já tem os cortes escolhidos, e eles ficam como estão. O assunto só vale antes dessa "
+                     "escolha.")
     opcoes.sobre = None
 
 
@@ -445,7 +445,7 @@ def _escolher_cortes(r: Rodada) -> None:
     pedido = escolha.Pedido(minimo, maximo, quantos, sobre)
     pergunta = julgamento.pergunta_cortes(r.pasta, minimo, maximo, quantos, sobre=sobre)
     dados = r.motor.perguntar(r.pasta, pergunta, lambda d: escolha.conferir(d, palavras, pedido))
-    if escolha.nada_novo(dados, pedido):
+    if escolha.nada_achado(dados, pedido):
         raise Parado(f"{assunto.frase_do_que_faltou(assunto.faltaram(dados))} Nenhum corte foi feito. Peça outro assunto, ou "
                      "peça sem assunto (no terminal, --sobre \"\") para receber os melhores trechos.")
     escolhidos, _ = escolha.montar(dados, palavras, pedido)
@@ -523,9 +523,11 @@ def _imagens_e_textos(r: Rodada, corte: Corte) -> None:
     receita = ler_receita(destino / TRABALHO)
     dados_do_corte = julgamento.DadosDoCorte(
         corte.numero, corte.titulo, (destino / TRABALHO / "legenda.srt").read_text("utf-8"), duracao_principal(receita),
-        receita.musica, r.pessoas(), _aceita_ia(r))
+        receita.musica, r.pessoas(), _aceita_ia(r), config.atual().auto_recomecos)
     dados = r.motor.perguntar(
         r.pasta, julgamento.pergunta_corte(dados_do_corte), lambda d: julgamento.conferir_corte(d, dados_do_corte))
+    if dados_do_corte.recomecos:
+        recomecos.guardar(destino / TRABALHO, dados, r.pasta)
     if falta_pedidos:
         gravar_pedidos(destino / TRABALHO, julgamento.montar_momentos(dados))
         r.marcar(corte, MOMENTOS)
@@ -537,6 +539,24 @@ def _imagens_e_textos(r: Rodada, corte: Corte) -> None:
     suspeitos = [" ".join(n.split()) for n in dados.get("nomes_suspeitos") or [] if isinstance(n, str) and n.strip()]
     if suspeitos:
         r.andamento.corte(corte, FAZENDO, [f"nome para conferir na legenda: {n}" for n in suspeitos])
+
+
+def _tirar_recomecos(r: Rodada, corte: Corte) -> None:
+    """Tira os recomeços que o agente apontou neste corte. Só antes de montar, e só no que ninguém tocou."""
+    from esteira import tirar
+
+    destino = r.destino(corte)
+    if not recomecos.guardados(destino / TRABALHO) or (destino / CORTE_MP4).is_file() or not autoria.e_nosso(destino, MONTAGEM):
+        return
+    nossos = [nome for nome in (MONTAGEM, MOMENTOS) if autoria.e_nosso(destino, nome)]
+    try:
+        glossario = caminhos.CONTEXTO / "glossario.md"
+        avisos = tirar.tirar_recomecos(r, corte, carregar_glossario(glossario) if glossario.is_file() else [], r.deps.pasta_musicas)
+    except ERROS_DE_UM_CORTE as erro:
+        avisos = [f"um recomeço de frase ficou no corte: {erro}"]
+    r.marcar(corte, *nossos)
+    if avisos:
+        r.andamento.corte(corte, FAZENDO, avisos)
 
 
 def _buscar_fotos(r: Rodada, corte: Corte) -> None:
@@ -644,6 +664,8 @@ def completar_imagens(r: Rodada, corte: Corte) -> None:
 def _imagens(r: Rodada, cortes: list[Corte]) -> None:
     r.andamento.passo("imagens")
     _em_lote(r, [(c, lambda c=c: _imagens_e_textos(r, c)) for c in cortes], "ficou sem imagens e textos automáticos")
+    for c in cortes:
+        _tirar_recomecos(r, c)
     nossos = [c for c in cortes if autoria.e_nosso(r.destino(c), MOMENTOS)]  # os que a pessoa mudou ficam como estão
     for c in nossos:
         try:

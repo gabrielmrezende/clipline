@@ -21,6 +21,13 @@ const EPISODIO = {
   cortes: [naFita(1, "Um", "para ver"), naFita(2, "Por que ela mudou", "para ver"), naFita(3, "Três", "aprovado"), naFita(4, "Quatro", "para ver")],
 };
 
+const FRASES = [
+  { inicio: 2, fim: 4, texto: "O pão subiu.", fora: false, em: 0, porque_fica: "", recomeco: null },
+  { inicio: 5, fim: 7, texto: "Deixa eu beber água.", fora: false, em: 3, porque_fica: "", recomeco: null },
+  { inicio: 8, fim: 9, texto: "Eu acho que, eu acho que não.", fora: false, em: 6, porque_fica: "ela tem “não”",
+    recomeco: { inicio: 8, fim: 8.4, texto: "Eu acho que," } },
+  { inicio: 10, fim: 12, texto: "Isso saiu.", fora: true, em: null, porque_fica: "", recomeco: null },
+];
 let fotosEsperando = 0;
 let detalhe: Record<string, unknown>;
 let conferencia: object;
@@ -41,6 +48,7 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === "POST") chamadas.push({ url, corpo: JSON.parse(String(init.body)) });
+      if (url === `${BASE}/frases`) return init?.method === "POST" ? json(pedido(), 202) : json({ frases: FRASES });
       if (url === `${BASE}/refazer`) return json(refazer.corpo, refazer.status);
       if (url === `${BASE}/aprovar`) {
         detalhe = { ...detalhe, aprovacao: { estado: "aprovado", motivo: null }, bloco: bloco({ video_final: ["corte-aprovado.mp4"] }) };
@@ -85,6 +93,31 @@ describe("Tela do corte", () => {
     expect(screen.getByRole("button", { name: "Aprovar" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Refazer" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Trecho" })).toBeNull();
+  });
+
+  it("tocar numa frase mostra como fica e tira pelo tempo dela", async () => {
+    await abrir();
+    const caixa = document.querySelector<HTMLDetailsElement>("details.frases")!;
+    caixa.open = true;
+    fireEvent(caixa, new Event("toggle"));
+    fireEvent.click(await screen.findByRole("button", { name: /Deixa eu beber água/ }));
+    expect(screen.getByText(/A fala vai ficar assim/).textContent).toContain("O pão subiu.");
+    fireEvent.click(screen.getByRole("button", { name: "Tirar a frase" }));
+    await waitFor(() => expect(chamadas).toEqual([{ url: `${BASE}/frases`, corpo: { confirmado: true, tirar: [[5, 7]] } }]));
+  });
+
+  it("frase que muda o sentido só mostra o motivo; o começo repetido pode sair, e a tirada pode voltar", async () => {
+    await abrir();
+    const caixa = document.querySelector<HTMLDetailsElement>("details.frases")!;
+    caixa.open = true;
+    fireEvent(caixa, new Event("toggle"));
+    fireEvent.click(await screen.findByRole("button", { name: /eu acho que não/ }));
+    expect(screen.getByText(/não pode sair: ela tem “não”/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Tirar a frase" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Tirar só o começo repetido" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Isso saiu/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Trazer de volta" }));
+    await waitFor(() => expect(chamadas).toEqual([{ url: `${BASE}/frases`, corpo: { confirmado: true, devolver: [[10, 12]] } }]));
   });
 
   it("aprovar num clique e seguir para o próximo que ainda espera", async () => {

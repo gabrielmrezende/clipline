@@ -6,12 +6,14 @@ import {
   CorteDetalhe,
   EpisodioDaTela,
   Pedido,
+  PedidoFrases,
   Post,
   aprovarCorte,
   caminhoCorte,
   lerConferencia,
   lerInicio,
   listarTarefas,
+  mudarFrases,
   pedir,
   refazerCorte,
   relogio,
@@ -22,6 +24,7 @@ import { EditorPost } from "../componentes/EditorPost";
 import { EsqueletoLinhas } from "../componentes/Esqueleto";
 import { Fita } from "../componentes/Fita";
 import { FotosEsperando } from "../componentes/FotosEsperando";
+import { FrasesDoCorte } from "../componentes/FrasesDoCorte";
 import { esperando } from "../componentes/ParaVer";
 import { copiarTexto } from "../copiar";
 import { frase } from "../frase";
@@ -282,7 +285,7 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
     }
   }
 
-  async function refazer(oQue: { botao: string } | { texto: string }) {
+  async function refazer(oQue: { botao: string } | { texto: string } | PedidoFrases) {
     setErroAcao(null);
     setFinal(null);
     setAcabouDeAprovar(false);
@@ -290,7 +293,7 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
     // No Windows, um arquivo aberto no player não pode ser trocado.
     video.current?.pause?.();
     try {
-      setPedido(await refazerCorte(ep, n, oQue));
+      setPedido(await ("tirar" in oQue || "devolver" in oQue ? mudarFrases(ep, n, oQue) : refazerCorte(ep, n, oQue)));
     } catch (x) {
       setErroAcao(frase(x));
     } finally {
@@ -365,6 +368,7 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
         {final && !refazendo ? (
           <div role="status" className={final.estado === "pronto" ? "ver-feito" : "mensagem-erro"}>
             <p>{final.estado === "pronto" ? t.refeito : t.falhou}</p>
+            {final.estado === "pronto" ? final.avisos.filter((a) => /^(Tirei|Voltou)/.test(a)).map((a) => <p key={a}>{a}</p>) : null}
             {final.estado !== "pronto" && final.mensagem ? <p>{final.mensagem}</p> : null}
           </div>
         ) : null}
@@ -481,6 +485,10 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
               ))}
             </div>
           </form>
+        ) : null}
+
+        {temVideo && !meuVideo ? (
+          <FrasesDoCorte ep={ep} n={n} sinal={sinal} ocupado={enviando || refazendo} aoOuvir={irPara} aoMudar={(corpo) => void refazer(corpo)} />
         ) : null}
 
         {irmaos[posicao]?.porque ? (

@@ -1,8 +1,9 @@
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from esteira import config, idiomas
 from esteira.modelos import Edicao, Palavra
+from esteira.tiradas import Tirada
 
 PAUSA_LONGA = 0.5
 PAUSA_MANTIDA = 0.15
@@ -55,16 +56,41 @@ def _motivo_remocao(
     return None
 
 
+def _sem_as_tiradas(trecho: list[Palavra], tiradas: Sequence[Tirada]) -> tuple[list[Palavra], list[Tirada]]:
+    """As palavras que ficam e as frases tiradas que estão neste trecho. Um trecho que ficaria vazio não perde nada."""
+    saltos = sorted((t for t in tiradas if any(t.tem(p) for p in trecho)), key=lambda t: t.inicio)
+    ficam = [p for p in trecho if not any(t.tem(p) for t in saltos)]
+    return (ficam, saltos) if ficam else (trecho, [])
+
+
+def _salto(
+    saltos: list[Tirada], entre: list[Palavra], anterior: Palavra | None, seguinte: Palavra | None,
+) -> tuple[float, float] | None:
+    """O corte das frases tiradas entre duas palavras que ficam, junto com as hesitações encostadas nelas."""
+    aqui = [t for t in saltos if (anterior is None or t.inicio > anterior.inicio) and (seguinte is None or t.fim < seguinte.fim)]
+    if not aqui:
+        return None
+    de, ate = min(t.de for t in aqui), max(t.ate for t in aqui)
+    if entre and anterior is not None and entre[0].inicio < min(de, aqui[0].inicio):
+        de = anterior.fim + MARGEM
+    if entre and seguinte is not None and entre[-1].fim > max(ate, aqui[-1].fim):
+        ate = seguinte.inicio - MARGEM
+    return de, ate
+
+
 def planejar_limpeza(
-    palavras: list[Palavra], inicio: float, fim: float, tem_som: TemSom | None = None, idioma: str | None = None
+    palavras: list[Palavra], inicio: float, fim: float, tem_som: TemSom | None = None, idioma: str | None = None,
+    tiradas: Sequence[Tirada] = (),
 ) -> tuple[list[tuple[float, float]], list[Edicao]]:
     """Faixas mantidas e edições. Com `tem_som`, uma pausa só é cortada se o áudio confirmar o silêncio.
 
-    `idioma` escolhe as hesitações e as repetições protegidas (sem ele, o `[transcricao] idioma` do clipline.toml)."""
+    `idioma` escolhe as hesitações e as repetições protegidas (sem ele, o `[transcricao] idioma` do clipline.toml).
+    `tiradas`: as frases que a pessoa tirou do meio, cortadas nas emendas que cada uma já traz."""
     idioma = idioma or config.atual().transcricao_idioma
     hesitacoes, protegidas = idiomas.hesitacoes(idioma), idiomas.protegidas(idioma)
     trecho = [p for p in palavras if p.inicio >= inicio - 0.01 and p.fim <= fim + 0.01]
-    edicoes: list[Edicao] = []
+    trecho, saltos = _sem_as_tiradas(trecho, tiradas)
+    edicoes: list[Edicao] = [Edicao(t.inicio, t.fim, t.motivo, t.texto) for t in saltos]
     mantidas: list[Palavra] = []
     entre: list[Palavra] = []
     cortes: list[tuple[float, float]] = []
@@ -77,7 +103,9 @@ def planejar_limpeza(
         if mantidas:
             anterior = mantidas[-1]
             pausa = palavra.inicio - anterior.fim
-            if entre:
+            if salto := _salto(saltos, entre, anterior, palavra):
+                cortes.append(salto)
+            elif entre:
                 cortes.append((anterior.fim + MARGEM, palavra.inicio - MARGEM))
             elif pausa > PAUSA_LONGA:
                 folga = PAUSA_MANTIDA / 2
@@ -86,10 +114,16 @@ def planejar_limpeza(
                 else:
                     cortes.append((anterior.fim + folga, palavra.inicio - folga))
                     edicoes.append(Edicao(anterior.fim, palavra.inicio, "pausa", ""))
+        elif salto := _salto(saltos, entre, None, palavra):
+            inicio = salto[1]
         elif entre:
             inicio = palavra.inicio - MARGEM
         mantidas.append(palavra)
         entre = []
+    if mantidas and (salto := _salto(saltos, entre, mantidas[-1], None)):
+        fim = salto[0]
+    if saltos:
+        edicoes.sort(key=lambda e: e.inicio)
 
     faixas: list[tuple[float, float]] = []
     cursor = inicio

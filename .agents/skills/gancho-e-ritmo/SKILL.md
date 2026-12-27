@@ -20,6 +20,9 @@ Não corte o contexto que muda o sentido. Se a frase forte só é honesta com a 
 
 ## Ritmo
 
+Frase que não faz falta sai com `esteira refazer "<pasta>" --numero N --tirar "a frase como foi dita"`. Leia a emenda que o
+comando mostra; se o sentido mudou, `--devolver` traz a frase de volta.
+
 A esteira já tira silêncio, hesitação e repetição, e lista tudo em `edicoes.md`. O que sobra para julgar está em
 [references/ritmo.md](references/ritmo.md): recomeço, frase dita duas vezes, pergunta longa do entrevistador.
 

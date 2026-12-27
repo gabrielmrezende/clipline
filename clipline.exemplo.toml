@@ -72,6 +72,7 @@ fotos_livres = false               # true: baixa as fotos do Wikimedia com licen
 imagens_ia = false                 # true: gera imagem de IA sem você ler cada prompt (exige o teto e o classificador)
 teto_ia_usd = 0                    # máximo gasto com imagem de IA por episódio, em dólares
 olhar = true                       # o agente olha cada corte pronto e tira a imagem que não combina com a fala
+recomecos = false                  # true: tira do corte o começo de frase que a pessoa repete ("eu acho que, eu acho que...")
 quadro = "Episódio"                # nome do quadro quando o comando não diz
 motor = ""                         # "claude", "codex", "sessao" ou "" (o que houver)
 modelo = ""                        # modelo do motor; "" = o padrão dele
