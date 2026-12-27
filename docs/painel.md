@@ -27,8 +27,31 @@ quantas são, e `Colocar nos cortes` baixa todas e monta de novo o que falta.
 
 `Baixar o vídeo` e `Copiar`, na tela do corte, servem para postar pelo celular. Os dois funcionam pela Wi-Fi.
 
-Aprovar guarda o corte como final. **Nada é publicado aqui**: publicar é outra decisão, no bloco Publicar da edição
-avançada ou no terminal.
+Aprovar guarda o corte como final. **Nada é publicado aqui**: publicar é outra decisão, em `Programar os 6 aprovados`
+(abaixo), no bloco Publicar da edição avançada ou no terminal.
+
+## Programar os aprovados de uma vez
+
+Na tela inicial, um episódio com cortes aprovados e ainda sem data mostra `Programar os 6 aprovados`. O mesmo caminho
+aparece depois de aprovar o último corte.
+
+1. **Escolha o ritmo.** `Começar em`, `Horário` e `Espaço` (todo dia, dia sim e dia não, a cada 3 dias, uma vez por
+   semana). Mudar um deles refaz as datas. Começa amanhã às 18:00, um corte por dia, e pula os dias em que qualquer
+   episódio já tem algo na fila. Um corte com data própria no calendário fica com ela, se for no futuro; a caixa
+   `Manter a data` desliga isso.
+2. **Ajuste corte a corte**, se quiser: a data, as redes ou `Deixar de fora`. As redes vêm do próprio corte, só as que
+   têm conta conectada. Quando falta algo, o motivo aparece no corte, com `Abrir o corte` para resolver, e ele não entra
+   na conta.
+3. **Leia o resumo.** É o mesmo texto do `publicar agendar`, um por corte, com os textos de cada rede.
+4. **Confirme** em `Programar 6 cortes`. O painel só aceita os resumos exatos que você viu: se um vídeo, um texto ou uma
+   data mudou, nada é programado e ele pede para ver de novo.
+
+O YouTube recebe os vídeos na hora. Instagram e TikTok saem no horário, se o computador estiver ligado e com a tarefa de
+publicação instalada (ver [`publicacao.md`](publicacao.md)); o painel não confere se ela está. Um corte que falha não para
+os outros: no fim, a tela diz qual não foi e por quê. `Parar antes do próximo` guarda os que já foram, e `Cancelar`, em
+cada corte, tira da fila o que ainda espera o horário. O que já chegou à rede continua lá.
+
+Sem nenhuma conta conectada, a tela diz isso e leva à tela de cada corte, onde dá para baixar o vídeo e copiar o texto.
 
 `Edição avançada`, no fim da tela do corte, liga as telas de blocos descritas abaixo. A escolha fica no navegador e também
 está em Configurações, junto com o idioma: as telas principais existem em português e inglês, e a edição avançada, só em
@@ -109,8 +132,8 @@ Se a montagem falhar, o corte volta ao que era antes.
 Não feche o painel enquanto aparece "Montando…". Se fechar, o painel desfaz a troca incompleta na próxima vez que abrir.
 
 A variável de ambiente `ESTEIRA_PAINEL_MONTAGEM_FALSA=1` troca a montagem por
-uma de mentira (não roda o ffmpeg). Existe só para os testes automáticos; não
-use no dia a dia.
+uma de mentira (não roda o ffmpeg) e as contas e redes por outras de mentira
+(nada é publicado). Existe só para os testes automáticos; não use no dia a dia.
 
 A variável `ESTEIRA_PAINEL_PASTA_MUSICAS` aponta o painel para outra pasta de
 músicas (com `catalogo.json` e `uso.json`). Também existe só para os testes
@@ -225,6 +248,11 @@ O bloco **Publicar** faz o mesmo que `publicar agendar`, sem terminal:
 
 A lista no topo do bloco mostra o estado de cada rede e deixa cancelar o que ainda está agendado.
 
+Para vários cortes, use `Programar os aprovados de uma vez`, no começo deste documento. Rotas:
+`GET /api/episodios/{ep}/programar` (a proposta; `inicio`, `hora`, `intervalo`, `calendario` e `fora` mudam as datas),
+`POST .../programar/resumo` (os resumos e a marca do conjunto) e `POST .../programar` (com a marca e
+`"confirmado": true`; 409 se algo mudou).
+
 ## Sair
 
 `POST /api/sair` apaga o cookie do aparelho. Para derrubar todos os aparelhos, gere um código novo com
@@ -245,9 +273,9 @@ de cada vez, na ordem dos cliques. O bloco de cada um mostra `Na fila`, o andame
   o pedido pelo mesmo caminho do botão de antes, com a mesma confirmação (o custo das imagens, por exemplo), e
   `Descartar o pedido` tira o aviso. A troca de música interrompida continua sendo desfeita ao abrir o painel.
 - **Cancelar.** Um pedido `Na fila` tem o botão `Cancelar o pedido`: ele sai da fila sem rodar. Um pedido que já
-  começou não para no meio, com uma exceção: a geração de imagens de IA tem `Parar antes da próxima imagem`. As
-  imagens já geradas ficam (e já foram pagas); a próxima não começa. Se o pedido já estava na última imagem, ele
-  termina e o painel avisa.
+  começou não para no meio, com duas exceções: a geração de imagens de IA tem `Parar antes da próxima imagem`, e
+  programar vários cortes tem `Parar antes do próximo`. As imagens já geradas ficam (e já foram pagas), e os cortes já
+  programados também; o próximo não começa. Se o pedido já estava no último, ele termina e o painel avisa.
 - **Tempo real.** O navegador acompanha a fila por eventos (`GET /api/tarefas/eventos`, `text/event-stream`), com a
   mesma sessão e a mesma defesa de origem das outras rotas. A conexão só fica aberta enquanto algum pedido anda, uma
   por aba, e se renova a cada 5 minutos. Se os eventos falharem (painel fechado, proxy no meio, navegador antigo), o

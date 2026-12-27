@@ -6,6 +6,23 @@ em cada sistema, como conferir, como remover e onde fica o registro.
 
 O fluxo de agendar (resumo, `--confirmar`, painel) está em [`operacao.md`](operacao.md).
 
+## Programar vários cortes de uma vez
+
+```bash
+.venv\Scripts\python.exe -m esteira publicar programar "<pasta do episódio>"
+```
+
+Mostra uma data para cada corte aprovado que ainda não está na fila, as redes, o que falta e o resumo de cada um. É a
+mesma proposta da tela `Programar os cortes` do painel. **Sem `--confirmar`, nada é enviado nem gravado**, e só o dono
+digita `--confirmar`.
+
+- `--inicio AAAA-MM-DD`, `--hora HH:MM` e `--intervalo N` mudam o ritmo. O padrão é amanhã, 18:00 e um corte por dia.
+- `--numeros 1,3` escolhe os cortes, e `--redes youtube,tiktok`, as redes. Sem `--redes`, valem as do corte que têm conta.
+- A data do próprio corte (`data`, no `aprovados.json`) vale se for no futuro; `--sem-calendario` ignora todas.
+- Dia em que qualquer episódio já tem algo na fila é pulado. Um item cancelado ou com erro não ocupa o dia.
+- Um corte com problema fica fora e o motivo aparece. Com `--confirmar`, uma falha não para os outros, e o comando
+  termina com erro dizendo qual não foi.
+
 ## Fuso horário
 
 As datas de publicação valem no fuso do canal: `[canal] fuso`, no `clipline.toml` (ver
@@ -138,7 +155,7 @@ nova, sem o redirecionamento.
 
 ## Trava
 
-Uma rodada por vez: `publicar rodar`, `publicar agendar --confirmar`, `cancelar`, `marcar` e o painel usam a trava
+Uma rodada por vez: `publicar rodar`, `publicar agendar --confirmar`, `publicar programar --confirmar`, `cancelar`, `marcar` e o painel usam a trava
 `Automacao/publicar.trava`. Ela guarda o PID do processo e a hora de início:
 
 ```json

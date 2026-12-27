@@ -367,6 +367,10 @@ confirma ali. Pelo terminal:
    hora. Instagram e TikTok entram na fila, e a tarefa do Windows publica
    no horário, ou assim que o PC ligar, se ele estava desligado.
 
+Para um episódio inteiro, o dono usa `Programar os aprovados` na tela inicial do painel. Pelo terminal,
+`publicar programar "<pasta do episódio>"` mostra as datas e o resumo de todos (ver [`publicacao.md`](publicacao.md)).
+Mostre o resultado e deixe a confirmação com o dono.
+
 Regras:
 - O sim vale para aquele corte, aquelas redes e aquela data. Outro pedido
   pede outro resumo e outro sim.
