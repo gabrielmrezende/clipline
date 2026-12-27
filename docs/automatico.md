@@ -126,7 +126,12 @@ grava **só o JSON pedido** em `<nome>.resposta.json` e roda o `fazer` de novo. 
 e textos de cada corte, as fotos (olhando as folhas de miniaturas) e o olhar final (a folha do corte pronto). Com
 `[imagens] busca = "conferida"` há mais uma, o último olhar nas fotos já montadas (`NN-quadros`), e outra quando nenhuma
 foto serviu na primeira procura (`NN-fotos-2`). O corte com problema grave que a esteira consertou volta para um segundo
-olhar (`NN-olhar-de-novo`). Resposta que não passa na conferência volta com o motivo no fim do pedido.
+olhar (`NN-olhar-de-novo`).
+
+Resposta que não passa na conferência volta com o motivo no começo do pedido e, em uma frase, no terminal e no
+`fazer.json`; a que foi recusada fica em `<nome>.recusada.json`. Se chega uma foto depois da resposta, só o momento novo é
+perguntado: as escolhas dos que não mudaram continuam valendo. Quando a transcrição veio quase sem pontuação, o pedido dos
+cortes traz a lista dos segundos em que um corte pode começar e terminar.
 
 Códigos de saída: `0` pronto, `3` esperando respostas, `1` parado ou com erro (a mensagem diz o que fazer).
 

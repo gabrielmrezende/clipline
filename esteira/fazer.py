@@ -1099,8 +1099,7 @@ def _concluir(r: Rodada) -> Resultado:
         resultado = _rodar(r)
     except Pendente as espera:
         pedidos = r.pedidos or [espera]
-        quantos = "1 pergunta espera" if len(pedidos) == 1 else f"{len(pedidos)} perguntas esperam"
-        resultado = Resultado(ESPERANDO, f"{quantos} a resposta do agente", r.pasta, pedidos=pedidos)
+        resultado = Resultado(ESPERANDO, motores.quantas_esperam(pedidos), r.pasta, pedidos=pedidos)
     r.andamento.dados["perguntas"] = [p.chave for p in resultado.pedidos]
     r.andamento.fim(resultado.estado, resultado.mensagem)
     return resultado

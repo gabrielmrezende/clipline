@@ -20,12 +20,12 @@ folha com 8 quadros, `trabalho/conferencia.jpg`, com os pontos ruins marcados em
 | Contraste | uma tela com contraste abaixo de 3 entre a letra e o que está em volta | abaixo de 4,5 |
 | Fala sem legenda | qualquer trecho de 0,25 s ou mais | só a foto esconde a legenda e o canal não pediu `sobre_imagens` |
 | Hora da legenda | 3 ou mais palavras a mais de 0,35 s da fala | 1 ou 2 |
-| Leitura | | tela com menos de 0,35 s, na quebra equilibrada |
+| Leitura | | tela com menos de 0,35 s, na quebra equilibrada (a frase que só muda de altura com o plano é uma tela só) |
 | Gancho na tela | o cartão passa por cima de um rosto | há frase de gancho e o cartão não apareceu |
 | Pontas | começa ou termina no meio de uma frase, ou parte uma palavra | |
 | Palavras | três ou mais palavras seguidas da legenda não se ouvem; mais de 15% diferente | mais de 8% diferente |
 | Começo | | fala depois de 0,6 s, menos de 5 palavras em 3 s, abre com muleta ("então", "bom") |
-| Ritmo | pausa acima de 2,5 s | pausa acima de 1,5 s, mais de 25 s sem trocar de plano nem mostrar imagem |
+| Ritmo | pausa acima de 2,5 s, sem voz nenhuma | pausa acima de 1,5 s, mais de 25 s sem trocar de plano nem mostrar imagem |
 | Créditos | foto sem origem ou licença, texto de uma rede sem o crédito da música (título, autor e licença, em qualquer idioma) | |
 
 "Contraste" procura cada tela de legenda nos quadros do vídeo pronto e compara a cor da letra com a dos pixels em volta

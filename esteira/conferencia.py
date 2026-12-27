@@ -16,7 +16,7 @@ import json
 import re
 import tempfile
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -74,6 +74,7 @@ COMECO_MAXIMO = 0.6
 PALAVRAS_NO_GANCHO = 5
 JANELA_DO_GANCHO = 3.0
 PAUSA_AVISO, PAUSA_FALHA = 1.5, 2.5
+VOZ_SOLTA = 0.7  # s; voz mais curta que isso, cercada de silêncio, é um "hã"
 SEM_MUDANCA = 25.0
 TAMANHO_DA_FONTE = 90  # Fontsize do .ass: a altura de cada linha
 CORPO_DA_FONTE = 57.4  # o corpo da Montserrat que o libass desenha com esse Fontsize (medido num quadro de verdade)
@@ -555,12 +556,26 @@ def julgar_gancho(cues: list[Cue], idioma: str) -> list[Item]:
     return itens or [Item("gancho", OK, f"{len(no_comeco)} palavras nos {JANELA_DO_GANCHO:g} primeiros segundos")]
 
 
-def julgar_ritmo(receita: Receita, imagens: list[tuple[float, float]], sem_mudanca: float = SEM_MUDANCA) -> list[Item]:
-    """`sem_mudanca`: o maior plano que o canal costuma publicar, quando o estilo dele foi medido."""
+def _maior_silencio(a: float, b: float, vozes: list[tuple[float, float]]) -> tuple[float, float]:
+    """O maior pedaço sem voz entre duas palavras da legenda. Um "hã" solto no meio não acaba com a pausa."""
+    cortes = [(max(a, de), min(b, ate)) for de, ate in vozes
+              if de < b and ate > a and (de <= a or ate >= b or ate - de >= VOZ_SOLTA)]
+    pontos = [a, *(t for par in sorted(cortes) for t in par), b]
+    return max(zip(pontos[::2], pontos[1::2]), key=lambda s: s[1] - s[0])
+
+
+def julgar_ritmo(
+    receita: Receita, imagens: list[tuple[float, float]], sem_mudanca: float = SEM_MUDANCA,
+    onde_ha_voz: Callable[[], list[tuple[float, float]] | None] = lambda: None,
+) -> list[Item]:
+    """`sem_mudanca`: o maior plano que o canal costuma publicar, quando o estilo dele foi medido. `onde_ha_voz`: a
+    transcrição marca mal a palavra esticada e deixa de fora a que não entendeu; sem isso, as duas viram pausa."""
     duracao = duracao_principal(receita)
     itens = []
     tempos = sorted((p[0], p[1]) for cue in receita.legenda for p in cue.palavras or [[cue.inicio, cue.fim]])
     pausas = [(a[1], b[0]) for a, b in zip(tempos, tempos[1:]) if b[0] - a[1] > PAUSA_AVISO]
+    if pausas and (vozes := onde_ha_voz()):
+        pausas = [(a, b) for a, b in (_maior_silencio(*p, vozes) for p in pausas) if b - a > PAUSA_AVISO]
     if pausas:
         maior = max(b - a for a, b in pausas)
         itens.append(Item("ritmo", FALHA if maior > PAUSA_FALHA else AVISO, f"pausa de {maior:.1f} s ({_trechos(pausas)})",
@@ -655,6 +670,17 @@ def _ouvir(video: Path, duracao: float, com_tempos: bool = False) -> list | None
     return palavras if com_tempos else [p.texto for p in palavras]
 
 
+def _vozes(video: Path, duracao: float) -> list[tuple[float, float]] | None:
+    """Onde há voz, com ou sem palavra entendida. None: sem o faster-whisper, que traz o detector."""
+    try:
+        from faster_whisper.vad import VadOptions, get_speech_timestamps
+    except ImportError:
+        return None
+    ondas = som.ler(video, duracao=duracao)
+    return [(v["start"] / som.TAXA, v["end"] / som.TAXA)
+            for v in get_speech_timestamps(ondas, VadOptions(min_silence_duration_ms=300, speech_pad_ms=0))]
+
+
 def julgar_duvidas(palavras: list[Palavra], receita: Receita) -> list[Item]:
     escrito = " ".join(linha for cue in receita.legenda for linha in cue.linhas)
     duvidas = certeza.aviso_da_legenda(palavras, receita.faixas, escrito)
@@ -662,6 +688,17 @@ def julgar_duvidas(palavras: list[Palavra], receita: Receita) -> list[Item]:
 
 
 # --- a conferência ----------------------------------------------------------------------------------------------
+
+
+def _sem_emendas(telas: list[Cue]) -> list[Cue]:
+    """A frase que muda de altura quando o plano muda são duas telas no arquivo e uma só para quem lê."""
+    juntas: list[Cue] = []
+    for cue in telas:
+        if juntas and " ".join(juntas[-1].linhas) == " ".join(cue.linhas) and cue.inicio - juntas[-1].fim < 0.05:
+            juntas[-1] = replace(juntas[-1], fim=cue.fim)
+        else:
+            juntas.append(cue)
+    return juntas
 
 
 def _isolado(itens: list[Item], chave: str, medir: Callable[[], list[Item]]) -> None:
@@ -833,13 +870,14 @@ def conferir_corte(
     if telas:
         _isolado(itens, "sem-legenda", da_fala_escrita)
     if visual.quebra == "equilibrada":
-        _isolado(itens, "leitura", lambda: na_tela.julgar_leitura(telas))
+        _isolado(itens, "leitura", lambda: na_tela.julgar_leitura(_sem_emendas(telas)))
     _isolado(itens, "gancho-na-tela", lambda: na_tela.julgar_cartao(video, receita, visual, idioma, caixas, duracao))
     _isolado(itens, "pontas", lambda: julgar_pontas(ler_palavras(pasta), corte))
     _isolado(itens, "palavras", das_palavras)
     _isolado(itens, "duvidas", lambda: julgar_duvidas(ler_palavras(pasta), receita))
     _isolado(itens, "gancho", lambda: julgar_gancho(receita.legenda, idioma))
-    _isolado(itens, "ritmo", lambda: julgar_ritmo(receita, das_imagens, _maior_plano_do_canal()))
+    _isolado(itens, "ritmo", lambda: julgar_ritmo(
+        receita, das_imagens, _maior_plano_do_canal(), lambda: _vozes(video, duracao) if ouvir else None))
     _isolado(itens, "creditos", dos_creditos)
     itens.extend(_do_olhar(destino))
     trabalho = caminhos.garantir_escrita(destino / TRABALHO, base_extra=pasta)

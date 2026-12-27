@@ -27,6 +27,7 @@ APRENDIZADO = "aprendizado.md"
 SKILL = caminhos.AUTOMACAO / "skills" / "escolher-cortes" / "SKILL.md"
 LIMITE_TRANSCRICAO = 400_000  # caracteres; um episódio de 2 h fica bem abaixo
 TEMPO_LIMITE = 900
+EXPLICACAO = "# Contexto de exemplo"  # o LEIA.md que o init copia: explica a pasta ao dono, não é regra do canal
 
 Executar = Callable[[list[str], str], str]
 
@@ -52,7 +53,10 @@ def _executar_claude(comando: list[str], entrada: str) -> str:
 def _contexto(pasta_contexto: Path) -> str:
     partes = []
     for arquivo in sorted(Path(pasta_contexto).glob("*.md")):
-        partes.append(f"<arquivo nome=\"Contexto/{arquivo.name}\">\n{arquivo.read_text('utf-8')}\n</arquivo>")
+        texto = arquivo.read_text("utf-8")
+        if texto.lstrip("\ufeff").startswith(EXPLICACAO):
+            continue
+        partes.append(f"<arquivo nome=\"Contexto/{arquivo.name}\">\n{texto}\n</arquivo>")
     return "\n\n".join(partes)
 
 

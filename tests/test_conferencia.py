@@ -7,7 +7,7 @@ from datetime import datetime
 
 import pytest
 
-from esteira import conferencia, config
+from esteira import conferencia, conferencia_visual, config
 from esteira.caminhos import FONTES
 from esteira.conferencia import AVISO, FALHA, OK, PULADO
 from esteira.legenda import escrever_ass, lembrar_originais
@@ -368,6 +368,27 @@ def test_fala_sem_legenda_reprova(corte):
     _guardar(corte, legenda=_telas()[:3])
     item = corte.item("sem-legenda")
     assert item.estado == FALHA and item.em == pytest.approx(7.35, abs=0.1) and "2.4 s" in item.mensagem
+
+
+@pytest.mark.parametrize("vozes, estado, onde", [
+    (None, FALHA, "0:02.0 a 0:05.0"), ([], FALHA, "0:02.0 a 0:05.0"),  # sem o detector, vale o tempo das palavras
+    ([(0.0, 2.1), (4.8, 9.0)], FALHA, "0:02.1 a 0:04.8"),
+    ([(0.0, 2.0), (3.0, 3.4), (5.0, 9.0)], FALHA, "0:02.0 a 0:05.0"),  # um "hã" no meio da pausa
+    ([(0.0, 2.0), (3.8, 9.0)], AVISO, "0:02.0 a 0:03.8"),  # a palavra seguinte começou antes do que a legenda diz
+    ([(0.0, 3.6), (4.4, 9.0)], OK, ""), ([(0.0, 9.0)], OK, ""),  # fala que a transcrição não entendeu
+])
+def test_pausa_e_onde_nao_ha_voz(vozes, estado, onde):
+    telas = [Cue(0.0, 2.0, ["uma frase"], palavras=[[0.0, 1.0], [1.0, 2.0]]), Cue(5.0, 9.0, ["e outra"], palavras=[[5.0, 7.0], [7.0, 9.0]])]
+    receita = Receita(faixas=[(0.0, 9.0)], planos=[Plano(0.0, 9.0)], legenda=telas)
+    [item] = conferencia.julgar_ritmo(receita, [], onde_ha_voz=lambda: vozes)
+    assert item.estado == estado and onde in item.mensagem
+
+
+def test_frase_que_so_muda_de_altura_com_o_plano_tem_tempo_de_ler():
+    partida = [Cue(1.0, 1.2, ["Mi madre", "tiene que"]), Cue(1.2, 2.0, ["Mi madre tiene que"])]
+    assert conferencia_visual.julgar_leitura(conferencia._sem_emendas(partida)) == []
+    [item] = conferencia_visual.julgar_leitura(conferencia._sem_emendas([Cue(1.0, 1.2, ["uma"]), Cue(1.2, 2.0, ["outra"])]))
+    assert item.estado == AVISO and '"uma"' in item.mensagem
 
 
 def test_legenda_fora_da_hora_da_fala(corte):

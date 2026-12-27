@@ -26,7 +26,7 @@ from esteira.fluxo_imagens import chave_momento
 from esteira.imagens_no_video import no_corte
 from esteira.midia import ErroMidia
 from esteira.modelos import Corte
-from esteira.motor import Motor, Pendente, Pergunta
+from esteira.motor import Motor, Pendente, Pergunta, quantas_esperam
 from esteira.musica import CLIMAS_VALIDOS, MUSICAS, Faixa, escolher_musica, ler_catalogo, ler_uso, no_idioma
 from esteira.painel.troca_musica import trocar_musica
 from esteira.painel.troca_trecho import trocar_trecho
@@ -352,7 +352,7 @@ def aplicar(
                 avisar("Separando os quadros da capa")
                 separar_capas(r, corte)
     except Pendente as espera:
-        return Resultado("esperando", "1 pergunta espera a resposta do agente", pedidos=[espera])
+        return Resultado("esperando", quantas_esperam([espera]), pedidos=[espera])
     except Ocupado:
         return Resultado("erro", "Este episódio está sendo feito agora. Espere terminar.")
     except (ErroAjuste, ErroAgente, caminhos.EscritaProibida, OSError, ValueError, KeyError, TypeError) as erro:

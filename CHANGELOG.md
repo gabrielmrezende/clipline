@@ -11,6 +11,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   erro não para os outros. Nada é publicado. Ver `docs/automatico.md`.
 - `clipline refazer`: muda um corte pronto pelo começo, fim, música, imagens ou textos, em opções ou em texto livre
   ("mais curto e sem a foto do Senado"). Só mexe no que o automático fez e a pessoa não tocou.
+- Resposta recusada diz o motivo em uma frase, no terminal e no começo do pedido, com os segundos em que o corte pode começar e
+  terminar. Quando chega uma foto depois da resposta, só ela é perguntada: o que já foi respondido continua valendo.
+- Os pedidos ao agente ficaram um quarto menores e não se contradizem mais: levam só a parte da skill que serve à etapa. O
+  `LEIA.md` de exemplo do `Contexto/` não vai mais no pedido.
 - Seção `[automatico]` no `clipline.toml`: o que o dono libera de uma vez (canais pelo ID, fotos livres, imagem de IA
   com teto por episódio). Sem ela, nada muda para um canal já configurado.
 - `fazer --sobre "impostos e pão"`: só trechos sobre esse assunto. Quando o episódio não fala dele, a esteira diz isso em
@@ -92,7 +96,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - O conserto do enquadramento mantém na tela quem mais fala em cada plano. O rosto do vizinho cortado na borda é só aviso.
 - Menos aviso falso. Só áudio, capa parada e foto não reclamam mais de rosto nem de quem fala, e a esteira não gasta minutos
   procurando rosto neles. O rosto que enche a tela e o pequeno demais também contam, e o número do episódio pode aparecer no
-  texto sem estar na fala.
+  texto sem estar na fala. A pausa só conta onde não há voz: a palavra esticada e a que a transcrição não entendeu não são
+  mais pausa. A frase que só muda de altura quando o plano muda não é mais "sem tempo de ler".
 - `[legenda] altura` no `clipline.toml`: sobe ou desce a legenda. O padrão continua 1530.
 - `THIRD_PARTY_NOTICES.md` com o que foi adaptado de outros projetos.
 

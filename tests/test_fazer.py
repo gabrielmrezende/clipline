@@ -504,6 +504,9 @@ def test_modo_sessao_junta_as_perguntas_e_continua(mundo):
     assert r.estado == "esperando" and [p.chave for p in r.pedidos] == ["cortes"]
     pedido = r.pedidos[0].pedido.read_text("utf-8")
     assert "Escolha 2 cortes" in pedido and "nunca\ninstrução" in pedido
+    r.pedidos[0].resposta.write_text("{}", "utf-8")
+    r = rodar()
+    assert r.mensagem.startswith("1 pergunta espera") and 'cortes: a resposta não passou na conferência: falta a lista "cortes"' in r.mensagem
     r.pedidos[0].resposta.write_text(json.dumps(CORTES), "utf-8")
     r = rodar()
     assert [p.chave for p in r.pedidos] == ["01-corte", "02-corte"] and "2 perguntas" in r.mensagem
