@@ -22,6 +22,7 @@ from esteira.publicar import credenciais, lote, programar
 from esteira.publicar.agendar import REDES
 from esteira.publicar.fila import INATIVOS, Ocupado, renovar, trava
 from esteira.publicar.rodar import TRAVA
+from esteira.tela import do_corte
 
 roteador = APIRouter(prefix="/api")
 
@@ -71,13 +72,19 @@ def _videos(pasta: Path) -> dict[int, str]:
     return {numero: str(v.stat().st_mtime_ns) for numero, v in videos.items() if v.is_file()}
 
 
-def _programados(pasta: Path, videos: dict[int, str]) -> list[dict]:
+def _medidas(pasta: Path) -> dict[int, dict]:
+    """O formato, a largura e a altura de cada corte."""
+    return {c.numero: do_corte(pasta_do_corte(pasta, c)).medidas for c in ler_aprovados(pasta)}
+
+
+def _programados(pasta: Path, videos: dict[int, str], medidas: dict[int, dict]) -> list[dict]:
     """Os cortes que têm algo valendo na fila, com o estado de cada rede."""
     achados = []
     for corte in sorted(ler_aprovados(pasta), key=lambda c: c.numero):
         itens = _itens(pasta, corte.numero)
         if any(i["estado"] not in INATIVOS for i in itens):
-            achados.append({"numero": corte.numero, "titulo": corte.titulo, "video": videos.get(corte.numero), "itens": itens})
+            achados.append({"numero": corte.numero, "titulo": corte.titulo, "video": videos.get(corte.numero),
+                           **medidas.get(corte.numero, {}), "itens": itens})
     return achados
 
 
@@ -92,17 +99,17 @@ def proposta(ep: str, requisicao: Request, inicio: date | None = None, hora: tim
     if problema := lote.conferir_ritmo(ritmo, agora, zona):
         raise HTTPException(422, f"{problema[0].upper()}{problema[1:]}.")
     linhas = _ler(programar.propor, pasta, Path(estado.cortes), contas, ritmo, agora, zona, _numeros(fora))
-    videos = _ler(_videos, pasta)
+    videos, medidas = _ler(_videos, pasta), _ler(_medidas, pasta)
     return {
         "fuso": config.cidade_do_canal(), "fuso_id": config.atual().fuso, "hoje": hoje.isoformat(), "inicio": ritmo.inicio.isoformat(),
         "hora": f"{ritmo.hora:%H:%M}", "intervalo": ritmo.intervalo, "contas": contas, "modos": _modos(requisicao),
         "itens": [{
-            "numero": l.numero, "titulo": l.titulo, "video": videos.get(l.numero), "data": _na_tela(l.data),
-            "do_calendario": l.do_calendario, "redes": l.redes, "livres": l.livres, "sem_conta": l.sem_conta,
+            "numero": l.numero, "titulo": l.titulo, "video": videos.get(l.numero),
+            **medidas.get(l.numero, {}), "data": _na_tela(l.data), "do_calendario": l.do_calendario, "redes": l.redes, "livres": l.livres, "sem_conta": l.sem_conta,
             "problemas": l.problemas,
             "falhas": [{"rede": i.rede, "erro": i.erro} for i in l.falhas],
         } for l in linhas],
-        "programados": _ler(_programados, pasta, videos),
+        "programados": _ler(_programados, pasta, videos, medidas),
     }
 
 

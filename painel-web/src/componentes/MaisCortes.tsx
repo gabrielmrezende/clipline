@@ -6,6 +6,7 @@ import { gravarFotos, lerFotos } from "../preferencias";
 import { doServidor } from "../servidor";
 import { textos } from "../textos";
 import { Andando, trabalhos, useInicio } from "./Andando";
+import { DesenhoDoFormato } from "./EscolhaDeFormato";
 
 const QUANTOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -28,6 +29,7 @@ export function MaisCortes({ ep, montando, aoMudar }: {
   const [erro, setErro] = useState<string | null>(null);
 
   const episodio = dados?.episodios.find((e) => e.nome === ep);
+  const formato = dados?.formatos?.find((f) => f.formato === episodio?.formato);
   const retrato = episodio && JSON.stringify(episodio.cortes.map((c) => [c.numero, c.titulo, c.estado, c.video]));
   const visto = useRef<string>();
   const avisar = useRef(aoMudar);
@@ -105,6 +107,12 @@ export function MaisCortes({ ep, montando, aoMudar }: {
       {aberto && !porque ? (
         <form id={`${id}-pedido`} onSubmit={enviar}>
           <p className="mais-nota">{t.texto}</p>
+          {formato ? (
+            <p className="mais-formato">
+              <DesenhoDoFormato medidas={formato} />
+              <span>{t.formato(formato.formato!, doServidor(formato.descricao))}</span>
+            </p>
+          ) : null}
           <label className="mais-quantos">
             {t.quantos}
             <select value={quantos} onChange={(e) => setQuantos(Number(e.target.value))}>

@@ -25,6 +25,7 @@ from esteira.publicar.post import (
 )
 from esteira.receita import ler_receita
 from esteira.revisao import video_final_desatualizado
+from esteira.tela import VERTICAL, Tela, do_corte
 from esteira.wikimedia import aviso_compartilha_igual
 
 REDES = ("youtube", "instagram", "tiktok")
@@ -60,6 +61,7 @@ class Pedido:
     extras: ExtrasYouTube = field(default_factory=ExtrasYouTube)  # tags, playlist e miniatura do post.md
     capa: Escolhida | None = None
     aviso_da_capa: str = ""
+    tela: Tela = VERTICAL
 
     @property
     def ia(self) -> bool:
@@ -135,6 +137,7 @@ def preparar_pedido(pasta_episodio: Path, numero: int, data: str, redes: list[st
     if corte is None:
         raise ErroAgendar(f"corte {numero} não está no aprovados.json")
     pasta_corte = pasta_do_corte(pasta_episodio, corte)
+    tela = do_corte(pasta_corte)
     problemas: list[str] = []
 
     pasta_final = pasta_corte / "video-final"
@@ -155,10 +158,10 @@ def preparar_pedido(pasta_episodio: Path, numero: int, data: str, redes: list[st
             problemas.append(f"vídeo ilegível: {erro}")
         else:
             duracao = midia.duracao
-            if (midia.largura, midia.altura) != (1080, 1920):
-                problemas.append(f"vídeo {midia.largura}x{midia.altura}, esperado 1080x1920")
+            if (midia.largura, midia.altura) != tela.tamanho:
+                problemas.append(f"vídeo {midia.largura}x{midia.altura}, esperado {tela.largura}x{tela.altura}")
             limite = config.atual().limite_shorts
-            if "youtube" in redes and midia.duracao > limite:
+            if "youtube" in redes and not tela.deitada and midia.duracao > limite:  # deitado, entra como vídeo comum
                 problemas.append(f"youtube: vídeo com {_minutos(midia.duracao)}; o Shorts aceita até {_minutos(limite)}")
             if "instagram" in redes:
                 problemas += instagram.problemas_do_video(midia.duracao, versao.st_size)
@@ -197,7 +200,7 @@ def preparar_pedido(pasta_episodio: Path, numero: int, data: str, redes: list[st
         raise ErroAgendar("\n".join(problemas))
     return Pedido(
         pasta_episodio, numero, corte.titulo, video, duracao, textos, quando, redes, len(ler_ia(pasta_corte / TRABALHO)),
-        no_video, _creditos_das_fotos(pasta_corte, no_video or []), extras, escolhida, aviso_da_capa,
+        no_video, _creditos_das_fotos(pasta_corte, no_video or []), extras, escolhida, aviso_da_capa, tela,
     )
 
 
@@ -248,9 +251,11 @@ def _linha_da_capa(pedido: Pedido, modos: dict) -> str:
 def resumo(pedido: Pedido, modos: dict) -> str:
     linhas = [
         f"Corte {pedido.numero}: {pedido.titulo}",
-        f"Vídeo: {pedido.video.name} ({_minutos(pedido.duracao)}, 1080x1920)",
+        f"Vídeo: {pedido.video.name} ({_minutos(pedido.duracao)}, {pedido.tela.largura}x{pedido.tela.altura})",
         f"Data: {data_por_extenso(pedido.data)}",
     ]
+    if pedido.tela.deitada:
+        linhas += _avisos_do_deitado(pedido.redes)
     if pedido.imagens_no_video is not None:
         ia = sum(1 for i in pedido.imagens_no_video if i.get("tipo") == "ia")
         if ia:
@@ -280,6 +285,14 @@ def resumo(pedido: Pedido, modos: dict) -> str:
         cabecalho = f"{NOMES[rede]} ({modo})" if modo else NOMES[rede]
         linhas += ["", f"== {cabecalho}", corpos[rede]]
     return "\n".join(linhas)
+
+
+def _avisos_do_deitado(redes: list[str]) -> list[str]:
+    """O que acontece com um vídeo 16:9 em cada rede: as três aceitam, mas só o YouTube foi feito para ele."""
+    linhas = ["YouTube: vídeo deitado entra como vídeo comum, e não como Short."] if "youtube" in redes else []
+    if outras := [NOMES[r] for r in redes if r != "youtube"]:
+        linhas.append(f"{' e '.join(outras)}: aceita vídeo deitado, mas ele aparece pequeno, com faixas em cima e embaixo.")
+    return linhas
 
 
 def _linhas_extras(extras: ExtrasYouTube) -> str:

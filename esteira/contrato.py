@@ -20,7 +20,7 @@ OBRIGATORIOS_CORTE = ("numero", "titulo", "inicio", "fim", "clima")
 CAMPOS_MOMENTO = set(Momento.__dataclass_fields__) | {"escolha", "numero"}  # os dois últimos: formato antigo
 OBRIGATORIOS_MOMENTO = ("inicio", "fim", "fala", "tipo", "nome")
 CAMPOS_ORIGEM = {"modelo", "data", "regras", "skill", "observacao"}
-LIMITE_DO_GANCHO = 60  # caracteres do texto dos primeiros segundos: cabe em duas linhas na tela vertical
+LIMITE_DO_GANCHO = 60  # caracteres do texto dos primeiros segundos: cabe em duas linhas na tela em pé, a mais estreita
 FORMATO_DATA = "AAAA-MM-DD HH:MM"
 
 

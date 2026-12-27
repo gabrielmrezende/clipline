@@ -19,7 +19,7 @@ import re
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -32,9 +32,11 @@ TEMPO_LIMITE = 900
 TENTATIVAS = 2
 # Variáveis que o Claude Code e o Codex põem no terminal que abrem: dentro deles, quem responde é a própria sessão.
 MARCAS_DE_SESSAO = ("CLAUDECODE", "CODEX_THREAD_ID", "CODEX_SANDBOX")
+# Só da conversa que está aberta: o Claude chamado daqui é outro, e não filho dela.
+SO_DA_CONVERSA = ("CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION")
 SEM_MOTOR = (
-    "Não achei o Claude Code nem o Codex neste computador. Instale um dos dois e entre na sua conta, ou abra esta "
-    "pasta em um deles e peça os cortes por lá."
+    "Não achei o Claude Code nem o Codex neste computador. Abra esta pasta no aplicativo de um deles e peça os cortes na "
+    "conversa. Para o painel escolher sozinho, instale o Claude Code ou o Codex de terminal e entre na sua conta."
 )
 Conferir = Callable[[dict], list[str]]
 Executar = Callable[[list[str], str, Path], str]
@@ -65,27 +67,76 @@ class Pergunta:
     itens: Mapping[str, str] = field(default_factory=dict)  # item -> o que ele mostra: se não muda, a resposta dele vale
 
 
+def lugares_conhecidos(nome: str, casa: Path | None = None, ambiente: Mapping[str, str] | None = None) -> list[Path]:
+    """Onde cada instalador põe o programa, do que a pessoa instalou para o terminal ao que veio dentro de um editor ou
+    aplicativo. Nem todos entram no PATH, e um painel aberto pelo atalho não vê o PATH do terminal."""
+    ambiente = os.environ if ambiente is None else ambiente
+    casa = casa or Path.home()
+    exe = f"{nome}.exe" if os.name == "nt" else nome
+    local, roaming = (Path(ambiente.get(v) or casa / "AppData" / p) for v, p in (("LOCALAPPDATA", "Local"), ("APPDATA", "Roaming")))
+    dentro = {
+        "claude": ("anthropic.claude-code-*", f"resources/native-binary/{exe}"),
+        "codex": ("openai.chatgpt-*", f"bin/*/{exe}"),
+    }[nome]
+    lugares = [casa / ".local" / "bin" / exe]
+    if os.name == "nt":
+        lugares += [local / "Programs" / "OpenAI" / "Codex" / "bin" / exe] if nome == "codex" else []
+        lugares += [local / "Microsoft" / "WinGet" / "Links" / exe, roaming / "npm" / f"{nome}.cmd"]
+    else:
+        lugares += [Path("/opt/homebrew/bin") / nome, Path("/usr/local/bin") / nome]
+    for editor in (".vscode", ".vscode-insiders", ".cursor"):
+        lugares += _do_mais_novo((casa / editor / "extensions").glob("/".join(dentro)))
+    if nome == "codex":  # o aplicativo do Codex usa a mesma conta do Codex de terminal (~/.codex)
+        lugares += _do_mais_novo((local / "OpenAI" / "Codex" / "bin").glob(f"*/{exe}")) if os.name == "nt" \
+            else [Path("/Applications/Codex.app/Contents/Resources/codex")]
+    return lugares
+
+
+def _do_mais_novo(achados: Iterable[Path]) -> list[Path]:
+    """Cada atualização deixa uma pasta nova ao lado da antiga."""
+    return sorted(achados, key=lambda p: p.stat().st_mtime, reverse=True)
+
+
+def _fora_do_path(nome: str) -> str | None:
+    try:
+        return next((str(p) for p in lugares_conhecidos(nome) if p.is_file()), None)
+    except OSError:  # a extensão pode estar sendo atualizada agora
+        return None
+
+
+def achar_programa(nome: str) -> str | None:
+    """O caminho completo do `claude` ou do `codex`: o do PATH ou, sem ele, o de um lugar conhecido."""
+    return shutil.which(nome) or _fora_do_path(nome)
+
+
 def escolher(
     pedido: str = "", configurado: str = "", ambiente: Mapping[str, str] | None = None,
-    achar: Callable[[str], str | None] = shutil.which,
+    achar: Callable[[str], str | None] | None = None,
 ) -> str:
-    """O motor pedido no comando, o do clipline.toml, o da sessão aberta ou o que estiver instalado, nesta ordem."""
+    """O motor pedido no comando, o do clipline.toml, o da sessão aberta ou o que estiver instalado, nesta ordem. O que está
+    no PATH vem antes do que só se acha num lugar conhecido."""
     ambiente = os.environ if ambiente is None else ambiente
+    buscas = (achar,) if achar else (shutil.which, _fora_do_path)
     nome = pedido or configurado
     if nome and nome not in NOMES:
         raise ErroAgente(f"motor desconhecido: {nome}. Use um destes: {', '.join(NOMES)}")
     if nome == "sessao":
         return nome
     if nome:
-        if achar(nome) is None:
-            raise ErroAgente(f"o {nome} não está instalado ou não está no PATH deste terminal")
+        if not any(busca(nome) for busca in buscas):
+            raise ErroAgente(nao_achei(nome))
         return nome
     if any(ambiente.get(marca) for marca in MARCAS_DE_SESSAO):
         return "sessao"
-    achado = next((n for n in ("claude", "codex") if achar(n)), None)
+    achado = next((n for busca in buscas for n in ("claude", "codex") if busca(n)), None)
     if achado is None:
         raise ErroAgente(SEM_MOTOR)
     return achado
+
+
+def nao_achei(nome: str) -> str:
+    return (f"o {nome} não está instalado, ou está num lugar que o Clipline não conhece. Se o comando {nome} funciona no seu "
+            "terminal, rode o Clipline por ele")
 
 
 def sem_conversa(configurado: str = "") -> str:
@@ -140,19 +191,33 @@ def resposta_do_claude(saida: str) -> str:
 def executar(comando: list[str], entrada: str, pasta: Path) -> str:
     """Roda o agente com `pasta` (vazia) como diretório de trabalho. O caminho completo importa no Windows, onde o
     programa instalado pelo npm é um .cmd que o Python não acha só pelo nome."""
-    programa = shutil.which(comando[0])
+    programa = achar_programa(comando[0])
     if programa is None:
-        raise ErroAgente(f"o {comando[0]} não está instalado ou não está no PATH deste terminal")
+        raise ErroAgente(nao_achei(comando[0]))
+    ambiente = {k: v for k, v in os.environ.items() if k not in SO_DA_CONVERSA}
     try:
         r = subprocess.run([programa, *comando[1:]], input=entrada, capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=TEMPO_LIMITE, cwd=pasta)
+                           errors="replace", timeout=TEMPO_LIMITE, cwd=pasta, env=ambiente)
+    except OSError as erro:
+        raise ErroAgente(f"o {comando[0]} não abriu ({programa}): {erro.strerror or erro}") from None
     except subprocess.TimeoutExpired:
         raise ErroAgente(f"o {comando[0]} não respondeu em {TEMPO_LIMITE // 60} min") from None
     if r.returncode != 0:
         # O Claude escreve "Not logged in" no stdout; o Codex, no stderr.
         motivo = " ".join((r.stderr.strip() or r.stdout.strip()).split())[-300:]
+        if re.search(r"not logged in|/login|codex login|401 unauthorized", motivo, re.IGNORECASE):
+            motivo += f". Entre na sua conta uma vez: abra um terminal e rode {_para_colar(programa)}" + (
+                " login" if comando[0] == "codex" else "")
         raise ErroAgente(f"o {comando[0]} terminou com erro: {motivo or f'código {r.returncode}'}")
     return r.stdout
+
+
+def _para_colar(programa: str) -> str:
+    """O comando como a pessoa digita: só o nome quando o terminal o conhece, senão o caminho entre aspas."""
+    nome = Path(programa).stem
+    if shutil.which(nome):
+        return nome
+    return f'& "{programa}"' if os.name == "nt" else f'"{programa}"'
 
 
 # --- perguntar --------------------------------------------------------------------------------------------------

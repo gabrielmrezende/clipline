@@ -97,6 +97,7 @@ def test_proposta(cenario):
     assert (dados["fuso"], dados["hoje"], dados["inicio"], dados["hora"], dados["intervalo"]) == (
         "Brasília", "2026-11-01", "2026-11-02", "18:00", 1)
     assert dados["programados"] == []
+    assert all((i["formato"], i["largura"], i["altura"]) == ("9:16", 1080, 1920) for i in dados["itens"])
 
 
 def test_comeco_hora_e_espaco_recalculam(cenario):

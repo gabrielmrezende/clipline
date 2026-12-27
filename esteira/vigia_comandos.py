@@ -50,7 +50,8 @@ def _explicacao() -> list[str]:
     ajustes = config.atual()
     canais = "\n".join(f"    {c}" for c in ajustes.auto_canais)
     motor = vigia.escolher_motor().nome
-    quem = ("  Não achei o Claude Code nem o Codex: a vigia vai baixar e transcrever, e deixar a escolha para você."
+    motivo = 'O clipline.toml diz motor = "sessao"' if ajustes.auto_motor == "sessao" else "Não achei o Claude Code nem o Codex"
+    quem = (f"  {motivo}: a vigia vai baixar e transcrever, e deixar a escolha para você."
             if motor == "sessao" else f"  Quem escolhe os trechos é o {NOMES_DOS_MOTORES[motor]}, com a sua conta: cada episódio gasta do limite dela.")
     dias = "1 episódio" if ajustes.vigia_por_dia == 1 else f"{ajustes.vigia_por_dia} episódios"
     return ["Com a vigia ligada, de hora em hora este computador olha estes canais:", canais,

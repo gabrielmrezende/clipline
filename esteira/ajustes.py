@@ -1,7 +1,7 @@
 """Refazer um corte pronto: outro começo ou fim, outra música, outra imagem, outra aparência, outros textos.
 
 É o que está atrás do botão "Refazer" do painel, do `clipline refazer` e das correções automáticas da conferência. O
-pedido em texto livre ("mais curto e sem a foto do Senado") vira um `Ajuste` pelo motor, e o `Ajuste` é conferido aqui
+pedido em texto livre ("mais curto e sem a foto do porto") vira um `Ajuste` pelo motor, e o `Ajuste` é conferido aqui
 antes de mudar qualquer arquivo. Cada troca usa as mesmas funções do painel, que voltam ao corte de antes se falharem.
 
 Fora do painel, só o que o automático fez e ninguém tocou pode ser refeito (`autoria.por_que_nao_refazer`).
@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from esteira import autoria, caminhos, config, fala, julgamento, mudar_visual, pedidos_visuais, tiradas, tirar, versao_anterior
-from esteira.aparencia import ALTURA_MAXIMA, ALTURA_MINIMA, ESTILOS, LEGENDAS, QUEIMADAS, TAMANHO_MAXIMO, TAMANHO_MINIMO, resolver
+from esteira.aparencia import ESTILOS, LEGENDAS, QUEIMADAS, TAMANHO_MAXIMO, TAMANHO_MINIMO, resolver
 from esteira.agente import ErroAgente
 from esteira.cartao import GANCHO_MAXIMO
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
@@ -31,9 +31,11 @@ from esteira.musica import CLIMAS_VALIDOS, MUSICAS, Faixa, escolher_musica, ler_
 from esteira.painel.troca_musica import trocar_musica
 from esteira.painel.troca_trecho import trocar_trecho
 from esteira.pedidos import ARQUIVO as PEDIDOS, gravar_pedidos, ler_pedidos, nova_busca
+from esteira.planos import ler_planos
 from esteira.publicar.fila import Ocupado, trava
 from esteira.publicar.post import conferir_textos, gravar_textos, ler_post, versao_dos_bytes
-from esteira.receita import VOLUME_MAXIMO, VOLUME_MINIMO, duracao_principal, ler_receita
+from esteira.receita import VOLUME_MAXIMO, VOLUME_MINIMO, duracao_principal, gravar_receita, ler_receita
+from esteira.tela import DESCRICOES, FORMATOS
 from esteira.textos import fala_da_legenda, problemas_com_a_fala
 from esteira.transcrever import carregar_glossario, ler_palavras
 
@@ -157,6 +159,7 @@ def _estado_do_corte(pasta: Path, corte: Corte) -> str:
 @fala.no_idioma_do_episodio
 def pergunta_ajuste(pasta: Path, corte: Corte, pedido: str, contexto: Path | None = None) -> Pergunta:
     minimo, maximo = config.atual().duracao_minima, config.atual().duracao_maxima
+    tela = mudar_visual.visual_do_corte(pasta, corte.numero).tela
     tarefa = f"""O dono do canal viu o corte pronto e pediu, com as palavras dele:
 
 "{' '.join(pedido.split())[:2000]}"
@@ -166,15 +169,18 @@ terminar em frase inteira e não mudar o sentido da fala. Se o pedido não coube
 {{"nao_da": "por que não dá e o que a pessoa pode fazer"}}."""
     resposta = f"""{{"inicio": 731.2, "fim": 790.0,
  "clima": "{'|'.join(CLIMAS_VALIDOS)}", "volume_db": -26,
- "sem_imagens": false, "tirar_imagens": ["0012-senado"], "trocar_fotos": {{"0012-senado": "novo termo de busca"}},
+ "sem_imagens": false, "tirar_imagens": ["0012-porto"], "trocar_fotos": {{"0012-porto": "novo termo de busca"}},
  "textos": {{"youtube_titulo": "...", "youtube_descricao": "...", "instagram": "...", "tiktok": "..."}},
- "visual": {{"estilo": "{'|'.join(ESTILOS)}", "legenda": "{'|'.join(LEGENDAS)}", "tamanho": 115, "altura": 1120,
-  "gancho": true, "gancho_texto": "até {GANCHO_MAXIMO} caracteres", "queimada": "{'|'.join(QUEIMADAS)}"}}}}
+ "visual": {{"estilo": "{'|'.join(ESTILOS)}", "legenda": "{'|'.join(LEGENDAS)}", "tamanho": 115, "altura": {tela.altura_da_legenda},
+  "gancho": true, "gancho_texto": "até {GANCHO_MAXIMO} caracteres", "queimada": "{'|'.join(QUEIMADAS)}",
+  "formato": "{'|'.join(FORMATOS)}"}}}}
 Ponha só os campos que mudam. "inicio" e "fim" são segundos do episódio; "clima" troca a música por outra desse clima.
-"visual" é a aparência: "tamanho" da legenda em por cento ({TAMANHO_MINIMO} a {TAMANHO_MAXIMO}), "altura" em pixels do topo ({ALTURA_MINIMA} a
-{ALTURA_MAXIMA}; menor sobe) e "gancho" liga ou desliga a frase escrita nos primeiros segundos, que tem de ser fiel à fala.
+"visual" é a aparência: "tamanho" da legenda em por cento ({TAMANHO_MINIMO} a {TAMANHO_MAXIMO}), "altura" em pixels do topo ({tela.altura_minima} a
+{tela.altura_maxima}; menor sobe) e "gancho" liga ou desliga a frase escrita nos primeiros segundos, que tem de ser fiel à fala.
 "queimada" é o que fazer com a legenda que já vinha desenhada no vídeo: "cobrir" desfoca e põe a do canal no lugar, "desviar"
 deixa as duas, "original" deixa só a que já vinha."""
+    resposta += f"""
+"formato" é o tamanho do vídeo: {'; '.join(f'{nome}, {o_que}' for nome, o_que in DESCRICOES.items())}. O deste corte é {tela.nome}."""
     resposta += FRASES
     return Pergunta(f"{corte.numero:02d}-refazer", julgamento._pedido(tarefa, resposta, (), _estado_do_corte(pasta, corte), contexto))
 
@@ -190,7 +196,9 @@ def interpretar(pasta: Path, numero: int, pedido: str, motor: Motor) -> Ajuste:
             ajuste = ler_ajuste(dados, chaves)
         except ErroAjuste as erro:
             return [str(erro)]
-        return ["nenhuma mudança: preencha ao menos um campo, ou nao_da"] if ajuste.vazio else []
+        if ajuste.vazio:
+            return ["nenhuma mudança: preencha ao menos um campo, ou nao_da"]
+        return mudar_visual.problemas_no_corte(pasta, numero, ajuste.visual)
 
     return ler_ajuste(motor.perguntar(pasta, pergunta_ajuste(pasta, corte, pedido), conferir), chaves)
 
@@ -249,6 +257,32 @@ def _trocar_o_trecho(r: Rodada, corte: Corte, ajuste: Ajuste, pasta_musicas: Pat
         for arquivo, conteudo in guardados.items():
             arquivo.write_bytes(conteudo)
     return _exigir(resultado)
+
+
+def _refazer_os_planos(r: Rodada, corte: Corte, antes: dict[Path, bytes]) -> list[str]:
+    """O enquadramento do corte para o formato que o montagem.json acabou de ganhar. Os rostos já medidos valem. O arquivo de
+    antes entra em `antes`, com as marcas da autoria, para a mudança poder ser desfeita: sem as marcas de antes, o
+    enquadramento devolvido passaria por mexido à mão."""
+    destino = r.destino(corte)
+    arquivo = caminhos.garantir_escrita(destino / ENQUADRAMENTO, base_extra=r.pasta)
+    da_esteira = not arquivo.is_file() or autoria.e_nosso(destino, ENQUADRAMENTO)
+    if arquivo.is_file():
+        antes[arquivo] = arquivo.read_bytes()
+        arquivo.unlink()
+    alertas = destino / TRABALHO / "alertas-planos.json"
+    if alertas.is_file():
+        antes[alertas] = alertas.read_bytes()
+    resultado = r.deps.planejar(r.pasta, {corte.numero}).get(corte.numero, "erro: o enquadramento não foi refeito")
+    if resultado.startswith("erro"):
+        raise ErroAjuste(resultado.removeprefix("erro: "))
+    gravar_receita(destino / TRABALHO, replace(ler_receita(destino / TRABALHO), planos=ler_planos(destino / TRABALHO)))
+    if da_esteira:
+        marcas = caminhos.garantir_escrita(destino / TRABALHO / autoria.ARQUIVO, base_extra=r.pasta)
+        if marcas.is_file():
+            antes[marcas] = marcas.read_bytes()
+        autoria.registrar(destino, ENQUADRAMENTO, base=r.pasta)
+        return []
+    return ["o enquadramento que você tinha ajustado foi refeito para o formato novo: confira as cenas"]
 
 
 def _outra_faixa(corte: Corte, clima: str, atual: str, chave: str, duracao: float, pasta_musicas: Path) -> Faixa:
@@ -382,13 +416,19 @@ def _aplicar(r: Rodada, corte: Corte, ajuste: Ajuste, pasta_musicas: Path, avisa
         avisar("Mudando as imagens")
         _mudar_as_imagens(r, corte, ajuste)
     aparencia_de_antes: dict = {}
+    enquadramento = r.destino(corte) / ENQUADRAMENTO
+    tinha_enquadramento = enquadramento.is_file()
     if ajuste.visual:
         avisar("Mudando a aparência")
+        tela_de_antes = mudar_visual.visual_do_corte(r.pasta, corte.numero).tela
         aparencia_de_antes = mudar_visual.mudar(r.pasta, corte, ajuste.visual, r.video, _nomes())
     muda_trecho = ajuste.inicio is not None or ajuste.fim is not None
     muda_frase = bool(ajuste.tirar_frases or ajuste.devolver_frases)
     muda_musica = bool(ajuste.clima) or ajuste.volume_db is not None
     try:
+        if ajuste.visual and mudar_visual.visual_do_corte(r.pasta, corte.numero).tela != tela_de_antes:
+            avisar("Enquadrando para o formato novo")
+            avisos += _refazer_os_planos(r, corte, aparencia_de_antes)
         if muda_trecho:
             avisar("Mudando o começo e o fim")
             avisos += _trocar_o_trecho(r, corte, ajuste, pasta_musicas)
@@ -407,6 +447,8 @@ def _aplicar(r: Rodada, corte: Corte, ajuste: Ajuste, pasta_musicas: Path, avisa
             if resultado.startswith("erro"):
                 raise ErroAjuste(resultado.removeprefix("erro: "))
     except Exception:
+        if aparencia_de_antes and not tinha_enquadramento:
+            caminhos.garantir_escrita(enquadramento, base_extra=r.pasta).unlink(missing_ok=True)
         mudar_visual.desfazer(aparencia_de_antes)
         raise
     return avisos

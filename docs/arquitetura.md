@@ -138,11 +138,12 @@ Quem aparece, em que tamanho e em que lugar da tela.
 | `fluxo_planos.py` | Orquestra o comando `planos`. |
 | `acompanhar.py` | Acompanhamento suave: dentro de um plano, o centro do recorte segue o rosto de quem fala. |
 | `dividida.py` | Tela dividida: quando duas pessoas visíveis na mesma cena trocam a fala rápido, o trecho sai empilhado (uma pessoa em cima, a outra embaixo, cada uma recortada no rosto). |
-| `quadro.py` | Quadro cheio: qual disposição cada plano usa na tela 9:16 e onde fica o recorte (`[enquadramento] quadro = "cheio"`). |
+| `tela.py` | O tamanho do vídeo pronto (9:16, 16:9, 1:1 ou 4:5) e as medidas de cada um: as metades, a área da legenda, o lugar do gancho. A `Tela` anda dentro da `Fonte` e do `Visual`, e o formato fica gravado no corte. |
+| `quadro.py` | Quadro cheio: qual disposição cada plano usa em cada formato e onde fica o recorte (`[enquadramento] quadro = "cheio"`). |
 | `quadro_filtros.py` | Os filtros do ffmpeg das disposições do quadro cheio (`quadro.py`). O `render.py` chama só `filtro_do_quadro`. |
 | `nitidez.py` | Olha os quadros de uma cena para o quadro cheio: a definição do rosto, se é desenho ou tela, e onde há conteúdo. |
 | `ritmo.py` | O ritmo com a câmera parada: aproxima no fim de uma frase, afasta na seguinte; no vídeo em pé, alterna o quadro inteiro e quem fala. |
-| `na_tela.py` | Onde um rosto da imagem do episódio vai parar na tela 1080x1920, para cada disposição de plano. |
+| `na_tela.py` | Onde um rosto da imagem do episódio vai parar na tela do corte, para cada disposição de plano. |
 
 ### Limpar e legendar
 
@@ -293,6 +294,7 @@ O formato de uma Skill e as regras das montagens estão em [`estudio.md`](estudi
 | `dividida.py` | Tela dividida e reação. |
 | `fotos_livres.py` | Foto ou vídeo livre para a frase sem imagem, com crédito e autorização. |
 | `desvio.py` | A legenda longe do texto que já está na imagem. |
+| `conversa.py` | O que há em comum entre as montagens com gente falando: a pausa achada pela voz, a frase inteira, o volume de cada frase, as trocas de câmera, duas pessoas empilhadas na tela em pé e o título longe do rosto. |
 | `extras.py` | O que vale para várias Skills: desvio, emoji e voz sem música. |
 | `pecas.py` | As peças comuns: lugar dos textos, foco no rosto, legenda, música, efeitos e barra. |
 

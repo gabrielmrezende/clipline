@@ -2,6 +2,7 @@
 // atrás dos botões. São medidas APROXIMADAS, tiradas dos guias públicos de áreas seguras (2025-2026) e das
 // telas dos apps; cada rede muda a interface de tempos em tempos e os guias de anúncio pedem margens maiores.
 // Servem para revisar, não como regra fixa: em caso de dúvida, confira no app.
+// Só valem no vídeo em pé: deitado, quadrado ou 4:5, ele não ocupa a tela toda, e o controle nem aparece.
 
 export type Rede = "tiktok" | "shorts" | "reels";
 

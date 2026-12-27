@@ -55,7 +55,7 @@ from esteira.textos import conferir_post_do_corte
 NOME = "clipline"
 NADA_ENVIADO = "Nada foi enviado. Publicar é do dono: ele confirma no bloco Publicar do painel."
 DO_DONO = ("aprovado", "no_video")
-INSTRUCOES = f"""Ferramentas da esteira de cortes clipline (roteiro em docs/operacao.md, regras em CLAUDE.md).
+INSTRUCOES = f"""Ferramentas da esteira de cortes clipline (roteiro em docs/operacao.md, regras em AGENTS.md).
 Nenhuma ferramenta confirma, publica, gasta dinheiro, sobrescreve trabalho pronto ou toca em credenciais: isso é do
 dono, pelo painel ou pelo terminal dele. Para regravar aprovados.json, pedidos.json ou post.md que já existem, leia
 antes (ler_aprovados, ler_pedidos, ler_post) e mande a versao que veio na leitura. {AVISO_DADOS}

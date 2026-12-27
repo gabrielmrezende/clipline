@@ -24,9 +24,10 @@ from esteira.caminhos import FONTES
 from esteira.legenda import PONTUACAO_FINAL, _caixa, _chave, _escapar_ass, _tempo_ass
 from esteira.modelos import Cue
 from esteira.quebra import Falada
+from esteira.tela import VERTICAL, Tela
 
-LARGURA, ALTURA = 1080, 1920
-LARGURA_SEGURA = 696  # x de 192 a 888: a coluna de botões do Shorts começa em 888, e a legenda fica no centro
+# No vídeo em pé, x de 192 a 888: a coluna de botões do Shorts começa em 888, e a legenda fica no centro.
+LARGURA_SEGURA = VERTICAL.largura_da_legenda
 
 FOLGA_DA_MANCHA = 30
 MANCHA_MAXIMA = 0.88
@@ -75,6 +76,18 @@ ESTILOS = {
     "karaoke": Estilo(MONTSERRAT, 72, 1.3, 1.2, 7, 7, 2, 7, 880, 0.8, encolhe=0.88),
     "placa": Estilo(INTER, 60, 1.36, 1.1, 0, 34, 2, 7, 900, 0.8, encolhe=0.92),
 }
+
+
+@lru_cache(maxsize=64)
+def estilo_de(visual: Visual) -> Estilo:
+    """As medidas do estilo no tamanho do vídeo: fora da tela em pé a letra diminui e a frase vai mais longe na linha."""
+    estilo, tela = ESTILOS[visual.legenda], visual.tela
+    if tela.em_pe:
+        return estilo
+    frase = estilo.linhas > 1  # as de uma palavra ou três continuam assim: é o jeito delas
+    return replace(
+        estilo, corpo=estilo.corpo * tela.letra, contorno=round(estilo.contorno * tela.letra, 1), folga=estilo.folga * tela.letra,
+        alvo=estilo.alvo * tela.letra * (tela.linha if frase else 1.0), palavras=estilo.palavras + tela.palavras_a_mais * frase)
 
 
 def _espaco(estilo: Estilo) -> float:
@@ -164,23 +177,23 @@ def _casar(textos: list[str], originais: list[str]) -> dict[int, int]:
 
 
 def assinatura(visual: Visual) -> str:
-    """O que decide quanto texto cabe numa tela: a letra e o tamanho dela."""
-    return f"{visual.legenda}-{visual.tamanho}"
+    """O que decide quanto texto cabe numa tela: a letra, o tamanho dela e o do vídeo."""
+    return f"{visual.legenda}-{visual.tamanho}" + ("" if visual.tela.em_pe else f"-{visual.tela.nome}")
 
 
-def _limite(estilo: Estilo) -> float:
+def _limite(estilo: Estilo, tela: Tela = VERTICAL) -> float:
     """A linha mais larga, em pixels, antes de a letra encolher para caber."""
-    return (LARGURA_SEGURA - 2 * estilo.folga) / estilo.encolhe
+    return (tela.largura_da_legenda - 2 * estilo.folga) / estilo.encolhe
 
 
 def _medida(visual: Visual) -> quebras.Medida:
-    estilo, corpo = ESTILOS[visual.legenda], _corpo(visual)
+    estilo, corpo = estilo_de(visual), _corpo(visual)
 
     def largura(texto: str) -> float:
         return largura_do_texto(" ".join(_na_tela(p, visual.legenda) for p in texto.split()), estilo) * corpo
 
     return quebras.Medida(
-        largura, limite=_limite(estilo), alvo=estilo.alvo * visual.tamanho / 100, linhas=estilo.linhas,
+        largura, limite=_limite(estilo, visual.tela), alvo=estilo.alvo * visual.tamanho / 100, linhas=estilo.linhas,
         palavras=estilo.palavras, minimo_bom=estilo.minimo_bom, pausa_quebra=estilo.pausa_quebra,
     )
 
@@ -228,10 +241,10 @@ def _ao_desenhar(texto: str, visual: Visual) -> str:
 
 
 def _cabe(cue: Cue, visual: Visual) -> bool:
-    estilo, corpo = ESTILOS[visual.legenda], _corpo(visual)
+    estilo, corpo = estilo_de(visual), _corpo(visual)
     linhas = [linha for linha in cue.linhas if linha.split()]
     larga = max((largura_do_texto(_ao_desenhar(l, visual), estilo) * corpo for l in linhas), default=0.0)
-    return bool(linhas) and len(linhas) <= estilo.linhas and (larga <= _limite(estilo) + 1 or len(cue.linhas[0].split()) == 1)
+    return bool(linhas) and len(linhas) <= estilo.linhas and (larga <= _limite(estilo, visual.tela) + 1 or len(cue.linhas[0].split()) == 1)
 
 
 def _dividir_uma(cue: Cue, visual: Visual, idioma: str) -> list[Cue]:
@@ -272,14 +285,14 @@ class Montada:
 
 
 def _corpo(visual: Visual) -> float:
-    return ESTILOS[visual.legenda].corpo * visual.tamanho / 100
+    return estilo_de(visual).corpo * visual.tamanho / 100
 
 
 def montar_tela(cue: Cue, visual: Visual, emenda: float | None = None) -> Montada:
     """`emenda`: o y onde as duas metades da tela dividida se encontram. A primeira linha fica em cima dela e a segunda,
     embaixo: uma linha só, centrada, sairia riscada pelo traço que separa as metades."""
-    estilo, corpo = ESTILOS[visual.legenda], _corpo(visual)
-    limite = LARGURA_SEGURA - 2 * estilo.folga
+    estilo, corpo = estilo_de(visual), _corpo(visual)
+    limite = visual.tela.largura_da_legenda - 2 * estilo.folga
     marcada, k = _chave(cue.destaque) if cue.destaque else "", 0
     mais_larga = max(_largura_no_pico(linha, estilo, marcada) for linha in cue.linhas) * corpo
     corpo *= max(ESCALA_MINIMA, min(1.0, limite / mais_larga)) if mais_larga else 1.0  # palavra comprida encolhe
@@ -292,7 +305,7 @@ def montar_tela(cue: Cue, visual: Visual, emenda: float | None = None) -> Montad
     tempos = _acesas(cue, _tempos_da_tela(cue, textos))
     tela = Montada(cue.inicio, cue.fim, corpo)
     for n, linha in enumerate(cue.linhas):
-        x = LARGURA / 2 - largura_do_texto(linha, estilo) * corpo / 2
+        x = visual.tela.largura / 2 - largura_do_texto(linha, estilo) * corpo / 2
         for texto in linha.split():
             largura = letras.largura(texto, arquivo) * corpo
             destaque = bool(marcada) and _chave(texto) == marcada
@@ -337,8 +350,8 @@ def _acesas(cue: Cue, tempos: list[tuple[float, float]]) -> list[tuple[float, fl
 
 CABECALHO = """[Script Info]
 ScriptType: v4.00+
-PlayResX: 1080
-PlayResY: 1920
+PlayResX: {largura}
+PlayResY: {altura}
 WrapStyle: 2
 ScaledBorderAndShadow: yes
 YCbCr Matrix: None
@@ -501,7 +514,7 @@ def emenda_da_tela(cue: Cue, emendas: Sequence[tuple[float, float, float]]) -> f
     return next((y for a, b, y in emendas if a <= meio < b), None)
 
 
-def _fundo_da_foto(tela: Montada, fotos: Sequence[tuple[float, float, Path]]) -> list[str]:
+def _fundo_da_foto(tela: Montada, fotos: Sequence[tuple[float, float, Path]], do_video: Tela = VERTICAL) -> list[str]:
     """Uma mancha escura e macia atrás da legenda, só onde a foto tem texto ou detalhe demais para ler por cima."""
     eventos = []
     for inicio, fim, arquivo in fotos:
@@ -513,7 +526,7 @@ def _fundo_da_foto(tela: Montada, fotos: Sequence[tuple[float, float, Path]]) ->
             data = Path(arquivo).stat().st_mtime_ns  # a foto trocada pelo painel guarda o mesmo nome
         except OSError:
             data = 0
-        forca = _detalhe_da_foto(str(arquivo), round(y0 / 60) * 60, round(y1 / 60) * 60, data)
+        forca = _detalhe_da_foto(str(arquivo), round(y0 / 60) * 60, round(y1 / 60) * 60, data, do_video)
         if forca <= 0:
             continue
         lugar = rf"\an7\pos({x0 - FOLGA_DA_MANCHA:.0f},{y0 - FOLGA_DA_MANCHA:.0f})\bord0\shad0\blur14"
@@ -523,17 +536,18 @@ def _fundo_da_foto(tela: Montada, fotos: Sequence[tuple[float, float, Path]]) ->
 
 
 @lru_cache(maxsize=128)
-def _detalhe_da_foto(arquivo: str, y0: int, y1: int, data: int = 0) -> float:
+def _detalhe_da_foto(arquivo: str, y0: int, y1: int, data: int = 0, tela: Tela = VERTICAL) -> float:
     """De 0 (céu, parede) a MANCHA_MAXIMA (página de jornal): a mudança média entre pixels vizinhos na altura da
-    legenda, com a foto do jeito que o render a corta (cobrindo 1080x1920)."""
+    legenda, com a foto do jeito que o render a corta (cobrindo a tela)."""
     from PIL import Image, ImageChops, ImageOps, ImageStat
 
     try:
         with Image.open(arquivo) as aberta:
-            foto = ImageOps.fit(aberta.convert("L"), (LARGURA // 2, ALTURA // 2), Image.BILINEAR)
+            foto = ImageOps.fit(aberta.convert("L"), (tela.largura // 2, tela.altura // 2), Image.BILINEAR)
     except (OSError, ValueError):
         return MANCHA_MAXIMA
-    faixa = foto.crop(((LARGURA - LARGURA_SEGURA) // 4, y0 // 2, (LARGURA + LARGURA_SEGURA) // 4, max(y0 + 60, y1) // 2))
+    segura = tela.largura_da_legenda
+    faixa = foto.crop(((tela.largura - segura) // 4, y0 // 2, (tela.largura + segura) // 4, max(y0 + 60, y1) // 2))
     vizinha = ImageChops.offset(faixa, 1, 1)
     mudanca = ImageStat.Stat(ImageChops.difference(faixa, vizinha).crop((1, 1, faixa.width, faixa.height))).mean[0]
     return MANCHA_MAXIMA * min(1.0, max(0.0, (mudanca - DETALHE_CALMO) / (DETALHE_CHEIO - DETALHE_CALMO)))
@@ -546,16 +560,16 @@ def escrever(
     """`cues`: as de `telas`. `emendas`: (de, até, y) dos trechos de tela dividida, para a legenda ficar entre as
     metades. `fotos`: (de, até, arquivo) das imagens que ficam por baixo da legenda. `alturas`: a de cada tela, quando
     não é a mesma para todas (lugar_da_legenda.py)."""
-    estilo = ESTILOS[visual.legenda]
+    estilo = estilo_de(visual)
     eventos: list[str] = []
     for n, cue in enumerate(cues):
         if cue.fim - cue.inicio < 0.02:
             continue
         do_lugar = replace(visual, altura=alturas[n]) if alturas else visual
         tela = montar_tela(cue, do_lugar, emenda_da_tela(cue, emendas))
-        eventos += _fundo_da_foto(tela, fotos) + _DESENHAR[visual.legenda](tela, estilo, visual)
+        eventos += _fundo_da_foto(tela, fotos, visual.tela) + _DESENHAR[visual.legenda](tela, estilo, visual)
     cabecalho = CABECALHO.format(familia=estilo.letra.familia, corpo=letras.fontsize_do_corpo(_corpo(visual), estilo.letra.arquivo),
-                                 contorno=estilo.contorno)
+                                 contorno=estilo.contorno, largura=visual.tela.largura, altura=visual.tela.altura)
     Path(caminho).write_text(cabecalho + "\n".join(eventos) + "\n", "utf-8", newline="\n")
 
 

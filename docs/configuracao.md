@@ -126,6 +126,16 @@ primeiro corte preparado. `--numero 3` escolhe outro corte e `--estilo impacto` 
 
 Um corte só pode ter outra aparência: peça em Refazer ("muda o estilo para impacto", "legenda maior", "sem gancho").
 
+### `[video]`
+
+| Chave | Tipo | Padrão | O que faz |
+|---|---|---|---|
+| `formato` | texto | `"9:16"` | O tamanho dos cortes novos: `"9:16"` (1080x1920), `"16:9"` (1920x1080), `"1:1"` (1080x1080) ou `"4:5"` (1080x1350). O `fazer --formato` vale mais que ela, só naquele episódio |
+
+O formato fica gravado com cada corte. Mudar a chave não mexe nos episódios que já existem: eles continuam no formato em que
+foram feitos. Para mudar um corte pronto, use `refazer --formato`. O que cada formato tem de diferente está em
+[`enquadramento.md`](enquadramento.md#os-quatro-formatos).
+
 ### `[legenda]`
 
 | Chave | Tipo | Padrão | O que faz |
@@ -137,7 +147,7 @@ Um corte só pode ter outra aparência: peça em Refazer ("muda o estilo para im
 | `queimada` | texto | `"cobrir"` | O que fazer quando o vídeo já vem com legenda desenhada na imagem. `"cobrir"`: a original fica desfocada, e a do canal entra no lugar dela. `"desviar"`: as duas aparecem, uma longe da outra. `"original"`: só a que já vinha. Ver [`conferencia.md`](conferencia.md#texto-que-já-vem-na-imagem) |
 | `quebra` | texto | sem a chave | `"simples"` enche cada tela até o limite. `"equilibrada"` não deixa palavra sozinha nem termina a linha em artigo, preposição ou conjunção quando dá para evitar. Sem a chave: equilibrada nos estilos novos, simples na `"fixa"` e na `"palavra"` |
 | `cor_destaque` | texto | `"&H0000E5FF"` | Cor ASS no formato `&HAABBGGRR`. O padrão é amarelo |
-| `altura` | inteiro | `1530` | Onde a legenda começa, em pixels do topo (a tela tem 1920; duas linhas ocupam 180). Os aplicativos cobrem a partir de uns 1500: ver [`conferencia.md`](conferencia.md) |
+| `altura` | inteiro | `1530` | Onde a legenda começa, em pixels do topo (a tela tem 1920; duas linhas ocupam 180). Os aplicativos cobrem a partir de uns 1500: ver [`conferencia.md`](conferencia.md). Vale para os cortes em 9:16: os outros formatos têm a altura deles, e a de um corte só muda com `refazer` |
 | `corrigir_nomes` | sim/não | `false` | `true`: no `fazer`, o nome próprio que a transcrição errou sai certo na legenda, depois de confirmado em outra fonte. O `clipline init` já cria canal novo com `true`. Ver [`automatico.md`](automatico.md#nomes-que-a-transcrição-errou) |
 | `segunda_escuta` | sim/não | `true` | No `fazer`, ouve de novo só o trecho de cada corte e pergunta ao agente o que a pessoa disse onde as escutas não combinam. Mais 15 a 30 segundos por minuto de corte na placa de vídeo. `false`: a legenda fica só com a primeira transcrição. Ver [automatico.md](automatico.md#fala-que-a-transcrição-errou). |
 | `palavrao` | texto | sem a chave | `"legenda"`: o palavrão sai com asteriscos na legenda e no gancho (`p***a`). `"som"`: a voz também cala naquele instante. A transcrição e a receita continuam com a fala como ela é |
@@ -178,7 +188,7 @@ aviso.
 | Chave | Tipo | Padrão | O que faz |
 |---|---|---|---|
 | `categoria` | texto | `"22"` | Categoria do vídeo no YouTube |
-| `limite_shorts` | número | `180` | Segundos. O `publicar agendar` recusa mandar para o YouTube um corte mais longo |
+| `limite_shorts` | número | `180` | Segundos. O `publicar agendar` recusa mandar para o YouTube um corte mais longo. Não vale para o 16:9, que entra como vídeo comum |
 
 ### `[imagens]`
 

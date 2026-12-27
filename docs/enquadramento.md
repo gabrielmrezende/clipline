@@ -31,7 +31,36 @@ disposição da imagem é decidida no `montar`.
   `planos --forcar` (refaz a detecção de rostos e o enquadramento, preserva a ligação e os nomes de `pessoas.json`) e
   depois `montar --forcar`. Não é preciso rodar `preparar` de novo. Como todo `--forcar`, quem decide é o dono.
 
+## Os quatro formatos
+
+| Formato | Tamanho | Para onde |
+|---|---|---|
+| `9:16` | 1080x1920 | Shorts, Reels e TikTok. É o padrão |
+| `16:9` | 1920x1080 | O YouTube de sempre. Não vira Short |
+| `1:1` | 1080x1080 | O feed. No YouTube, até 3 minutos, vira Short |
+| `4:5` | 1080x1350 | O feed do Instagram. No YouTube, até 3 minutos, vira Short |
+
+Escolha no `fazer --formato 16:9`, na chave `[video] formato` ou, num corte pronto, com `refazer --formato 1:1`.
+
+A chave `quadro` só vale no 9:16. Nos outros três, quem fala ocupa sempre a tela toda:
+
+- **16:9.** A gravação deitada enche a tela, sem faixa nem desfoque. O quadro se aproxima de quem fala e muda na pausa ou na
+  troca de voz. Duas pessoas na mesma imagem continuam na mesma imagem quando cabem; em imagens separadas, ficam lado a lado,
+  com 960x1080 cada uma. Uma gravação de tela com a câmera num canto aparece inteira. O vídeo em pé entra inteiro no meio, sobre
+  uma cópia escura e desfocada dele. O gancho fica ao lado de quem fala, e a foto entra na metade do lado ou na tela cheia.
+- **1:1.** Duas pessoas ficam lado a lado. A foto dividida entra em cima, e quem fala, embaixo.
+- **4:5.** Duas pessoas ficam uma em cima da outra, como no 9:16.
+
+A letra da legenda é menor que a do 9:16 (72% no 16:9, 78% no 1:1 e 88% no 4:5) e a frase vai mais longe na linha. São no máximo
+duas linhas. Se a frase atravessa a troca de um plano para outro, a legenda muda de lugar junto com ele, para não ficar sobre um
+rosto.
+
+As imagens de `imagens-sugeridas/` são sempre 9:16. Nos outros formatos, o vídeo é montado com a foto como ela veio, guardada em
+`trabalho/fotos/` ou, a de IA, em `trabalho/ia/`.
+
 ## Quadro cheio
+
+As medidas daqui são as do 9:16.
 
 Cada plano ganha uma destas disposições, gravada em `divisao[0].quadro` no `enquadramento.json`:
 
@@ -49,6 +78,11 @@ Cada plano ganha uma destas disposições, gravada em `divisao[0].quadro` no `en
 - **Tarjas.** As laterais lisas de um vídeo em pé postado deitado, e as faixas pretas de cima e de baixo, saem antes de tudo.
   Só conta a tarja de uma cor só, com borda reta e presente em todos os momentos olhados da cena: um palco escuro não é tarja.
 - **Chamada dividida.** Cada pessoa é recortada dentro da janela dela, sem um pedaço da vizinha nem da moldura.
+- **Tarja de nome.** O nome que já vem escrito na gravação ("@fulano | Nome", no alto ou no pé da imagem) aparece inteiro ou fica
+  fora do quadro, sempre que dá para fazer isso sem estragar o rosto. O recorte fecha um pouco, até a tarja sair, ou, no 16:9,
+  abre até ela caber. A legenda desce um pouco se o queixo desceu. Num mosaico em pé, a imagem abre para os lados até os nomes
+  caberem. O `planos` usa o mesmo modelo de texto da legenda, e o que ele achou fica em `trabalho/texto-no-enquadramento.json`.
+  Sem o modelo, ou sem tarja, o enquadramento é o mesmo de antes.
 - **Definição.** O `planos` mede a largura das bordas do rosto na fonte e calcula quanto cada contorno vai ocupar na tela.
   Até 11 pixels, o rosto passa por nítido. Num estúdio em 720p, deu de 6 a 8; a mesma imagem em 240p deu 12, já borrada a
   olho nu. Passou do limite, o plano usa a disposição que amplia menos.
@@ -97,8 +131,8 @@ corte de cerca de um minuto, com o computador ocupado. O resultado fica em `trab
 
 ## Imagem dividida
 
-Com `disposicao = "dividida"`, a imagem ocupa a parte de cima (de 0 a 884 px) e quem fala fica embaixo, seguido do mesmo
-jeito. A legenda vai para a emenda e continua aparecendo.
+Com `disposicao = "dividida"`, a imagem ocupa a parte de cima (no 9:16, de 0 a 884 px) e quem fala fica embaixo, seguido do
+mesmo jeito. No 16:9, a imagem fica do lado esquerdo. A legenda vai para a emenda e continua aparecendo.
 
 - A foto cobre a parte de cima, cortada em volta do que precisa aparecer: a caixa que o agente marcou ao olhar a foto (o
   rosto, o objeto, a placa com o texto todo), com os rostos perto dela.
@@ -233,6 +267,9 @@ redimensionados para 1080x960.
 
 - Chamada de vídeo: a janela de cada pessoa é achada pela divisa reta entre os vídeos. Uma janela sem borda nenhuma, sobre um
   fundo da mesma cor dela, pode não ser achada; aí o recorte é o de uma câmera comum.
+- Tarja de nome: quando o rosto já é grande e está perto dela, tirar a tarja estragaria o rosto, e ela continua cortada. Acontece
+  mais no 4:5 e no 1:1. A tarja no meio da imagem, a da faixa (`quadro = "faixa"`) e a do vídeo que já é vertical, no 9:16, também
+  ficam como estão.
 - Numa gravação de tela, o slide aparece inteiro. A esteira não lê o texto dele, então não aproxima da linha que está sendo
   falada.
 - A conferência confere quem fala com os mesmos rostos e a mesma medida de boca que o `planos` usou. Se eles erraram os
@@ -246,3 +283,4 @@ redimensionados para 1080x960.
   cortes do episódio. Se uma das pessoas nunca aparece sozinha, a voz dela fica sem pessoa; nesse caso, preencha a
   `ligacao` em `pessoas.json` à mão e rode `planos --forcar`.
 - Três ou mais pessoas na cena: a tela dividida usa as duas que mais falam ali.
+- Em 16:9, um rosto que já ocupa a tela na gravação não tem para onde aproximar: o plano fica o mesmo, com o movimento lento.

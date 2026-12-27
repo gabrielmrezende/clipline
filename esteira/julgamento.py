@@ -24,6 +24,7 @@ from esteira.painel.troca_trecho import pode_iniciar, pode_terminar
 from esteira.pedidos import MAXIMO_ESCOLHAS, Momento, validar_pedidos
 from esteira.publicar.post import LIMITE_TITULO, Textos, conferir_textos
 from esteira.receita import Musica
+from esteira.tela import VERTICAL, Tela
 from esteira.textos import fala_da_legenda, problemas_com_a_fala
 from esteira.transcrever import ler_palavras
 
@@ -41,7 +42,7 @@ SOBREPOSICAO_MAXIMA = 0.3  # fração do corte menor
 MAXIMO_DE_MOMENTOS = 6
 GUIA_DE_TEXTOS = "textos-e-calendario/references/textos.md"  # o mesmo que a skill manda ler no caminho manual
 REDES = {"youtube", "instagram", "tiktok"}
-CABECALHO = """Você faz uma etapa do clipline, que transforma episódios em cortes verticais. Responda SOMENTE com um
+CABECALHO = """Você faz uma etapa do clipline, que transforma vídeos longos em cortes prontos. Responda SOMENTE com um
 objeto JSON, sem texto antes ou depois, no formato descrito em "Resposta". Quem grava os arquivos é a esteira. Se a skill
 ou as regras do canal disserem outra quantidade ou outra duração, vale o que está em "Tarefa".
 
@@ -621,11 +622,11 @@ def fotos_por_escolher(momentos: list[Momento]) -> list[int]:
 
 def pergunta_fotos(
     numero: int, titulo: str, momentos: list[Momento], folhas: dict[int, Path], contexto: Path | None = None,
-    segunda: bool = True,
+    segunda: bool = True, tela: Tela = VERTICAL,
 ) -> Pergunta:
     """`segunda`: a busca conferida ainda pode procurar mais uma vez, com termos novos, o que não serviu."""
     if _busca_conferida():
-        return _pergunta_conferida(numero, titulo, momentos, folhas, contexto, segunda)
+        return _pergunta_conferida(numero, titulo, momentos, folhas, contexto, segunda, tela)
     itens = {}
     for posicao in fotos_por_escolher(momentos):
         m = momentos[posicao - 1]
@@ -640,7 +641,7 @@ def pergunta_fotos(
 e não o título, decide). As folhas estão em: {folhas[next(iter(folhas))].parent.as_posix() if folhas else '-'}
 
 Para cada momento, de 1 a {MAXIMO_ESCOLHAS} números, a melhor primeiro. A foto precisa mostrar o que está sendo dito, estar
-nítida e servir na vertical. Se nenhuma servir, ponha null: o corte segue sem imagem ali.
+nítida e servir {"na vertical" if tela.em_pe else f"num vídeo {tela.nome}"}. Se nenhuma servir, ponha null: o corte segue sem imagem ali.
 
 Pessoa se confirma pelo título ou pela descrição, que precisam trazer o nome dela. Nunca pela aparência: sem o nome
 escrito, ou se pode ser outra pessoa com o mesmo nome, ponha null. Olhe a data: foto antiga de alguém só serve se a fala
@@ -665,11 +666,12 @@ def _dividida() -> bool:
 
 def _pergunta_conferida(
     numero: int, titulo: str, momentos: list[Momento], folhas: dict[int, Path], contexto: Path | None, segunda: bool,
+    tela: Tela = VERTICAL,
 ) -> Pergunta:
     ativos = _ativos(momentos)
     ultima = any(m.rodada for m in ativos.values())
     tarefa, resposta, dados = escolha.texto_das_fotos(
-        numero, titulo, ativos, folhas, f"{date.today():%m/%Y}", segunda and not ultima, _dividida())
+        numero, titulo, ativos, folhas, f"{date.today():%m/%Y}", segunda and not ultima, _dividida(), tela)
     rodada = "-2" if ultima else ""
     imagens = tuple(folhas[p] for p in ativos if folhas[p].is_file())
     return Pergunta(f"{numero:02d}-fotos{rodada}", _pedido(tarefa, resposta, (), dados, contexto), imagens, "fotos",
@@ -678,9 +680,10 @@ def _pergunta_conferida(
 
 def pergunta_quadros(
     numero: int, titulo: str, momentos: list[Momento], folhas: dict[int, Path], contexto: Path | None = None,
+    tela: Tela = VERTICAL,
 ) -> Pergunta:
     ativos = escolha.por_olhar(momentos)
-    tarefa, resposta, dados = escolha.texto_dos_quadros(numero, titulo, ativos, folhas, _dividida())
+    tarefa, resposta, dados = escolha.texto_dos_quadros(numero, titulo, ativos, folhas, _dividida(), tela)
     imagens = tuple(folhas[p] for p in ativos)
     return Pergunta(f"{numero:02d}-quadros", _pedido(tarefa, resposta, (), dados, contexto), imagens)
 

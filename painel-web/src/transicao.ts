@@ -1,9 +1,10 @@
 import { MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import { NavigateFunction } from "react-router-dom";
+import type { Medidas } from "./api";
 
-/** O que a tela do corte já mostra enquanto os dados não chegam: a capa e o título que a pessoa acabou de tocar. */
-export interface Previa {
+/** O que a tela do corte já mostra enquanto os dados não chegam: a capa, a proporção dela e o título que a pessoa acabou de tocar. */
+export interface Previa extends Medidas {
   capa: string | null;
   titulo: string;
 }

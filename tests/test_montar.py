@@ -350,7 +350,7 @@ def test_sem_videos_de_encerramento_o_corte_sai_sem_encerramento(tmp_path, monke
     chamadas = []
     monkeypatch.setattr(cortar, "ENCERRAMENTOS", [])
     monkeypatch.setattr(montar, "renderizar_final", _render_que_guarda(chamadas))
-    monkeypatch.setattr(montar, "_sobreposicao", lambda: (_ for _ in ()).throw(AssertionError("não precisava")))
+    monkeypatch.setattr(montar, "_sobreposicao", lambda tela: (_ for _ in ()).throw(AssertionError("não precisava")))
     assert montar_episodio(pasta)[1].startswith("ok")
     assert chamadas == [(False, None, None)]
     assert ler_receita(pasta / "01-bom-corte" / "trabalho").encerramento is True  # a receita gravada não muda
@@ -364,7 +364,7 @@ def test_com_encerramentos_o_rodizio_e_a_sobreposicao_seguem_como_antes(tmp_path
     videos = [tmp_path / "fim-a.mp4", tmp_path / "fim-b.mp4"]
     monkeypatch.setattr(cortar, "ENCERRAMENTOS", videos)
     monkeypatch.setattr(montar, "renderizar_final", _render_que_guarda(chamadas))
-    monkeypatch.setattr(montar, "_sobreposicao", lambda: tmp_path / "por-cima.png")
+    monkeypatch.setattr(montar, "_sobreposicao", lambda tela: tmp_path / "por-cima.png")
     assert all(r.startswith("ok") for r in montar_episodio(pasta).values())
     assert chamadas == [(True, videos[0], tmp_path / "por-cima.png"), (True, videos[1], tmp_path / "por-cima.png")]
 

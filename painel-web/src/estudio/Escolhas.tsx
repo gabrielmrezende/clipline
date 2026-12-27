@@ -28,7 +28,7 @@ export function Escolhas({ projeto, agente, aoIr }: Props) {
   const vistas = todas ? decisoes : decisoes.slice(0, POUCAS);
   return (
     <div className="escolhas">
-      <h2>{t.escolhas.titulo}</h2>
+      <h2 tabIndex={-1}>{t.escolhas.titulo}</h2>
       <p className="lateral-nota">
         {porRegras ? `${t.escolhas.porRegras} ${agente ? t.escolhas.agora : t.escolhas.comoTerAgente}` : t.escolhas.porAgente(NOMES[origem] ?? origem)}
       </p>

@@ -47,13 +47,16 @@ export function useTocador(linha: Linha) {
   return { video, quadro, ir, tocando, setTocando, alternar, mudo, setMudo };
 }
 
+/** O lado maior do quadro solto, em pixels: o vídeo deitado aparece largo, e com a largura do vídeo em pé sairia borrado. */
+const LADO_DO_QUADRO = 960;
+
 export type Tocador = ReturnType<typeof useTocador>;
 
 /**
  * O quadro desenhado pelo servidor com os ajustes de agora. Só um pedido por vez: enquanto ele vem, os que chegam no meio
  * são trocados pelo último. O quadro de antes fica na tela até o novo chegar, se for do mesmo ponto.
  */
-function useQuadroSolto(ligado: boolean, id: string, numero: number, vez: number) {
+function useQuadroSolto(ligado: boolean, id: string, numero: number, vez: number, largura: number) {
   const [pronto, setPronto] = useState<{ url: string; numero: number; vez: number } | null>(null);
   const [falhou, setFalhou] = useState(false);
   const querido = useRef<{ numero: number; vez: number } | null>(null);
@@ -65,7 +68,7 @@ function useQuadroSolto(ligado: boolean, id: string, numero: number, vez: number
     if (!alvo || indo.current) return;
     indo.current = true;
     const imagem = new Image();
-    const url = api.quadro(id, alvo.numero, 540, `${alvo.vez}`);
+    const url = api.quadro(id, alvo.numero, largura, `${alvo.vez}`);
     const acabou = (certo: boolean) => {
       indo.current = false;
       if (!vivo.current) return;
@@ -76,7 +79,7 @@ function useQuadroSolto(ligado: boolean, id: string, numero: number, vez: number
     imagem.onload = () => acabou(true);
     imagem.onerror = () => acabou(false);
     imagem.src = url;
-  }, [id]);
+  }, [id, largura]);
 
   useEffect(() => {
     vivo.current = true;
@@ -114,7 +117,7 @@ export function Palco({ projeto, previa, linha, tocador, vez, mexendo, seleciona
   const { video, quadro, ir, tocando, setTocando, alternar, mudo, setMudo } = tocador;
   const atual = !!previa?.atual && !mexendo;
   // Com um item escolhido, o quadro já é pedido antes da primeira mudança: a gravação fica lida no servidor.
-  const solto = useQuadroSolto(!tocando && !ocupado && (!atual || !!selecionado), projeto.id, quadro, vez);
+  const solto = useQuadroSolto(!tocando && !ocupado && (!atual || !!selecionado), projeto.id, quadro, vez, Math.round(LADO_DO_QUADRO * Math.min(1, linha.largura / linha.altura)));
   const mostrarSolto = !tocando && !atual && solto.url !== null;
   const agora = tempo(quadro / linha.fps, t.geral.virgula);
 

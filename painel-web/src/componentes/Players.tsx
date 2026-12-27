@@ -14,6 +14,8 @@ interface Props {
   versao?: string | null;
   /** Há troca de música em andamento: o <video> do corte sai da tela para soltar o arquivo. */
   montando?: boolean;
+  /** O vídeo está em pé: só nele as redes põem os botões e o texto por cima. */
+  emPe?: boolean;
 }
 
 export const VELOCIDADES = [0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -142,11 +144,12 @@ function SobreposicaoAreas({ rede }: { rede: Rede }) {
   );
 }
 
-export function Players({ ep, n, videoFinal, videoRef, versao, montando = false }: Props) {
+export function Players({ ep, n, videoFinal, videoRef, versao, montando = false, emPe = true }: Props) {
   const [atual, setAtual] = useState<string | null>(null);
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
   const [velocidade, setVelocidade] = useState(1);
-  const [areas, setAreas] = useState<Rede | "">(lerAreas);
+  const [rede, setAreas] = useState<Rede | "">(lerAreas);
+  const areas = emPe ? rede : ""; // a escolha continua guardada para o próximo corte em pé
   const [ajuda, setAjuda] = useState(false);
   const [aviso, setAviso] = useState({ texto: "", vez: 0 });
   const origemAjuda = useRef<Element | null>(null);
@@ -208,8 +211,8 @@ export function Players({ ep, n, videoFinal, videoRef, versao, montando = false 
     setAjuda(true);
   }, []);
 
-  const estado = useRef({ video, velocidade, areas, mudarVelocidade, mudarAreas, abrirAjuda, avisar });
-  estado.current = { video, velocidade, areas, mudarVelocidade, mudarAreas, abrirAjuda, avisar };
+  const estado = useRef({ video, velocidade, areas, emPe, mudarVelocidade, mudarAreas, abrirAjuda, avisar });
+  estado.current = { video, velocidade, areas, emPe, mudarVelocidade, mudarAreas, abrirAjuda, avisar };
 
   useEffect(() => {
     function aoTeclar(e: KeyboardEvent) {
@@ -222,6 +225,7 @@ export function Players({ ep, n, videoFinal, videoRef, versao, montando = false 
         return;
       }
       if (acao.tipo === "areas") {
+        if (!s.emPe) return;
         e.preventDefault();
         const ordem: (Rede | "")[] = ["", ...REDES.map((r) => r.id)];
         s.mudarAreas(ordem[(ordem.indexOf(s.areas) + 1) % ordem.length]);
@@ -303,7 +307,7 @@ export function Players({ ep, n, videoFinal, videoRef, versao, montando = false 
             controls
             playsInline
             preload="metadata"
-            aria-keyshortcuts="Space K J L ArrowLeft ArrowRight , . < > Home End A ?"
+            aria-keyshortcuts={`Space K J L ArrowLeft ArrowRight , . < > Home End${emPe ? " A" : ""} ?`}
           />
         )}
         {areas && !semVideo ? <SobreposicaoAreas rede={areas} /> : null}
@@ -311,7 +315,7 @@ export function Players({ ep, n, videoFinal, videoRef, versao, montando = false 
           {aviso.texto}
         </p>
       </div>
-      <div className="barra-player">
+      <div className="barra-player" data-sem-areas={!emPe || undefined}>
         <label className="controle-player">
           <span>Velocidade</span>
           <select value={velocidade} onChange={(e) => mudarVelocidade(Number(e.target.value))}>
@@ -322,17 +326,19 @@ export function Players({ ep, n, videoFinal, videoRef, versao, montando = false 
             ))}
           </select>
         </label>
-        <label className="controle-player">
-          <span>Áreas da rede</span>
-          <select value={areas} onChange={(e) => mudarAreas(e.target.value as Rede | "")}>
-            <option value="">Desligadas</option>
-            {REDES.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.nome}
-              </option>
-            ))}
-          </select>
-        </label>
+        {emPe ? (
+          <label className="controle-player">
+            <span>Áreas da rede</span>
+            <select value={areas} onChange={(e) => mudarAreas(e.target.value as Rede | "")}>
+              <option value="">Desligadas</option>
+              {REDES.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.nome}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <button
           type="button"
           className="botao-atalhos"
@@ -361,7 +367,7 @@ export function Players({ ep, n, videoFinal, videoRef, versao, montando = false 
             </button>
           </div>
           <dl className="atalhos">
-            {AJUDA.map((a) => (
+            {AJUDA.filter((a) => emPe || a.teclas[0] !== "A").map((a) => (
               <div key={a.texto} className="atalho">
                 <dt>
                   {a.teclas.map((t) => (

@@ -1,7 +1,7 @@
 import type { CenaDoCorte, JanelaDoQuadro, MudancaDeCena } from "../api";
 
 export const ZOOM_MAXIMO = 2; // o limite da montagem: mais perto que isso, a imagem fica borrada
-const NA_TELA_CHEIA = 9 / 16;
+const EM_PE = 9 / 16;
 
 export interface Retangulo {
   esquerda: number;
@@ -25,10 +25,13 @@ export function retangulo(j: JanelaDoQuadro): Retangulo {
 const entre = (valor: number, minimo: number, maximo: number) => Math.min(Math.max(valor, minimo), maximo);
 const quatroCasas = (n: number) => Math.round(n * 10000) / 10000;
 
-/** A janela com o centro ou o zoom novos, sem passar da borda do quadro. */
-export function mover(j: JanelaDoQuadro, para: Partial<Pick<JanelaDoQuadro, "x" | "y" | "zoom">>): JanelaDoQuadro {
+/** A janela com o centro ou o zoom novos, sem passar da borda do quadro. `perto`: o maior zoom, que passa de 2 numa cena
+ * de chamada, que já nasceu mais perto. */
+export function mover(
+  j: JanelaDoQuadro, para: Partial<Pick<JanelaDoQuadro, "x" | "y" | "zoom">>, perto = Math.max(ZOOM_MAXIMO, j.zoom),
+): JanelaDoQuadro {
   const nova = { ...j, ...para };
-  nova.zoom = entre(nova.zoom, 1, ZOOM_MAXIMO);
+  nova.zoom = entre(nova.zoom, 1, perto);
   const { largura, altura } = tamanho(nova);
   return { ...nova, x: quatroCasas(entre(nova.x, largura / 2, 1 - largura / 2)), y: quatroCasas(entre(nova.y, altura / 2, 1 - altura / 2)) };
 }
@@ -39,12 +42,12 @@ export interface CenaMudada {
   janelas: JanelaDoQuadro[];
 }
 
-/** A cena em outra disposição: a pessoa ocupando a tela, ou a imagem toda. */
-export function trocarTela(cena: CenaDoCorte, tela: CenaMudada["tela"], forma: number): CenaMudada {
+/** A cena em outra disposição: a pessoa ocupando a tela, ou a imagem toda. `proporcao`: a do vídeo pronto. */
+export function trocarTela(cena: CenaDoCorte, tela: CenaMudada["tela"], forma: number, proporcao = EM_PE): CenaMudada {
   if (tela === "") return { tela, janelas: cena.janelas };
   if (tela === "inteiro") return { tela, janelas: [] };
   const { x, y } = cena.janelas[0] ?? { x: 0.5, y: 0.5 };
-  return { tela, janelas: [mover({ x, y, zoom: 1, proporcao: NA_TELA_CHEIA / forma, topo: 0, altura: 1 }, {})] };
+  return { tela, janelas: [mover({ x, y, zoom: 1, proporcao: proporcao / forma, topo: 0, altura: 1 }, {})] };
 }
 
 const igual = (a: JanelaDoQuadro, b: JanelaDoQuadro) =>

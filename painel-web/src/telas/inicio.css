@@ -40,7 +40,7 @@
 .para-ver-pilha {
   position: relative;
   flex: none;
-  width: 4.5rem;
+  width: calc(4.5rem * min(var(--escala, 1), 1.5));
 }
 .para-ver .capa-quadro {
   z-index: 2;
@@ -97,12 +97,14 @@
 @media (min-width: 960px) {
   .pedir-dentro:has(.para-ver) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 13.5rem;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
     gap: 5.5rem;
   }
   .para-ver {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: calc(13.5rem * min(var(--escala, 1), 1.4));
     gap: 1rem;
     margin: 0 0 0.25rem;
   }

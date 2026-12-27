@@ -3,7 +3,7 @@
 Um modelo pequeno (DB do PP-OCRv3, pelo OpenCV) diz onde há letras em um quadro por segundo; ele não lê o que está
 escrito. `areas` junta os quadros e diz o que é cada coisa, e `areas_em` responde o que há num instante: são funções
 puras, em frações do quadro do episódio, para qualquer parte da esteira usar. `na_tela_do_corte` leva as áreas para a
-tela 1080x1920, com o enquadramento de cada plano.
+tela do corte, com o enquadramento de cada plano.
 
 As medidas ficam em `trabalho/texto-na-imagem.json`. Sem o modelo, nada muda: `ler` devolve None.
 """
@@ -20,6 +20,7 @@ from esteira.midia import ErroMidia, executar_ffmpeg
 
 MODELO, BYTES = "text_detection_en_ppocrv3_2023may.onnx", 2_423_490  # vem com o `preparar`
 ARQUIVO = "texto-na-imagem.json"
+DO_ENQUADRAMENTO = "texto-no-enquadramento.json"  # o mesmo, no trecho aprovado: o da montagem já perdeu as pausas das pontas
 VERSAO = 1  # do arquivo guardado
 LADO = 960  # pixels do maior lado: com 640 ele perde as letras miúdas de uma tarja
 CERTEZA = 0.7  # da região inteira; com 0,5 acha a mesma coisa e um terço a mais de falsos
@@ -39,6 +40,7 @@ ALINHADA = 0.015  # da largura: o centro (ou a margem) de uma legenda não anda
 LARGURAS = 0.05  # da largura: quanto o comprimento das frases varia, no mínimo
 VIZINHA = 2.0  # alturas de letra entre as linhas de uma frase
 FRASES = 4  # frases diferentes no mesmo lugar para ser legenda
+TARJA_FICA = 4.0  # s; menos que isso não é o nome de quem fala
 PASSAGEM = 3.0  # s sem legenda queimada que ainda contam como a mesma sequência
 
 Caixa = tuple[float, float, float, float]  # x0, y0, x1, y1
@@ -65,6 +67,13 @@ class Area:
 def areas_em(lista: Iterable[Area], tempo: float) -> list[Area]:
     """O que está escrito na imagem em `tempo` (segundos do episódio)."""
     return [a for a in lista if a.inicio <= tempo < a.fim]
+
+
+def tarjas_em(lista: Iterable[Area], inicio: float, fim: float) -> list[Caixa]:
+    """O que fica escrito, parado, em boa parte de `inicio` a `fim`: o nome de quem fala, o logotipo. A legenda não entra."""
+    minimo = min(1.0, (fim - inicio) / 2)
+    return [a.caixa for a in lista if a.tipo != LEGENDA and a.fim - a.inicio >= TARJA_FICA
+            and min(fim, a.fim) - max(inicio, a.inicio) >= minimo]
 
 
 # --- o que é cada coisa ---------------------------------------------------------------------------------------------
@@ -267,10 +276,10 @@ def _chave(inicio: float, fim: float) -> dict:
     return {"versao": VERSAO, "inicio": round(inicio, 3), "fim": round(fim, 3)}
 
 
-def guardadas(pasta: Path, inicio: float, fim: float) -> list[Area] | None:
+def guardadas(pasta: Path, inicio: float, fim: float, arquivo: str = ARQUIVO) -> list[Area] | None:
     """O que já foi achado neste trecho; None se ninguém olhou ainda ou se o corte mudou."""
     try:
-        dados = json.loads((Path(pasta) / ARQUIVO).read_text("utf-8"))
+        dados = json.loads((Path(pasta) / arquivo).read_text("utf-8"))
         if any(dados.get(k) != v for k, v in _chave(inicio, fim).items()):
             return None
         return [Area(**a) for a in dados["areas"]]
@@ -278,10 +287,12 @@ def guardadas(pasta: Path, inicio: float, fim: float) -> list[Area] | None:
         return None
 
 
-def ler(video: Path, inicio: float, fim: float, guardar_em: Path | None = None, detector: Callable | None = None) -> list[Area] | None:
+def ler(
+    video: Path, inicio: float, fim: float, guardar_em: Path | None = None, detector: Callable | None = None, arquivo: str = ARQUIVO,
+) -> list[Area] | None:
     """As áreas de texto do trecho, guardadas em `guardar_em` (a pasta `trabalho` do corte). None: sem o modelo, ou o
     quadro não abriu."""
-    prontas = guardadas(guardar_em, inicio, fim) if guardar_em else None
+    prontas = guardadas(guardar_em, inicio, fim, arquivo) if guardar_em else None
     if prontas is not None:
         return prontas
     if detector is None and not ha_modelo():
@@ -293,5 +304,5 @@ def ler(video: Path, inicio: float, fim: float, guardar_em: Path | None = None, 
             raise
         return None
     if guardar_em and Path(guardar_em).is_dir():
-        gravar_atomico(Path(guardar_em) / ARQUIVO, json.dumps({**_chave(inicio, fim), "areas": [asdict(a) for a in achadas]}))
+        gravar_atomico(Path(guardar_em) / arquivo, json.dumps({**_chave(inicio, fim), "areas": [asdict(a) for a in achadas]}))
     return achadas

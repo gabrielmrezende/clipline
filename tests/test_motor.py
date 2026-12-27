@@ -1,6 +1,7 @@
 """O motor do julgamento: escolha, comandos sem ferramentas, conferência, resposta guardada e modo sessão."""
 
 import json
+import os
 import sys
 
 import pytest
@@ -127,9 +128,56 @@ def test_executar_usa_o_caminho_completo_e_explica_o_erro(tmp_path, monkeypatch)
         or sys.platform == "win32"  # sem PYTHONUTF8 o Python filho do Windows lê o stdin em cp1252
     with pytest.raises(ErroAgente, match="Not logged in"):
         motor.executar(["x", "-c", "print('Not logged in'); raise SystemExit(1)"], "", tmp_path)
+    with pytest.raises(ErroAgente, match="Entre na sua conta.*rode python"):
+        motor.executar(["x", "-c", "print('Not logged in'); raise SystemExit(1)"], "", tmp_path)
     monkeypatch.setattr(motor.shutil, "which", lambda nome: None)
+    monkeypatch.setattr(motor, "_fora_do_path", lambda nome: None)
     with pytest.raises(ErroAgente, match="não está instalado"):
         motor.executar(["claude"], "", tmp_path)
+
+
+def test_o_agente_chamado_nao_herda_a_conversa_aberta(tmp_path, monkeypatch):
+    monkeypatch.setattr(motor, "achar_programa", lambda nome: sys.executable)
+    monkeypatch.setenv("CLAUDECODE", "1")
+    monkeypatch.setenv("CLAUDE_CODE_CHILD_SESSION", "1")
+    saida = motor.executar(["claude", "-c", "import os; print([k for k in os.environ if k in ('CLAUDECODE', 'CLAUDE_CODE_CHILD_SESSION')])"], "", tmp_path)
+    assert saida.strip() == "[]"
+
+
+# --- achar o programa fora do PATH -------------------------------------------------------------------------------
+
+
+def _instalar(casa, *partes):
+    arquivo = casa.joinpath(*partes)
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    arquivo.write_bytes(b"")
+    return arquivo
+
+
+def test_acha_o_agente_onde_o_instalador_poe(tmp_path, monkeypatch):
+    exe = ".exe" if sys.platform == "win32" else ""
+    monkeypatch.setattr(motor.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(motor.shutil, "which", lambda nome: None)
+    for nome in ("APPDATA", "LOCALAPPDATA"):
+        monkeypatch.setenv(nome, str(tmp_path / nome))
+    existem = lambda nome: [p for p in motor.lugares_conhecidos(nome) if p.is_relative_to(tmp_path) and p.is_file()]  # noqa: E731
+    assert existem("claude") == existem("codex") == []
+
+    antiga = _instalar(tmp_path, ".vscode", "extensions", "anthropic.claude-code-1", "resources", "native-binary", f"claude{exe}")
+    nova = _instalar(tmp_path, ".vscode", "extensions", "anthropic.claude-code-2", "resources", "native-binary", f"claude{exe}")
+    os.utime(antiga, (1, 1))
+    assert existem("claude") == [nova, antiga]
+    do_terminal = _instalar(tmp_path, ".local", "bin", f"claude{exe}")
+    assert motor.achar_programa("claude") == str(do_terminal)
+
+
+def test_o_que_esta_no_path_vem_antes(monkeypatch):
+    """Quem usa o Codex e tem o Claude só dentro do VS Code continua com o Codex."""
+    monkeypatch.setattr(motor.shutil, "which", _tem("codex"))
+    monkeypatch.setattr(motor, "_fora_do_path", _tem("claude"))
+    assert motor.escolher("", "", {}) == "codex"
+    monkeypatch.setattr(motor.shutil, "which", _tem())
+    assert motor.escolher("", "", {}) == "claude"
 
 
 def test_erro_do_claude_no_envelope():

@@ -17,11 +17,12 @@ from esteira.enquadrar import Cena, Rosto, enquadrar_rosto
 from esteira.leitura import QuemOnde
 from esteira.midia import ErroMidia, executar_ffmpeg
 from esteira.na_tela import NaTela, janelas, onde_aparece
+from esteira.moldura import INTEIRA
 from esteira.nitidez import largura_das_bordas
 from esteira.planos import Plano
 from esteira.quadro import (
-    ALTURA, FOLGA_DA_LEGENDA, FUNDO_LIMPO, INTEIRO, PRINCIPAL, SANGRIA, Fonte, area_do_grupo, area_do_plano, disposicao, plano_inteiro,
-    rostos_do_plano, seguir_na_faixa,
+    CHEIO, FOLGA_DA_LEGENDA, FUNDO_LIMPO, INTEIRO, PRINCIPAL, SANGRIA, Fonte, area_do_grupo, area_do_plano, disposicao, encher_a_tela, plano_inteiro,
+    preso, rostos_do_plano, seguir_na_faixa, tamanho_do_recorte,
 )
 
 PASSO = 0.25  # s entre os momentos olhados
@@ -167,7 +168,7 @@ def tamanho_de_quem_fala(
         lugar = quem.lugar(pessoa, tempo) if pessoa and not coberto(no_corte) else None
         if lugar is not None:
             visto = onde_aparece(lugar, janelas(plano, tempo, fonte, topo))
-            alturas.append((visto.caixa[3] - visto.caixa[1]) / ALTURA if visto is not None else 0.0)
+            alturas.append((visto.caixa[3] - visto.caixa[1]) / fonte.tela.altura if visto is not None else 0.0)
     return sum(alturas) / len(alturas) if alturas else None
 
 
@@ -246,6 +247,19 @@ def serve(plano: Plano, pessoa: str, quem: QuemOnde, fonte: Fonte, topo: int) ->
     return olhados > 0 and bons >= ROSTO_INTEIRO * olhados
 
 
+def _aberto_na_tela(
+    plano: Plano, pessoa: str, onde: tuple[float, float], todos: list[Rosto], quem: QuemOnde, fonte: Fonte, topo: int,
+) -> Plano:
+    """Nas telas que não são em pé não há faixa: o recorte mais aberto que enche a tela, parado em cima de `pessoa`; se nem
+    nele ela cabe direito, a imagem inteira."""
+    janela = tamanho_do_recorte(1.0, fonte, *fonte.tela.tamanho)
+    aberto = Plano(plano.inicio, plano.fim, round(preso(onde[0], janela.largura), 4), round(preso(onde[1], janela.altura), 4), 1.0,
+                   None, [{"quadro": CHEIO, "pessoa": pessoa}])
+    if serve(aberto, pessoa, quem, fonte, topo):
+        return aberto
+    return plano_inteiro(plano.inicio, plano.fim, encher_a_tela(INTEIRA if fonte.enche() else area_do_grupo(todos), fonte))
+
+
 def de_volta_a_faixa(plano: Plano, pessoa: str, quem: QuemOnde, fonte: Fonte, topo: int) -> Plano:
     """O mesmo trecho na faixa, em cima de `pessoa`; se nem na faixa ela cabe direito, a imagem inteira. O plano que já
     mostra todos continua mostrando todos, com a imagem mais aberta."""
@@ -260,6 +274,8 @@ def de_volta_a_faixa(plano: Plano, pessoa: str, quem: QuemOnde, fonte: Fonte, to
     if not vistos or fonte.em_pe:
         return plano
     x, y, largura, altura = (sum(v) / len(vistos) for v in list(zip(*vistos))[1:])
+    if not fonte.tela.em_pe:
+        return _aberto_na_tela(plano, pessoa, (x, y), todos, quem, fonte, topo)
     rosto = Rosto(pessoa, x, y, largura, altura)
     parado = replace(enquadrar_rosto(rosto), inicio=plano.inicio, fim=plano.fim)
     amostras = {pessoa: [Amostra(t, px, py, a) for t, px, py, _, a in vistos]}

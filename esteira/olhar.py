@@ -24,16 +24,17 @@ from esteira.conferencia import juntar_o_olhar, ler_relatorio, marca_do_video
 from esteira.cortar import CORTE_MP4, TRABALHO
 from esteira.fluxo_imagens import chave_momento
 from esteira.imagens_no_video import no_corte
-from esteira.midia import executar_ffmpeg
+from esteira.midia import executar_ffmpeg, sondar
 from esteira.modelos import Corte, Cue
 from esteira.motor import Pergunta
 from esteira.pedidos import ARQUIVO as PEDIDOS, gravar_pedidos, ler_pedidos
 from esteira.receita import duracao_principal, ler_receita
+from esteira.tela import do_tamanho
 
 ARQUIVO, FOLHA = "olhar.json", "olhar.jpg"
 QUADROS = 12
 ABERTURA = 0.5  # segundo do quadro que decide se a pessoa fica
-LARGURA, ALTURA, POR_LINHA = 300, 533, 4
+LARGURA, ALTURA, POR_LINHA = 300, 533, 4  # do quadro de um corte em pé; os outros ocupam a mesma área
 FALA_EM_VOLTA = 1.5  # segundos de fala, antes e depois do quadro, que vão junto na pergunta
 LIMITE_DO_TEXTO = 140
 OUTRO = "outro"
@@ -118,14 +119,16 @@ def desenhar_folha(video: Path, quadros: Sequence[Quadro], saida: Path) -> None:
     """Uma imagem só com os quadros, cada um com o número no canto (vermelho quando há imagem na tela)."""
     from PIL import Image, ImageDraw, ImageFont
 
+    midia = sondar(video)
+    largura, altura = do_tamanho(midia.largura, midia.altura).reduzida(LARGURA)
     linhas = (len(quadros) + POR_LINHA - 1) // POR_LINHA
-    folha = Image.new("RGB", (LARGURA * POR_LINHA, ALTURA * linhas), "black")
+    folha = Image.new("RGB", (largura * POR_LINHA, altura * linhas), "black")
     letra = ImageFont.load_default(26)
     with tempfile.TemporaryDirectory(prefix="olhar-") as pasta:
         for posicao, quadro in enumerate(quadros):
             arquivo = Path(pasta) / f"{quadro.numero}.png"
             executar_ffmpeg(["-ss", f"{quadro.tempo:.3f}", "-i", str(video), "-frames:v", "1",
-                             "-vf", f"scale={LARGURA}:{ALTURA}", str(arquivo)])
+                             "-vf", f"scale={largura}:{altura}", str(arquivo)])
             if not arquivo.is_file():
                 continue
             with Image.open(arquivo) as aberto:
@@ -133,7 +136,7 @@ def desenhar_folha(video: Path, quadros: Sequence[Quadro], saida: Path) -> None:
             desenho = ImageDraw.Draw(imagem)
             desenho.rectangle((0, 0, 44, 36), fill="#c2261c" if quadro.chave else "black")
             desenho.text((22, 18), str(quadro.numero), fill="white", font=letra, anchor="mm")
-            folha.paste(imagem, (LARGURA * (posicao % POR_LINHA), ALTURA * (posicao // POR_LINHA)))
+            folha.paste(imagem, (largura * (posicao % POR_LINHA), altura * (posicao // POR_LINHA)))
     folha.save(saida, quality=88)
 
 

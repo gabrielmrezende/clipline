@@ -8,6 +8,7 @@ from esteira import aparencia, config, fala, letras, pedacos
 from esteira import quebra as quebras
 from esteira.limpeza import remapear
 from esteira.modelos import Cue, Palavra
+from esteira.tela import VERTICAL, Tela
 
 MAX_PALAVRAS = 6
 MIN_PALAVRAS = 3
@@ -17,8 +18,8 @@ ESPERA_DO_FIM = 1.0  # segundos
 
 CABECALHO_ASS = """[Script Info]
 ScriptType: v4.00+
-PlayResX: 1080
-PlayResY: 1920
+PlayResX: {largura}
+PlayResY: {altura}
 WrapStyle: 2
 
 [V4+ Styles]
@@ -273,8 +274,10 @@ def _pintar_destaque(linhas: list[str], destaque: str | None) -> list[str]:
 ALTURA_PADRAO = 1530  # [legenda] altura
 
 
-def _posicao(altura: int) -> str:
-    return rf"{{\an8\pos(540,{altura})}}"
+def _posicao(altura: int, tela: Tela = VERTICAL) -> str:
+    return rf"{{\an8\pos({tela.largura // 2},{altura})}}"
+
+
 DURACAO_MINIMA_EVENTO = 0.02
 
 
@@ -317,9 +320,15 @@ FONTSIZE_PADRAO = 90  # o do CABECALHO_ASS
 LARGURA_MAXIMA = 1000  # px: a legenda aumentada volta a caber na tela
 
 
-def _posicao_com_tamanho(altura: int, linhas: list[str], tamanho: int) -> str:
-    fontsize = tamanho_que_cabe(linhas, FONTSIZE_PADRAO * tamanho / 100)
-    return _posicao(altura)[:-1] + rf"\fs{fontsize:.1f}}}"
+def _posicao_com_tamanho(altura: int, linhas: list[str], tamanho: int, tela: Tela = VERTICAL) -> str:
+    return _posicao(altura, tela)[:-1] + rf"\fs{fontsize_das_linhas(linhas, tamanho, tela):.1f}}}"
+
+
+def fontsize_das_linhas(linhas: list[str], tamanho: int, tela: Tela = VERTICAL) -> float:
+    """O da legenda "fixa" e da "palavra", com `tamanho` por cento, no vídeo de `tela`."""
+    if tamanho == 100 and tela.em_pe:
+        return FONTSIZE_PADRAO
+    return tamanho_que_cabe(linhas, FONTSIZE_PADRAO * tela.letra * tamanho / 100)
 
 
 def tamanho_que_cabe(linhas: list[str], fontsize: float) -> float:
@@ -330,7 +339,7 @@ def tamanho_que_cabe(linhas: list[str], fontsize: float) -> float:
 
 def escrever_ass(
     cues: list[Cue], caminho: Path, estilo: str = "fixa", cor_destaque: str = "&H0000E5FF",
-    altura: int | Sequence[int] = ALTURA_PADRAO, tamanho: int = 100,
+    altura: int | Sequence[int] = ALTURA_PADRAO, tamanho: int = 100, tela: Tela = VERTICAL,
 ) -> None:
     """`estilo`: "fixa" (a tela inteira branca) ou "palavra" (a palavra falada acende em `cor_destaque`).
     `altura`: a mesma para todas as telas ou uma para cada. `tamanho`: por cento do tamanho de sempre. Os estilos novos
@@ -338,14 +347,15 @@ def escrever_ass(
     cor = _cor_ass(cor_destaque)
     eventos: list[str] = []
     for c, y in zip(cues, [altura] * len(cues) if isinstance(altura, int) else altura, strict=True):
-        posicao = _posicao(y) if tamanho == 100 else _posicao_com_tamanho(y, c.linhas, tamanho)
+        posicao = _posicao(y) if tamanho == 100 and tela.em_pe else _posicao_com_tamanho(y, c.linhas, tamanho, tela)
         por_palavra = _eventos_por_palavra(c, cor, posicao) if estilo == "palavra" else None
         eventos += por_palavra or [
             f"Dialogue: 0,{_tempo_ass(c.inicio)},{_tempo_ass(c.fim)},Default,,0,0,0,,"
             + posicao
             + r"\N".join(_pintar_destaque(c.linhas, c.destaque))
         ]
-    Path(caminho).write_text(CABECALHO_ASS + "\n".join(eventos) + "\n", "utf-8", newline="\n")
+    cabecalho = CABECALHO_ASS.format(largura=tela.largura, altura=tela.altura)
+    Path(caminho).write_text(cabecalho + "\n".join(eventos) + "\n", "utf-8", newline="\n")
 
 
 MINIMO_PEDACO = 0.3  # pedaço de tela que sobra ao lado de uma imagem: menos que isso só pisca

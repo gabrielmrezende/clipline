@@ -97,7 +97,8 @@ class ProcuraConferida:
     Cada fonte falha sozinha. O que depende da busca em texto, que vive ocupada, é só uma parte: a imagem principal, a
     categoria e as marcas de "retrata" respondem por outros caminhos."""
 
-    def __init__(self, servicos: Servicos, aceitas: tuple[str, ...], detector=None) -> None:
+    def __init__(self, servicos: Servicos, aceitas: tuple[str, ...], detector=None, em_pe: bool = True) -> None:
+        self._em_pe = em_pe
         self._servicos, self._detector = servicos, detector
         self._acervos, self._identificador = Acervos(servicos, aceitas), Identificador(servicos)
 
@@ -121,7 +122,7 @@ class ProcuraConferida:
             pedido, contexto = " ".join([m.contexto, *m.buscas]), ""
         else:  # o nome sozinho está em toda foto da coisa: não diz qual delas mostra a cena
             pedido, contexto = "\n".join(m.buscas or [m.o_que]), m.contexto
-        ordenadas = triagem.ordenar(listas, pedido, self._epoca(m, achado.identidade), contexto)
+        ordenadas = triagem.ordenar(listas, pedido, self._epoca(m, achado.identidade), contexto, self._em_pe)
         ordenadas = triagem.variar([c for c in ordenadas if c.pagina not in m.recusadas])
         if not ordenadas:
             achado.motivo = achado.motivo or (self._sem_foto_de(achado.identidade) if m.quem and achado.identidade

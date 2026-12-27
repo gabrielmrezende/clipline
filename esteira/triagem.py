@@ -85,7 +85,7 @@ def _cobertura(pedido: str, texto: str) -> float:
     return max((len(p & da_foto) / len(p) for busca in pedido.splitlines() if (p := termos(busca))), default=0.0)
 
 
-def nota(c: Candidata, pedido: str, posicao: int, ano: int | None = None, contexto: str = "") -> float:
+def nota(c: Candidata, pedido: str, posicao: int, ano: int | None = None, contexto: str = "", em_pe: bool = True) -> float:
     """Quanto vale mostrar esta candidata a quem escolhe. `pedido`: uma busca por linha. `ano`: a época de que a fala
     trata, se ela diz. `contexto`: o lugar e o tipo da coisa, que separam duas de mesmo nome."""
     pontos = {"principal": 1.5, "marcada": 0.8, "categoria": 0.6, "nasa": 0.5, "texto": 0.4}.get(c.fonte, 0.0)
@@ -94,7 +94,7 @@ def nota(c: Candidata, pedido: str, posicao: int, ano: int | None = None, contex
     pontos += 0.8 / (1 + posicao / 5)  # a ordem em que o serviço respondeu ainda diz alguma coisa
     pontos += 0.4 if c.destaque else 0.0  # os editores do Commons escolheram como foto boa
     pontos += 0.3 if min(c.largura, c.altura) >= 1600 else 0.0
-    pontos += 0.2 if c.altura >= c.largura else 0.0  # a tela é vertical
+    pontos += 0.2 if (c.altura >= c.largura) == em_pe else 0.0  # a foto que tem a forma da tela perde menos
     da_foto = int(c.data[:4]) if c.data[:4].isdigit() else None
     if ano and da_foto:
         pontos -= min(1.5, 0.1 * abs(ano - da_foto))
@@ -110,9 +110,10 @@ def juntar(listas: list[list[Candidata]]) -> list[tuple[int, Candidata]]:
     return list(juntas.values())
 
 
-def ordenar(listas: list[list[Candidata]], pedido: str, ano: int | None = None, contexto: str = "") -> list[Candidata]:
+def ordenar(listas: list[list[Candidata]], pedido: str, ano: int | None = None, contexto: str = "",
+            em_pe: bool = True) -> list[Candidata]:
     boas = [(posicao, c) for posicao, c in juntar(listas) if parece_foto(c, pedido)]
-    return [c for _, c in sorted(((nota(c, pedido, p, ano, contexto), c) for p, c in boas), key=lambda n: -n[0])]
+    return [c for _, c in sorted(((nota(c, pedido, p, ano, contexto, em_pe), c) for p, c in boas), key=lambda n: -n[0])]
 
 
 def variar(ordenadas: list[Candidata]) -> list[Candidata]:

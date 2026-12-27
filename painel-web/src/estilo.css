@@ -667,7 +667,7 @@ label {
   gap: 1.5rem;
 }
 .monitor {
-  --tela: min(100%, calc(62vh * 9 / 16));
+  --tela: min(100%, calc(62vh * var(--proporcao, 9 / 16)));
   background: var(--monitor);
   color: var(--monitor-texto);
   border-radius: var(--raio-g);
@@ -696,13 +696,13 @@ label {
 }
 @media (min-width: 960px) {
   .corte {
-    grid-template-columns: clamp(19rem, 28vw, 24rem) minmax(0, 1fr);
+    grid-template-columns: min(44vw, calc(clamp(19rem, 28vw, 24rem) * var(--escala, 1))) minmax(0, 1fr);
     gap: 2.75rem;
     padding: 1.25rem 1.5rem 4rem;
     align-items: start;
   }
   .monitor {
-    --tela: min(100%, calc((100vh - 15.5rem) * 9 / 16));
+    --tela: min(100%, calc((100vh - 15.5rem) * var(--proporcao, 9 / 16)));
     position: sticky;
     top: 1rem;
     max-height: calc(100vh - 2rem);
@@ -750,7 +750,7 @@ label {
 .tela {
   position: relative;
   width: 100%;
-  aspect-ratio: 9 / 16;
+  aspect-ratio: var(--proporcao, 9 / 16);
   border-radius: 14px;
   overflow: hidden;
   background: #000;
@@ -1201,7 +1201,7 @@ details[open]::details-content {
   border-radius: var(--raio);
 }
 .candidatas.versoes img {
-  aspect-ratio: 9 / 16;
+  aspect-ratio: var(--proporcao, 9 / 16);
   box-shadow: 0 0 0 1px var(--linha);
 }
 .candidata.escolhida > button,

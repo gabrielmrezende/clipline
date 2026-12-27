@@ -4,7 +4,7 @@ import { frase } from "../frase";
 import * as api from "./api";
 import { Icone } from "./campos";
 import { no, textosDoEstudio } from "./textos";
-import type { Resumo, Skill } from "./tipos";
+import type { Projeto, Resumo, Skill } from "./tipos";
 import { andando } from "./useProjeto";
 
 const ESPERA_ANDANDO_MS = 2000;
@@ -30,6 +30,14 @@ export const proporcao = (formato: string) => {
   const [w, h] = formato.split(":").map(Number);
   return w > 0 && h > 0 ? w / h : 9 / 16;
 };
+
+/** O formato em que o vídeo está montado, quando a pessoa já escolheu outro: ele só vale depois de montar de novo. */
+export function formatoDeAntes({ linha, formato }: Pick<Projeto, "linha" | "formato">): string | null {
+  if (!linha) return null;
+  const montado = linha.largura / linha.altura;
+  if (Math.abs(proporcao(formato) - montado) < 0.01) return null;
+  return Object.keys(textosDoEstudio().preparo.formatos).find((f) => Math.abs(proporcao(f) - montado) < 0.01) ?? null;
+}
 
 interface Apagado {
   nome: string;
@@ -148,12 +156,24 @@ export function Video({ video, skill, aoApagar }: { video: Resumo; skill: Skill 
   const ocupado = andando(video.trabalho);
   const capa = video.capa ?? video.amostra;
   const [semCapa, setSemCapa] = useState<string | null>(null);
+  // Trocar o formato não refaz a capa: até montar de novo, o quadro tem a forma da capa, e ninguém sai cortado.
+  const [daCapa, setDaCapa] = useState<{ url: string; proporcao: number } | null>(null);
+  const forma = capa && daCapa?.url === capa ? daCapa.proporcao : proporcao(video.formato);
   return (
-    <li style={{ "--proporcao": proporcao(video.formato) } as React.CSSProperties}>
+    <li style={{ "--proporcao": forma } as React.CSSProperties}>
       <Link to={`/criar/${encodeURIComponent(video.id)}${ondeContinuar(video)}`} aria-label={`${t.meus.continuar(video.nome)}. ${texto}`}>
         <span className="contato-quadro">
           {capa && semCapa !== capa ? (
-            <img src={capa} alt="" loading="lazy" onError={() => setSemCapa(capa)} />
+            <img
+              src={capa}
+              alt=""
+              loading="lazy"
+              onLoad={({ currentTarget: { naturalWidth: w, naturalHeight: h } }) => {
+                // Um ou dois pixels de arredondamento não contam.
+                if (h > 0 && Math.abs(w / h / proporcao(video.formato) - 1) > 0.03) setDaCapa({ url: capa, proporcao: w / h });
+              }}
+              onError={() => setSemCapa(capa)}
+            />
           ) : (
             <span className="contato-sem">{skill ? no(skill.nome) : ""}</span>
           )}

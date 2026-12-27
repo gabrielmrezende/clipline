@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 from urllib.parse import quote
+from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
@@ -23,10 +24,11 @@ from esteira.painel.fila import PedidoAtivo
 from esteira.painel.leitura import NaoEncontrado, motivo_curto
 from esteira.painel.rotas import _pasta_do_corte
 from esteira.painel.troca_musica import Resultado, resumir_erro
-from esteira.planos import Plano, gravar_planos
+from esteira.planos import ZOOM_MAXIMO_DO_QUADRO, Plano, gravar_planos
 from esteira.publicar.fila import Ocupado, trava
-from esteira.quadro import ALTURA, CHEIO, INTEIRO, Fonte
+from esteira.quadro import CHEIO, INTEIRO, Fonte
 from esteira.receita import NOME_ARQUIVO, Receita, ler_receita
+from esteira.tela import Tela, do_corte
 
 roteador = APIRouter(prefix="/api/episodios/{ep}/cortes/{n}/cenas")
 
@@ -70,8 +72,9 @@ def cenas(ep: str, n: int, requisicao: Request) -> dict:
     try:
         video = _video(pasta)
         if not video.is_file():
-            return {"disponivel": False, "motivo": SEM_VIDEO, "versao": "", "legenda": 0, "forma": 0, "cenas": []}
-        fonte = Fonte(*tamanho_do_video(video))
+            return {"disponivel": False, "motivo": SEM_VIDEO, "versao": "", "legenda": 0, "forma": 0, "cenas": [],
+                    **do_corte(destino).medidas}
+        fonte = Fonte(*tamanho_do_video(video), do_corte(destino))
         receita, _, lista = _ler(destino)
         saida = troca_quadro.para_a_tela(lista, fonte)
         legenda = resolver(config.atual(), receita.visual).altura
@@ -80,8 +83,8 @@ def cenas(ep: str, n: int, requisicao: Request) -> dict:
     endereco = f"/api/episodios/{quote(ep)}/cortes/{n}/cenas"
     for cena, dados in zip(lista, saida):
         dados["imagem"] = f"{endereco}/{dados['numero']}.jpg?v={round(cena.instante * 1000)}"
-    return {"disponivel": True, "motivo": "", "versao": _versao(destino / TRABALHO), "legenda": round(legenda / ALTURA, 4),
-            "forma": round(fonte.proporcao, 4), "cenas": saida}
+    return {"disponivel": True, "motivo": "", "versao": _versao(destino / TRABALHO), "legenda": round(legenda / fonte.tela.altura, 4),
+            "forma": round(fonte.proporcao, 4), "cenas": saida, **fonte.tela.medidas}
 
 
 @roteador.get("/{numero}.jpg")
@@ -104,16 +107,22 @@ def quadro(ep: str, n: int, numero: int, requisicao: Request) -> FileResponse:
 
 
 def tirar_quadro(video: Path, instante: float, destino: Path) -> None:
-    provisorio = destino.with_suffix(".tmp.jpg")
+    # Um nome por pedido: a tela pede a mesma cena duas vezes ao mesmo tempo, e um apagava o arquivo do outro.
+    provisorio = destino.with_name(f"{destino.stem}.{uuid4().hex}.tmp.jpg")
     executar_ffmpeg(["-y", "-ss", f"{instante:.3f}", "-i", str(video), "-frames:v", "1", "-vf",
                      f"scale='min({LARGURA_DO_QUADRO},iw)':-2", "-q:v", "4", str(provisorio)], timeout=60)
-    provisorio.replace(destino)
+    try:
+        provisorio.replace(destino)
+    except PermissionError:  # no Windows, o outro pedido já gravou e o arquivo está sendo lido
+        provisorio.unlink(missing_ok=True)
+        if not destino.is_file():
+            raise
 
 
 class NovaJanela(BaseModel):
     x: float = Field(ge=0, le=1)
     y: float = Field(ge=0, le=1)
-    zoom: float = Field(ge=troca_quadro.ZOOM[0], le=troca_quadro.ZOOM[1])
+    zoom: float = Field(ge=troca_quadro.ZOOM[0], le=ZOOM_MAXIMO_DO_QUADRO)  # numa chamada, a cena já nasce mais perto que 2
 
 
 class NovaCena(BaseModel):
@@ -138,7 +147,7 @@ def reenquadrar(ep: str, n: int, corpo: PedidoDeQuadro, requisicao: Request):
         return JSONResponse({"detail": MUDOU}, status_code=409)
     mudancas = [troca_quadro.Mudanca(c.numero, c.tela, tuple((j.x, j.y, j.zoom) for j in c.janelas)) for c in corpo.cenas]
     try:
-        fonte = Fonte(*tamanho_do_video(_video(pasta)))
+        fonte = Fonte(*tamanho_do_video(_video(pasta)), do_corte(destino))
         _, planos, lista = _ler(destino)
         novos = troca_quadro.aplicar(lista, planos, mudancas, fonte)
     except ERROS as erro:
@@ -150,7 +159,7 @@ def reenquadrar(ep: str, n: int, corpo: PedidoDeQuadro, requisicao: Request):
             with trava(caminhos.garantir_escrita(pasta / TRAVA, base_extra=estado.cortes), IDADE_DA_TRAVA):
                 if corpo.versao != _versao(trabalho):  # outro pedido passou na frente, na fila
                     return Resultado("erro", MUDOU, [], None)
-                return _montar_com(estado.deps_refazer(), pasta, n, destino, novos, progresso)
+                return _montar_com(estado.deps_refazer(), pasta, n, destino, novos, progresso, fonte.tela)
         except Ocupado:
             return Resultado("erro", "Este episódio está sendo feito agora. Espere terminar.", [], None)
 
@@ -160,13 +169,13 @@ def reenquadrar(ep: str, n: int, corpo: PedidoDeQuadro, requisicao: Request):
         return JSONResponse({"detail": "Este corte já está sendo montado. Espere terminar."}, status_code=409)
 
 
-def _montar_com(deps: Dependencias, pasta: Path, n: int, destino: Path, planos: list[Plano], progresso) -> Resultado:
+def _montar_com(deps: Dependencias, pasta: Path, n: int, destino: Path, planos: list[Plano], progresso, tela: Tela) -> Resultado:
     arquivo = destino / TRABALHO / ARQUIVO
     antes = arquivo.read_bytes() if arquivo.is_file() else None
     progresso("Montando com o novo enquadramento")
     resultado = "erro: a montagem não terminou"
     try:
-        gravar_planos(destino / TRABALHO, planos)
+        gravar_planos(destino / TRABALHO, planos, tela)
         resultado = deps.remontar(pasta, n)
     except ERROS as erro:
         resultado = f"erro: {erro}"

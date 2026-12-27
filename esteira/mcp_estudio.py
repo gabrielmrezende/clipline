@@ -250,7 +250,7 @@ FERRAMENTAS_DO_ESTUDIO = (
     ("mudar_video", False, True),
     ("ver_video", True, False),
     ("exportar_video", False, True),
-    ("separar", False, True),
+    ("separar", False, False),  # o que já existe não é refeito
     ("parecidas", True, False),
     ("sons", True, False),
 )

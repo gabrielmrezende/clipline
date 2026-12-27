@@ -3,15 +3,19 @@
 import os
 import re
 import shutil
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from pathlib import Path
 from statistics import median
 
+import numpy as np
+
 from esteira import caminhos
 from esteira.estudio import sons
+from esteira.estudio.conferir_linha import AREAS_LIVRES, forma
 from esteira.estudio.linha import (
-    TELA, Caixa, Item, Mascara, Movimento, PalavraNaTela, Prova, Som, Texto, Trilha, Visual, micros)
+    TELA, Caixa, Item, Mascara, Movimento, PalavraNaTela, Prova, Som, Texto, Transicao, Trilha, Visual, micros)
 from esteira.estudio.montagens import Contexto, Visto
 from esteira.modelos import Palavra
 from esteira.quebra import Falada, Medida, Quebra, dividir, fecha_frase, sem_interjeicoes, tempos
@@ -20,6 +24,8 @@ from esteira.quebra import Falada, Medida, Quebra, dividir, fecha_frase, sem_int
 LUGARES = {
     "em pé": {"legenda": Caixa(0.07, 0.585, 0.86, 0.17), "titulo": Caixa(0.07, 0.115, 0.86, 0.17),
               "meio": Caixa(0.08, 0.32, 0.84, 0.32), "rodape": Caixa(0.08, 0.68, 0.84, 0.10), "topo": Caixa(0.08, 0.105, 0.84, 0.06)},
+    "retrato": {"legenda": Caixa(0.07, 0.725, 0.86, 0.19), "titulo": Caixa(0.07, 0.06, 0.86, 0.17),
+                "meio": Caixa(0.08, 0.31, 0.84, 0.38), "rodape": Caixa(0.08, 0.83, 0.84, 0.10), "topo": Caixa(0.07, 0.055, 0.86, 0.065)},
     "deitado": {"legenda": Caixa(0.14, 0.73, 0.72, 0.20), "titulo": Caixa(0.08, 0.07, 0.84, 0.20),
                 "meio": Caixa(0.12, 0.30, 0.76, 0.40), "rodape": Caixa(0.10, 0.80, 0.80, 0.13), "topo": Caixa(0.06, 0.06, 0.88, 0.09)},
     "quadrado": {"legenda": Caixa(0.08, 0.70, 0.84, 0.22), "titulo": Caixa(0.07, 0.07, 0.86, 0.19),
@@ -28,11 +34,19 @@ LUGARES = {
 FALA_LUFS = -16.0  # a fala fica aqui, e a música abaixo dela
 MUSICA_LUFS = -21.0  # sem ninguém falando
 ENTRE_EFEITOS_S = 0.25
+GANHO_DO_ASSUNTO = 0.18  # 0 a 1: quanto o recorte precisa ganhar para sair do meio da foto
+PASSEIA_ABAIXO_DE = 0.62  # a tela mostra menos que isto da foto: a câmera percorre o resto
+PASSEIO_MAXIMO = 0.17  # em frações da foto
 OLHOS = 0.13  # o rosto fica um pouco acima do meio: quanto, em fração da altura mostrada
 
 
+def forma_da_tela(c: Contexto) -> str:
+    """"em pé" (9:16), "retrato" (4:5), "quadrado" ou "deitado"."""
+    return forma(*c.tamanho)
+
+
 def lugar(c: Contexto, nome: str) -> Caixa:
-    return LUGARES[c.orientacao][nome]
+    return LUGARES[forma_da_tela(c)][nome]
 
 
 # --- da gravação para a timeline ----------------------------------------------------------------------------------------
@@ -109,7 +123,10 @@ class Foco:
 def _pessoas(visto: Visto, de: float, ate: float) -> list[list]:
     """Os rostos do trecho separados por lugar na tela, do que mais aparece para o que menos aparece."""
     grupos: list[list] = []
-    for r in (r for r in visto.analise.rostos if de - 0.13 <= r.tempo <= ate + 0.13 or visto.medidas.parada):
+    # O rosto da câmera anterior, ou da seguinte, puxaria o enquadramento para um lugar vazio.
+    chao = max((x for x in visto.analise.cenas if x <= de + 0.05), default=0.0) - 0.01
+    teto = min((x for x in visto.analise.cenas if x >= ate - 0.05), default=float("inf"))
+    for r in (r for r in visto.analise.rostos if max(chao, de - 0.13) <= r.tempo <= min(teto, ate + 0.13) or visto.medidas.parada):
         perto = [g for g in grupos if abs(median(x.x for x in g[-5:]) - r.x) < max(0.09, r.largura)]
         if perto:
             min(perto, key=lambda g: abs(g[-1].x - r.x)).append(r)
@@ -118,24 +135,36 @@ def _pessoas(visto: Visto, de: float, ate: float) -> list[list]:
     return sorted(grupos, key=lambda g: len(g) * median(r.altura for r in g), reverse=True)
 
 
-def foco(visto: Visto, c: Contexto, de: float, ate: float, caixa: Caixa = TELA, zoom: float = 1.0) -> Foco:
+def _sem_buracos(grupos: list[list]) -> list:
+    """O rosto principal e, onde ele some por mais de meio segundo, o maior dos outros: a câmera na mão virou para quem
+    respondeu, e ficar olhando para o lugar vazio cortaria essa pessoa na borda."""
+    principal = grupos[0]
+    minimo = 0.5 * median(r.altura for r in principal)
+    maiores: dict[float, object] = {}
+    for r in (r for g in grupos[1:] for r in g):
+        if r.altura >= minimo and min(abs(r.tempo - p.tempo) for p in principal) > 0.5 and (r.tempo not in maiores or maiores[r.tempo].altura < r.altura):
+            maiores[r.tempo] = r
+    return sorted([*principal, *maiores.values()], key=lambda r: r.tempo) if len(maiores) >= 3 else principal
+
+
+def foco(visto: Visto, c: Contexto, de: float, ate: float, caixa: Caixa = TELA, zoom: float = 1.0, junta: bool = True) -> Foco:
     """Para onde a câmera olha entre `de` e `ate` da gravação: o rosto principal, seguindo quem se mexe. Duas pessoas
-    que não cabem juntas aparecem na imagem inteira, sem cortar nenhuma."""
+    que não cabem juntas aparecem na imagem inteira, sem cortar nenhuma. Sem `junta`, segue só a principal."""
     from esteira.acompanhar import Amostra, Janela, percurso_calmo
 
     grupos = _pessoas(visto, de, ate)
     if not grupos:
-        return Foco(((0, 0.5, 0.5),))
+        return Foco(((0, *_assunto(visto, c, caixa, zoom)),))
     w, h = janela_mostrada(visto, c, caixa, zoom)
     esperadas = max(1, (ate - de) * 4) if not visto.medidas.parada else 1
     dupla = [g for g in grupos[:3] if len(g) >= 0.45 * esperadas and median(r.altura for r in g) > 0.5 * median(r.altura for r in grupos[0])]
-    if len(dupla) >= 2 and not visto.medidas.parada:
+    if junta and len(dupla) >= 2 and not visto.medidas.parada:
         a, b = min(r.x - r.largura / 2 for g in dupla for r in g[::4]), max(r.x + r.largura / 2 for g in dupla for r in g[::4])
         if b - a <= w * 0.96:
             return Foco(((0, (a + b) / 2, median(r.y for g in dupla for r in g) + OLHOS * h),), rosto=True)
         if w < 0.75:
             return Foco(((0, 0.5, 0.5),), "desfocado", True)
-    rostos = grupos[0]
+    rostos = grupos[0] if visto.medidas.parada else _sem_buracos(grupos)
     if visto.medidas.parada or len(rostos) < 3:
         r = rostos[0]
         return Foco(((0, r.x, min(1.0, r.y + OLHOS * h)),), rosto=True)
@@ -152,6 +181,81 @@ def foco(visto: Visto, c: Contexto, de: float, ate: float, caixa: Caixa = TELA, 
     for t, px, py in caminho:
         pontos[max(0, c.q(t - de))] = (_01(px), _01(py))
     return Foco(tuple((q, *p) for q, p in sorted(pontos.items())), rosto=True)
+
+
+@lru_cache(maxsize=64)
+def _o_que_se_destaca(arquivo: Path, _quando: int) -> np.ndarray:
+    """Um mapa pequeno da foto: quanto cada ponto destoa do que está em volta dele, em cor e em luz."""
+    import cv2
+
+    from esteira.estudio import quadros
+
+    foto = quadros.ler_imagem(arquivo, 200)[..., :3]
+    lab = cv2.cvtColor(np.ascontiguousarray(foto).astype(np.float32) / 255, cv2.COLOR_BGR2LAB)
+    mapa = np.zeros(lab.shape[:2], np.float32)
+    for raio in (6, 12, 24):
+        destoa = np.linalg.norm(cv2.GaussianBlur(lab, (0, 0), raio / 3) - cv2.GaussianBlur(lab, (0, 0), raio * 2), axis=2)
+        mapa += destoa / max(1e-6, float(np.percentile(destoa, 99.5)))
+    y, x = np.mgrid[-1:1:mapa.shape[0] * 1j, -1:1:mapa.shape[1] * 1j]
+    return np.clip(mapa / 3, 0, 1) ** 3 * np.exp(-0.5 * (x ** 2 + y ** 2)).astype(np.float32)
+
+
+def destaque_da_foto(visto: Visto, c: Contexto) -> np.ndarray | None:
+    """O mapa do que chama o olho numa foto. None: é vídeo ou não deu para ler."""
+    from esteira.midia import ErroMidia
+
+    caminho = c.projeto.pasta / visto.arquivo
+    if not visto.medidas or not visto.medidas.parada:
+        return None
+    try:
+        return _o_que_se_destaca(caminho, caminho.stat().st_mtime_ns)
+    except (OSError, ErroMidia):
+        return None
+
+
+def _assunto(visto: Visto, c: Contexto, caixa: Caixa, zoom: float) -> tuple[float, float]:
+    """O centro do recorte de uma foto sem rosto: sobe ou desce até o que chama o olho, quando ganha bastante com isso. De
+    lado, fica no meio, que é onde quem fotografa costuma pôr o assunto. No 9:16 vale sempre o meio."""
+    if forma_da_tela(c) == "em pé" or (mapa := destaque_da_foto(visto, c)) is None:
+        return 0.5, 0.5
+    mostra = janela_mostrada(visto, c, caixa, zoom)[1]
+    linhas = mapa.max(axis=1) / 2 + mapa.mean(axis=1) * 3
+    n, tamanho = len(linhas), max(3, round(len(linhas) * mostra))
+    if tamanho >= n:
+        return 0.5, 0.5
+    # O peso cai para as bordas da janela: o assunto precisa ficar dentro dela, e não encostado no corte.
+    guarda = np.convolve(linhas - linhas.min(), np.hanning(tamanho + 2)[1:-1], "valid")
+    guarda /= max(1e-9, float(guarda.max()))
+    onde = (np.arange(len(guarda)) + tamanho / 2) / n
+    melhor = int(np.argmax(guarda - 0.3 * np.abs(onde - 0.5)))
+    return 0.5, _01(float(onde[melhor])) if guarda[melhor] - guarda[len(guarda) // 2] > GANHO_DO_ASSUNTO else 0.5
+
+
+def passeio(visto: Visto, c: Contexto, olhar: Foco, duracao: int, caixa: Caixa = TELA, maximo: float = PASSEIO_MAXIMO) -> Foco:
+    """A câmera que percorre uma foto da qual a tela mostra pouco (em pé num quadro deitado, ou o contrário) e para no
+    assunto. Nas outras, o mesmo olhar. `maximo`: quanto ela anda, em frações da foto."""
+    if forma_da_tela(c) == "em pé" or olhar.encaixe != "cobrir" or not visto.medidas.parada or duracao < 8:
+        return olhar
+    centro, saida = olhar.pontos[-1][1:], list(olhar.pontos[-1][1:])
+    for eixo, mostra in enumerate(janela_mostrada(visto, c, caixa)):
+        if mostra >= PASSEIA_ABAIXO_DE:
+            continue
+        meio = min(max(centro[eixo], mostra / 2), 1 - mostra / 2)
+        anda = min(0.5 * mostra, maximo * (0.5 if olhar.rosto else 1.0))
+        antes, depois = meio - mostra / 2, 1 - mostra / 2 - meio  # o que há de foto para cada lado
+        saida[eixo] = _01(meio - min(anda, antes) if antes >= depois else meio + min(anda, depois))
+    if saida == list(centro):
+        return olhar
+    return replace(olhar, pontos=((0, *saida), (round(duracao * 0.85), *centro)))
+
+
+def sombra(nome: str, inicio: int, duracao: int, texto: Caixa, some: int, motivo: str, forca: str = "9E") -> Visual:
+    """Um escuro que se desfaz nas bordas, atrás de um texto em cima da imagem. `forca`: em hexadecimal, 00 a FF."""
+    x, y = max(0.0, texto.x - 0.12), max(0.0, texto.y - 0.14)
+    caixa = Caixa(x, y, min(1.0, texto.x + texto.w + 0.12) - x, min(1.0, texto.y + texto.h + 0.14) - y)
+    some = max(1, min(some, duracao // 3))
+    return Visual(nome, inicio, duracao, cor_lisa=f"#000000{forca},#00000000,mancha", caixa=caixa,
+                  entrada=Transicao("fusao", some), saida=Transicao("fusao", some), motivo=motivo)
 
 
 def zoom_que_cabe(visto: Visto, c: Contexto, de: float, ate: float, zoom: float, caixa: Caixa = TELA) -> float:
@@ -216,7 +320,6 @@ def legenda(
 
 def legenda_sem_cobrir_a_boca(c: Contexto, visto: Visto, itens: Sequence[Visual]) -> Caixa:
     """O lugar da legenda, um pouco mais baixo quando o rosto é grande e o queixo chega nela."""
-    from esteira.estudio.conferir_linha import AREAS_LIVRES
     from esteira.estudio.movimento import foco_no_quadro
 
     caixa, queixos = lugar(c, "legenda"), []
@@ -234,7 +337,7 @@ def legenda_sem_cobrir_a_boca(c: Contexto, visto: Visto, itens: Sequence[Visual]
     if len(queixos) < 4:
         return caixa
     queixo = sorted(queixos)[int(len(queixos) * 0.8)]
-    mais_baixo = AREAS_LIVRES[c.orientacao][3] - caixa.h
+    mais_baixo = AREAS_LIVRES[forma_da_tela(c)][3] - caixa.h
     return replace(caixa, y=round(min(mais_baixo, max(caixa.y, queixo + 0.005)), 4))
 
 
@@ -363,8 +466,11 @@ def barra_de_andamento(c: Contexto, duracao: int, cor: str) -> Trilha:
         Visual("barra", 0, duracao, cor_lisa=cor, caixa=caixa, mascara=Mascara("x", 0, 1, 0, duracao, "reta"), motivo="mostra quanto falta"),))
 
 
-def melhor_trecho(visto: Visto, segundos: float, evitar: Sequence[tuple[float, float]] = ()) -> float:
-    """O começo do pedaço mais nítido, bem iluminado e sem troca de cena no meio."""
+def melhor_trecho(
+    visto: Visto, segundos: float, evitar: Sequence[tuple[float, float]] = (), desconto: Callable[[float], float] | None = None,
+) -> float:
+    """O começo do pedaço mais nítido, bem iluminado e sem troca de cena no meio. `desconto`: o que mais pesa contra começar
+    num segundo, na opinião de quem chama."""
     trechos = visto.analise.trechos
     if not trechos or visto.duracao <= segundos:
         return 0.0
@@ -377,6 +483,7 @@ def melhor_trecho(visto: Visto, segundos: float, evitar: Sequence[tuple[float, f
         nota += 1.2 * min(0.12, sum(r.movimento for r in dentro) / len(dentro))  # algum movimento é melhor que nenhum
         nota -= 0.8 * sum(t + 0.1 < corte < t + segundos - 0.1 for corte in visto.analise.cenas)
         nota -= 1.5 * sum(max(0.0, min(t + segundos, b) - max(t, a)) / segundos for a, b in evitar)
+        nota -= desconto(t) if desconto else 0.0
         if nota > nota_do_melhor + 1e-6:
             melhor, nota_do_melhor = t, nota
         t += passo

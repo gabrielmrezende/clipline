@@ -19,6 +19,7 @@ from esteira.painel.troca_trecho import (
 )
 from esteira.pedidos_visuais import do_botao, juntar
 from esteira.receita import NOME_ARQUIVO, Receita, gravar_receita, ler_receita, visual_guardado
+from esteira.tela import FORMATOS
 from esteira.transcrever import ler_palavras
 
 
@@ -31,7 +32,9 @@ def visual_do_corte(pasta: Path, numero: int) -> Visual:
 def descrever(visual: Visual, gancho: str) -> list[str]:
     """O estado da aparência, em linhas para o agente ler."""
     linhas = [f"Aparência: estilo {visual.estilo}, legenda {visual.legenda}, tamanho {visual.tamanho}%, altura {visual.altura} px do topo "
-              "(de 1920; número menor sobe a legenda)"]
+              f"(de {visual.tela.altura}; número menor sobe a legenda)"]
+    if not visual.tela.em_pe:
+        linhas.append(f"Formato do vídeo: {visual.tela.nome}, {visual.tela.largura}x{visual.tela.altura}")
     if visual.gancho and gancho:
         return [*linhas, f"Gancho escrito na tela no começo: \"{gancho}\""]
     return [*linhas, "Gancho escrito na tela: " + ("ligado, mas sem texto" if visual.gancho else "desligado")]
@@ -46,13 +49,21 @@ def dos_botoes(botoes: Sequence[str], guardado: dict) -> dict:
 
 
 def problemas(dados) -> list[str]:
+    """Os problemas de um pedido de aparência, antes de saber de qual corte. A altura da legenda depende do formato: sem ele no
+    pedido, passa a que serve em algum, e `problemas_no_corte` e `mudar` conferem com o do corte."""
     if not isinstance(dados, dict):
         return ["visual precisa ser um objeto"]
-    achados = conferir_do_corte(dados)
+    achados = min((conferir_do_corte({**tela.no_visual, **dados}) for tela in FORMATOS.values()), key=len)
     texto = dados.get("gancho_texto")
     if isinstance(texto, str) and not 0 < len(" ".join(texto.split())) <= GANCHO_MAXIMO:
         achados.append(f"visual.gancho_texto vai de 1 a {GANCHO_MAXIMO} caracteres")
     return achados
+
+
+def problemas_no_corte(pasta: Path, numero: int, mudancas: dict) -> list[str]:
+    """Os problemas do pedido já somado à aparência que o corte tem."""
+    corte = next((c for c in ler_aprovados(pasta) if c.numero == numero), None)
+    return conferir_do_corte(juntar(visual_guardado(pasta_do_corte(pasta, corte) / TRABALHO), mudancas)) if corte and mudancas else []
 
 
 def _telas_novas(pasta: Path, corte: Corte, receita: Receita, visual: dict, video: Path, nomes: list[str]) -> list[Cue] | None:
@@ -73,7 +84,7 @@ def _telas_novas(pasta: Path, corte: Corte, receita: Receita, visual: dict, vide
 
 def _divide_diferente(velho: Visual, novo: Visual) -> bool:
     """A letra nova muda o que cabe em cada tela: o texto guardado (o que se revisa) precisa mudar junto."""
-    return any(getattr(velho, campo) != getattr(novo, campo) for campo in ("legenda", "tamanho", "quebra", "frase", "enfase"))
+    return any(getattr(velho, campo) != getattr(novo, campo) for campo in ("legenda", "tamanho", "quebra", "frase", "enfase", "tela"))
 
 
 def legenda_nova(pasta: Path, corte: Corte, receita: Receita, visual: dict, video: Path, nomes: list[str]) -> list[Cue]:
@@ -89,6 +100,8 @@ def mudar(pasta: Path, corte: Corte, mudancas: dict, video: Path, nomes: list[st
     antes = {a: a.read_bytes() for a in (trabalho / NOME_ARQUIVO, trabalho / "legenda.srt") if a.is_file()}
     receita = ler_receita(trabalho)
     visual = juntar(receita.visual, mudancas)
+    if achados := conferir_do_corte(visual):  # a altura vale para uma tela, e só aqui se sabe qual é a do corte
+        raise ValueError("; ".join(achados))
     velho, novo = resolver(config.atual(), receita.visual), resolver(config.atual(), visual)
     if velho == novo and receita.visual.get("gancho_texto") == visual.get("gancho_texto"):
         raise ValueError("o corte já está assim")

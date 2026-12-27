@@ -239,7 +239,7 @@ NUMEROS: dict[str, dict[str, int]] = {
            "sesenta": 60, "setenta": 70, "ochenta": 80, "noventa": 90, "cien": 100, "mil": 1000},
 }
 
-# Cargos que, num canal de política, apontam para uma pessoa real ("o presidente" é o presidente de agora).
+# Cargos que apontam para uma pessoa real, seja qual for o assunto do canal ("o presidente" é o presidente de agora).
 # Sem acento: a comparação normaliza.
 CARGOS: dict[str, tuple[str, ...]] = {
     "pt": (

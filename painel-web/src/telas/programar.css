@@ -64,7 +64,7 @@
 }
 .prog-linha {
   display: grid;
-  grid-template: auto 1fr / 3.5rem minmax(0, 1fr);
+  grid-template: auto 1fr / auto minmax(0, 1fr);
   gap: 0.5rem 1rem;
   align-items: start;
   padding: 1rem 0;
@@ -79,7 +79,8 @@
 .prog-capa {
   display: grid;
   place-items: center;
-  aspect-ratio: 9 / 16;
+  width: calc(3.5rem * var(--escala, 1));
+  aspect-ratio: var(--proporcao, 9 / 16);
   overflow: hidden;
   border-radius: 8px;
   background: var(--nevoa);
@@ -321,7 +322,7 @@
     padding-bottom: 0.6rem;
   }
   .prog-simples {
-    grid-template: auto / 3.5rem minmax(0, 1fr) auto;
+    grid-template: auto / auto minmax(0, 1fr) auto;
     align-items: center;
   }
   .prog-simples > :last-child:not(.prog-nome) {
@@ -333,7 +334,7 @@
 }
 @media (min-width: 960px) {
   .prog-linha:not(.prog-simples, .prog-lido) {
-    grid-template: auto / 3.5rem minmax(0, 1fr) 16rem auto;
+    grid-template: auto / auto minmax(0, 1fr) 16rem auto;
     gap: 0 1.5rem;
     align-items: center;
   }

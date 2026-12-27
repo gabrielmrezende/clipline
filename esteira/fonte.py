@@ -48,6 +48,8 @@ TOPO_DA_ONDA = 1060
 ONDA_SEM_CAPA, TOPO_SEM_CAPA = (912, 230), 920
 NOME_DO_PROGRAMA, TOPO_DO_NOME = 44, 270  # px: pequeno, em cima do lugar do título do corte
 BARRAS = 48
+# Onde está cada coisa na cópia de trabalho, em frações dela: a capa, para os cortes que não são 9:16.
+LUGAR_DA_CAPA = ((TELA[0] - CAPA) / 2 / TELA[0], TOPO_DA_CAPA / TELA[1], (TELA[0] + CAPA) / 2 / TELA[0], (TOPO_DA_CAPA + CAPA) / TELA[1])
 SEM_CAPA = ("é só áudio, e não achei a capa do programa: o corte leva o título grande e a onda da voz. Para sair com a capa, "
             "ponha capa.jpg ao lado do arquivo ou na pasta da identidade e comece de novo")
 
@@ -160,6 +162,13 @@ def sem_capa(pasta: Path) -> bool:
     except (OSError, ValueError):
         return False
     return isinstance(ficha, dict) and bool(ficha.get("sem_capa"))
+
+
+def fundo_liso(proporcao: float) -> tuple[float, float, float, float]:
+    """O pedaço da cópia sem capa que não tem nada escrito, entre o nome do programa e a onda, na proporção pedida."""
+    topo, base = TOPO_DO_NOME + 130, TOPO_SEM_CAPA - 20
+    metade = min(1.0, (base - topo) * proporcao / TELA[0]) / 2
+    return 0.5 - metade, topo / TELA[1], 0.5 + metade, base / TELA[1]
 
 
 def _imagem_da_capa(arquivo: Path, pasta: Path) -> Path | None:

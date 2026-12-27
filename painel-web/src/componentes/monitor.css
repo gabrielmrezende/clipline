@@ -4,7 +4,7 @@
 /* Com a barra do player e a legenda da linha, o vídeo encolhe um pouco para o monitor caber na tela. */
 @media (min-width: 960px) {
   .corte .monitor {
-    --tela: min(100%, calc((100vh - 21rem) * 9 / 16));
+    --tela: min(100%, calc((100vh - 21rem) * var(--proporcao, 9 / 16)));
     overflow-y: auto;
     scrollbar-width: thin;
   }
@@ -19,6 +19,9 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
   align-items: end;
   gap: 0.5rem;
+}
+.barra-player[data-sem-areas] {
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 .controle-player {
   display: grid;

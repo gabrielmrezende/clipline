@@ -44,6 +44,7 @@ def test_sugerir_grava_proposta_sem_tocar_no_aprovados(episodio):
     assert (pasta / "aprovados.json").read_text("utf-8") == '{"cortes": []}'
     assert (pasta / agente.CANDIDATOS_PROPOSTA).read_text("utf-8").startswith("## 1.")
     assert comandos[0][:2] == ["claude", "-p"] and "--model" in comandos[0]
+    assert comandos[0][comandos[0].index("--tools") + 1] == ""  # a transcrição é de terceiros: ele só lê e responde
 
 
 def test_proposta_fora_do_formato_e_recusada(episodio):

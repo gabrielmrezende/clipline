@@ -42,7 +42,9 @@ esteira criar <skill> "<arquivo>" "<arquivo>" --pedido "<o que a pessoa disse>" 
 
 - `--papel logo="C:/fotos/logo.png"` quando o tipo do arquivo não basta para saber a que ele serve.
 - `--texto roteiro="..."` para o que a pessoa digitou. Só o que ela disse.
-- `--preset`, `--formato 9:16|1:1|16:9|4:5` e `--ajuste nome=valor` quando ela pedir algo assim.
+- `--formato`: `9:16` em pé (Shorts, Reels, TikTok), `16:9` deitado (YouTube, site, TV), `1:1` quadrado, `4:5` para o feed.
+  Passe quando ela disser onde vai usar ou pedir "na horizontal". Mudar depois também vale: `--projeto "<nome>" --formato 16:9`.
+- `--preset` e `--ajuste nome=valor` quando ela pedir algo assim.
 
 | Código | O que fazer |
 |---|---|
@@ -50,7 +52,8 @@ esteira criar <skill> "<arquivo>" "<arquivo>" --pedido "<o que a pessoa disse>" 
 | 0 | A prévia está pronta |
 | 1 | A mensagem diz o que falta |
 
-Os arquivos dela são copiados para o projeto. Os originais não mudam.
+Os arquivos dela são copiados para o projeto. Os originais não mudam. No Codex, gravar em `../4 - Estudio` pede permissão: peça
+no primeiro comando e diga para que serve.
 
 ## 3. Olhar antes de mostrar
 

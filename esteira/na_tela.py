@@ -1,4 +1,4 @@
-"""Onde um rosto da imagem do episódio vai parar na tela 1080x1920, para cada disposição de plano.
+"""Onde um rosto da imagem do episódio vai parar na tela do corte, para cada disposição de plano.
 
 É a conta da conferência: diz se quem fala está na tela, inteiro e longe da legenda, sem depender de achar o rosto de
 novo no vídeo pronto (num plano aberto ele pode ser pequeno demais para o detector)."""
@@ -7,10 +7,11 @@ from dataclasses import dataclass
 
 from esteira.planos import Plano, centro_em, paineis
 from esteira.quadro import (
-    ALTURA, ALTURA_DE_BAIXO, ALTURA_DE_CIMA, ALTURA_MEDIO, APOIO, CARTAO, CHEIO, CONTEUDO, DIVIDIDA, DUPLA, INTEIRO, LARGURA, MEDIO,
-    TOPO_DA_FAIXA, Fonte, area_do_plano, disposicao, pessoa_do_conteudo, tamanho_do_recorte, topo_do_medio,
+    APOIO, CARTAO, CHEIO, CONTEUDO, DIVIDIDA, DUPLA, INTEIRO, MEDIO, Fonte, area_do_plano, disposicao, paineis_da_tela, painel_de_um,
+    pessoa_do_conteudo, tamanho_do_recorte,
 )
 from esteira.quadro_filtros import lugar_do_apoio, lugar_do_cartao, lugar_do_conteudo, lugar_do_inteiro
+from esteira.tela import Painel
 
 Rosto = tuple[float, float, float, float]  # centro x, centro y, largura e altura, em frações do quadro do episódio
 Caixa = tuple[float, float, float, float]  # x0, y0, x1, y1 em pixels da tela
@@ -30,12 +31,12 @@ class Janela:
     tela: tuple[float, float, float, float]  # x, y, largura, altura
 
 
-def _janela(alvo: Plano, tempo: float, fonte: Fonte, largura: int, altura: int, topo: int) -> Janela:
-    tamanho = tamanho_do_recorte(alvo.zoom, fonte, largura, altura)
+def _janela(alvo: Plano, tempo: float, fonte: Fonte, onde: Painel) -> Janela:
+    tamanho = tamanho_do_recorte(alvo.zoom, fonte, *onde.tamanho)
     x, y = centro_em(alvo, tempo)
     x0 = min(max(x - tamanho.largura / 2, 0.0), 1 - tamanho.largura)
     y0 = min(max(y - tamanho.altura / 2, 0.0), 1 - tamanho.altura)
-    return Janela((x0, y0, x0 + tamanho.largura, y0 + tamanho.altura), (0, topo, largura, altura))
+    return Janela((x0, y0, x0 + tamanho.largura, y0 + tamanho.altura), (onde.x, onde.y, *onde.tamanho))
 
 
 def janelas(plano: Plano, tempo: float, fonte: Fonte, topo_da_legenda: int) -> list[Janela]:
@@ -45,10 +46,10 @@ def janelas(plano: Plano, tempo: float, fonte: Fonte, topo_da_legenda: int) -> l
         if "area" in plano.divisao[0]:
             largura, altura, x, y = lugar_do_apoio(plano, fonte)
             return [Janela(area_do_plano(plano), (x, y, largura, altura))]
-        return [_janela(plano, tempo, fonte, LARGURA, ALTURA_DE_BAIXO, ALTURA_DE_CIMA)]
+        return [_janela(plano, tempo, fonte, fonte.tela.apoio[1])]
     if nome == CONTEUDO:
         largura, altura, x, y = lugar_do_conteudo(plano, fonte)
-        embaixo = _janela(pessoa_do_conteudo(plano), tempo, fonte, LARGURA, ALTURA_DE_BAIXO, ALTURA_DE_CIMA)
+        embaixo = _janela(pessoa_do_conteudo(plano), tempo, fonte, fonte.tela.apoio[1])
         return [Janela(area_do_plano(plano), (x, y, largura, altura)), embaixo]
     if nome == CARTAO:
         largura, altura, x, y = lugar_do_cartao(plano, fonte, topo_da_legenda)
@@ -57,11 +58,8 @@ def janelas(plano: Plano, tempo: float, fonte: Fonte, topo_da_legenda: int) -> l
         largura, altura, x, y = lugar_do_inteiro(plano, fonte, topo_da_legenda)
         return [Janela(area_do_plano(plano), (x, y, largura, altura))]
     if nome in (DUPLA, DIVIDIDA):
-        alturas = (ALTURA_DE_CIMA, ALTURA_DE_BAIXO) if nome == DUPLA else (ALTURA // 2, ALTURA // 2)
-        cima, baixo = paineis(plano)
-        return [_janela(cima, tempo, fonte, LARGURA, alturas[0], 0), _janela(baixo, tempo, fonte, LARGURA, alturas[1], alturas[0])]
-    altura, topo = {CHEIO: (ALTURA, 0), MEDIO: (ALTURA_MEDIO, topo_do_medio(plano))}.get(nome, (ALTURA_DE_BAIXO, TOPO_DA_FAIXA))
-    return [_janela(plano, tempo, fonte, LARGURA, altura, topo)]
+        return [_janela(p, tempo, fonte, onde) for p, onde in zip(paineis(plano), paineis_da_tela(plano, fonte.tela))]
+    return [_janela(plano, tempo, fonte, painel_de_um(plano, fonte.tela))]
 
 
 def onde_aparece(rosto: Rosto, vistas: list[Janela]) -> NaTela | None:

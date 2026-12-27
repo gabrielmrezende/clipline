@@ -5,6 +5,7 @@
 | Arquivo | O que é | Como foi feito |
 |---|---|---|
 | `estudio.webp`, `estudio.en.webp` | Quatro vídeos do Estúdio lado a lado: narração sem rosto, antes e depois, tipografia e cinema | Trechos do `video.mp4` de cada projeto, como saíram. Só fotos paradas e texto. Sem som |
+| `formatos.webp`, `formatos.en.webp` | Dois projetos do Estúdio, cada um nos quatro formatos | Um quadro da montagem de cada projeto, como o Estúdio desenha. Só o canto arredondado foi posto depois |
 | `painel-criar*.webp`, `painel-ajustar*.webp` | O painel de verdade, em cada idioma, claro e escuro | Captura da tela com projetos de exemplo |
 
 As fotos são do [StockSnap](https://stocksnap.io), CC0. Mudou a tela ou a montagem? Refaça a imagem: ela mostra o programa, e não uma

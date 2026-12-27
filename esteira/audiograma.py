@@ -10,15 +10,14 @@ from pathlib import Path
 
 from esteira.caminhos import FONTES
 from esteira.planos import Plano
-from esteira.quadro import CARTAO, LARGURA, Fonte, disposicao
-from esteira.quadro_filtros import ALTURA_DA_ONDA, VAO_DA_ONDA, lugar_do_cartao
+from esteira.quadro import CARTAO, Fonte, disposicao
+from esteira.quadro_filtros import VAO_DA_ONDA, lugar_do_cartao
+from esteira.tela import VERTICAL, Tela
 
-LARGURA_DA_ONDA = 760
 BARRAS = 48
 CHEIO_DA_BARRA = 0.55  # do passo entre uma barra e a seguinte
 LETRA = "Montserrat-Bold.ttf"
-# O lugar que a fonte de só áudio sem capa deixa livre para o título (ver `fonte.py`)
-TITULO = (100, 400, 980, 860)  # x0, y0, x1, y1
+TITULO = VERTICAL.titulo  # x0, y0, x1, y1: o lugar que a fonte de só áudio sem capa deixa livre (ver `fonte.py`)
 QUADROS_DA_ENTRADA = 15  # do título, a 30 por segundo; o último fica até o fim
 LETRA_MAIOR, LETRA_MENOR, LINHAS = 124, 60, 5
 
@@ -36,13 +35,18 @@ def onda(entrada: str, saida: str, largura: int, altura: int, barras: int, cor: 
     )
 
 
-def intervalos(segmentos: Trechos) -> list[tuple[float, float, Plano]]:
-    """(início, fim, plano) dos cartões, no tempo do corte pronto; os que se encostam viram um só."""
+def _leva_onda(plano: Plano, tela: Tela) -> bool:
+    """O cartão, sempre. O título sem capa, só fora do 9:16: ali a onda já vem desenhada na cópia de trabalho."""
+    return disposicao(plano) == CARTAO or not tela.em_pe and bool(titulo_dos_planos([plano]))
+
+
+def intervalos(segmentos: Trechos, tela: Tela = VERTICAL) -> list[tuple[float, float, Plano]]:
+    """(início, fim, plano) do que leva a onda, no tempo do corte pronto; os que se encostam viram um só."""
     juntos: list[tuple[float, float, Plano]] = []
     passado = 0.0
     for de, ate, plano in segmentos:
         inicio, passado = passado, passado + ate - de
-        if disposicao(plano) != CARTAO:
+        if not _leva_onda(plano, tela):
             continue
         if juntos and abs(juntos[-1][1] - inicio) < 1e-3 and juntos[-1][2].divisao == plano.divisao:
             juntos[-1] = (juntos[-1][0], passado, plano)
@@ -53,7 +57,7 @@ def intervalos(segmentos: Trechos) -> list[tuple[float, float, Plano]]:
 
 def com_a_onda(partes: list[str], video: str, segmentos: Trechos, fonte: Fonte, topo_da_legenda: int, cor: str) -> str:
     """Põe a onda embaixo de cada cartão e devolve o rótulo novo do vídeo. O som do corte, [aprin], continua lá."""
-    cartoes = intervalos(segmentos)
+    cartoes = intervalos(segmentos, fonte.tela)
     if not cartoes:
         return video
     ultimo = partes.pop()
@@ -61,8 +65,10 @@ def com_a_onda(partes: list[str], video: str, segmentos: Trechos, fonte: Fonte, 
     partes.append(f"[avoz]asplit={len(cartoes) + 1}[aprin]" + "".join(f"[aonda{i}]" for i in range(len(cartoes))))
     for i, (inicio, fim, plano) in enumerate(cartoes):
         _, altura, _, y = lugar_do_cartao(plano, fonte, topo_da_legenda)
-        x, y = (LARGURA - LARGURA_DA_ONDA // BARRAS * BARRAS) // 2, y + altura + VAO_DA_ONDA
-        partes.append(onda(f"aonda{i}", f"onda{i}", LARGURA_DA_ONDA, ALTURA_DA_ONDA, BARRAS, cor))
+        larga, alta = fonte.tela.onda
+        base = y + altura if disposicao(plano) == CARTAO else fonte.tela.titulo[3]
+        x, y = (fonte.tela.largura - larga // BARRAS * BARRAS) // 2, base + VAO_DA_ONDA
+        partes.append(onda(f"aonda{i}", f"onda{i}", larga, alta, BARRAS, cor))
         partes.append(f"[{video}][onda{i}]overlay={x}:{y}:enable='between(t,{inicio:.3f},{fim:.3f})':eof_action=pass[vonda{i}]")
         video = f"vonda{i}"
     return video
@@ -96,11 +102,11 @@ def _equilibrar(texto: str, medir: Callable[[str], float], largura: float) -> li
     return quebrar(texto, medir, maior)
 
 
-def desenhar_titulo(texto: str, saida: Path) -> Path:
-    """O título em letra grande, centralizado, num PNG transparente do tamanho de TITULO."""
+def desenhar_titulo(texto: str, saida: Path, tela: Tela = VERTICAL) -> Path:
+    """O título em letra grande, centralizado, num PNG transparente do tamanho do lugar dele."""
     from PIL import Image, ImageDraw, ImageFont
 
-    x0, y0, x1, y1 = TITULO
+    x0, y0, x1, y1 = tela.titulo
     largura, altura = x1 - x0, y1 - y0
     imagem = Image.new("RGBA", (largura, altura), (0, 0, 0, 0))
     desenho = ImageDraw.Draw(imagem)
@@ -124,9 +130,9 @@ def desenhar_titulo(texto: str, saida: Path) -> Path:
     return saida
 
 
-def filtro_do_titulo(entrada: int, video: str, saida: str) -> str:
+def filtro_do_titulo(entrada: int, video: str, saida: str, tela: Tela = VERTICAL) -> str:
     """O título fica na tela o corte todo, e entra subindo um pouco, de leve."""
-    x0, y0, _, _ = TITULO
+    x0, y0, _, _ = tela.titulo
     return (
         f"[{entrada}:v]format=rgba,loop=loop={QUADROS_DA_ENTRADA}:size=1:start=0,setpts=N/30/TB,"  # um PNG tem um quadro só
         f"fade=t=in:st=0:d=0.35:alpha=1[{saida}t];"

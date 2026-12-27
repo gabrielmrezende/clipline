@@ -22,7 +22,8 @@ from pathlib import Path
 
 from esteira import (
     aparencia, assunto, autoria, caminhos, certeza, config, correcoes, diagnostico, entrada, escolha, escolha_dos_cortes, escutas,
-    fala, julgamento, julgar_escuta, mais_cortes, motor as motores, nomes, preparar, recomecos, versao_anterior,
+    fala, julgamento, julgar_escuta, mais_cortes, motor as motores, nomes, preparar, recomecos, tela,
+    versao_anterior,
 )
 from esteira.agente import ErroAgente
 from esteira.citacoes import ASPAS_DUPLAS
@@ -97,6 +98,7 @@ class Opcoes:
     sobre: str | None = None  # o assunto dos cortes; "" tira o de uma rodada anterior, None deixa como estava
     mais: int | None = None  # quantos cortes a mais, num episódio que já tem os dele
     estilo: str = ""  # a aparência dos cortes deste episódio; vazio é a do canal
+    formato: str = ""  # o tamanho do vídeo dos cortes deste episódio (tela.FORMATOS); vazio é o do canal
 
 
 @dataclass
@@ -519,6 +521,28 @@ def _conferir_assunto(pasta: Path, opcoes: Opcoes) -> None:
         raise Parado("Este episódio já tem os cortes escolhidos, e eles ficam como estão. O assunto só vale antes dessa "
                      "escolha.")
     opcoes.sobre = None
+
+
+def _conferir_formato(pasta: Path, opcoes: Opcoes, andamento: Andamento) -> None:
+    """Grava o tamanho dos cortes no fazer.json: é de lá que o planos e o preparar leem (tela.do_episodio). Um episódio que já
+    começou segue no dele, mesmo que o canal mude depois."""
+    anterior = ler_andamento(pasta)
+    if not opcoes.formato:
+        do_canal = tela.por_nome(config.atual().video_formato)
+        if anterior is None and not do_canal.em_pe:
+            andamento.dados["opcoes"]["formato"] = do_canal.nome
+        return
+    try:
+        pedida = tela.por_nome(opcoes.formato)
+    except ValueError as erro:
+        raise Parado(f"{erro}.") from erro
+    andamento.dados["opcoes"]["formato"] = opcoes.formato = pedida.nome
+    prontos = [c.numero for c in ler_aprovados(pasta)
+               if any((pasta_do_corte(pasta, c) / nome).is_file() for nome in (MONTAGEM, ENQUADRAMENTO))  # o tamanho já está gravado
+               and tela.do_corte(pasta_do_corte(pasta, c)) != pedida] if (pasta / "aprovados.json").is_file() else []
+    if prontos:
+        andamento.dizer(f"O formato {pedida.nome} vale para os cortes novos. Os que já existem ficam como estão; para mudar um: "
+                        f"esteira refazer \"{pasta}\" --numero {prontos[0]} --formato {pedida.nome}")
 
 
 def _pedido_de_mais(pasta: Path, opcoes: Opcoes, anterior: dict | None) -> dict | None:
@@ -958,7 +982,8 @@ def _escolher_fotos(r: Rodada, corte: Corte) -> None:
         return
     folhas = {p: trabalho / "candidatas" / f"{corte.numero:02d}-{p}.jpg" for p in posicoes}
     segunda = r.fotos_liberadas()  # sem o ok da pessoa é só uma proposta, e outra procura pode ser trabalho jogado fora
-    pergunta = julgamento.pergunta_fotos(corte.numero, corte.titulo, momentos, folhas, segunda=segunda)
+    pergunta = julgamento.pergunta_fotos(corte.numero, corte.titulo, momentos, folhas, segunda=segunda,
+                                          tela=tela.do_corte(r.destino(corte)))
     dados = r.motor.perguntar(r.pasta, pergunta, lambda d: julgamento.conferir_fotos(d, momentos))
     gravar_pedidos(trabalho, julgamento.aplicar_fotos(dados, momentos, segunda))
     r.marcar(corte, MOMENTOS)
@@ -972,7 +997,7 @@ def _olhar_quadros(r: Rodada, corte: Corte) -> None:
     if not ativos:
         return
     folhas = montar_ultimo_olhar(r.destino(corte), corte.numero, ativos)
-    pergunta = julgamento.pergunta_quadros(corte.numero, corte.titulo, momentos, folhas)
+    pergunta = julgamento.pergunta_quadros(corte.numero, corte.titulo, momentos, folhas, tela=tela.do_corte(r.destino(corte)))
     dados = r.motor.perguntar(r.pasta, pergunta, lambda d: escolha.conferir_quadros(d, ativos))
     escolha.aplicar_quadros(dados, ativos)
     gravar_pedidos(trabalho, momentos)
@@ -1284,6 +1309,7 @@ def fazer(
                 if opcoes.estilo not in aparencia.ESTILOS:
                     raise Parado(f"Não existe o estilo {opcoes.estilo}. Use um destes: {', '.join(aparencia.ESTILOS)}.")
                 andamento.dados["opcoes"]["estilo"] = opcoes.estilo
+            _conferir_formato(pasta, opcoes, andamento)
             andamento.abrir(pasta)
             if not mais:
                 del andamento.dados["opcoes"][mais_cortes.OPCAO]

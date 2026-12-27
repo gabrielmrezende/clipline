@@ -2,6 +2,24 @@
 .mesa > .palco {
   --pe: 3.75rem;
 }
+/* Um vídeo deitado é medido pela altura que sobra: a margem e o tocador cedem espaço para ele. */
+.mesa[data-deitado] .palco-quadro {
+  width: min(100cqw - 1.25rem, (100cqh - var(--pe) - 1.25rem) * var(--proporcao));
+}
+@media (min-width: 760px) {
+  .mesa[data-deitado] > .palco {
+    --pe: 3rem;
+  }
+  .mesa[data-deitado] .tocador {
+    min-height: 3rem;
+  }
+}
+@media (min-width: 1100px) {
+  /* Com muitas trilhas, o vídeo que não é em pé ficaria pequeno demais: a fita rola por dentro mais cedo. */
+  .mesa:not([data-em-pe]) .fita-corpo {
+    max-height: 30vh;
+  }
+}
 .tocador {
   position: relative;
   display: flex;
@@ -257,12 +275,23 @@
 
 /* ---------- No celular: as partes em lista ---------- */
 @media (max-width: 759px) {
+  /* O monitor tem a altura do vídeo, até 44% da tela: um vídeo deitado não deixa um vazio em cima e embaixo dele. */
+  .mesa {
+    --alto: min(44svh, (100vw - 2.5rem) / var(--proporcao) + 6rem);
+  }
+  .mesa[data-deitado] {
+    --alto: min(44svh, (100vw - 1.25rem) / var(--proporcao) + 4.75rem);
+  }
+  /* O monitor fica preso no alto: o que recebe o foco para embaixo dele. */
+  .mesa .lateral-corpo :is(a, button, input, select, textarea, summary) {
+    scroll-margin-top: calc(var(--alto) + 0.5rem);
+  }
   .mesa > .palco {
     --pe: 3.5rem;
     position: sticky;
     top: 0;
     z-index: 6;
-    height: 44svh;
+    height: var(--alto);
   }
   .tocador {
     min-height: 3.5rem;
@@ -344,7 +373,7 @@
 }
 .partes li {
   border-bottom: 1px solid var(--linha);
-  scroll-margin-top: 44svh;
+  scroll-margin-top: var(--alto);
 }
 .parte {
   justify-content: flex-start;
@@ -365,6 +394,11 @@
   width: 2.5rem;
   height: 2.75rem;
   border-radius: 6px;
+}
+.parte-foto:not([data-em-pe]) {
+  width: auto;
+  height: min(2.75rem, 3.75rem / var(--proporcao));
+  aspect-ratio: var(--proporcao);
 }
 .parte-tempo {
   flex: none;

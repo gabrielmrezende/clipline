@@ -5,7 +5,7 @@ Tudo aqui é para o dono do repositório usar à mão. Nada foi publicado.
 | Arquivo | Para quê |
 |---|---|
 | Este | O que ajustar na página do GitHub, na ordem |
-| [`notas-da-versao.md`](notas-da-versao.md) | O texto da primeira versão publicada |
+| [`notas-da-versao.md`](notas-da-versao.md) | O texto da versão publicada |
 | [`posts.md`](posts.md) | Onde contar, as regras de cada lugar e o texto |
 | `previa-social.png` e `previa-social.svg` | A imagem que aparece quando alguém cola o link do repositório |
 
@@ -25,7 +25,7 @@ Só quem é administrador do repositório consegue.
 **1. Descrição.** Na página inicial do repositório, a engrenagem ao lado de *About*. Cole em *Description*:
 
 ```text
-Paste a podcast link and get finished vertical clips for Shorts, Reels and TikTok. Claude Code or Codex picks the moments; framing, captions, music, photos and checks run on your computer. Nothing is posted without your OK.
+Paste a podcast link and get finished clips, vertical or horizontal, for Shorts, Reels, TikTok and YouTube. Claude Code or Codex picks the moments; framing, captions, music, photos and checks run on your computer. Nothing is posted without your OK.
 ```
 
 **2. Tópicos.** Na mesma janela, em *Topics*. São 20, o máximo que o GitHub aceita:

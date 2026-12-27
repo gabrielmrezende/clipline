@@ -16,13 +16,14 @@ from esteira.modelos import Corte, Cue
 from esteira.montar import _planos_do_corte
 from esteira.receita import NOME_ARQUIVO, Receita, ler_receita
 from esteira.render import renderizar_final
+from esteira.tela import VERTICAL, Tela, do_visual
 from esteira.transcrever import carregar_glossario, ler_palavras
 
 DURACAO = 4.0
 QUADRO = 1.6  # s; o gancho e a legenda estão na tela
 PALAVRA_PARADA = 0.25  # s; numa palavra mais curta o destaque mal chega e já sai
 PASTA, FOLHA = "estilos", "estilos.jpg"
-LARGURA, ALTURA = 405, 720  # cada quadro da folha
+LARGURA = 405  # de cada quadro da folha, num corte em pé; os outros ocupam a mesma área
 
 
 class ErroAmostra(ValueError):
@@ -78,7 +79,7 @@ def _comeco(faixas: list[tuple[float, float]], duracao: float) -> list[tuple[flo
 def _receita_da_amostra(episodio: Path, corte: Corte, receita: Receita, video: Path, estilo: str) -> Receita:
     from esteira.painel.troca_trecho import cues_geradas
 
-    faixas, visual = _comeco(receita.faixas, DURACAO), {"estilo": estilo}
+    faixas, visual = _comeco(receita.faixas, DURACAO), {"estilo": estilo, **do_visual(receita.visual).no_visual}
     duracao = sum(b - a for a, b in faixas)
     try:
         palavras = ler_palavras(episodio)
@@ -119,7 +120,7 @@ def gerar(
     folha = None
     if len(videos) > 1:
         folha = destino / FOLHA
-        desenhar_folha(videos, folha, quadro)
+        desenhar_folha(videos, folha, quadro, do_visual(receita.visual))
     return Amostra(folha, videos)
 
 
@@ -129,24 +130,25 @@ def _quadro_da_folha(legenda: Sequence[Cue]) -> float:
     return min(meios, key=lambda t: abs(t - QUADRO), default=QUADRO)
 
 
-def desenhar_folha(videos: dict[str, Path], saida: Path, quadro: float = QUADRO) -> None:
+def desenhar_folha(videos: dict[str, Path], saida: Path, quadro: float = QUADRO, tela: Tela = VERTICAL) -> None:
     from PIL import Image, ImageDraw, ImageFont
 
     from esteira.caminhos import FONTES
 
     margem, rodape = 24, 56
-    folha = Image.new("RGB", (margem + len(videos) * (LARGURA + margem), ALTURA + 2 * margem + rodape), "#16161B")
+    largura, altura = tela.reduzida(LARGURA)
+    folha = Image.new("RGB", (margem + len(videos) * (largura + margem), altura + 2 * margem + rodape), "#16161B")
     desenho = ImageDraw.Draw(folha)
     fonte = ImageFont.truetype(str(FONTES / "Inter-SemiBold.ttf"), 28)
     for k, (nome, video) in enumerate(videos.items()):
-        x = margem + k * (LARGURA + margem)
+        x = margem + k * (largura + margem)
         imagem = saida.with_name(f"quadro-{nome}.png")
         try:
-            executar_ffmpeg(["-y", "-ss", f"{quadro:.2f}", "-i", str(video), "-frames:v", "1", "-vf", f"scale={LARGURA}:{ALTURA}:flags=lanczos",
+            executar_ffmpeg(["-y", "-ss", f"{quadro:.2f}", "-i", str(video), "-frames:v", "1", "-vf", f"scale={largura}:{altura}:flags=lanczos",
                              str(imagem)])
             with Image.open(imagem) as aberta:
                 folha.paste(aberta.convert("RGB"), (x, margem))
         finally:
             imagem.unlink(missing_ok=True)
-        desenho.text((x + LARGURA / 2, margem + ALTURA + rodape / 2 + 4), nome, font=fonte, fill="white", anchor="mm")
+        desenho.text((x + largura / 2, margem + altura + rodape / 2 + 4), nome, font=fonte, fill="white", anchor="mm")
     folha.save(saida, quality=92)

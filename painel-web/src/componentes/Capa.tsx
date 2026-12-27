@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { CorteDaFita, caminhoCorte, relogio, urlDaCapa } from "../api";
 import { numero, textos } from "../textos";
 import { abrirCorte } from "../transicao";
+import { medidasDe, moldura } from "./formato";
 
 const PARAR_PARA_VER_MS = 350; // passar por cima não toca nada; parar em cima mostra o corte
 
@@ -16,7 +17,7 @@ interface QuadroProps {
   tocando?: boolean;
 }
 
-/** O quadro 9:16: a capa, o vídeo mudo por cima quando tocando, e a duração. */
+/** O quadro do corte, na proporção que o elemento de fora disser (`moldura`): a capa, o vídeo mudo por cima quando tocando, e a duração. */
 export function Quadro({ ep, corte, tocando = false }: QuadroProps) {
   const [falhou, setFalhou] = useState(false);
   const [pronto, setPronto] = useState(false);
@@ -56,7 +57,7 @@ interface Props {
   aoApontar?: (numero: number | null) => void;
 }
 
-/** Um corte em pé, como vai aparecer no celular. Parar o mouse em cima toca sem som; tocar abre. */
+/** Um corte na proporção dele. Parar o mouse em cima toca sem som; tocar abre. */
 export function Capa({ ep, corte, aoApontar }: Props) {
   const [tocando, setTocando] = useState(false);
   const espera = useRef<ReturnType<typeof setTimeout>>();
@@ -76,8 +77,9 @@ export function Capa({ ep, corte, aoApontar }: Props) {
     <Link
       to={para}
       className="capa"
+      {...moldura(corte)}
       data-estado={corte.estado}
-      onClick={(e) => abrirCorte(e, navegar, para, { capa, titulo: corte.titulo })}
+      onClick={(e) => abrirCorte(e, navegar, para, { capa, titulo: corte.titulo, ...medidasDe(corte) })}
       onPointerEnter={(e) => {
         aoApontar?.(corte.numero);
         const parado = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;

@@ -52,7 +52,7 @@
   margin: 0;
 }
 
-/* Quadros em pé para escolher um: a imagem é o botão. */
+/* Quadros do corte, na proporção dele, para escolher um: a imagem é o botão. */
 .quadros {
   display: grid;
   gap: 0.75rem;
@@ -62,7 +62,7 @@
 }
 .quadros.tres {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  max-width: 27rem;
+  max-width: calc(27rem * var(--escala, 1));
 }
 .quadros.quatro {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -71,6 +71,15 @@
 @media (min-width: 560px) {
   .quadros.quatro {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* Deitado, quatro lado a lado ficam pequenos demais para ver a legenda. */
+[data-formato="16:9"] .quadros.quatro {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 559px) {
+  [data-formato="16:9"] .quadros.tres {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 .quadro-opcao {
@@ -89,7 +98,7 @@
 .quadro-opcao-imagem {
   position: relative;
   display: block;
-  aspect-ratio: 9 / 16;
+  aspect-ratio: var(--proporcao, 9 / 16);
   overflow: hidden;
   border-radius: 10px;
   background: #16213d;

@@ -8,6 +8,8 @@ URL = "https://api.openai.com/v1/images/generations"
 # Os anteriores (gpt-image-1, 1.5, mini) só aceitam 1024x1024, 1536x1024 e 1024x1536.
 TAMANHO = "1024x1536"  # 2:3, o vertical dos modelos anteriores: o vídeo corta as laterais
 TAMANHO_9_16 = "864x1536"  # 9:16 exato; mesma altura e menos pixels que o 1024x1536, que é o preço tabelado
+# Nos outros formatos do vídeo: (modelos de tamanho livre, modelos anteriores). Nenhum passa dos pixels do 1024x1536.
+OUTROS = {"16:9": ("1536x864", "1536x1024"), "1:1": ("1024x1024", "1024x1024"), "4:5": ("1024x1280", TAMANHO)}
 MODELOS_TAMANHO_LIVRE = ("gpt-image-2",)  # prefixo: vale para gpt-image-2, gpt-image-2.5-* e gpt-image-2.6-*
 CODIGOS_RECUSA = ("moderation_blocked", "content_policy_violation")
 
@@ -20,8 +22,11 @@ def _recusa(erro: http.ErroRede) -> str | None:
 
 
 def tamanho(modelo: str, proporcao: str = "9:16") -> str:
-    """O vertical mais próximo de 9:16 que o modelo aceita."""
-    if proporcao == "9:16" and modelo.startswith(MODELOS_TAMANHO_LIVRE):
+    """O tamanho mais próximo da proporção pedida que o modelo aceita."""
+    livre = modelo.startswith(MODELOS_TAMANHO_LIVRE)
+    if proporcao in OUTROS:
+        return OUTROS[proporcao][0 if livre else 1]
+    if proporcao == "9:16" and livre:
         return TAMANHO_9_16
     return TAMANHO
 

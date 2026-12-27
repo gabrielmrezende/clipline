@@ -33,6 +33,7 @@ from esteira.publicar.post import (
     tem_quebra_de_linha,
 )
 from esteira.revisao import BlocoRevisao, dados_revisao
+from esteira.tela import do_corte
 from esteira.textos import conferir_post_do_corte
 
 roteador = APIRouter(prefix="/api")
@@ -103,7 +104,7 @@ def episodio(ep: str, requisicao: Request) -> dict:
     return {
         "resumo": resumo,
         "cortes": [
-            {**_bloco_com_avisos(pasta, b), "montando": fila.montando_corte(pasta.name, b.numero)}
+            {**_bloco_com_avisos(pasta, b), **do_corte(pasta / b.pasta).medidas, "montando": fila.montando_corte(pasta.name, b.numero)}
             for b in _blocos(pasta)
         ],
     }
@@ -146,6 +147,7 @@ def corte(ep: str, n: int, requisicao: Request) -> dict:
         "aprovacao": asdict(estado_aprovacao(destino, montando)),
         "montagem_desatualizada": montagem_desatualizada(destino),
         "correcoes": correcoes_da_legenda(destino),
+        **do_corte(destino).medidas,
     }
 
 

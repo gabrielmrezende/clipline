@@ -26,6 +26,7 @@ from esteira.midia import ErroMidia, binario, executar_ffmpeg, sondar
 from esteira.receita import duracao_principal, ler_receita
 from esteira.revisao import video_final_desatualizado
 from esteira.rostos import MODELO_DETECTOR, MODELOS, SCORE_MINIMO
+from esteira.tela import do_tamanho
 
 PASTA = "capas"
 ARQUIVO = "capas.json"
@@ -177,12 +178,12 @@ def _vazio(q: Quadro) -> bool:
     return q.contraste < 0.05 or q.escuro > 0.97 or q.claro > 0.97
 
 
-def _nota_do_rosto(q: Quadro, grande: float) -> float:
+def _nota_do_rosto(q: Quadro, grande: float, em_pe: bool = True) -> float:
     if q.rosto is None:
         return 0.0
     x, y, largura, altura = q.rosto
     centro = 1 - min(1.0, abs(x - 0.5) / 0.35)
-    na_grade = FAIXA_DA_GRADE[0] <= y - altura / 2 and y + altura / 2 <= FAIXA_DA_GRADE[1]
+    na_grade = not em_pe or FAIXA_DA_GRADE[0] <= y - altura / 2 and y + altura / 2 <= FAIXA_DA_GRADE[1]
     de_frente = 1.0 if q.olhos is not None else 0.7
     return min(1.0, largura * altura / grande) * (0.4 + 0.6 * centro) * (1.0 if na_grade else 0.3) * de_frente
 
@@ -195,8 +196,9 @@ def posicao_dos_olhos(quadros: list[Quadro]) -> list[float | None]:
     return [None if q.olhos is None else sum(m <= q.olhos for m in medidos) / len(medidos) for q in quadros]
 
 
-def dar_notas(quadros: list[Quadro]) -> list[float]:
-    """De 0 a 1, comparando os quadros entre si: a mesma câmera, a mesma luz."""
+def dar_notas(quadros: list[Quadro], em_pe: bool = True) -> list[float]:
+    """De 0 a 1, comparando os quadros entre si: a mesma câmera, a mesma luz. `em_pe`: a grade do perfil corta a capa em
+    cima e embaixo; nos outros formatos a altura toda aparece."""
     bons = [q for q in quadros if not _vazio(q)]
     nitidez = {com: math.sqrt(_percentil([q.nitidez for q in bons if (q.rosto is not None) == com], 0.9)) for com in (True, False)}
     grande = max(AREA_BOA, _percentil([q.rosto[2] * q.rosto[3] for q in bons if q.rosto], 0.9))
@@ -208,16 +210,18 @@ def dar_notas(quadros: list[Quadro]) -> list[float]:
             continue
         nitido = min(1.0, math.sqrt(q.nitidez) / (nitidez[q.rosto is not None] or 1.0))
         parado = 1 - min(1.0, max(0.0, q.movimento - calmo) / (3 * calmo))
-        nota = 0.25 * nitido + 0.2 * parado + 0.45 * _nota_do_rosto(q, grande) + 0.1 * min(1.0, q.contraste / 0.2)
+        nota = 0.25 * nitido + 0.2 * parado + 0.45 * _nota_do_rosto(q, grande, em_pe) + 0.1 * min(1.0, q.contraste / 0.2)
         notas.append(nota * (0.9 if olhos is None else 1.0 if olhos >= METADE else 0.5))  # há quadros de sobra: na dúvida, outro
     return notas
 
 
-def escolher_quadros(quadros: list[Quadro], fora: list[tuple[float, float]], quantas: int = QUANTAS) -> list[tuple[Quadro, float]]:
+def escolher_quadros(
+    quadros: list[Quadro], fora: list[tuple[float, float]], quantas: int = QUANTAS, em_pe: bool = True,
+) -> list[tuple[Quadro, float]]:
     """Os melhores, com distância entre eles para serem opções de verdade. `fora`: trechos que não servem de capa."""
     if not quadros:
         return []
-    candidatos = sorted(((q, nota) for q, nota in zip(quadros, dar_notas(quadros))
+    candidatos = sorted(((q, nota) for q, nota in zip(quadros, dar_notas(quadros, em_pe))
                          if nota > 0 and not any(de <= q.tempo <= ate for de, ate in fora)), key=lambda par: -par[1])
     escolhidos: list[tuple[Quadro, float]] = []
     for distancia in (max(1.0, (quadros[-1].tempo - quadros[0].tempo) / (2 * quantas)), 1.0):
@@ -267,7 +271,9 @@ def gerar(pasta_corte: Path, base: Path | None = None, medir=medir) -> dict:
     if video is None:
         raise ErroMidia("o corte ainda não tem vídeo")
     marca, quadros = _marca(video), medir(video)
-    escolhidos = escolher_quadros(quadros, _fora(pasta_corte, sondar(video).duracao))
+    midia = sondar(video)
+    em_pe = do_tamanho(midia.largura, midia.altura).em_pe
+    escolhidos = escolher_quadros(quadros, _fora(pasta_corte, midia.duracao), em_pe=em_pe)
     if not escolhidos:
         raise ErroMidia("nenhum quadro deste vídeo serve de capa")
     olhos = dict(zip((q.tempo for q in quadros), posicao_dos_olhos(quadros)))

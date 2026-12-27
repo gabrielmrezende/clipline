@@ -22,7 +22,7 @@ from typing import Annotated, Any
 from pydantic import Field
 
 from esteira import caminhos, conferencia, motor
-from esteira.aparencia import ALTURA_MAXIMA, ALTURA_MINIMA, ESTILOS, TAMANHO_MAXIMO, TAMANHO_MINIMO
+from esteira.aparencia import ESTILOS, TAMANHO_MAXIMO, TAMANHO_MINIMO
 from esteira.cartao import GANCHO_MAXIMO
 from esteira.cortar import CORTE_MP4, TRABALHO
 from esteira.estudio.projeto import ARQUIVO as ARQUIVO_DO_PROJETO
@@ -34,13 +34,16 @@ from esteira.olhar import desenhar_folha, escolher_quadros
 from esteira.painel.estudio import PASSO as PASSO_DO_ESTUDIO
 from esteira.painel.producao import BAIXANDO, ambiente_do_processo, executar_no_computador, frase_do_erro, ler_saida
 from esteira.receita import duracao_principal, ler_receita
+from esteira.tela import FORMATOS
 
 VIDEOS = (".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi", ".ts")
 ESPERA = 40.0  # segundos que uma chamada pode segurar: o Codex desiste em 60
 ESPERA_MAXIMA = 170.0
+PRAZO_DE_ABRIR, PRAZO_DA_FERRAMENTA = 60, 1800  # segundos, no config.toml do Codex
 NOME_DE_PERGUNTA = re.compile(r"[a-z0-9][a-z0-9-]{0,60}")
 LIMITE_DAS_IMAGENS = 640_000  # bytes por resposta: em base64 cabe no 1 MB que os aplicativos aceitam
 LADO_MAXIMO = 1600
+ALTURAS = "; ".join(f"em {t.nome}, de {t.altura_minima} a {t.altura_maxima}" for t in FORMATOS.values())
 QUE_FAZER = {
     FAZENDO: "Ainda trabalhando. Chame andamento de novo; o que já ficou pronto está guardado.",
     ESPERANDO: "Leia cada uma das perguntas com ler_pergunta e responda com responder. O trabalho continua sozinho depois da última.",
@@ -190,6 +193,8 @@ class Producao:
             description="Num episódio que já tem cortes: quantos fazer além deles, que não mudam.", ge=1, le=20)] = None,
         estilo: Annotated[str, Field(
             description="Aparência dos cortes: impacto, podcast, sobrio, gigante, karaoke ou placa. Vazio: a do canal.")] = "",
+        formato: Annotated[str, Field(
+            description="9:16 (em pé), 16:9 (deitado), 1:1 (quadrado) ou 4:5. Só quando a pessoa pedir. Vazio: o do canal.")] = "",
     ) -> dict:
         """Do vídeo aos cortes prontos: transcreve, escolhe os trechos, enquadra, legenda, monta e confere. Começa (ou
         continua) o trabalho e volta logo; acompanhe com andamento. Baixa só de canal que o dono liberou no clipline.toml."""
@@ -197,15 +202,17 @@ class Producao:
         if quantos and mais:
             raise ErroFerramenta("use quantos num episódio novo, ou mais num que já tem cortes")
         argumentos += [f"--{nome}={int(valor)}" for nome, valor in (("quantos", quantos), ("mais", mais)) if valor]
-        argumentos += [f"--{nome}={valor.strip()}" for nome, valor in (("convidado", convidado), ("quadro", quadro), ("sobre", sobre), ("estilo", estilo))
-                       if valor.strip()]
+        argumentos += [f"--{nome}={valor.strip()}" for nome, valor in (
+            ("convidado", convidado), ("quadro", quadro), ("sobre", sobre), ("estilo", estilo), ("formato", formato)) if valor.strip()]
         return self._comecar(argumentos)
 
     @protegida
     def andamento(
         self,
         episodio: Annotated[str, Field(description="Só para ver um episódio que não é o que está sendo feito agora.")] = "",
-        esperar: Annotated[float, Field(description="Segundos para esperar uma novidade antes de responder.", ge=0, le=ESPERA_MAXIMA)] = ESPERA,
+        esperar: Annotated[float, Field(
+            description="Segundos para esperar uma novidade antes de responder. Acima de 50, o Codex pode desistir antes.",
+            ge=0, le=ESPERA_MAXIMA)] = ESPERA,
     ) -> dict:
         """Como está o trabalho: o passo, o que falta responder ou o que ficou pronto. Pode segurar a resposta alguns segundos."""
         if self.trabalhos.argumentos and not episodio:
@@ -296,19 +303,20 @@ class Producao:
         clima: Annotated[str, Field(description=f"Outra música, deste clima: {', '.join(sorted(CLIMAS_VALIDOS))}.")] = "",
         volume_db: Annotated[float | None, Field(description="Volume da música, de -30 a -18.")] = None,
         sem_imagens: Annotated[bool, Field(description="Tira todas as imagens do corte.")] = False,
-        tirar_imagens: Annotated[list[str] | None, Field(description="Chaves das imagens que saem (ex.: 0012-senado; veja ver_corte).")] = None,
+        tirar_imagens: Annotated[list[str] | None, Field(description="Chaves das imagens que saem (ex.: 0012-porto; veja ver_corte).")] = None,
         trocar_fotos: Annotated[dict[str, str] | None, Field(description="Chave da imagem e a nova busca de foto.")] = None,
         tirar_frases: Annotated[list[str] | None, Field(description="Frases que saem do meio, inteiras e como foram ditas.")] = None,
         devolver_frases: Annotated[list[str] | None, Field(description="Frases tiradas que voltam, ou \"tudo\".")] = None,
         estilo: Annotated[str, Field(description=f"Aparência da legenda: {', '.join(ESTILOS)}.")] = "",
         legenda_tamanho: Annotated[int | None, Field(description=f"Em por cento, de {TAMANHO_MINIMO} a {TAMANHO_MAXIMO}.")] = None,
         legenda_altura: Annotated[
-            int | None, Field(description=f"Onde começa, em pixels do topo: {ALTURA_MINIMA} a {ALTURA_MAXIMA}; menor sobe.")] = None,
+            int | None, Field(description=f"Onde começa, em pixels do topo; menor sobe. Vai com o formato do corte: {ALTURAS}.")] = None,
         gancho: Annotated[
             str, Field(description=f"Frase escrita na tela no começo, fiel à fala, até {GANCHO_MAXIMO} letras.")] = "",
         sem_gancho: Annotated[bool, Field(description="Tira a frase escrita no começo.")] = False,
+        formato: Annotated[str, Field(description="Refaz o corte em 9:16, 16:9, 1:1 ou 4:5.")] = "",
     ) -> dict:
-        """Muda um corte que ficou pronto: começo e fim, uma frase do meio, música, imagens ou aparência da legenda. Só mexe no que o automático fez: corte que o dono
+        """Muda um corte que ficou pronto: começo e fim, uma frase do meio, música, imagens, aparência da legenda ou formato. Só mexe no que o automático fez: corte que o dono
         mudou, aprovou ou agendou é recusado. Os textos das redes mudam com gravar_post."""
         pasta = self._escrita(self._pasta(episodio))
         self._corte(pasta, numero)
@@ -318,14 +326,14 @@ class Producao:
         argumentos += [f"--{nome}={int(valor)}" for nome, valor in (
             ("legenda-tamanho", legenda_tamanho), ("legenda-altura", legenda_altura)) if valor is not None]
         argumentos += [f"--{nome}={valor.strip()}" for nome, valor in (
-            ("clima", clima), ("estilo", estilo), ("gancho", gancho)) if valor.strip()]
+            ("clima", clima), ("estilo", estilo), ("gancho", gancho), ("formato", formato)) if valor.strip()]
         argumentos += [f"--{nome}" for nome, ligado in (("sem-imagens", sem_imagens), ("sem-gancho", sem_gancho)) if ligado]
         argumentos += [f"--tirar={' '.join(frase.split())}" for frase in tirar_frases or [] if frase.strip()]
         argumentos += [f"--devolver={' '.join(frase.split())}" for frase in devolver_frases or [] if frase.strip()]
         argumentos += [f"--tirar-imagem={chave}" for chave in tirar_imagens or []]
         argumentos += [f"--foto={chave}={busca}" for chave, busca in (trocar_fotos or {}).items()]
         if len(argumentos) == 5:
-            raise ErroFerramenta("diga o que mudar: começo, fim, frase, música, imagens ou aparência")
+            raise ErroFerramenta("diga o que mudar: começo, fim, frase, música, imagens, aparência ou formato")
         return self._comecar(argumentos)
 
     @protegida
@@ -401,10 +409,10 @@ FERRAMENTAS_DE_PRODUCAO = (
     ("fazer", False, False),
     ("andamento", True, False),
     ("ler_pergunta", True, False),
-    ("responder", False, True),
+    ("responder", False, False),  # a resposta recusada fica guardada ao lado
     ("refazer", False, True),
     ("traduzir", False, True),
-    ("kit", False, True),
+    ("kit", False, False),  # o que já existe não é refeito
     ("procurar", True, False),
     ("pacote", False, True),
     ("ver_corte", True, False),
@@ -412,7 +420,21 @@ FERRAMENTAS_DE_PRODUCAO = (
 
 
 def configuracao(python: str) -> dict:
-    """O bloco para colar no aplicativo do Claude, com os caminhos deste computador. O aplicativo abre o servidor de uma
-    pasta qualquer, por isso o PYTHONPATH."""
+    """O bloco para o aplicativo do Claude ou o .mcp.json do Claude Code, com os caminhos deste computador. O aplicativo abre o
+    servidor de uma pasta qualquer, por isso o PYTHONPATH."""
     return {"mcpServers": {"clipline": {
         "command": os.path.abspath(python), "args": ["-m", "esteira", "mcp"], "env": {"PYTHONPATH": str(caminhos.AUTOMACAO)}}}}
+
+
+def configuracao_do_codex(python: str) -> str:
+    """O mesmo para o config.toml do Codex. Sem os prazos, ele desiste do servidor em 10 s e de cada ferramenta em 60 s, e
+    montar um corte leva minutos."""
+    servidor = configuracao(python)["mcpServers"]["clipline"]
+
+    def toml(valor) -> str:  # texto e lista de textos se escrevem igual em JSON e em TOML
+        return json.dumps(valor, ensure_ascii=False)
+
+    return "\n".join([
+        "[mcp_servers.clipline]", f"command = {toml(servidor['command'])}", f"args = {toml(servidor['args'])}",
+        f"startup_timeout_sec = {PRAZO_DE_ABRIR}", f"tool_timeout_sec = {PRAZO_DA_FERRAMENTA}", "",
+        "[mcp_servers.clipline.env]", *(f"{nome} = {toml(valor)}" for nome, valor in servidor["env"].items())])

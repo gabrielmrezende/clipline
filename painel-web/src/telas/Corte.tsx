@@ -1,5 +1,5 @@
 import { MouseEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { CorteDetalhe, ErroApi, Momento, caminhoCorte, pedir } from "../api";
 import { BlocoImagens } from "../componentes/BlocoImagens";
 import { Aprovacao } from "../componentes/Aprovacao";
@@ -13,6 +13,8 @@ import { LinhaDoCorte } from "../componentes/LinhaDoCorte";
 import { Markdown } from "../componentes/Markdown";
 import { Players } from "../componentes/Players";
 import { Selo } from "../componentes/Selo";
+import { estaEmPe, moldura } from "../componentes/formato";
+import { lerPrevia } from "../transicao";
 
 const CORTE_NAO_MONTADO = "corte não montado";
 
@@ -66,6 +68,7 @@ function irParaSecao(e: MouseEvent<HTMLAnchorElement>, id: string) {
 
 export function Corte() {
   const { ep = "", n = "" } = useParams();
+  const previa = lerPrevia(useLocation().state);
   const [dados, setDados] = useState<CorteDetalhe | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [versaoVideo, setVersaoVideo] = useState<string | null>(null);
@@ -120,7 +123,7 @@ export function Corte() {
       </main>
     );
   }
-  if (!dados) return <EsqueletoCorte voltar={voltar} />;
+  if (!dados) return <EsqueletoCorte voltar={voltar} medidas={previa} />;
 
   const { bloco, guia, imagens } = dados;
   const base = caminhoCorte(ep, n);
@@ -163,7 +166,7 @@ export function Corte() {
   }
 
   return (
-    <main className="corte">
+    <main className="corte" {...moldura(dados)}>
       <div className="monitor">
         <Players
           ep={ep}
@@ -172,6 +175,7 @@ export function Corte() {
           videoRef={refVideo}
           versao={versaoVideo}
           montando={montando}
+          emPe={estaEmPe(dados)}
         />
         <LinhaDoCorte video={elVideo} momentos={momentos} irPara={irPara} ep={ep} n={n} versao={versaoVideo} />
       </div>

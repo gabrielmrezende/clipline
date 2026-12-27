@@ -34,7 +34,7 @@ PASTA_QUADROS = "revisao-visual"  # em trabalho/
 QUADROS_PADRAO = 5
 QUADROS_MINIMO = 4
 QUADROS_MAXIMO = 6
-LARGURA_QUADRO = 540  # metade do 1080x1920: a legenda e os rostos ainda se leem
+LADO_MENOR = 540  # metade do lado menor do corte: a legenda e os rostos ainda se leem
 MARGEM = 0.5  # segundos longe do começo e do fim, para não pegar a transição
 DISTANCIA_MINIMA = 1.0
 # Estimativa por corte (o custo real, pelos tokens que a API conta, vai no revisao-visual.md).
@@ -52,8 +52,8 @@ TIPOS = {
     "outro": "Outro",
 }
 
-SISTEMA = """Você revisa cortes verticais (1080x1920) de um canal de política antes do dono do canal. Recebe alguns
-quadros do corte.mp4 e, para cada um, o tempo, a legenda que deveria estar na tela e a imagem sobreposta (quando há)
+SISTEMA = """Você revisa cortes prontos, em pé, deitados ou quadrados, antes do dono do canal. O canal pode ser de
+qualquer assunto. Recebe alguns quadros do corte.mp4 e, para cada um, o tempo, a legenda que deveria estar na tela e a imagem sobreposta (quando há)
 com a fala que ela ilustra. Recebe também o texto do começo e do fim do corte e o que é dito logo antes e logo depois.
 
 Aponte só problemas destes tipos:
@@ -309,8 +309,8 @@ def extrair_quadros(video: Path, tempos: list[float], pasta: Path) -> list[Path]
     saidas = []
     for k, t in enumerate(tempos, 1):
         saida = pasta / f"quadro-{k}.jpg"
-        executar_ffmpeg(["-y", "-ss", f"{t:.3f}", "-i", str(video), "-frames:v", "1",
-                         "-vf", f"scale={LARGURA_QUADRO}:-2", "-q:v", "4", str(saida)])
+        executar_ffmpeg(["-y", "-ss", f"{t:.3f}", "-i", str(video), "-frames:v", "1", "-q:v", "4", "-vf",
+                         f"scale='if(gt(iw,ih),-2,{LADO_MENOR})':'if(gt(iw,ih),{LADO_MENOR},-2)'", str(saida)])
         if not saida.is_file():
             raise ErroMidia(f"o ffmpeg não extraiu o quadro de {tempo_texto(t)}")
         saidas.append(saida)

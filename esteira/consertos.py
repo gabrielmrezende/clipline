@@ -197,10 +197,11 @@ def _trocar_planos(r, corte: Corte, mudar: Callable[[list[Plano], Receita, QuemO
     if not autoria.e_nosso(destino, f"{TRABALHO}/enquadramento.json"):
         raise ValueError("o enquadramento foi mudado por você, e a esteira não mexe nele")
     planos, receita = ler_planos(trabalho), ler_receita(trabalho)
-    novos = mudar(planos, receita, quem, _fonte_do_episodio(r.pasta), resolver(config.atual(), receita.visual).altura)
+    visual = resolver(config.atual(), receita.visual)
+    novos = mudar(planos, receita, quem, _fonte_do_episodio(r.pasta, visual.tela), visual.altura)
     if novos == planos:
         raise NadaAMudar("quem mais fala em cada plano já está na tela")
-    gravar_planos(trabalho, novos)
+    gravar_planos(trabalho, novos, visual.tela)
     gravar_receita(trabalho, replace(receita, planos=novos))
 
 

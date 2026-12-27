@@ -3,13 +3,14 @@
   <img src="docs/marca/clipline/clipline-logo-rente-claro.svg" alt="Clipline" width="200">
 </picture>
 
-# Paste a podcast link. Get finished vertical clips.
+# Paste a podcast link. Get finished clips.
 
 English | [Português (Brasil)](README.pt-BR.md)
 
 Clipline is a free video editor that you run through Claude Code or Codex. Your computer transcribes the conversation,
-your agent picks the moments, and each one becomes a 1080x1920 video with the speaker in frame, captions, music, photos
-and post texts. Every clip is checked before you see it, and nothing is published without your yes.
+your agent picks the moments, and each one becomes a video with the speaker in frame, captions, music, photos and post
+texts. Vertical for Shorts, Reels and TikTok, horizontal for YouTube, square, or 4:5. Every clip is checked before you see
+it, and nothing is published without your yes.
 
 No recording? Send photos, a script or a phrase, and [Clipline Studio](#clipline-studio) edits a short video from them:
 
@@ -113,7 +114,8 @@ Posting by hand? `pacote "<folder>"` makes one folder per clip, with the video, 
 writes titles, a description, chapters and quotes for the full episode, and `procurar "the words"` finds who said them, and when.
 `sons "<file>"` marks laughter, applause and music, and `parecidas "a sunset" "<folder>"` finds the photos and videos that match.
 
-Only one subject? `fazer "<link>" --sobre "taxes"`. Three more clips? `fazer "<folder>" --mais 3`. Want the clips of a new episode to make themselves?
+Horizontal? `fazer "<link>" --formato 16:9`, and `refazer "<folder>" --numero 2 --formato 1:1` changes a finished clip. Only one subject?
+`fazer "<link>" --sobre "taxes"`. Three more clips? `fazer "<folder>" --mais 3`. Want the clips of a new episode to make themselves?
 [`vigiar`](docs/vigiar.md) watches the channels you allowed and tells your phone when they are ready.
 
 ## Clipline Studio
@@ -147,6 +149,12 @@ a timeline you can change.
 .venv\Scripts\clipline criar antes-e-depois before.jpg after.jpg
 ```
 
+Each Skill has its own layout for 16:9, 1:1, 4:5 and 9:16. The same two projects, in the four of them:
+
+<p>
+  <img src="docs/midia/formatos.en.webp" width="830" alt="Two Studio projects, each in 16:9, 1:1, 4:5 and 9:16: a mountain with the title Far from it all, and a microphone with its price and an Order yours button. The text and the photo change places in each shape.">
+</p>
+
 - **You can see why.** Every decision says its reason and which second of your file it came from.
 - **You can change it.** Move, trim, hide, mute or lock anything on the timeline. What you changed stays when a new proposal is made.
 - **You can keep it.** Save your settings as a style, bring your own font, or write a new Skill. They live in your channel folder, outside
@@ -155,8 +163,8 @@ a timeline you can change.
   with 8 GB and a download of 11.5 GB. Without it there is a smaller voice that sounds artificial. None of them imitates a real person.
 - **It fits where you send it.** `--ate-mb 16` also makes a smaller copy for a messaging app, and `--otio` saves the edit so another editor can open it.
 
-The Studio is new. The four Skills in the picture above have been rendered from start to end with still photos and text, but not yet with
-real video footage. [How the Studio works](docs/estudio.md).
+The Studio is new. Talking video, split screen, creator ad and cinematic montage have been rendered with real footage, vertical and
+horizontal, and looked at in still frames. The choices made by an agent have not been tried on real footage yet. [How the Studio works](docs/estudio.md).
 
 <p>
   <picture>

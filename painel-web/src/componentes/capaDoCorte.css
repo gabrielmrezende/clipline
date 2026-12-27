@@ -41,3 +41,17 @@
 .capa-recorte::after {
   bottom: 0;
 }
+/* Mais largo que 3 por 4, o que a grade corta são os lados. */
+[data-formato] .capa-recorte::before,
+[data-formato] .capa-recorte::after {
+  top: 0;
+  bottom: 0;
+  width: calc((1 - 0.75 / (var(--proporcao))) * 50%);
+  height: auto;
+}
+[data-formato] .capa-recorte::before {
+  right: auto;
+}
+[data-formato] .capa-recorte::after {
+  left: auto;
+}

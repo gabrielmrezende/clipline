@@ -438,6 +438,7 @@ def test_baixando_em_outra_janela_volta_para_a_fila(mundo):
 
 def test_sem_claude_nem_codex_deixa_pronto_para_escolher(mundo, monkeypatch, tmp_path):
     monkeypatch.setenv("PATH", str(tmp_path / "vazio"))
+    monkeypatch.setattr("esteira.motor._fora_do_path", lambda nome: None)
     monkeypatch.setenv("CLAUDECODE", "1")  # nem dentro de uma conversa: ninguém responderia
     assert vigia.escolher_motor().nome == "sessao"
     ligado(mundo).publicar("novo", LIGOU + HORA)

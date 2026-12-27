@@ -5,7 +5,7 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
-from esteira import config, correcoes, enfase, fala, tempos_da_voz, tiradas, voz_no_som
+from esteira import config, correcoes, enfase, fala, tela, tempos_da_voz, tiradas, voz_no_som
 from esteira.aparencia import do_episodio, resolver
 from esteira.caminhos import CONTEXTO, ENCERRAMENTOS, MUSICAS, gravar_atomico
 from esteira.enquadrar import _mmss
@@ -157,6 +157,7 @@ def _preparar_um(
     trecho = [p for p in palavras if p.fim > corte.inicio and p.inicio < corte.fim]
     trabalho = pasta_de_trabalho(destino)
     visual = visual_guardado(trabalho) or do_episodio(destino)
+    visual = {c: v for c, v in visual.items() if c != "formato"} | tela.do_corte(destino).no_visual
     cues = cues_do_canal(trecho, faixas, nomes, visual)
     if video is not None:
         cues = _com_enfase(cues, trecho, faixas, video, visual)

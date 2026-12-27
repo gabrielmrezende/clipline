@@ -13,6 +13,7 @@ from esteira.quebra import chave
 
 TELAS = ("imagem", "cartao", "numero")
 CARTAO_MAXIMO, TITULO_MAXIMO, REVELACAO_MAXIMA = 60, 60, 70
+PASSEIO = 0.09  # curto: o assunto não pode passar por baixo da legenda
 IMAGEM_MAXIMA_S = 5.5  # parada mais que isto, a imagem muda de enquadramento
 TITULO_S = 2.6
 PARTE = {"pt": "Parte {}", "en": "Part {}", "es": "Parte {}", "fr": "Partie {}", "it": "Parte {}", "de": "Teil {}"}
@@ -21,6 +22,9 @@ CONTINUA = {"pt": "Continua na parte {}", "en": "To be continued in part {}", "e
 VOZ_DE_COMPUTADOR = {"pt": "Narração feita por computador", "en": "Computer-generated narration", "es": "Narración hecha por ordenador",
                      "fr": "Narration générée par ordinateur"}
 CONTINUA_S = 2.6
+TITULO_NUMA_LINHA = 0.064  # da altura: até aqui o título diminui para caber numa linha só, com a tela deitada
+AVISO_EM_PE = Caixa(0.08, 0.745, 0.84, 0.04)  # embaixo da legenda de duas linhas, e acima dos botões do aplicativo
+MIUDO = 0.030  # da menor medida: o aviso e o episódio, fora do 9:16
 TROCAS_S = {"fusao": 0.4, "zoom": 0.24, "esquerda": 0.3, "subir": 0.32, "chicote": 0.2, "flash": 0.18}
 
 
@@ -235,6 +239,8 @@ def _visuais(c: Contexto, cenas: Sequence[Cena], postas: Sequence[NaLinha], vira
             # A aproximação cresce até a virada: a tensão sobe sem ninguém notar.
             cresce = 1 + (0.9 * min(cena.frases) / virada if virada > 0 and min(cena.frases) < virada else 0)
             mexe = pecas.movimento_alternado(k, forca * cresce) if forca and not visto.video else Movimento("aproximar", forca * 0.5) if forca else Movimento()
+            if forca and not visto.video and n % 2 == 0 and not apagada and (anda := pecas.passeio(visto, c, olhar, dura, maximo=PASSEIO)) is not olhar:
+                olhar, mexe = anda, Movimento("aproximar", forca * cresce * 0.4)
             itens.append(Visual(
                 f"cena-{k:03d}", a, dura, arquivo=visto.arquivo, entrada_us=0 if repete else micros(de), repetir=repete, encaixe=olhar.encaixe,
                 foco=olhar.pontos, zoom=1.0 if n % 2 == 0 or olhar.encaixe != "cobrir" else pecas.zoom_que_cabe(visto, c, de, de + dura / c.fps, 1.18),
@@ -247,8 +253,10 @@ def _com_emendas(itens: list[Visual]) -> list[Visual]:
     """A imagem anterior continua por baixo enquanto a próxima chega. O vídeo que não tem mais quadros repete."""
     for k in range(1, len(itens)):
         if itens[k].entrada.duracao:
-            antes = itens[k - 1]
-            itens[k - 1] = replace(antes, duracao=antes.duracao + itens[k].entrada.duracao)
+            antes, troca = itens[k - 1], itens[k].entrada
+            # Atrás do cartão a imagem é escura e deixa ver a de baixo: sem sumir aos poucos, ela apagaria de um quadro para o outro.
+            some = {"saida": Transicao("fusao", troca.duracao, "suave")} if itens[k].opacidade < 1 else {}
+            itens[k - 1] = replace(antes, duracao=antes.duracao + troca.duracao, **some)
     return itens
 
 
@@ -277,16 +285,49 @@ def _revelacao(c: Contexto, cenas: Sequence[Cena], postas: Sequence[NaLinha], vi
 
 
 def _sombras(c: Contexto, cenas: Sequence[Cena], total: int, revelacao: Texto | None) -> Trilha | None:
-    """Um escuro suave atrás da legenda sem fundo próprio, para ela ser lida em céu claro e neve. Na revelação, a tela inteira."""
-    if str(c["legenda"]) not in ("limpo", "revista") or not any(x.imagem for x in cenas):
+    """Um escuro suave atrás da legenda sem fundo próprio, para ela ser lida em céu claro e neve. Na revelação, a tela inteira,
+    com qualquer legenda: a frase grande passa por cima da imagem."""
+    if not any(x.imagem for x in cenas):
         return None
+    com_legenda = str(c["legenda"]) in ("limpo", "revista")
     de, ate = (revelacao.inicio, revelacao.fim) if revelacao else (total, total)
     baixo = Caixa(0, 0.38, 1, 0.62) if c.orientacao == "em pé" else Caixa(0, 0.5, 1, 0.5)
-    itens = [Visual(f"sombra-{n}", a, b - a, cor_lisa=cor, caixa=caixa, motivo=motivo) for n, (a, b, cor, caixa, motivo) in enumerate((
+    itens = [Visual(f"sombra-{n}", a, b - a, cor_lisa=cor, caixa=caixa, motivo=motivo,
+                    **({} if com_legenda else {"entrada": Transicao("fusao", min(c.q(0.3), (b - a) // 3))})) for n, (a, b, cor, caixa, motivo) in enumerate((
         (0, de, "#00000000,#000000B8", baixo, "deixa a legenda legível sobre imagem clara"),
         (de, ate, "#0000008C", TELA, "escurece a imagem para a revelação"),
-        (ate, total, "#00000000,#000000B8", baixo, "deixa a legenda legível sobre imagem clara"))) if b - a >= 2]
-    return Trilha("sombras", "visual", "enfeite", tuple(itens))
+        (ate, total, "#00000000,#000000B8", baixo, "deixa a legenda legível sobre imagem clara"))) if b - a >= 2 and (com_legenda or n == 1)]
+    return Trilha("sombras", "visual", "enfeite", tuple(itens)) if itens else None
+
+
+def _titulo(c: Contexto, texto: str, ate: int, destaque: str) -> list[Trilha]:
+    """O título do começo, com um escuro que desce do alto: branco sobre nuvem ou neve não se lê."""
+    from esteira.estudio.letreiro import dispor, estilo_de
+
+    caixa, tamanho = pecas.lugar(c, "titulo"), 0.0
+    if c.orientacao == "deitado":  # em duas linhas ele chega na cabeça de quem está no meio da imagem
+        corpo = estilo_de("titulo").corpo
+        while corpo >= TITULO_NUMA_LINHA and not tamanho:
+            posto = dispor(Texto("medida", 0, 2, texto=texto, estilo="titulo", tamanho=corpo, caixa=caixa), *c.tamanho, c.idioma)
+            tamanho, corpo = round(corpo, 4) if len(posto.linhas) == 1 else 0.0, corpo - 0.002
+        if tamanho:
+            caixa = replace(caixa, h=0.12)
+    some = max(1, min(c.q(0.35), ate // 3))
+    alto = round(min(0.5, (caixa.y + caixa.h) * 1.45), 4)
+    return [
+        Trilha("sombra-do-titulo", "visual", "enfeite", (Visual(
+            "sombra-do-titulo", 0, ate, cor_lisa="#000000B0,#00000000", caixa=Caixa(0, 0, 1, alto), saida=Transicao("fusao", some),
+            motivo="deixa o título legível sobre imagem clara"),)),
+        Trilha("titulo", "texto", "titulo", (Texto(
+            "titulo", 0, ate, texto=texto, estilo="titulo", caixa=caixa, tamanho=tamanho, cor_de_destaque=destaque, entrada="mola", saida="fusao",
+            motivo="o título, com as palavras do roteiro"),))]
+
+
+def _ja_no_cartao(tela: Texto, cenas: Sequence[Cena]) -> bool:
+    """A tela da legenda que repete o que o cartão mostra naquele instante, quase palavra por palavra."""
+    ditas = [chave(p) for p in tela.texto.split()]
+    return any(x.tela == "cartao" and x.inicio <= tela.inicio < x.fim and ditas
+               and sum(p in {chave(q) for q in x.texto.split()} for p in ditas) >= 0.6 * len(ditas) for x in cenas)
 
 
 def _repetida(cena: Cena) -> bool:
@@ -364,25 +405,35 @@ def montar(c: Contexto, plano: dict) -> Linha:
     if not titulo and historia and c["sugere_titulo"] and (n := int(plano.get("gancho") or 0)) and n != virada + 1:
         titulo = _curto(fala.frases[n - 1].texto)
     if titulo and not (cartoes and cartoes[0].inicio < c.q(0.5)):
-        trilhas.append(Trilha("titulo", "texto", "titulo", (Texto(
-            "titulo", 0, min(da_fala, c.q(TITULO_S)), texto=titulo, estilo="titulo", caixa=pecas.lugar(c, "titulo"), cor_de_destaque=destaque,
-            entrada="mola", saida="fusao", motivo="o título, com as palavras do roteiro"),)))
-    detalhes = []
+        # O cartão da cena seguinte não entra com o título ainda na tela.
+        ate_o_titulo = min(da_fala, c.q(TITULO_S), *(t.inicio for t in cartoes[:1]))
+        trilhas += _titulo(c, titulo, ate_o_titulo, destaque)
+    else:
+        ate_o_titulo = 0
+    detalhes, em_pe = [], pecas.forma_da_tela(c) == "em pé"
+    avisa = fala.por_computador and c["avisa_da_voz"]
+    dura = min(c.q(3.0), da_fala)
+    # Fora do 9:16 o rodapé é da legenda: o aviso e o episódio dividem o canto de cima, longe do assunto, que fica no meio.
+    canto = {} if em_pe else {"alinhar": "esquerda"}
     if episodio:
-        trilhas.append(Trilha("parte", "texto", "detalhe", (Texto(
-            "parte", c.q(TITULO_S) if titulo else 0, max(2, da_fala - (c.q(TITULO_S) if titulo else 0)), texto=_lingua(c, PARTE).format(episodio), estilo="etiqueta",
-            caixa=pecas.lugar(c, "topo"), tamanho=0.028, motivo="o número do episódio que você informou"),)))
-    if fala.por_computador and c["avisa_da_voz"]:
+        acaba = da_fala - dura if avisa and not em_pe else da_fala
+        if acaba - ate_o_titulo >= 2:
+            trilhas.append(Trilha("parte", "texto", "detalhe", (Texto(
+                "parte", ate_o_titulo, acaba - ate_o_titulo, texto=_lingua(c, PARTE).format(episodio), estilo="etiqueta",
+                caixa=pecas.lugar(c, "topo"), tamanho=0.028 if em_pe else MIUDO, motivo="o número do episódio que você informou", **canto),)))
+    if avisa:
         aviso = _lingua(c, VOZ_DE_COMPUTADOR)
         c.creditos.append(aviso)
-        dura = min(c.q(3.0), da_fala)
-        detalhes.append(Texto("aviso-da-voz", da_fala - dura, dura, texto=aviso, estilo="etiqueta", caixa=pecas.lugar(c, "rodape"), tamanho=0.024,
-                              entrada="fusao", saida="fusao", motivo="a licença da voz pede que o vídeo diga que ela é de computador"))
+        junto = f"{_lingua(c, PARTE).format(episodio)} · {aviso}" if episodio and not em_pe else aviso
+        detalhes.append(Texto("aviso-da-voz", da_fala - dura, dura, texto=junto, estilo="etiqueta", caixa=AVISO_EM_PE if em_pe else pecas.lugar(c, "topo"),
+                              tamanho=0.024 if em_pe else MIUDO, entrada="fusao", saida="fusao",
+                              motivo="a licença da voz pede que o vídeo diga que ela é de computador", **canto))
         trilhas.append(Trilha("detalhes", "texto", "detalhe", tuple(detalhes)))
     if c["legenda"] != "nenhuma":
-        livres = [(x.inicio, x.fim) for x in cenas if _repetida(x)] + ([(revelacao.inicio, revelacao.fim)] if revelacao else []) + ([(da_fala - min(c.q(3.0), da_fala), da_fala)] if detalhes and c.orientacao != "em pé" else [])
-        trilhas.append(pecas.legenda(locucao.faladas(c, postas), c, str(c["legenda"]), int(c["palavras_por_tela"]), str(c["legenda_modo"]), destaque,
-                                     ate=da_fala, livre=livres))
+        livres = [(x.inicio, x.fim) for x in cenas if _repetida(x)] + ([(revelacao.inicio, revelacao.fim)] if revelacao else [])
+        da_legenda = pecas.legenda(locucao.faladas(c, postas), c, str(c["legenda"]), int(c["palavras_por_tela"]), str(c["legenda_modo"]), destaque,
+                                   ate=da_fala, livre=livres)
+        trilhas.append(replace(da_legenda, itens=tuple(t for t in da_legenda.itens if not _ja_no_cartao(t, cenas))))
     if c["barra"]:
         trilhas.append(pecas.barra_de_andamento(c, total, destaque))
     trilhas.append(locucao.trilha_da_voz(c, postas))

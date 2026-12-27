@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from esteira.caminhos import AUTOMACAO
+from esteira.tela import VERTICAL, Tela
 
 PASTA = AUTOMACAO / "assets" / "emoji"
 IDIOMAS = ("pt", "en", "es")
@@ -222,12 +223,15 @@ FOLGA = 26  # entre o desenho e a legenda
 SURGE = 0.12
 
 
-def filtros(entrada: int, rotulo: str, saida: str, emoji: NaTela, altura_da_legenda: int, ordem: int) -> list[str]:
+def filtros(
+    entrada: int, rotulo: str, saida: str, emoji: NaTela, altura_da_legenda: int, ordem: int, tela: Tela = VERTICAL,
+) -> list[str]:
     """O desenho acima da legenda, subindo um pouco ao aparecer."""
-    y = max(0, altura_da_legenda - LADO - FOLGA)
+    lado = round(LADO * tela.letra / 2) * 2
+    y = max(0, altura_da_legenda - lado - FOLGA)
     some = max(0.0, emoji.fim - emoji.inicio - SURGE)
     return [
-        f"[{entrada}:v]scale={LADO}:{LADO}:flags=lanczos,format=rgba,fade=t=in:st=0:d={SURGE}:alpha=1,"
+        f"[{entrada}:v]scale={lado}:{lado}:flags=lanczos,format=rgba,fade=t=in:st=0:d={SURGE}:alpha=1,"
         f"fade=t=out:st={some:.3f}:d={SURGE}:alpha=1,setpts=PTS-STARTPTS+{emoji.inicio:.3f}/TB[emoji{ordem}]",
         f"[{rotulo}][emoji{ordem}]overlay=x=(W-w)/2:y='{y}+24*pow(max(0,1-(t-{emoji.inicio:.3f})/0.2),2)':"
         f"enable='between(t,{emoji.inicio:.3f},{emoji.fim:.3f})':eof_action=pass[{saida}]",

@@ -12,7 +12,8 @@ from esteira.aparencia import cor_do_texto
 from esteira.estudio import quadros, sincronia
 from esteira.estudio.conferir_linha import AREAS_LIVRES
 from esteira.estudio.linha import Caixa, Linha, Movimento, Som, Texto, Transicao, Trilha, Visual, micros
-from esteira.estudio.montagens import Contexto, Visto, pecas
+from esteira.estudio.montagens import Contexto, Visto, conversa, pecas
+from esteira.estudio.montagens.desvio import na_tela
 from esteira.estudio.movimento import foco_no_quadro
 from esteira.limpeza import planejar_limpeza, tem_som_pelos_silencios
 from esteira.modelos import Palavra
@@ -27,7 +28,9 @@ MUDO_DB = -40
 DO_JOGO_LUFS = -20.0  # o som de um vídeo sem fala, antes de baixar sob ela
 AMPLIA_ATE = 1.9  # vezes: mais que isto, a imagem perde a nitidez
 PERDE_DEMAIS = 0.42  # sem rosto para seguir, cortar mais que isto da imagem é mostrar outra coisa
+SOBRA_S = 0.5  # o outro vídeo acaba um pouco antes: sem ninguém falando, os dois terminam juntos
 VAZOU_DB = 6.0  # a palavra que o outro microfone ouviu tão mais alto é do outro
+TOCA_ATE = 0.05  # fração do tempo em que o vídeo do canto pode encostar no rosto: um aceno de cabeça não muda o arranjo
 PAPEIS = ("principal", "segundo")
 
 Trecho = tuple[int, int]  # quadros da timeline
@@ -216,7 +219,9 @@ def _faixas(c: Contexto, par: Par, partes: Sequence) -> list[tuple[float, float]
     palavras, tem_som = list(_palavras(par, par.guia.material.papel)), tem_som_pelos_silencios(list(par.guia.analise.silencios))
     if not c["corta_pausas"] or not palavras:
         return [(de, min(ate, par.guia.duracao)) for de, ate in partes]
+    vazios = conversa.vazios_de(par.guia)
     if not par.solto and not par.mesmo_som and par.outro.medidas.tem_som:
+        vazios = _os_dois_calados(vazios, conversa.vazios_de(par.outro, par.desloca))
         do_outro = tem_som_pelos_silencios([(a - par.desloca, b - par.desloca) for a, b in par.outro.analise.silencios])
         do_guia = tem_som
         dele = (replace(p, inicio=p.inicio - par.desloca, fim=p.fim - par.desloca) for p in _palavras(par, par.outro.material.papel))
@@ -226,13 +231,21 @@ def _faixas(c: Contexto, par: Par, partes: Sequence) -> list[tuple[float, float]
             return do_guia(de, ate) or do_outro(de, ate)
 
     saida: list[tuple[float, float]] = []
-    for de, ate in partes:
-        for a, b in planejar_limpeza(palavras, de, min(ate, par.guia.duracao), tem_som, c.idioma)[0]:
+    for parte in partes:
+        de, ate = conversa.na_palavra(palavras, *parte, par.guia.duracao)
+        for a, b in planejar_limpeza(palavras, de, ate, tem_som, c.idioma, vazios=vazios)[0]:
             if saida and a - saida[-1][1] < 0.02:
                 saida[-1] = saida[-1][0], max(b, saida[-1][1])
             elif b - a > 0.05:
                 saida.append((a, b))
     return saida or [(partes[0][0], min(partes[-1][1], par.guia.duracao))]
+
+
+def _os_dois_calados(um, outro):
+    """Onde nenhum dos dois fala; None quando a voz de um deles não foi medida."""
+    if um is None or outro is None:
+        return None
+    return lambda de, ate: [(max(a, x), min(b, y)) for a, b in um(de, ate) for x, y in outro(de, ate) if min(b, y) > max(a, x)]
 
 
 def _acompanhar(c: Contexto, par: Par, pedacos: Sequence[pecas.Pedaco]) -> list[Acompanha]:
@@ -269,9 +282,15 @@ def _acompanhar(c: Contexto, par: Par, pedacos: Sequence[pecas.Pedaco]) -> list[
 
 
 def _ate_acabar(c: Contexto, par: Par, pedacos: list[pecas.Pedaco]) -> list[pecas.Pedaco]:
-    """Em "encerra", o vídeo termina com o primeiro dos dois que acabar."""
-    fim = next((a.inicio for a in _acompanhar(c, par, pedacos) if a.inicio > c.q(2) and a.jeito == "falta"), None)
-    if c["quando_acaba"] != "encerra" or fim is None:
+    """Em "encerra", o vídeo termina com o primeiro dos dois que acabar. Nos outros, também, se a diferença é uma sobra sem
+    fala: dois quadros de tela cheia no fim parecem um erro."""
+    segue = _acompanhar(c, par, pedacos)
+    fim = next((a.inicio for a in segue if a.inicio > c.q(2) and a.jeito == "falta"), None)
+    if c["quando_acaba"] != "encerra" and fim is not None:
+        ultimo = pedacos[-1]
+        calado = not any(p.fim > ultimo.ate - (ultimo.fim - fim) / c.fps for p in par.guia.analise.palavras if p.inicio < ultimo.ate)
+        fim = fim if segue[-1].inicio == fim > ultimo.inicio and ultimo.fim - fim <= c.q(SOBRA_S) and calado else None
+    if fim is None:
         return pedacos
     return [replace(p, ate=p.ate - max(0, p.fim - fim) / c.fps, duracao=min(p.fim, fim) - p.inicio) for p in pedacos if p.inicio < fim]
 
@@ -298,7 +317,8 @@ def _area(c: Contexto, com_titulo: bool) -> Caixa:
     return Caixa(0, alto, 1, 1 - alto)
 
 
-def _arranjar(c: Contexto, par: Par, area: Caixa, rostos_do_maior: Callable[[Caixa], list[Caixa]]) -> Arranjo:
+def _arranjar(c: Contexto, par: Par, area: Caixa, rostos_do_maior: Callable[[Caixa], list[Caixa]],
+             escritos_no_maior: Callable[[Caixa], list[tuple[Caixa, float]]]) -> Arranjo:
     largura, altura = c.tamanho
     menor = min(largura, altura)
     primeiro = str(c["em_cima"])
@@ -306,7 +326,7 @@ def _arranjar(c: Contexto, par: Par, area: Caixa, rostos_do_maior: Callable[[Cai
     if c["arranjo"] in ("circulo", "retangulo"):
         lado = float(c["tamanho_do_canto"]) * menor
         w, h = lado / largura, lado * (1 if c["arranjo"] == "circulo" else 1.25 if c.orientacao == "em pé" else 0.8) / altura
-        x0, y0, x1, y1 = AREAS_LIVRES[c.orientacao]
+        x0, y0, x1, y1 = AREAS_LIVRES[pecas.forma_da_tela(c)]
         y0 = max(y0, area.y + 0.02)
 
         def no(canto: str) -> Caixa:
@@ -315,9 +335,10 @@ def _arranjar(c: Contexto, par: Par, area: Caixa, rostos_do_maior: Callable[[Cai
 
         canto = str(c["canto"])
         if canto == "auto":
-            rostos = rostos_do_maior(area)
+            rostos, escritos = rostos_do_maior(area), escritos_no_maior(area)
             ordem = ("baixo_esquerda", "baixo_direita", "cima_direita", "cima_esquerda")
-            canto = min(ordem, key=lambda n: (round(sum(_sobre(no(n), r) for r in rostos), 2), ordem.index(n)))
+            canto = min(ordem, key=lambda n: (round(
+                sum(_sobre(no(n), r) for r in rostos) + max(1, len(rostos)) / 2 * sum(_sobre(no(n), e) * quanto for e, quanto in escritos), 2), ordem.index(n)))
         raio = 0.5 * lado / menor if c["arranjo"] == "circulo" else 0.035
         return Arranjo(area, {primeiro: area, segundo: no(canto)}, {primeiro: 0.0, segundo: raio}, frente=segundo)
     em_pe = c["divisao"] == "cima_e_baixo" or c["divisao"] == "auto" and c.orientacao != "deitado"
@@ -340,6 +361,42 @@ def _arranjar(c: Contexto, par: Par, area: Caixa, rostos_do_maior: Callable[[Cai
     raio = 0.035 if ar else 0.0
     return Arranjo(area, {primeiro: _curta(a), segundo: _curta(b)}, {primeiro: raio, segundo: raio},
                    emenda=_curta(emenda) if c["divisoria"] == "linha" else None)
+
+
+def _toca(canto: Caixa, redondo: bool, rostos: Sequence[tuple[float, float, float, float]], tamanho: tuple[int, int]) -> float:
+    """Em que fração do tempo o vídeo do canto encosta no rosto ou no cabelo de quem está na tela."""
+    largura, altura = tamanho
+    meio_x, meio_y, raio = (canto.x + canto.w / 2) * largura, (canto.y + canto.h / 2) * altura, canto.w * largura / 2
+    tocam = 0
+    for x0, y0, x1, y1 in rostos:
+        y0 -= conversa.CABELO_CURTO * (y1 - y0)
+        if redondo:  # do centro do círculo ao ponto mais perto do rosto
+            perto_x, perto_y = min(max(meio_x, x0 * largura), x1 * largura), min(max(meio_y, y0 * altura), y1 * altura)
+            tocam += (perto_x - meio_x) ** 2 + (perto_y - meio_y) ** 2 < raio ** 2
+        else:
+            tocam += canto.x < x1 and x0 < canto.x + canto.w and canto.y < y1 and y0 < canto.y + canto.h
+    return tocam / max(1, len(rostos))
+
+
+def _sem_tapar(c: Contexto, arranjo: Arranjo, rostos: Sequence[tuple[float, float, float, float]], nome_cortado: bool) -> tuple[Contexto, str]:
+    """(o contexto com o arranjo que não tapa ninguém, por quê). O vídeo do canto só fica onde não encosta em rosto nem em
+    cabelo; sem um canto assim, os dois dividem a tela. O arranjo e o canto que a pessoa escolheu ficam como ela pediu."""
+    if "arranjo" in c.projeto.ajustes or c["canto"] != "auto":
+        return c, ""
+    caixa, redondo = arranjo.caixas[arranjo.frente], c["arranjo"] == "circulo"
+    tapa = _toca(caixa, redondo, rostos, c.tamanho) > TOCA_ATE
+    if not tapa and not nome_cortado:
+        return c, ""
+    if not nome_cortado:
+        x0, _, x1, y1 = AREAS_LIVRES[pecas.forma_da_tela(c)]
+        y0 = max(AREAS_LIVRES[pecas.forma_da_tela(c)][1], arranjo.area.y + 0.02)
+        for canto, (i, j) in CANTOS.items():
+            la = replace(caixa, x=x1 - caixa.w if i else x0, y=y1 - caixa.h if j else y0)
+            if _toca(la, redondo, rostos, c.tamanho) <= TOCA_ATE:
+                return replace(c, ajustes={**c.ajustes, "canto": canto}), ""
+    porque = "nenhum canto ficava livre do rosto e do cabelo de quem está na tela" if tapa else "em tela cheia, o nome escrito na gravação sairia cortado"
+    sem_fio = {} if "divisoria" in c.projeto.ajustes else {"divisoria": "nenhuma"}  # a linha riscaria a legenda, que fica na emenda
+    return replace(c, ajustes={**c.ajustes, "arranjo": "maior", **sem_fio}), f"os dois dividem a tela, em vez de um ficar no canto: {porque}"
 
 
 def _curta(caixa: Caixa) -> Caixa:
@@ -441,17 +498,40 @@ def montar(c: Contexto, plano: dict) -> Linha:
     area = _area(c, bool(titulo))
     fases = _fases(c, par, segue, pedacos, plano.get("tela_cheia") or [], total)
 
-    def rostos_do_maior(caixa: Caixa) -> list[Caixa]:
-        visto = par.visto(str(c["em_cima"]))
-        base = [Visual("x", 0, total, arquivo=visto.arquivo, caixa=caixa, encaixe=_encaixe(c, visto, caixa), entrada_us=0,
-                       foco=pecas.foco(visto, c, 0, visto.duracao, caixa).pontos)] if visto.analise.rostos else []
-        return [r for _, r in _rostos_na_tela(c, visto, base)][::4]
+    maior = par.visto(str(c["em_cima"]))
 
-    arranjo = _arranjar(c, par, area, rostos_do_maior)
+    def base(caixa: Caixa) -> Visual:
+        zoom, olhar = _enquadrar(c, maior, 0, maior.duracao, caixa, False, False, True)
+        return Visual("x", 0, total, arquivo=maior.arquivo, caixa=caixa, encaixe=olhar.encaixe, entrada_us=0, foco=olhar.pontos,
+                      zoom=zoom if olhar.encaixe == "cobrir" else 1.0)
+
+    def rostos_do_maior(caixa: Caixa) -> list[Caixa]:
+        return [r for _, r in _rostos_na_tela(c, maior, [base(caixa)])][::4] if maior.analise.rostos else []
+
+    def escritos_no_maior(caixa: Caixa) -> list[tuple[Caixa, float]]:
+        """(onde está cada nome ou legenda da gravação, em que fração do tempo)."""
+        achadas = ((na_tela(c, maior, base(caixa), 0, t[2:6]), min(1.0, (t[1] - t[0]) / maior.duracao)) for t in maior.analise.textos)
+        return [(Caixa(a[0], a[1], a[2] - a[0], a[3] - a[1]), quanto) for a, quanto in achadas if a]
+
+    fundo, escuro, vistos = str(c["cor_do_fundo"]), [], {v.arquivo: v for v in (par.guia, par.outro)}
+    arranjo = _arranjar(c, par, area, rostos_do_maior, escritos_no_maior)
     dois, cheia = _imagens(c, par, arranjo, pedacos, segue, fases, str(plano.get("motivo", "")))
-    fundo = str(c["cor_do_fundo"])
+    if arranjo.frente:
+        do_maior = dois[str(c["em_cima"])]
+        escuro = conversa.sombra_na_tarja(c, vistos, do_maior)
+        rostos = [r for _, r in conversa.rostos_na_tela(c, vistos, do_maior)]
+        novo, porque = _sem_tapar(c, arranjo, rostos, bool(escuro))
+        if novo is not c:
+            c, escuro = novo, []
+            arranjo = _arranjar(c, par, area, rostos_do_maior, escritos_no_maior)
+            dois, cheia = _imagens(c, par, arranjo, pedacos, segue, fases, str(plano.get("motivo", "")))
+        if porque:
+            _avisar(c, f"{porque[0].upper()}{porque[1:]}.")
+            for itens in dois.values():
+                itens[:1] = [replace(i, motivo=f"{i.motivo}; {porque}" if i.motivo else porque) for i in itens[:1]]
     ordem = [p for p in PAPEIS if p != arranjo.frente] + ([arranjo.frente] if arranjo.frente else [])
     trilhas: list[Trilha | None] = [Trilha(p, "visual", "principal" if p == par.guia.material.papel else "apoio", tuple(dois[p])) for p in ordem]
+    trilhas[1:1] = escuro
     if arranjo.emenda:
         trilhas.append(Trilha("divisoria", "visual", "enfeite", tuple(
             Visual(f"divisoria-{n}", f.inicio, f.fim - f.inicio, cor_lisa="#FFFFFF", opacidade=0.85, caixa=arranjo.emenda, motivo="separa os dois vídeos")
@@ -488,9 +568,11 @@ def _imagens(
     do_guia = [Acompanha(p.inicio, p.fim, p.de) for p in pedacos]
     emendas = {p.inicio for a, p in zip(pedacos, pedacos[1:])}
     parados: dict[float, str] = {}
+    # Um em cima do outro, a legenda mora na emenda, que é onde o nome do de cima está escrito.
+    mostra = c["legenda"] == "nenhuma" or not _um_sobre_o_outro(arranjo)
     for papel in PAPEIS:
         visto = par.visto(papel)
-        partes = do_guia if visto is par.guia else [a for a in segue if a.jeito != "falta"]
+        partes = _por_cena(c, visto, do_guia if visto is par.guia else [a for a in segue if a.jeito != "falta"])
         sua, no_canto = arranjo.caixas[papel], papel == arranjo.frente
         # No canto, a troca é seca: um círculo que estica até a tela inteira distrai.
         anda = not arranjo.frente
@@ -516,7 +598,7 @@ def _imagens(
                         continue
                     caixa = arranjo.area if f.cheia == papel else sua
                     item = _imagem(c, visto, parte, i, j, caixa, arranjo.raios[papel] if caixa is sua else 0.0, no_canto and caixa is sua,
-                                   bool(outro_plano), parados)
+                                   bool(outro_plano), parados, mostra and not no_canto)
                     if i == f.inicio and (volta or crescendo):
                         item = replace(item, vem_de=arranjo.area if volta else sua, vem_em=min(troca, j - i))
                     razao = (motivo if visto is par.guia else _porque_do_outro(c, par, parte)) if n == 0 and k == 0 else (
@@ -526,22 +608,49 @@ def _imagens(
     return dois, cheia
 
 
+def _por_cena(c: Contexto, visto: Visto, partes: Sequence[Acompanha]) -> list[Acompanha]:
+    """A gravação que já troca de câmera é enquadrada cena por cena: a média entre duas não serve para nenhuma."""
+    saida = []
+    for parte in partes:
+        if parte.jeito != "toca":
+            saida.append(parte)
+            continue
+        pedaco = pecas.Pedaco(parte.de, parte.de + (parte.fim - parte.inicio) / c.fps, parte.inicio, parte.fim - parte.inicio)
+        saida += [Acompanha(p.inicio, p.fim, p.de) for p, _ in conversa.por_cena(c, visto, [pedaco])]
+    return saida
+
+
 def _porque_do_outro(c: Contexto, par: Par, parte: Acompanha) -> str:
     if par.achado:
         return f"no mesmo instante do outro: o som dos dois se encontra com {abs(par.desloca):.2f} s de diferença"
     return "corre sozinho, sem pular quando a fala é cortada" if par.solto else "os dois começam juntos"
 
 
-def _imagem(c: Contexto, visto: Visto, parte: Acompanha, a: int, b: int, caixa: Caixa, raio: float, no_canto: bool, outro_plano: bool,
-            parados: dict[float, str]) -> Visual:
-    de = parte.de + (a - parte.inicio) / c.fps * (parte.jeito == "toca")
-    ate = de + (b - a) / c.fps
+def _enquadrar(c: Contexto, visto: Visto, de: float, ate: float, caixa: Caixa, no_canto: bool, outro_plano: bool, mostra: bool) -> tuple[float, pecas.Foco]:
+    """(zoom, foco) do trecho na caixa dele. O nome que já vem escrito na gravação aparece inteiro ou fica de fora."""
     zoom, encaixe = _aproximar(c, visto, caixa, no_canto), _encaixe(c, visto, caixa)
-    if outro_plano:
-        zoom = round(zoom * 1.09, 3)
-    olhar = pecas.foco(visto, c, de, ate, caixa, zoom) if encaixe == "cobrir" else pecas.Foco(((0, 0.5, 0.5),), encaixe)
+    if encaixe != "cobrir":
+        olhar = pecas.Foco(((0, 0.5, 0.5),), encaixe)
+    else:
+        zoom, olhar = conversa.sem_texto_pela_metade(c, visto, de, ate, caixa, zoom, pecas.foco(visto, c, de, ate, caixa, zoom), mostra)
+        if outro_plano:
+            zoom = conversa.zoom_sem_cortar_texto(c, visto, de, ate, round(zoom * 1.09, 3), caixa, sem=zoom)
+            zoom, olhar = conversa.sem_texto_pela_metade(c, visto, de, ate, caixa, zoom, pecas.foco(visto, c, de, ate, caixa, zoom), mostra)
     if olhar.encaixe != "cobrir" and (no_canto or c["corte"] == "cheio"):
         olhar = pecas.Foco(((0, 0.5, 0.5),))
+    return zoom, olhar
+
+
+def _um_sobre_o_outro(arranjo: Arranjo) -> bool:
+    a, b = (arranjo.caixas[p] for p in PAPEIS)
+    return not arranjo.frente and abs(a.y - b.y) > 0.1
+
+
+def _imagem(c: Contexto, visto: Visto, parte: Acompanha, a: int, b: int, caixa: Caixa, raio: float, no_canto: bool, outro_plano: bool,
+            parados: dict[float, str], mostra: bool) -> Visual:
+    de = parte.de + (a - parte.inicio) / c.fps * (parte.jeito == "toca")
+    ate = de + (b - a) / c.fps
+    zoom, olhar = _enquadrar(c, visto, de, ate, caixa, no_canto, outro_plano, mostra)
     arquivo, entrada = visto.arquivo, micros(de)
     if parte.jeito == "parado":
         if de not in parados:
@@ -609,6 +718,11 @@ def _legendas(c: Contexto, par: Par, arranjo: Arranjo, faladas: dict[str, list[F
         cor = str(c["cor_do_segundo"] if papel == "segundo" else c["cor_de_destaque"])
         feita = pecas.legenda(ditas, c, str(c["legenda"]), int(c["palavras_por_tela"]), str(c["legenda_modo"]), cor, caixa=caixa, ate=total)
         trilhas.append(replace(feita, id=f"legenda-{papel}", itens=tuple(replace(i, id=f"{papel}-{i.id}") for i in feita.itens)))
+    a, b = (arranjo.caixas[p] for p in PAPEIS)
+    if _um_sobre_o_outro(arranjo) and c.ajustes.get("lugar_da_legenda") != "meio" and caixa.y < max(a.y, b.y) < caixa.y + caixa.h:
+        rostos = [r for _, r in conversa.rostos_na_tela(c, {v.arquivo: v for v in (par.guia, par.outro)}, imagens)]
+        novos = {i.id: i for i in conversa.legenda_entre_os_dois(c, [i for t in trilhas for i in t.itens], rostos, max(a.y, b.y))}
+        trilhas = [replace(t, itens=tuple(novos[i.id] for i in t.itens)) for t in trilhas]
     # Uma legenda nunca fica por cima da outra: a de quem falou antes sai quando o outro responde.
     comecos = [i.inicio for t in trilhas for i in t.itens]
     return [replace(t, itens=tuple(
@@ -617,7 +731,7 @@ def _legendas(c: Contexto, par: Par, arranjo: Arranjo, faladas: dict[str, list[F
 
 def _lugar_da_legenda(c: Contexto, par: Par, arranjo: Arranjo, imagens: Sequence[Visual]) -> Caixa:
     """O lugar que menos cobre: rosto primeiro, depois o vídeo do canto. Em cima e embaixo, a preferência é a emenda."""
-    x0, y0, x1, y1 = AREAS_LIVRES[c.orientacao]
+    x0, y0, x1, y1 = AREAS_LIVRES[pecas.forma_da_tela(c)]
     comum = pecas.lugar(c, "legenda")
     opcoes = [comum, replace(comum, y=round(y1 - comum.h, 4)), replace(comum, y=round(max(y0, arranjo.area.y + 0.01), 4))]
     a, b = (arranjo.caixas[p] for p in PAPEIS)
@@ -630,6 +744,10 @@ def _lugar_da_legenda(c: Contexto, par: Par, arranjo: Arranjo, imagens: Sequence
         largo = canto.x > 0.5 and canto.x - x0 or x1 - canto.x - canto.w  # do lado do vídeo do canto
         if largo > 0.45:
             opcoes.append(Caixa(x0 if canto.x > 0.5 else canto.x + canto.w + 0.02, round(canto.y + canto.h / 2 - comum.h / 2, 4), largo - 0.03, comum.h))
+    escritos = [a for i in imagens if (v := par.guia if i.arquivo == par.guia.arquivo else par.outro).arquivo == i.arquivo
+                for a in conversa.escritos_na_tela(c, v, i)]
+    if arranjo.frente and escritos and (baixo := min(a.y for a in escritos)) > 0.5:  # entre o queixo e o nome da gravação
+        opcoes += [replace(o, y=round(baixo - o.h - 0.01, 4)) for o in opcoes[-1:]]
     opcoes = [o for o in opcoes if o.y >= y0 - 1e-6 and o.y + o.h <= y1 + 1e-6]
     rostos = [r for v in (par.guia, par.outro) for _, r in _rostos_na_tela(c, v, imagens)]
     escrita = 0.8  # a letra não enche a caixa inteira
@@ -638,14 +756,17 @@ def _lugar_da_legenda(c: Contexto, par: Par, arranjo: Arranjo, imagens: Sequence
         letra = replace(caixa, y=caixa.y + caixa.h * (1 - escrita) / 2, h=caixa.h * escrita)
         # O queixo já é rosto; a testa coberta incomoda menos que a boca.
         no_rosto = sum(_sobre(letra, replace(r, y=r.y + r.h * 0.25, h=r.h * 0.75)) for r in rostos) / max(1, len(rostos))
+        no_cabelo = sum(_sobre(letra, replace(r, y=r.y - r.h * conversa.CABELO_CURTO, h=r.h * 0.4)) for r in rostos) / max(1, len(rostos))
         no_canto = _sobre(letra, arranjo.caixas[arranjo.frente]) if arranjo.frente else 0.0
-        return 3 * no_rosto + 1.5 * no_canto
+        no_texto = sum(_sobre(letra, a) for a in escritos) / max(1, len(escritos))
+        # Numa caixa estreita a letra encolhe até ficar difícil de ler no celular.
+        return 3 * no_rosto + 0.8 * no_cabelo + 1.5 * no_canto + 1.5 * no_texto + 0.6 * max(0.0, 1 - caixa.w / comum.w)
 
     return min(opcoes, key=lambda o: (round(custo(o), 1), opcoes.index(o)))
 
 
 def _nomes(c: Contexto, arranjo: Arranjo, fases: Sequence[Fase], com_legenda: bool) -> list[Trilha]:
-    x0, y0, x1, y1 = AREAS_LIVRES[c.orientacao]
+    x0, y0, x1, y1 = AREAS_LIVRES[pecas.forma_da_tela(c)]
     altura = 0.045 if c.orientacao == "em pé" else 0.07
     trilhas = []
     for papel in PAPEIS:
@@ -682,12 +803,13 @@ def _sons(c: Contexto, par: Par, pedacos: Sequence[pecas.Pedaco], segue: Sequenc
             continue
         do_outro = guia if papel == outro else outro
         ganho = pecas.ajuste_de_volume(visto.analise.lufs, pecas.FALA_LUFS if _fala(visto) else DO_JOGO_LUFS) + volume
+        acertos = conversa.acertos_por_frase(_so_a_voz_dele(par, papel)) if _fala(visto) else []
         if _fala(visto) and vezes[do_outro]:  # os dois falam: quem está calado baixa, e o microfone dele não vira ruído
             baixas = [(c.q(a - 0.1), c.q(b + 0.25)) for a, b in _sem(vezes[do_outro], vezes[papel])]
-            itens = _com_baixas(c, visto, partes[papel], ganho, baixas, quanto, papel)
+            itens = _com_baixas(c, visto, partes[papel], ganho, baixas, quanto, papel, acertos)
             motivo = "baixa enquanto só o outro fala"
         else:
-            itens = _com_baixas(c, visto, partes[papel], ganho, [], 0, papel)
+            itens = _com_baixas(c, visto, partes[papel], ganho, [], 0, papel, acertos)
             motivo = "a fala, no volume de costume" if _fala(visto) else "o som do vídeo"
             if papel == outro and _fala(par.guia):
                 itens = [replace(i, abaixa_na_fala=quanto) for i in itens]
@@ -696,17 +818,23 @@ def _sons(c: Contexto, par: Par, pedacos: Sequence[pecas.Pedaco], segue: Sequenc
     return trilhas
 
 
-def _com_baixas(c: Contexto, visto: Visto, partes: Sequence[Acompanha], ganho: float, baixas: Sequence[Trecho], quanto: float, papel: str) -> list[Som]:
-    """O som contínuo de um vídeo, mais baixo em alguns trechos, com a passagem suave."""
+def _com_baixas(
+    c: Contexto, visto: Visto, partes: Sequence[Acompanha], ganho: float, baixas: Sequence[Trecho], quanto: float, papel: str,
+    acertos: Sequence[tuple[float, float]] = (),
+) -> list[Som]:
+    """O som contínuo de um vídeo, mais baixo em alguns trechos, com a passagem suave. `acertos`: [(segundo do arquivo, dB)],
+    para quem fala longe do microfone chegar no volume dos outros."""
     itens, suave = [], max(2, c.q(0.12))
     for parte in partes:
-        pontos = sorted({parte.inicio, parte.fim, *(q for b in baixas for q in b if parte.inicio + 2 * suave < q < parte.fim - 2 * suave)})
+        muda = [parte.inicio + c.q(t - parte.de) for t, _ in acertos]
+        pontos = sorted({parte.inicio, parte.fim, *(q for q in [*(q for b in baixas for q in b), *muda] if parte.inicio + 2 * suave < q < parte.fim - 2 * suave)})
         for k, (a, b) in enumerate(zip(pontos, pontos[1:])):
             baixo = any(x <= (a + b) / 2 < y for x, y in baixas)
+            acerto = next((db for (_, db), q in zip(reversed(acertos), reversed(muda)) if q <= (a + b) / 2), acertos[0][1] if acertos else 0.0)
             emenda = suave if k + 2 < len(pontos) else 0  # segue por baixo do próximo, que é o mesmo som
             itens.append(Som(
                 f"som-{papel}-{len(itens):03d}", a, b - a + emenda, arquivo=visto.arquivo, entrada_us=micros(parte.de + (a - parte.inicio) / c.fps),
-                volume_db=round(ganho - (quanto if baixo else 0), 1), sobe=suave if k else 0, desce=emenda))
+                volume_db=round(ganho + acerto - (quanto if baixo else 0), 1), sobe=suave if k else 0, desce=emenda))
     return itens
 
 

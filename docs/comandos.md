@@ -47,6 +47,7 @@ para um corte só, e o resultado sai por corte: `ok`, `ok com alertas: ...` ou `
 | `--sobre "impostos e pão"` | Só trechos sobre este assunto. `--sobre ""` volta aos melhores trechos |
 | `--quadro "Nome"`, `--numero N`, `--convidado "Nome"` | Nome da pasta do episódio. Padrão: o quadro do `clipline.toml`, o próximo número e o título do vídeo |
 | `--pessoas N` | Quantas pessoas falam no vídeo. Sem isso, a esteira conta; com o pyannote, são 3 |
+| `--formato 16:9` | O tamanho dos cortes deste episódio: `9:16`, `16:9`, `1:1` ou `4:5`. Padrão: o de `[video] formato`, que é `9:16` ([os quatro formatos](enquadramento.md#os-quatro-formatos)) |
 | `--estilo NOME` | A aparência da legenda nos cortes deste episódio. Os nomes estão no `refazer`. Padrão: a do canal |
 | `--motor claude`, `codex` ou `sessao` | Quem escolhe os trechos, as imagens e os textos. Padrão: o que houver |
 | `--modelo NOME` | Modelo do motor |
@@ -63,10 +64,11 @@ Códigos de saída: `0` pronto, `3` esperando respostas da sessão, `1` parado o
 | `--inicio S`, `--fim S` | Novo começo e novo fim, em segundos do episódio. Vão para a frase mais próxima |
 | `--tirar "a frase"`, `--devolver "a frase"` | Tira do meio uma frase inteira, como foi dita, ou a traz de volta. Pode repetir; `--devolver tudo` traz todas |
 | `--clima NOME`, `--volume DB` | Outra música, deste clima; volume de -30 a -18 dB |
+| `--formato 1:1` | Refaz o corte em `9:16`, `16:9`, `1:1` ou `4:5`. O enquadramento e a legenda são refeitos para o novo tamanho; um enquadramento ajustado à mão se perde, e a resposta avisa |
 | `--estilo NOME` | A aparência da legenda: `podcast`, `impacto`, `sobrio`, `gigante`, `karaoke`, `placa` ou `classico` |
 | `--legenda-tamanho N`, `--legenda-altura N` | Tamanho em por cento (70 a 140) e onde a legenda começa, em pixels do topo |
 | `--gancho "frase"`, `--sem-gancho` | A frase escrita na tela nos primeiros segundos, até 60 letras; ou nenhuma |
-| `--tirar-imagem CHAVE`, `--sem-imagens` | Tira uma imagem (`0012-senado`) ou todas |
+| `--tirar-imagem CHAVE`, `--sem-imagens` | Tira uma imagem (`0012-porto`) ou todas |
 | `--foto CHAVE=BUSCA` | Procura outra foto para esse momento |
 | `--motor`, `--modelo` | Os mesmos do `fazer`, para entender o pedido em texto |
 | `--json` | Resposta em JSON; o andamento vai para o stderr |
@@ -202,7 +204,7 @@ da placa e o modelo de texto na imagem), e `--faltas` só diz o que falta.
 | `cartao` | Gera um cartão de notícia avulso | `--manchete`, `--veiculo`, `--data`, `--saida`, todas obrigatórias |
 | `aprendizado <pasta>` | Compara a proposta do agente com o `aprovados.json` final | |
 | `revisao-visual <pasta>` | Um modelo de visão olha quadros de cada corte e grava `revisao-visual.md`. Sem `--confirmar`, só mostra o custo | `--numero N`, `--quadros 4`, `5` ou `6`, `--confirmar` |
-| `mcp` | Servidor MCP (stdio): a esteira em ferramentas para o agente, sem shell ([`mcp.md`](mcp.md)) | `--cortes PASTA`; `--configuracao` mostra o bloco para colar no aplicativo do Claude |
+| `mcp` | Servidor MCP (stdio): a esteira em ferramentas para o agente, sem shell ([`mcp.md`](mcp.md)) | `--cortes PASTA`; `--configuracao` mostra o bloco para colar no aplicativo do Claude; `--configuracao codex`, o do Codex |
 
 **`init`** aceita `--canal`, `--arroba`, `--perfil-tiktok`, `--idioma`, `--fuso`, `--duracao-minima`, `--duracao-maxima`, `--contexto`,
 `--programas`, `--cortes`, `--identidade`, `--prefixo-credenciais` e `--sem-perguntas`. O que cada uma faz está em

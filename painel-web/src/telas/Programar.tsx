@@ -7,6 +7,7 @@ import {
   ErroApi,
   EscolhaDoLote,
   ItemPublicacao,
+  Medidas,
   Pedido,
   Programacao,
   ResumoDoLote,
@@ -21,6 +22,7 @@ import {
 } from "../api";
 import { EsqueletoLinhas } from "../componentes/Esqueleto";
 import { enderecoDoCorte } from "../componentes/Capa";
+import { moldura } from "../componentes/formato";
 import { frase } from "../frase";
 import { NOMES, explicar, explicarTodos, motivoDeData, redeDoMotivo } from "../motivos";
 import { diaCurto, diaDaSemana, quando } from "../quando";
@@ -411,12 +413,17 @@ function Controles({ ritmo, dados, doCalendario, aoMudar }: { ritmo: Ritmo; dado
 }
 
 /** A capa pequena que identifica o corte. */
-function Capinha({ ep, corte }: { ep: string; corte: { numero: number; video: string | null } }) {
+function Capinha({ ep, corte }: { ep: string; corte: Medidas & { numero: number; video: string | null } }) {
   const [falhou, setFalhou] = useState(false);
   return (
-    <span className="prog-capa" aria-hidden="true">
+    <span className="prog-capa" aria-hidden="true" {...moldura(corte)}>
       {corte.video && !falhou ? (
-        <img src={urlDaCapa(ep, corte.numero, corte.video)} alt="" loading="lazy" onError={() => setFalhou(true)} />
+        <img
+          src={urlDaCapa(ep, corte.numero, corte.video)}
+          alt=""
+          loading="lazy"
+          onError={() => setFalhou(true)}
+        />
       ) : (
         corte.numero
       )}
@@ -542,7 +549,7 @@ function Resumo({ ep, resumo, dados, ocupado, alerta, aoVoltar, aoConfirmar }: P
   const lista = useRef<HTMLUListElement>(null);
   const usadas = new Set(resumo.itens.flatMap((i) => i.redes));
   const naHora = ["instagram", "tiktok"].filter((r) => usadas.has(r)).map((r) => NOMES[r]);
-  const videos = new Map(dados.itens.map((i) => [i.numero, i.video]));
+  const cortes = new Map(dados.itens.map((i) => [i.numero, i]));
 
   function abrirTudo() {
     lista.current?.querySelectorAll("details").forEach((d) => (d.open = !aberto));
@@ -564,7 +571,7 @@ function Resumo({ ep, resumo, dados, ocupado, alerta, aoVoltar, aoConfirmar }: P
           const { alto, redes } = partesDoResumo(i.resumo);
           return (
             <li key={i.numero} className="prog-linha prog-lido">
-              <Capinha ep={ep} corte={{ numero: i.numero, video: videos.get(i.numero) ?? null }} />
+              <Capinha ep={ep} corte={cortes.get(i.numero) ?? { numero: i.numero, video: null }} />
               <div className="prog-nome">
                 <h2>
                   {i.numero}. {i.titulo}

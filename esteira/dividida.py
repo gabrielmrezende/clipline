@@ -15,6 +15,7 @@ from esteira.enquadrar import TRECHO_MINIMO, Cena, Rosto, TrechoVoz, nivel_zoom
 from esteira.modelos import Cue
 from esteira.planos import Plano
 from esteira.quadro import emenda
+from esteira.tela import VERTICAL, Tela
 
 TURNO_IGNORADO = 0.6  # s; "é", "uhum": fala mais curta que isso não conta como turno
 PAUSA_QUEBRA = 1.5  # s; a mesma voz depois de pausa menor é o mesmo turno; pausa maior quebra a sequência
@@ -210,12 +211,13 @@ class Emenda(tuple):
         return novo
 
 
-def intervalos_na_saida(segmentos: list[tuple[float, float, Plano]]) -> list[Emenda]:
-    """Trechos de duas metades no tempo do corte montado (os segmentos são emendados um atrás do outro)."""
+def intervalos_na_saida(segmentos: list[tuple[float, float, Plano]], tela: Tela = VERTICAL) -> list[Emenda]:
+    """Trechos de duas metades empilhadas no tempo do corte montado (os segmentos são emendados um atrás do outro). Com as
+    metades lado a lado a legenda não muda de lugar, e não há trecho nenhum."""
     intervalos: list[Emenda] = []
     tempo = 0.0
     for de, ate, plano in segmentos:
-        y = emenda(plano)
+        y = emenda(plano, tela)
         if y is not None:
             anterior = intervalos[-1] if intervalos else None
             if anterior is not None and anterior.y == y and abs(anterior[1] - tempo) < _EPSILON:

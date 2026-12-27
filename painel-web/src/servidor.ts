@@ -28,8 +28,18 @@ export const FRASES: [RegExp, Troca][] = [
   [/^Montando o corte(?: de novo)?…?$/, "Putting the clip together"],
   [/^Montando com o novo enquadramento$/, "Putting it together with the new framing"],
   [/^Preparando o trecho novo…$/, "Preparing the new section"],
+  [/^Enquadrando para o formato novo$/, "Framing it for the new format"],
   [/^Procurando os melhores quadros…$/, "Looking for the best frames"],
   [/^Baixando (\d+) de (\d+)…$/, "Downloading $1 of $2"],
+
+  // --- o formato do vídeo
+  [/^em pé, para Shorts, Reels e TikTok$/, "vertical, for Shorts, Reels and TikTok"],
+  [/^deitado, para o YouTube de sempre$/, "widescreen, for regular YouTube videos"],
+  [/^quadrado, para o feed$/, "square, for the feed"],
+  [/^quase em pé, para o feed do Instagram$/, "almost vertical, for the Instagram feed"],
+  [/^O formato (\S+) vale para os cortes novos\. [\s\S]+$/, "The $1 format applies to the new clips. The ones you already have stay as they are."],
+  [/^o enquadramento que você tinha ajustado foi refeito para o formato novo: .+$/, "the framing you had adjusted was redone for the new format: check the scenes"],
+  [/^Não deu para reenquadrar: a cena (\d+) mostra a imagem inteira e não tem janela para mover\.$/, "Scene $1 shows the whole picture, so there is nothing to move."],
 
   // --- o que um pedido respondeu
   [/^Tirei “(.+)”\. A fala ficou assim: “(.*)”$/, "I took out “$1”. It now sounds like this: “$2”"],
@@ -162,6 +172,9 @@ export const FRASES: [RegExp, Troca][] = [
   [/^a legenda encosta na borda em (\S+): "(.+)"$/, "the caption touches the edge at $1: \"$2\""],
   [/^a legenda passa da área livre em (\S+): "(.+)"$/, "the caption goes past the safe area at $1: \"$2\""],
   [/^a legenda passa por cima do rosto em (\d+) momentos, o primeiro em (\S+)$/, "the caption covers the face $1 times, first at $2"],
+  [/^a legenda vai até a altura (\d+), perto demais da borda de baixo .+$/, "the caption goes down to $1, too close to the bottom edge"],
+  [/^a legenda fica perto demais da borda de baixo$/, "the caption is too close to the bottom edge"],
+  [/^a legenda fica perto demais da borda de cima$/, "the caption is too close to the top edge"],
   [/^a legenda vai até a altura .+$/, "the caption goes low enough for the apps to cover it with the post's name and text"],
   [/^a legenda começa na altura .+$/, "the caption starts high enough to sit under the apps' tabs"],
   [/^não há fala no trecho escolhido$/, "there is no speech in the chosen section"],
@@ -188,7 +201,10 @@ export const FRASES: [RegExp, Troca][] = [
   [/^o gancho escrito passa por cima do rosto$/, "the written hook covers the face"],
 
   // --- o resumo do que vai ser programado
-  [/^Vídeo: (.+) \(([\d:]+), 1080x1920\)$/, "Video: $1 ($2, 1080x1920)"],
+  [/^Vídeo: (.+) \(([\d:]+), (\d+x\d+)\)$/, "Video: $1 ($2, $3)"],
+  [/^YouTube: vídeo deitado entra como vídeo comum, e não como Short\.$/, "YouTube: a widescreen video goes up as a regular video, not as a Short."],
+  [/^(.+): aceita vídeo deitado, mas ele aparece pequeno, com faixas em cima e embaixo\.$/,
+    ([r]) => `${redes(r)}: widescreen videos are accepted, but they show up small, with bands above and below.`],
   [/^Data: \S+, (\d\d)\/(\d\d)\/(\d{4}) às (\d\d:\d\d) \((.+?)(, antes de o relógio atrasar)?\)$/,
     ([d, m, a, hora, onde, dobra]) => `Date: ${dataLonga(`${a}-${m}-${d}T${hora}`)} (${onde}${dobra ? ", before the clock goes back" : ""})`],
   [/^Imagens de IA no vídeo: (\d+) \(o aviso está nos textos\)\.$/, "AI images in the video: $1 (the texts say so)."],

@@ -1,6 +1,8 @@
 import "./esqueleto.css";
 import { CSSProperties, ReactNode } from "react";
+import type { Medidas } from "../api";
 import { textos } from "../textos";
+import { moldura } from "./formato";
 
 // Esqueletos de carregamento: a forma do que vem, no lugar do texto "Carregando…". O leitor de tela
 // continua ouvindo o texto (escondido da vista); as formas ficam fora da árvore de acessibilidade.
@@ -79,10 +81,10 @@ export function EsqueletoCartoes({ quantos = 6 }: { quantos?: number }) {
   );
 }
 
-/** A tela do corte: o monitor com o vídeo vertical e a folha com título e seções. */
-export function EsqueletoCorte({ voltar }: { voltar?: ReactNode }) {
+/** A tela do corte: o monitor com o vídeo e a folha com título e seções. `medidas`: as do corte, quando já se sabe. */
+export function EsqueletoCorte({ voltar, medidas }: { voltar?: ReactNode; medidas?: Medidas | null }) {
   return (
-    <main className="corte" aria-busy="true">
+    <main className="corte" aria-busy="true" {...moldura(medidas)}>
       <div className="monitor">
         <div className="players">
           <div className="tela esqueleto-tela" />

@@ -108,6 +108,15 @@ def _positivo(texto: str) -> int:
     return valor
 
 
+def _formato(texto: str) -> str:
+    from esteira.tela import por_nome
+
+    try:
+        return por_nome(texto).nome
+    except ValueError as erro:
+        raise argparse.ArgumentTypeError(str(erro)) from erro
+
+
 def _textos_para_conferir(pasta: Path, numeros: set[int]) -> list[dict]:
     """Cada post.md contra a fala do corte. Não muda o resultado do `validar`: quem decide o texto é o dono."""
     achados = []
@@ -474,7 +483,7 @@ def _fazer(args) -> int:
     ajustes = config.atual()
     escolhido = motor.Motor(motor.escolher(args.motor or "", ajustes.auto_motor), args.modelo or ajustes.auto_modelo)
     opcoes = fazer.Opcoes(args.quadro or "", args.numero, args.convidado or "", args.quantos, args.pessoas, args.fotos_livres,
-                          sobre=args.sobre, mais=args.mais, estilo=args.estilo or "")
+                          sobre=args.sobre, mais=args.mais, estilo=args.estilo or "", formato=args.formato or "")
     avisar = (lambda texto: print(texto, file=sys.stderr, flush=True)) if args.json else (lambda texto: print(texto, flush=True))
     comecou = time.monotonic()
     resultado = fazer.fazer(args.alvo, escolhido, opcoes, avisar=avisar)
@@ -571,7 +580,7 @@ def _kit(args) -> int:
 
 def _refazer(args) -> int:
     """Muda um corte que o `fazer` deixou pronto. O que a pessoa já mudou, aprovou ou agendou fica como está."""
-    from esteira import ajustes, motor
+    from esteira import ajustes, motor, mudar_visual
     from esteira.cortar import pasta_do_corte
     from esteira.fluxo_imagens import chave_momento
 
@@ -583,7 +592,8 @@ def _refazer(args) -> int:
         corte = next((c for c in ler_aprovados(pasta) if c.numero == args.numero), None)
         momentos = ajustes._momentos(pasta_do_corte(pasta, corte)) if corte else []
         visual = {"estilo": args.estilo, "tamanho": args.legenda_tamanho, "altura": args.legenda_altura,
-                  "gancho": False if args.sem_gancho else True if args.gancho else None, "gancho_texto": args.gancho}
+                  "gancho": False if args.sem_gancho else True if args.gancho else None, "gancho_texto": args.gancho,
+                  "formato": args.formato}
         try:
             pedido = ajustes.ler_ajuste(
                 {"inicio": args.inicio, "fim": args.fim, "clima": args.clima, "volume_db": args.volume,
@@ -591,6 +601,8 @@ def _refazer(args) -> int:
                  "visual": {c: v for c, v in visual.items() if v is not None},
                  "tirar_frases": args.tirar, "devolver_frases": args.devolver},
                 {chave_momento(m) for m in momentos})
+            if problemas := mudar_visual.problemas_no_corte(pasta, args.numero, pedido.visual):
+                raise ajustes.ErroAjuste("; ".join(problemas))
         except ajustes.ErroAjuste as erro:
             print(f"Erro: {erro}", file=sys.stderr)
             return 1
@@ -707,12 +719,15 @@ def _aprender_estilo(args) -> int:
     from esteira import estilo
     from esteira.cortar import CORTE_MP4, TRABALHO, pasta_do_corte
     from esteira.receita import duracao_principal, ler_receita
+    from esteira.tela import do_corte
 
     cortes = []
     for pasta in args.cortes or []:
         for c in ler_aprovados(Path(pasta)):
             destino = pasta_do_corte(Path(pasta), c)
-            if (destino / CORTE_MP4).is_file():
+            if not do_corte(destino).em_pe:  # as medidas são as de um Short: num vídeo deitado elas não se comparam
+                print(f"Corte {c.numero} fica fora da comparação: não é 9:16")
+            elif (destino / CORTE_MP4).is_file():
                 cortes.append((destino / CORTE_MP4, duracao_principal(ler_receita(destino / TRABALHO))))
     try:
         medido, arquivo = estilo.aprender(args.alvo, cortes, args.quantos or 0)
@@ -793,9 +808,10 @@ def _mcp(args) -> int:
               file=sys.stderr)
         return 1
     if args.configuracao:
-        from esteira.mcp_producao import configuracao
+        from esteira.mcp_producao import configuracao, configuracao_do_codex
 
-        print(json.dumps(configuracao(sys.executable), ensure_ascii=False, indent=2))
+        print(configuracao_do_codex(sys.executable) if args.configuracao == "codex"
+              else json.dumps(configuracao(sys.executable), ensure_ascii=False, indent=2))
         return 0
     sys.stderr.reconfigure(encoding="utf-8")  # o log do servidor (stderr) vai para o cliente MCP, que lê UTF-8
     mcp_servidor.rodar(Path(args.cortes).resolve() if args.cortes else CORTES)
@@ -829,7 +845,8 @@ def _registrar_agente(comandos) -> None:
 
     c = comandos.add_parser("mcp", help="servidor MCP (stdio): a esteira como ferramentas para o agente, sem shell")
     c.add_argument("--cortes", help="pasta dos episódios (padrão: ../2 - Cortes)")
-    c.add_argument("--configuracao", action="store_true", help="mostra o bloco para colar no aplicativo do Claude e sai")
+    c.add_argument("--configuracao", nargs="?", const="claude", choices=("claude", "codex"),
+                   help="mostra o bloco para colar na configuração do Claude (padrão) ou do Codex, e sai")
     c.set_defaults(funcao=_mcp)
 
     c = comandos.add_parser("revisao-visual", help="quadros de cada corte.mp4 revisados por IA (revisao-visual.md)")
@@ -972,6 +989,8 @@ def criar_parser() -> argparse.ArgumentParser:
     conta.add_argument("--mais", type=_positivo, metavar="N",
                        help="mais N cortes num episódio que já tem os dele; os que existem não mudam")
     c.add_argument("--estilo", choices=list(ESTILOS), help="a aparência dos cortes deste episódio (padrão: a do canal)")
+    c.add_argument("--formato", type=_formato, metavar="L:A",
+                   help="o tamanho dos cortes deste episódio: 9:16, 16:9, 1:1 ou 4:5 (padrão: o de [video] formato)")
     c.add_argument("--sobre", metavar="ASSUNTO", help='só trechos sobre isto: "impostos e pão" ("" volta aos melhores trechos)')
     c.add_argument("--pessoas", type=_positivo, help="quantas falam no vídeo (sem isso, a esteira conta; com o "
                    "pyannote, 3)")
@@ -986,7 +1005,7 @@ def criar_parser() -> argparse.ArgumentParser:
 
     c = comandos.add_parser("refazer", help="muda um corte que o fazer deixou pronto (trecho, música, imagens, aparência, textos)")
     c.add_argument("pasta")
-    c.add_argument("pedido", nargs="?", help='em texto livre: "mais curto e sem a foto do Senado"')
+    c.add_argument("pedido", nargs="?", help='em texto livre: "mais curto e sem a foto do porto"')
     c.add_argument("--numero", type=_positivo, required=True)
     c.add_argument("--inicio", type=float, help="novo começo, em segundos do episódio (vai para a frase mais próxima)")
     c.add_argument("--fim", type=float)
@@ -995,13 +1014,15 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--tirar", action="append", metavar="FRASE",
                    help='tira do meio uma frase inteira, como foi dita (repita para mais de uma): "a frase"')
     c.add_argument("--devolver", action="append", metavar="FRASE", help='traz de volta uma frase tirada, ou "tudo"')
-    c.add_argument("--tirar-imagem", action="append", metavar="CHAVE", help="ex.: 0012-senado (ver imagens-sugeridas/)")
+    c.add_argument("--tirar-imagem", action="append", metavar="CHAVE", help="ex.: 0012-porto (ver imagens-sugeridas/)")
     c.add_argument("--sem-imagens", action="store_true")
     c.add_argument("--foto", action="append", metavar="CHAVE=BUSCA", help="procura outra foto para esse momento")
     c.add_argument("--json", action="store_true")
     c.add_argument("--estilo", choices=list(ESTILOS), help="a aparência deste corte (veja com o comando estilos)")
+    c.add_argument("--formato", type=_formato, metavar="L:A",
+                   help="refaz o corte em 9:16, 16:9, 1:1 ou 4:5, com o enquadramento e a legenda desse tamanho")
     c.add_argument("--legenda-tamanho", type=int, metavar="POR_CENTO", help="70 a 140; 100 é o tamanho do estilo")
-    c.add_argument("--legenda-altura", type=int, metavar="PIXELS", help="onde a legenda começa, do topo (de 1920)")
+    c.add_argument("--legenda-altura", type=int, metavar="PIXELS", help="onde a legenda começa, do topo (de 1920 no 9:16)")
     c.add_argument("--gancho", metavar="FRASE", help="a frase escrita na tela nos primeiros segundos (até 60 letras)")
     c.add_argument("--sem-gancho", action="store_true")
     c.add_argument("--motor", choices=["claude", "codex", "sessao"])

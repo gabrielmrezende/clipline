@@ -15,6 +15,10 @@ cor = "#1E50DC"                    # a cor da marca, no "SIGA" do encerramento; 
 minima = 60                        # segundos; o validar recusa cortes fora da faixa
 maxima = 120
 
+# [video]
+# formato = "9:16"                 # o tamanho dos cortes novos: "9:16" (em pé), "16:9" (deitado), "1:1" (quadrado) ou "4:5"
+#   só para um episódio: fazer "<link>" --formato 16:9
+
 [visual]
 # A cara dos cortes, num nome só: legenda, gancho escrito na tela, tamanhos e cores. "podcast", "impacto", "sobrio",
 # "gigante", "karaoke", "placa" ou "classico" (o de sempre; é o que vale sem a chave). Veja todos no seu vídeo:

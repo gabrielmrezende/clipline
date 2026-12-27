@@ -1,3 +1,4 @@
+import shutil
 import tempfile
 from collections.abc import Callable
 from datetime import datetime
@@ -5,12 +6,13 @@ from pathlib import Path
 
 from esteira import caminhos
 from esteira.cortar import IMAGENS_SUGERIDAS, TRABALHO
-from esteira.fluxo_imagens import _ajustados, chave_momento, escrever_guia, ler_ia, registrar_ia
+from esteira.fluxo_imagens import IA_ORIGINAIS, _ajustados, chave_momento, escrever_guia, ler_ia, registrar_ia
 from esteira.imagens import preparar_foto
 from esteira.imagens_ia.config import Config
 from esteira.imagens_ia.provedor import ErroImagem, Provedor
 from esteira.pedidos import Momento, _pessoa_citada, ler_pedidos
 from esteira.receita import duracao_principal, ler_receita
+from esteira.tela import do_corte
 
 MAXIMO_VERSOES = 3
 JA_TEM_TODAS = f"Este momento já tem {MAXIMO_VERSOES} versões"
@@ -140,7 +142,8 @@ def gerar_momento(
     nome = arquivo_de_versao(chave, versao)
     saida = caminhos.garantir_escrita(pasta_corte / IMAGENS_SUGERIDAS / nome, base_extra=base)
 
-    conteudo = provedor.gerar(m.prompt)
+    tela = do_corte(pasta_corte)
+    conteudo = provedor.gerar(m.prompt) if tela.em_pe else provedor.gerar(m.prompt, tela.nome)
     saida.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as temporaria:
         bruto = Path(temporaria) / "bruto"
@@ -150,6 +153,10 @@ def gerar_momento(
         except Exception:  # Pillow levanta vários tipos para bytes que não são imagem
             saida.unlink(missing_ok=True)
             raise ErroImagem("O provedor devolveu algo que não é uma imagem; nada foi guardado.") from None
+        if not tela.em_pe:  # a sugerida é sempre 9:16; o vídeo é montado com esta, mais nova que ela
+            inteira = caminhos.garantir_escrita(trabalho / IA_ORIGINAIS / nome, base_extra=base)
+            inteira.parent.mkdir(exist_ok=True)
+            shutil.copyfile(bruto, inteira)
     # A imagem já foi paga e está salva: daqui em diante nenhuma falha vira erro do momento.
     motivos = []
     try:

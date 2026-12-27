@@ -1,4 +1,4 @@
-/* A fita (a conversa inteira) e as capas em pé (cada corte). A fita é escura nos dois temas, como a linha do tempo de
+/* A fita (a conversa inteira) e as capas (cada corte, na proporção dele). A fita é escura nos dois temas, como a linha do tempo de
  * um editor. As cores dizem o estado: âmbar espera você, azul está aprovado, vermelho não saiu. */
 .fita {
   --espera: #ffc53d;
@@ -65,7 +65,7 @@
   position: relative; /* o texto só para leitor de tela fica preso aqui: solto, ele alargava a página no celular */
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 8.25rem;
+  grid-auto-columns: max-content;
   gap: 1rem;
   margin: 1rem -1.25rem 0;
   padding: 0.25rem 1.25rem 0.75rem;
@@ -79,6 +79,8 @@
 }
 .capa {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: calc(8.25rem * var(--escala, 1));
   gap: 0.15rem;
   color: inherit;
   text-decoration: none;
@@ -95,7 +97,7 @@
 .capa-quadro {
   position: relative;
   display: block;
-  aspect-ratio: 9 / 16;
+  aspect-ratio: var(--proporcao, 9 / 16);
   margin-bottom: 0.4rem;
   overflow: hidden;
   border-radius: 10px;

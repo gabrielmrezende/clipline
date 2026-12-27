@@ -24,6 +24,7 @@ from pathlib import Path
 from esteira import (
     caminhos, certeza, conferir_quadro, config, correcoes, fala, foto_em_cima, idiomas, lugar_da_legenda, som, texto_na_imagem,
 )
+from esteira import tela as telas
 from esteira.aparencia import resolver
 from esteira.caminhos import FONTES
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
@@ -40,6 +41,7 @@ from esteira.planos import Plano, dividir_em_segmentos
 from esteira.quadro import FAIXA, Fonte, disposicao
 from esteira.receita import VOLUME_MINIMO, ImagemNoVideo, Receita, duracao_principal, ler_receita
 from esteira.segunda_escuta import SemEscuta, mesma_fala, modos_da_escuta, muda_o_sentido, ouvir_ondas, whisper
+from esteira.tela import VERTICAL, Tela
 from esteira.transcrever import ler_palavras
 
 ARQUIVO = "conferencia.json"
@@ -49,7 +51,7 @@ OK, AVISO, FALHA, PULADO = "ok", "aviso", "falha", "pulado"
 OLHAR = "olhar"  # a chave do que o agente viu; as outras são medidas
 ROTULOS = {OLHAR: "precisa de revisão", FALHA: "não passou na conferência", AVISO: "vale olhar", PULADO: "não conferido"}
 
-LARGURA, ALTURA, FPS = 1080, 1920, 30
+FPS = 30
 ALVO_LUFS = -14.0
 ABAIXO_FALHA, ABAIXO_AVISO, ACIMA_AVISO, ACIMA_FALHA = 7.0, 4.0, 2.0, 4.0  # LU em relação ao alvo
 PICO_AVISO, PICO_FALHA = -0.5, 0.5  # dBTP
@@ -70,6 +72,7 @@ ROSTO_NA_BORDA = 0.2  # fração dos quadros com rosto em que ele encosta na bor
 COBERTURA_DO_ROSTO = 0.03
 BORDA_BORRADA = 14.0  # px da tela; ver `nitidez.largura_das_bordas`
 MARGEM_LATERAL = 40
+FOLGA_DA_BASE = 10  # px: fora do vídeo em pé, a segunda linha pode passar isto do fim da área da legenda
 BASE_DOS_APPS = 1500  # y em que o Shorts e os Reels começam a cobrir o vídeo (o TikTok começa em 1440)
 PERDIDAS_SEGUIDAS = 3
 DIFERENCA_AVISO, DIFERENCA_FALHA = 0.08, 0.15
@@ -192,21 +195,21 @@ def _trechos(intervalos: list[tuple[float, float]], maximo: int = 4) -> str:
 
 
 def conferir_formato(video: Path, receita: Receita) -> list[Item]:
-    midia = sondar(video)
+    midia, tela = sondar(video), telas.do_visual(receita.visual)
     itens = []
-    if (midia.largura, midia.altura) != (LARGURA, ALTURA) or abs(midia.fps - FPS) > 0.1:
+    if (midia.largura, midia.altura) != tela.tamanho or abs(midia.fps - FPS) > 0.1:
         itens.append(Item("formato", FALHA, f"o vídeo saiu em {midia.largura}x{midia.altura} a {midia.fps:g} quadros por "
-                          f"segundo; o certo é {LARGURA}x{ALTURA} a {FPS}", "monte o corte de novo", acao="remontar"))
+                          f"segundo; o certo é {tela.largura}x{tela.altura} a {FPS}", "monte o corte de novo", acao="remontar"))
     if not midia.tem_audio:
         itens.append(Item("formato", FALHA, "o vídeo saiu sem som", "monte o corte de novo", acao="remontar"))
     if midia.duracao < duracao_principal(receita) - 0.5:
         itens.append(Item("formato", FALHA, f"o vídeo tem {midia.duracao:.1f} s e a fala, {duracao_principal(receita):.1f} s: "
                           "o fim foi cortado", "monte o corte de novo", acao="remontar"))
     limite = config.atual().limite_shorts
-    if midia.duracao > limite:
+    if midia.duracao > limite and not tela.deitada:  # o vídeo deitado entra no YouTube como um vídeo comum
         itens.append(Item("formato", AVISO, f"com {midia.duracao:.0f} s, passa do limite de {limite:g} s dos Shorts",
                           "encurte o corte"))
-    return itens or [Item("formato", OK, f"{LARGURA}x{ALTURA}, {FPS} quadros por segundo, {midia.duracao:.0f} s")]
+    return itens or [Item("formato", OK, f"{tela.largura}x{tela.altura}, {FPS} quadros por segundo, {midia.duracao:.0f} s")]
 
 
 def medir_som(video: Path, duracao: float) -> dict[str, float]:
@@ -279,25 +282,25 @@ def julgar_imagem(medidas: dict[str, list[tuple[float, float]]]) -> list[Item]:
 # --- rosto e legenda --------------------------------------------------------------------------------------------
 
 
-Caixa = tuple[float, float, float, float]  # x0, y0, x1, y1 em pixels de 1080x1920
+Caixa = tuple[float, float, float, float]  # x0, y0, x1, y1 em pixels da tela do corte
 
 
 def _dentro(t: float, intervalos: list[tuple[float, float]]) -> bool:
     return any(a - 0.05 <= t < b + 0.05 for a, b in intervalos)
 
 
-def caixas_dos_rostos(deteccoes) -> dict[float, list[Caixa]]:
+def caixas_dos_rostos(deteccoes, tela: Tela = VERTICAL) -> dict[float, list[Caixa]]:
     """As detecções do `rostos.detectar` (frações do quadro) por instante, em pixels."""
     por_tempo: dict[float, list[Caixa]] = {}
     for d in deteccoes:
-        x, y, w, h = d.x * LARGURA, d.y * ALTURA, d.largura * LARGURA, d.altura * ALTURA
+        x, y, w, h = d.x * tela.largura, d.y * tela.altura, d.largura * tela.largura, d.altura * tela.altura
         por_tempo.setdefault(round(d.tempo, 2), []).append((x - w / 2, y - h / 2, x + w / 2, y + h / 2))
     return por_tempo
 
 
 def julgar_rostos(
     rostos: dict[float, list[Caixa]], tempos: list[float], cobertos: list[tuple[float, float]],
-    da_camera: dict[float, bool] | None = None,
+    da_camera: dict[float, bool] | None = None, tela: Tela = VERTICAL,
 ) -> list[Item]:
     """`tempos`: todos os instantes olhados; `cobertos`: quando uma imagem tapa o vídeo. `da_camera`: ver
     `conferir_quadro.presenca`; com ela, só conta o tempo em que o episódio mostra alguém."""
@@ -314,7 +317,7 @@ def julgar_rostos(
         parte = "do vídeo" if da_camera is None else "do tempo em que o episódio mostra alguém"
         return [Item("rosto", AVISO, f"há rosto em só {presenca:.0%} {parte}", "ajuste o enquadramento no painel, em edição avançada", sem[0])]
     maiores = {t: max(rostos[t], key=lambda c: (c[2] - c[0]) * (c[3] - c[1])) for t in olhados if rostos.get(t)}
-    cortados = [t for t, (x0, _, x1, _) in maiores.items() if x0 <= 0.005 * LARGURA or x1 >= 0.995 * LARGURA]
+    cortados = [t for t, (x0, _, x1, _) in maiores.items() if x0 <= 0.005 * tela.largura or x1 >= 0.995 * tela.largura]
     if cortados and len(cortados) / len(maiores) > ROSTO_NA_BORDA:
         return [Item("rosto", FALHA, f"o rosto sai pela borda em {len(cortados) / len(maiores):.0%} do vídeo",
                      "ajuste o enquadramento no painel, em edição avançada", cortados[0])]
@@ -436,12 +439,12 @@ def _juntar_tempos(tempos: list[float], passo: float) -> list[tuple[float, float
     return [(a, b) for a, b in trechos]
 
 
-def caixa_da_legenda(cue: Cue, emenda: float | None, topo: int) -> Caixa:
+def caixa_da_legenda(cue: Cue, emenda: float | None, topo: int, tela: Tela = VERTICAL) -> Caixa:
     """`emenda`: a altura do meio da legenda num trecho de duas metades; None: ela começa em `topo`."""
-    largura = max(_fonte().getlength(linha) for linha in cue.linhas)
-    altura = TAMANHO_DA_FONTE * len(cue.linhas)
+    largura = max(_fonte().getlength(linha) for linha in cue.linhas) * tela.letra
+    altura = TAMANHO_DA_FONTE * tela.letra * len(cue.linhas)
     y = topo if emenda is None else emenda - altura / 2
-    return LARGURA / 2 - largura / 2, y, LARGURA / 2 + largura / 2, y + altura
+    return tela.largura / 2 - largura / 2, y, tela.largura / 2 + largura / 2, y + altura
 
 
 def _cobertura(rosto: Caixa, outra: Caixa) -> float:
@@ -453,7 +456,7 @@ def _cobertura(rosto: Caixa, outra: Caixa) -> float:
 
 def julgar_legenda(
     cues: list[Cue], divididos: list[tuple[float, float]], rostos: dict[float, list[Caixa]], topo: int,
-    caixas: list[Caixa] | None = None, *, consertavel: bool = False,
+    caixas: list[Caixa] | None = None, *, consertavel: bool = False, tela: Tela = VERTICAL,
 ) -> list[Item]:
     """`cues`: as telas que aparecem (sem as que uma imagem esconde). `caixas`: onde cada uma está, quando já se sabe."""
     if not cues:
@@ -464,7 +467,7 @@ def julgar_legenda(
     for k, cue in enumerate(cues):
         meio = (cue.inicio + cue.fim) / 2
         caixa = caixas[k] if caixas else caixa_da_legenda(
-            cue, next((getattr(d, "y", ALTURA / 2) for d in divididos if _dentro(meio, [d])), None), topo)
+            cue, next((getattr(d, "y", tela.altura / 2) for d in divididos if _dentro(meio, [d])), None), topo, tela)
         if caixa[0] < MARGEM_LATERAL:
             largas.append(cue)
         for t, faces in rostos.items():
@@ -477,8 +480,11 @@ def julgar_legenda(
         itens.append(Item("legenda", FALHA, f"a legenda passa por cima do rosto em {len(por_cima)} momentos, o primeiro em "
                           f"{_tempo(min(por_cima))}", "ajuste o enquadramento no painel, em edição avançada", min(por_cima),
                           "quadro" if consertavel else ""))
-    base = topo + 2 * TAMANHO_DA_FONTE
-    if base > BASE_DOS_APPS:
+    base = round(topo + 2 * TAMANHO_DA_FONTE * tela.letra)
+    if not tela.em_pe and base > tela.fim_da_legenda + FOLGA_DA_BASE:
+        itens.append(Item("legenda-apps", AVISO, f"a legenda vai até a altura {base}, perto demais da borda de baixo "
+                          f"({tela.altura})", "peça \"legenda mais para cima\" em Refazer"))
+    elif tela.em_pe and base > BASE_DOS_APPS:
         itens.append(Item("legenda-apps", AVISO, f"a legenda vai até a altura {base}, e o Shorts e os Reels cobrem o vídeo a "
                           f"partir de {BASE_DOS_APPS} com o nome e o texto do post", "suba a legenda de todos os cortes: "
                           "[legenda] altura no clipline.toml"))
@@ -843,9 +849,9 @@ def _registro(destino: Path) -> list[dict]:
     return [i for i in imagens or [] if isinstance(i, dict)]
 
 
-def _fonte_do_episodio(pasta: Path) -> Fonte:
+def _fonte_do_episodio(pasta: Path, tela: Tela = VERTICAL) -> Fonte:
     episodio = Path(json.loads((pasta / "episodio.json").read_text("utf-8"))["video"])
-    return Fonte(*tamanho_do_video(episodio))
+    return Fonte(*tamanho_do_video(episodio), tela)
 
 
 def _segmentos(pasta: Path, receita: Receita, imagens: list[dict]) -> list[tuple[float, float, Plano]]:
@@ -855,7 +861,9 @@ def _segmentos(pasta: Path, receita: Receita, imagens: list[dict]) -> list[tuple
         ImagemNoVideo(float(i["inicio"]), float(i["fim"]), str(i.get("arquivo", "")), disposicao=foto_em_cima.DIVIDIDA)
         for i in imagens if i.get("disposicao") == foto_em_cima.DIVIDIDA
     ]
-    return foto_em_cima.abrir_espaco(segmentos, divididas, _fonte_do_episodio(pasta)) if divididas else segmentos
+    if not divididas:
+        return segmentos
+    return foto_em_cima.abrir_espaco(segmentos, divididas, _fonte_do_episodio(pasta, telas.do_visual(receita.visual)))
 
 
 @fala.no_idioma_do_episodio
@@ -885,17 +893,18 @@ def conferir_corte(
     das_imagens = [(float(i["inicio"]), float(i["fim"])) for i in com_tempo]
     cobertos = [t for t, i in zip(das_imagens, com_tempo) if i.get("disposicao") != foto_em_cima.DIVIDIDA]
     segmentos = _segmentos(pasta, receita, com_tempo)
-    divididos = intervalos_na_saida(segmentos)
     visual, idioma = resolver(ajustes, receita.visual), fala.idioma()
+    tela = visual.tela
+    divididos = intervalos_na_saida(segmentos, tela)
     try:
         palavras = ler_palavras(pasta)
     except (OSError, ValueError, KeyError, TypeError):
         palavras = []
     com_a_fala = na_tela.com_a_fala(receita, palavras, visual)
     arranjo = na_tela.como_foi_montado(com_a_fala, visual, idioma, cobertos, divididos, segmentos,
-                                       lambda: _fonte_do_episodio(pasta), destino)
+                                       lambda: _fonte_do_episodio(pasta, tela), destino)
     vistas = na_tela.vistas(com_a_fala, visual, idioma, cobertos, divididos, arranjo)
-    telas = [v.cue for v in vistas]
+    escritas = [v.cue for v in vistas]
     relatorio = Relatorio(numero, video=marca_do_video(video), data=agora().isoformat(timespec="seconds"),
                           fala=correcoes.na_legenda(correcoes.no_corte(pasta, receita.faixas), receita.legenda))
     itens, caixas, vistos, lidos = relatorio.itens, {}, [], []
@@ -908,14 +917,14 @@ def conferir_corte(
         deteccoes = rostos(video, duracao) if rostos else None
         if deteccoes is None:
             return [Item("rosto", PULADO, "o rosto na tela: " + ("faltam os modelos de rosto (clipline doctor)" if rostos else "não foi pedido"))]
-        caixas.update(caixas_dos_rostos(deteccoes))
+        caixas.update(caixas_dos_rostos(deteccoes, tela))
         tempos = [round(i * 0.5, 2) for i in range(int(duracao * 2))]
         try:
             quem = do_episodio()
-            na_conta = conferir_quadro.presenca(quem, segmentos, _fonte_do_episodio(pasta), visual.altura, tempos) if quem else None
+            na_conta = conferir_quadro.presenca(quem, segmentos, _fonte_do_episodio(pasta, tela), visual.altura, tempos) if quem else None
         except (ErroMidia, OSError, ValueError, KeyError, TypeError, RuntimeError, ImportError):
             na_conta = None  # "quem fala", logo abaixo, diz o que faltou
-        return julgar_rostos(caixas, tempos, cobertos, na_conta)
+        return julgar_rostos(caixas, tempos, cobertos, na_conta, tela)
 
     def do_episodio() -> QuemOnde | None:
         """Quem fala e onde cada rosto está na imagem do episódio. Medir custa caro: uma vez só."""
@@ -927,7 +936,7 @@ def conferir_corte(
         quem = do_episodio()
         if quem is None:
             return [Item("quem-fala", PULADO, "se quem fala está na tela: " + ("faltam os modelos de rosto (clipline doctor)" if quem_fala else "não foi pedido"))]
-        instantes = acompanhar_quem_fala(quem, segmentos, _fonte_do_episodio(pasta), visual.altura)
+        instantes = acompanhar_quem_fala(quem, segmentos, _fonte_do_episodio(pasta, tela), visual.altura)
         relatorio.medidas["quem_fala"] = [
             [round(i.tempo, 2), i.plano.inicio, i.pessoa, i.na_tela] for i in instantes if i.na_fonte and not i.na_tela]
         sem_dono = SEM_ROSTO if not quem.lugares else SO_FOTO if conferir_quadro.so_foto(quem) else ""
@@ -936,7 +945,7 @@ def conferir_corte(
     def do_quadro() -> list[Item]:
         if not vistos:
             return [Item("quadro", PULADO, "se os rostos aparecem inteiros: não deu para ver os rostos do episódio")]
-        fonte, topo = _fonte_do_episodio(pasta), visual.altura
+        fonte, topo = _fonte_do_episodio(pasta, tela), visual.altura
         parte, cortados = conferir_quadro.rostos_cortados(vistos[0], segmentos, fonte, topo, lambda t: _dentro(t, cobertos))
         rapidez, rapidos = conferir_quadro.recortes_rapidos(segmentos, fonte, topo)
         bordas = conferir_quadro.medir_bordas(video, {t: c for t, c in caixas.items() if not _dentro(t, cobertos)}, segmentos)
@@ -951,9 +960,10 @@ def conferir_corte(
 
     def da_legenda() -> list[Item]:
         if vistas and visual.nova:
-            achados = na_tela.julgar_lugar(vistas, caixas, consertavel=ajustes.acha_quem_fala)
+            achados = na_tela.julgar_lugar(vistas, caixas, consertavel=ajustes.acha_quem_fala, tela=tela)
         else:
-            achados = julgar_legenda(telas, divididos, caixas, visual.altura, [v.caixa for v in vistas], consertavel=ajustes.acha_quem_fala)
+            achados = julgar_legenda(escritas, divididos, caixas, visual.altura, [v.caixa for v in vistas],
+                                     consertavel=ajustes.acha_quem_fala, tela=tela)
         em = [i.em for i in achados if i.acao == "quadro"]
         planos = {plano.inicio for t, _, plano in conferir_quadro.momentos(segmentos) if em and abs(t - em[0]) <= conferir_quadro.PASSO}
         relatorio.medidas.setdefault("defeitos_do_quadro", []).extend([conferir_quadro.LEGENDA, p, "", em[0]] for p in sorted(planos))
@@ -977,8 +987,8 @@ def conferir_corte(
             raise ValueError("a transcrição do episódio não está na pasta")
         ditas = na_tela.faladas_do_corte(palavras, receita, idioma)
         todas = na_tela.vistas(com_a_fala, visual, idioma, [], [])
-        escritas = telas + [Cue(de, ate, []) for de, ate in arranjo.da_imagem]
-        return na_tela.julgar_cobertura(ditas, escritas, cobertos, visual) + na_tela.julgar_hora(ditas, [v.cue for v in todas])
+        cobertas = escritas + [Cue(de, ate, []) for de, ate in arranjo.da_imagem]
+        return na_tela.julgar_cobertura(ditas, cobertas, cobertos, visual) + na_tela.julgar_hora(ditas, [v.cue for v in todas])
 
     def dos_textos() -> list[Item]:
         achados = textos(video, duracao) if textos else None
@@ -987,7 +997,7 @@ def conferir_corte(
             return [Item("texto-na-imagem", PULADO, f"se a legenda cobre outro texto: {motivo}")]
         lidos.extend(achados)
         novo = texto_na_imagem.guardadas(destino / TRABALHO, segmentos[0][0], segmentos[-1][1]) is None
-        return na_tela.julgar_textos(lidos, vistas, das_imagens, consertavel=novo)
+        return na_tela.julgar_textos(lidos, vistas, das_imagens, consertavel=novo, tela=tela)
 
     def do_cartao() -> list[Item]:
         return na_tela.julgar_cartao(video, receita, visual, idioma, caixas, duracao, lidos, lugar_da_legenda.trocas_de(segmentos))
@@ -1006,13 +1016,13 @@ def conferir_corte(
         _isolado(itens, "quem-fala", de_quem_fala)
         _isolado(itens, "quadro", do_quadro)
     _isolado(itens, "legenda", da_legenda)
-    _isolado(itens, "contraste", lambda: na_tela.julgar_contraste(na_tela.medir_contraste(video, vistas)))
-    if telas or arranjo.da_imagem:
+    _isolado(itens, "contraste", lambda: na_tela.julgar_contraste(na_tela.medir_contraste(video, vistas, tela)))
+    if escritas or arranjo.da_imagem:
         _isolado(itens, "sem-legenda", da_fala_escrita)
-    if telas:
+    if escritas:
         _isolado(itens, "texto-na-imagem", dos_textos)
     if visual.quebra == "equilibrada":
-        _isolado(itens, "leitura", lambda: na_tela.julgar_leitura(_sem_emendas(telas), visual.legenda))
+        _isolado(itens, "leitura", lambda: na_tela.julgar_leitura(_sem_emendas(escritas), visual.legenda))
     _isolado(itens, "gancho-na-tela", do_cartao)
     _isolado(itens, "pontas", lambda: julgar_pontas(ler_palavras(pasta), corte))
     _isolado(itens, "palavras", das_palavras)
@@ -1025,14 +1035,14 @@ def conferir_corte(
     trabalho = caminhos.garantir_escrita(destino / TRABALHO, base_extra=pasta)
     if folha:
         try:
-            _folha(video, duracao, itens, caixas, trabalho / FOLHA)
+            _folha(video, duracao, itens, caixas, trabalho / FOLHA, tela)
         except (ErroMidia, OSError, ValueError):
             pass  # a folha é só para olhar; o relatório vale sem ela
     _gravar(destino, relatorio)
     return relatorio
 
 
-def _folha(video: Path, duracao: float, itens: list[Item], caixas: dict[float, list[Caixa]], saida: Path) -> None:
+def _folha(video: Path, duracao: float, itens: list[Item], caixas: dict[float, list[Caixa]], saida: Path, tela: Tela = VERTICAL) -> None:
     """Uma imagem com quadros do corte: primeiro os pontos com problema, depois pontos espalhados."""
     from PIL import Image, ImageDraw
 
@@ -1040,7 +1050,7 @@ def _folha(video: Path, duracao: float, itens: list[Item], caixas: dict[float, l
     tempos = sorted(ruins)[:QUADROS_DA_FOLHA]
     espalhados = [duracao * (k + 0.5) / QUADROS_DA_FOLHA for k in range(QUADROS_DA_FOLHA)]
     tempos = sorted(tempos + [round(t * 2) / 2 for t in espalhados if round(t * 2) / 2 not in ruins][:QUADROS_DA_FOLHA - len(tempos)])
-    largura, altura = 270, 480
+    largura, altura = tela.reduzida(270)
     folha = Image.new("RGB", (largura * 4, altura * ((len(tempos) + 3) // 4)), "black")
     with tempfile.TemporaryDirectory(prefix="folha-") as pasta:
         for k, t in enumerate(tempos):
@@ -1051,7 +1061,7 @@ def _folha(video: Path, duracao: float, itens: list[Item], caixas: dict[float, l
             with Image.open(quadro) as aberto:
                 imagem = aberto.convert("RGB")
             desenho = ImageDraw.Draw(imagem)
-            escala = largura / LARGURA
+            escala = largura / tela.largura
             for caixa in caixas.get(round(t, 2), []):
                 desenho.rectangle([v * escala for v in caixa], outline="lime", width=2)
             desenho.rectangle((0, 0, 62, 18), fill="red" if t in ruins else "black")

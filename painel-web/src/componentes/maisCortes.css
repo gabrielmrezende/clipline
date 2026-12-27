@@ -17,6 +17,12 @@
 .mais-cortes form .mais-nota {
   margin: 0;
 }
+.mais-formato {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+}
 .mais-quantos {
   width: min(100%, 12rem);
 }

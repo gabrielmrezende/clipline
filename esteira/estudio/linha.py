@@ -130,7 +130,7 @@ class Item:
 @dataclass(frozen=True)
 class Visual(Item):
     arquivo: str = ""  # relativo à pasta do projeto; vazio: `cor_lisa`
-    cor_lisa: str = ""  # "#rrggbb" (ou "#rrggbbaa"); "#a,#b": degradê de cima para baixo; "#a,#b,redondo": do meio para fora
+    cor_lisa: str = ""  # "#rrggbb" (ou "#rrggbbaa"); "#a,#b": degradê de cima para baixo; "#a,#b,redondo": do meio para fora; há também "mancha" e "de_lado", em `compor._lisa`
     entrada_us: int = 0  # em que ponto do arquivo o item começa
     velocidade: float = 1.0
     repetir: bool = False

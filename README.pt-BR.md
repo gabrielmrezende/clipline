@@ -8,8 +8,9 @@
 [English](README.md) | Português (Brasil)
 
 O Clipline é um editor de vídeo gratuito que você usa pelo Claude Code ou pelo Codex. O seu computador transcreve a
-conversa, o seu agente escolhe os trechos e cada um vira um vídeo vertical de 1080x1920, com quem fala no quadro,
-legenda, música, fotos e os textos do post. Todo corte é conferido antes de você ver, e nada é publicado sem você mandar.
+conversa, o seu agente escolhe os trechos e cada um vira um vídeo com quem fala no quadro, legenda, música, fotos e os
+textos do post. Em pé para Shorts, Reels e TikTok, deitado para o YouTube, quadrado ou 4:5. Todo corte é conferido antes
+de você ver, e nada é publicado sem você mandar.
 
 Não tem gravação? Mande fotos, um roteiro ou uma frase, e o [Clipline Estúdio](#clipline-estúdio) edita um vídeo curto com isso:
 
@@ -112,7 +113,8 @@ Vai postar à mão? `pacote "<pasta>"` faz uma pasta por corte, com o vídeo, a 
 descrição, capítulos e frases do episódio inteiro, e `procurar "as palavras"` acha quem disse aquilo, e quando.
 `sons "<arquivo>"` marca risada, aplauso e música, e `parecidas "pôr do sol" "<pasta>"` acha as fotos e os vídeos que combinam.
 
-Quer só um assunto? `fazer "<link>" --sobre "impostos"`. Mais três cortes? `fazer "<pasta>" --mais 3`. Quer que os cortes de um episódio novo se façam sozinhos? O
+Quer deitado? `fazer "<link>" --formato 16:9`, e `refazer "<pasta>" --numero 2 --formato 1:1` muda um corte pronto. Só um assunto?
+`fazer "<link>" --sobre "impostos"`. Mais três cortes? `fazer "<pasta>" --mais 3`. Quer que os cortes de um episódio novo se façam sozinhos? O
 [`vigiar`](docs/vigiar.md) olha os canais que você liberou e avisa no celular quando eles ficam prontos.
 
 ## Clipline Estúdio
@@ -146,6 +148,12 @@ recebe uma edição pronta numa linha do tempo que dá para mudar.
 .venv\Scripts\clipline criar antes-e-depois antes.jpg depois.jpg
 ```
 
+Cada Skill tem uma composição própria em 16:9, 1:1, 4:5 e 9:16. Os mesmos dois projetos, nos quatro:
+
+<p>
+  <img src="docs/midia/formatos.webp" width="830" alt="Dois projetos do Estúdio, cada um em 16:9, 1:1, 4:5 e 9:16: uma montanha com o título Longe de tudo e um microfone com o preço e o botão Peça o seu. O texto e a foto mudam de lugar em cada formato.">
+</p>
+
 - **Dá para ver o porquê.** Cada decisão diz o motivo e de que segundo do seu arquivo ela saiu.
 - **Dá para mudar.** Mova, encurte, esconda, cale ou tranque qualquer coisa na linha do tempo. O que você mudou continua lá quando a
   proposta é refeita.
@@ -155,8 +163,8 @@ recebe uma edição pronta numa linha do tempo que dá para mudar.
   8 GB e um download de 11,5 GB. Sem isso, há uma voz menor, que soa artificial. Nenhuma imita uma pessoa de verdade.
 - **Cabe onde você vai mandar.** `--ate-mb 16` faz também uma cópia menor, para o WhatsApp, e `--otio` grava a edição para abrir em outro editor.
 
-O Estúdio é novo. As quatro Skills da imagem lá de cima já fizeram vídeo do começo ao fim com fotos paradas e texto, mas ainda não com
-gravação de verdade. [Como o Estúdio funciona](docs/estudio.md).
+O Estúdio é novo. Fala com legenda, tela dividida, anúncio e montagem de cinema já fizeram vídeo com gravação de verdade, em pé e
+deitado, e foram olhadas em quadros parados. As escolhas feitas por um agente ainda não foram testadas com gravação de verdade. [Como o Estúdio funciona](docs/estudio.md).
 
 <p>
   <picture>

@@ -76,14 +76,15 @@ Escrito em 27/12/2026. O dono do projeto pediu para terminar o código antes de 
 
 | Parte | Situação |
 |---|---|
-| Base (linha, montagem, sons, letreiros) e as cinco primeiras Skills: fala com legenda, tipografia animada, tela dividida, vitrine de produto e anúncio de criador | Têm testes automáticos |
-| Cinematográfico, antes e depois, sem rosto e história | Montadas do começo ao fim com fotos paradas. **Não foram experimentadas com gravação de vídeo de verdade nem com música na batida.** Sem testes automáticos |
+| Base (linha, montagem, sons, letreiros) e as cinco primeiras Skills: fala com legenda, tipografia animada, tela dividida, vitrine de produto e anúncio de criador | Têm testes automáticos. Fala com legenda, tela dividida e anúncio de criador já foram montados do começo ao fim com gravação de verdade; vitrine e tipografia, só com fotos e texto |
+| Cinematográfico | Montado do começo ao fim com gravação de verdade. O corte na batida ainda precisa ser ouvido com música. Sem testes automáticos |
+| Antes e depois, sem rosto e história | Montadas do começo ao fim com fotos paradas. **Não foram experimentadas com gravação de vídeo de verdade nem com música na batida.** Sem testes automáticos |
 | Voz natural | Uma narração sem rosto foi montada do começo ao fim com ela. Sem testes automáticos |
 | `--otio`, `--qualidade leve`, `--ate-mb` | Usados uma vez num projeto de fotos. O `.otio` não foi aberto em outro editor. Sem testes automáticos |
 | Fotos livres, `procurar`, `kit`, `pacote` | Só a sintaxe foi conferida |
 | `[legenda] palavrao`, `[imagens] entrada`, `[enquadramento] aproximacao`, `[musica] na_batida` e `efeitos` | Só a sintaxe foi conferida. Desligados em canal já configurado |
 | Emoji na legenda, `separar`, `parecidas`, vídeos livres | Uma execução curta de cada peça, fora de um vídeo completo. Sem testes automáticos |
-| Páginas do Estúdio no painel (Criar, Arquivos e estilo, Ajustar, Exportar) | Vistas no navegador, claro, escuro e no celular. Sem testes automáticos depois da última mudança |
+| Páginas do Estúdio no painel (Criar, Arquivos e estilo, Ajustar, Exportar) | Vistas no navegador com projetos em 9:16, 16:9, 1:1 e 4:5, em 1280, 1024, 375 e 320 pontos de largura, claro e escuro. Sem testes automáticos depois da última mudança |
 | Mais cortes e Traduzir a legenda | Compilam. Não foram vistas no navegador depois da última mudança |
 
 ## 6. Limites conhecidos
@@ -103,7 +104,7 @@ uma plataforma na nuvem. O Clipline roda no computador de uma pessoa, sem servid
 
 ## 8. Próximos passos
 
-1. Montar um vídeo com cada Skill a partir de gravação de verdade, e com música na batida, olhar e corrigir.
+1. Montar antes e depois, sem rosto e história com gravação de verdade, e ouvir os cortes na batida com música, olhar e corrigir.
 2. Rodar as suítes de Python, do painel e do navegador, e escrever os testes das partes da seção 5 que não têm.
 3. Medir o tempo de cada etapa com vídeos de tamanhos diferentes e publicar aqui.
 4. Gravar os vídeos de demonstração do README.

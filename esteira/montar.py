@@ -35,6 +35,7 @@ from esteira.receita import (
     validar_receita,
 )
 from esteira.render import renderizar_final
+from esteira.tela import VERTICAL, Tela
 from esteira.transcrever import ler_palavras
 from esteira.vozes import ErroVozes, ler_vozes
 
@@ -62,12 +63,15 @@ def _legenda_com_a_fala(pasta: Path, receita: Receita) -> list[Cue]:
         return receita.legenda
 
 
-def _sobreposicao() -> Path | None:
-    """A imagem por cima do encerramento. A da esteira (em assets/) é gerada da logo e da arroba na primeira montagem;
+def _sobreposicao(tela: Tela = VERTICAL) -> Path | None:
+    """A imagem por cima do encerramento. A da esteira (em assets/) é gerada da logo e da arroba na primeira montagem, uma
+    para cada tamanho de vídeo;
     a apontada em [identidade] sobreposicao, se faltar, é erro: a esteira não grava na pasta de identidade."""
     caminho = caminhos.sobreposicao_do_canal(config.atual().arroba, config.atual().cor)
     if caminho is None:
         return None
+    if caminho.parent == caminhos.AUTOMACAO / "assets" and not tela.em_pe:
+        caminho = caminho.with_name(f"{caminho.stem}-{tela.largura}x{tela.altura}{caminho.suffix}")
     logo = caminhos.LOGO
     velha = caminho.parent == caminhos.AUTOMACAO / "assets" and logo.is_file() and caminho.exists() and (
         logo.stat().st_mtime > caminho.stat().st_mtime)
@@ -75,7 +79,7 @@ def _sobreposicao() -> Path | None:
         return caminho
     if caminho.parent != caminhos.AUTOMACAO / "assets":
         raise ErroMidia(f"sobreposição não encontrada: {caminho}; confira [identidade] sobreposicao no clipline.toml")
-    return gerar_sobreposicao(caminho)
+    return gerar_sobreposicao(caminho) if tela.em_pe else gerar_sobreposicao(caminho, tela)
 
 
 def _renderizar(
@@ -94,7 +98,8 @@ def _renderizar(
     fim = cartao or escolher_encerramento(numero)
     if fim is None:  # [identidade] encerramentos = []: o corte termina na última fala
         receita = replace(receita, encerramento=False)
-    sobreposicao = _sobreposicao() if receita.encerramento else None
+    tela = resolver(config.atual(), receita.visual).tela
+    sobreposicao = _sobreposicao(tela) if receita.encerramento else None
     return renderizar_final(receita, video, fim, destino, saida or destino / CORTE_MP4, sobreposicao, imagens=imagens, vozes=vozes)
 
 

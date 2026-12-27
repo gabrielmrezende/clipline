@@ -8,7 +8,7 @@ import { CampoDoAjuste } from "./CampoDoAjuste";
 import { Escrita, Icone } from "./campos";
 import { aceita, comAjuste, coresDosEstilos, doPapel, faltando, grupos, letraSobre, valorDe, valorDoEstilo } from "./formulario";
 import { EscolhaDeVoz, eDeVoz } from "./EscolhaDeVoz";
-import { proporcao } from "./MeusVideos";
+import { formatoDeAntes, proporcao } from "./MeusVideos";
 import { idiomaDoPainel, no, textosDoEstudio } from "./textos";
 import type { Material, Skill } from "./tipos";
 import type { Envios } from "./useEnvios";
@@ -266,6 +266,7 @@ function Estilos({ estado, skill, aoMudarEstilos }: { estado: Estado; skill: Ski
   const [erro, setErro] = useState("");
   if (skill.presets.length === 0) return null;
   const comImagem = !!skill.retratos?.length;
+  const formato = t.formatos[projeto.formato]?.[0] ?? projeto.formato;
   async function tirar(estilo: string) {
     try {
       await api.tirarEstilo(skill.id, estilo);
@@ -278,6 +279,7 @@ function Estilos({ estado, skill, aoMudarEstilos }: { estado: Estado; skill: Ski
   return (
     <fieldset className="estilos" data-com-imagem={comImagem || undefined}>
       <legend>{t.estilo}</legend>
+      {comImagem && projeto.formato !== "9:16" ? <p className="estilo-escolhido">{t.imagensEmPe(formato, projeto.formato)}</p> : null}
       {skill.presets.map((p) => (
         <label key={p.id}>
           <input type="radio" name={id} checked={p.id === atual} onChange={() => estado.preferir({ preset: p.id })} />
@@ -310,21 +312,31 @@ function Formatos({ estado, skill }: { estado: Estado; skill: Skill }) {
   const id = useId();
   const projeto = estado.projeto!;
   if (skill.formatos.length < 2) return null;
+  // O formato trocado só vale quando o vídeo é montado de novo; até lá, Ajustar e Exportar mostram o de antes.
+  const antes = formatoDeAntes(projeto);
   return (
-    <fieldset className="formatos">
+    <fieldset className="formas">
       <legend>{t.formato}</legend>
       {skill.formatos.map((f) => {
         const [nome, onde] = t.formatos[f] ?? [f, ""];
         return (
           <label key={f}>
             <input type="radio" name={id} checked={f === projeto.formato} onChange={() => estado.preferir({ formato: f })} />
-            <span className="formato-desenho" aria-hidden="true" style={{ "--proporcao": proporcao(f) } as React.CSSProperties} />
+            <span className="forma-desenho" aria-hidden="true" style={{ "--proporcao": proporcao(f) } as React.CSSProperties} />
             <span>
-              <strong>{nome}</strong> <span>{onde}</span>
+              <strong>
+                {nome} <small>{f}</small>
+              </strong>{" "}
+              <span>{onde}</span>
             </span>
           </label>
         );
       })}
+      {antes ? (
+        <p className="estilo-escolhido" role="status">
+          {t.formatoAntes(t.formatos[antes][0], t.formatos[projeto.formato]?.[0] ?? projeto.formato)}
+        </p>
+      ) : null}
     </fieldset>
   );
 }

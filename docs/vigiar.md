@@ -47,6 +47,8 @@ Sem conversa aberta, só servem o Claude Code ou o Codex instalados, com a sua c
 estiver instalado. Sem nenhum dos dois, a vigia baixa e transcreve, deixa a pergunta pronta na pasta do episódio e avisa.
 Depois, abra uma conversa com o agente nesta pasta, ou instale um dos dois e clique em `Continuar` no painel.
 
+Para a vigia nunca usar a sua conta sozinha, escreva `motor = "sessao"` em `[automatico]`: ela só baixa, transcreve e avisa.
+
 ## Quando algo dá errado
 
 | O que houve | O que ela faz |

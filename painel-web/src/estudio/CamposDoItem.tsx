@@ -29,7 +29,7 @@ export function CamposDoItem({ achado, linha, opcoes, decisao, desligado, aoAjus
   return (
     <div className="campos-do-item">
       <div className="campos-topo">
-        <h2>
+        <h2 tabIndex={-1}>
           {nomeDaTrilha(trilha)}{" "}
           <span>
             {tempo(item.inicio / linha.fps, v)} – {tempo(fimDe(item) / linha.fps, v)}
@@ -134,8 +134,10 @@ function TextoDoItem({ achado, parado, aoAjustar }: PropsDosCampos) {
 function Lugar({ achado, linha, opcoes, parado, aoAjustar }: PropsDosCampos) {
   const t = textosDoEstudio().item;
   const caixa = caixaDe(achado.trilha.tipo, achado.item);
-  const razao = linha.altura / linha.largura;
-  const [, cima, , baixo] = opcoes?.areas_livres[razao > 1.05 ? "em pé" : razao < 0.95 ? "deitado" : "quadrado"] ?? [0.05, 0.08, 0.95, 0.9];
+  // Os mesmos limites de `orientacao`, em esteira/estudio/conferir_linha.py.
+  const razao = linha.largura / linha.altura;
+  const orientacao = razao < 0.7 ? "em pé" : razao < 0.9 ? "retrato" : razao > 1.1 ? "deitado" : "quadrado";
+  const [, cima, , baixo] = opcoes?.areas_livres[orientacao] ?? [0.05, 0.08, 0.95, 0.9];
   const lugares = { cima, meio: (1 - caixa.h) / 2, baixo: Math.max(cima, baixo - caixa.h) };
   const atual = (Object.keys(lugares) as (keyof typeof lugares)[]).find((l) => Math.abs(lugares[l] - caixa.y) < 0.02) ?? "";
   return (

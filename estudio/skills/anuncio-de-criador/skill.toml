@@ -16,7 +16,7 @@ papel = "principal"
 tipos = ["video"]
 minimo = 1
 maximo = 4
-medir = ["fala", "silencios", "rostos", "textos", "volume"]
+medir = ["fala", "silencios", "cenas", "rostos", "textos", "volume"]
 nome = { pt = "Vídeos com a fala", en = "Videos with speech" }
 ajuda = { pt = "De 1 a 4 gravações de alguém falando do produto ou da ideia. Pode ter erro e pausa: só entram as melhores frases.", en = "From 1 to 4 recordings of someone talking about the product or idea. Mistakes and pauses are fine: only the best sentences are used." }
 
@@ -25,7 +25,7 @@ papel = "apoio"
 tipos = ["video", "imagem"]
 minimo = 0
 maximo = 10
-medir = ["cenas"]
+medir = ["cenas", "rostos"]
 nome = { pt = "Imagens de apoio", en = "Supporting images" }
 ajuda = { pt = "Opcional, até 10. O produto, a mão usando, a tela do aplicativo. O nome do arquivo ajuda a achar a frase certa.", en = "Optional, up to 10. The product, a hand using it, the app screen. The file name helps find the right sentence." }
 

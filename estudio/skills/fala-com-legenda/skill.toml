@@ -14,7 +14,7 @@ comuns = ["fonte", "duracao_maxima", "legenda", "tamanho_da_legenda", "emoji", "
 [[entradas]]
 papel = "principal"
 tipos = ["video"]
-medir = ["fala", "silencios", "rostos", "textos", "volume"]
+medir = ["fala", "silencios", "cenas", "rostos", "textos", "volume"]
 nome = { pt = "Vídeo com fala", en = "Video with speech" }
 ajuda = { pt = "Uma pessoa falando para a câmera.", en = "One person talking to the camera." }
 

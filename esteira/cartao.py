@@ -7,6 +7,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 from esteira import aparencia, config, fala, idiomas
 from esteira.caminhos import FONTES, LOGO
 from esteira.midia import ErroMidia
+from esteira.tela import VERTICAL, Tela
 
 LARGURA = 1080
 ALTURA = 1920
@@ -47,18 +48,19 @@ def ajustar_manchete(manchete: str) -> tuple[list[str], ImageFont.FreeTypeFont]:
     return linhas, fonte
 
 
-def gerar_sobreposicao(saida: Path) -> Path:
+def gerar_sobreposicao(saida: Path, tela: Tela = VERTICAL) -> Path:
     """Logo no topo e "SIGA @arroba" embaixo, em fundo transparente: vai por cima do vídeo de encerramento.
 
     Um dos dois pode faltar."""
     arroba, altura_da_logo = config.atual().arroba, 0
     if not arroba and not LOGO.is_file():
         raise ErroMidia(f"sem logo ({LOGO}) nem [canal] arroba: não há o que pôr por cima do encerramento")
-    imagem = Image.new("RGBA", (LARGURA, ALTURA), (0, 0, 0, 0))
+    imagem = Image.new("RGBA", tela.tamanho, (0, 0, 0, 0))
+    lado = 500 if tela.em_pe else round(0.28 * tela.altura)
     if LOGO.is_file():
         logo = Image.open(LOGO).convert("RGBA")
-        logo.thumbnail((500, 500))
-        imagem.alpha_composite(logo, ((LARGURA - logo.width) // 2, 70))
+        logo.thumbnail((lado, lado))
+        imagem.alpha_composite(logo, ((tela.largura - logo.width) // 2, 70))
         altura_da_logo = logo.height + 30
     if arroba:  # sem arroba no clipline.toml, só a logo
         desenho = ImageDraw.Draw(imagem)
@@ -68,7 +70,7 @@ def gerar_sobreposicao(saida: Path) -> Path:
             largura = fonte.getlength(siga + arroba)
             if largura <= LARGURA_TEXTO:
                 break
-        x = (LARGURA - largura) / 2
+        x = (tela.largura - largura) / 2
         y = 70 + altura_da_logo
         desenho.text((x, y), siga, font=fonte, fill=config.atual().cor, stroke_width=3, stroke_fill="#000000")
         desenho.text(
@@ -125,8 +127,11 @@ def texto_do_gancho(texto: str) -> str:
     return re.sub(r"(?<!\.)\.$", "", " ".join(texto.split()))
 
 
-def linhas_do_gancho(texto: str, fonte: ImageFont.FreeTypeFont, largura: float, idioma: str) -> list[str] | None:
-    """O gancho em uma ou duas linhas parecidas, sem terminar em artigo ou preposição. None: não cabe."""
+def linhas_do_gancho(
+    texto: str, fonte: ImageFont.FreeTypeFont, largura: float, idioma: str, em_tres: bool = False,
+) -> list[str] | None:
+    """O gancho em uma ou duas linhas parecidas, sem terminar em artigo ou preposição. None: não cabe. `em_tres`: numa
+    coluna estreita, três linhas de letra grande se leem melhor que duas de letra pequena."""
     if fonte.getlength(texto) <= largura:
         return [texto]
     palavras, presas = texto.split(), idiomas.quebra(idioma).presas
@@ -137,23 +142,34 @@ def linhas_do_gancho(texto: str, fonte: ImageFont.FreeTypeFont, largura: float, 
         if max(medidas) <= largura:
             feio = palavras[corte - 1].casefold() in presas
             opcoes.append((abs(medidas[0] - medidas[1]) + 0.35 * largura * feio, linhas))
+    if opcoes or not em_tres:
+        return min(opcoes)[1] if opcoes else None
+    for a in range(1, len(palavras) - 1):
+        for b in range(a + 1, len(palavras)):
+            linhas = [" ".join(palavras[:a]), " ".join(palavras[a:b]), " ".join(palavras[b:])]
+            medidas = [fonte.getlength(linha) for linha in linhas]
+            if max(medidas) <= largura:
+                feio = sum(palavras[corte - 1].casefold() in presas for corte in (a, b))
+                opcoes.append((max(medidas) - min(medidas) + 0.35 * largura * feio, linhas))
     return min(opcoes)[1] if opcoes else None
 
 
-def _arrumar(texto: str, estilo: EstiloDoCartao, largura: float, idioma: str) -> tuple[list[str], ImageFont.FreeTypeFont]:
+def _arrumar(
+    texto: str, estilo: EstiloDoCartao, largura: float, idioma: str, tela: Tela = VERTICAL,
+) -> tuple[list[str], ImageFont.FreeTypeFont]:
     for tamanho in estilo.tamanhos:
-        fonte = ImageFont.truetype(str(FONTES / estilo.fonte), tamanho)
-        linhas = linhas_do_gancho(texto, fonte, largura - 2 * estilo.respiro[0], idioma)
+        fonte = ImageFont.truetype(str(FONTES / estilo.fonte), round(tamanho * tela.letra_do_gancho))
+        linhas = linhas_do_gancho(texto, fonte, largura - 2 * estilo.respiro[0], idioma, tela.ao_lado)
         if linhas:
             return linhas, fonte
     raise ValueError(f"o gancho não cabe em duas linhas: \"{texto}\"")
 
 
-def desenhar_gancho(texto: str, cartao: str, cor: str, largura: int, idioma: str) -> Image.Image:
+def desenhar_gancho(texto: str, cartao: str, cor: str, largura: int, idioma: str, tela: Tela = VERTICAL) -> Image.Image:
     """O cartão, com a sombra, em fundo transparente. A imagem tem FOLGA_DA_SOMBRA pixels a mais de cada lado."""
     estilo = CARTOES[cartao]
     texto = texto_do_gancho(texto)
-    linhas, fonte = _arrumar(texto.upper() if estilo.maiusculas else texto, estilo, largura, idioma)
+    linhas, fonte = _arrumar(texto.upper() if estilo.maiusculas else texto, estilo, largura, idioma, tela)
     if cartao == "bloco":
         return _com_sombra(_cartao_em_blocos(linhas, fonte, estilo, cor))
     return _com_sombra(_cartao_inteiro(linhas, fonte, estilo, cartao, cor))

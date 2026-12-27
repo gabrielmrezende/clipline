@@ -1,6 +1,6 @@
 """A legenda e o texto que já vem na imagem: um não fica por cima do outro.
 
-`texto_na_imagem.py` diz o que há na imagem do episódio; aqui essas áreas vão para a tela 1080x1920, com o enquadramento
+`texto_na_imagem.py` diz o que há na imagem do episódio; aqui essas áreas vão para a tela do corte, com o enquadramento
 de cada plano, e cada tela de legenda ganha a altura dela:
 
 - tarja de nome, logotipo ou slide: a legenda desvia enquanto ele está na tela e volta depois;
@@ -16,19 +16,21 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from esteira import legenda_animada, letras, texto_na_imagem
-from esteira.aparencia import ALTURA_LIVRE, FIM_DA_AREA_LIVRE, Visual
-from esteira.legenda import FONTSIZE_PADRAO, _tempo_ass, tamanho_que_cabe
+from esteira.aparencia import Visual
+from esteira.legenda import FONTSIZE_PADRAO, _tempo_ass, fontsize_das_linhas
 from esteira.modelos import Cue
 from esteira.na_tela import Janela, janelas
 from esteira.planos import Plano
 from esteira.quadro import Fonte
+from esteira.tela import VERTICAL, Tela
 from esteira.texto_na_imagem import LEGENDA, Area
 
 COBRIR, DESVIAR, ORIGINAL = "cobrir", "desviar", "original"
-LARGURA, ALTURA = 1080, 1920
-TOPO_LIVRE, BASE_LIVRE = 460, FIM_DA_AREA_LIVRE  # entre o cartão do gancho e o texto do post dos aplicativos
+# Entre o cartão do gancho e o texto do post dos aplicativos, no vídeo em pé.
+TOPO_LIVRE, BASE_LIVRE = VERTICAL.topo_da_legenda, VERTICAL.fim_da_legenda
 FOLGA, FOLGA_MINIMA = 24, 10  # px entre a legenda e outro texto: o bom, e o que ainda serve para ela não ir para longe
 FOLGA_DO_ROSTO = 12
+FOLGA_FORA_DO_EM_PE = 40  # px do rosto: numa chamada inteira na tela, a legenda passa entre as pessoas, e elas se mexem
 PASSO_DA_ALTURA = 10
 PASSO_DO_TEMPO = 0.5  # s entre os momentos em que o enquadramento é olhado
 MENOR_LETRA = 10  # px de altura na tela: menos que isso ninguém lê
@@ -103,10 +105,11 @@ def caixa_da_tela(cue: Cue, visual: Visual, emenda: float | None = None) -> Caix
     if visual.nova:
         return legenda_animada.montar_tela(cue, visual, emenda).caixa
     arquivo = letras.MONTSERRAT_BOLD
-    fontsize = FONTSIZE_PADRAO if visual.tamanho == 100 else tamanho_que_cabe(cue.linhas, FONTSIZE_PADRAO * visual.tamanho / 100)
+    fontsize = fontsize_das_linhas(cue.linhas, visual.tamanho, visual.tela)
     largura = max(letras.largura(linha, arquivo) for linha in cue.linhas) * letras.corpo_do_fontsize(fontsize, arquivo)
     topo = visual.altura if emenda is None else emenda - fontsize
-    return LARGURA / 2 - largura / 2, topo, LARGURA / 2 + largura / 2, topo + fontsize * len(cue.linhas)
+    meio = visual.tela.largura / 2
+    return meio - largura / 2, topo, meio + largura / 2, topo + fontsize * len(cue.linhas)
 
 
 def encosta(a: Caixa, b: Caixa, folga: float = 0.0) -> bool:
@@ -121,23 +124,25 @@ def _perto_do_texto(caixa: Caixa, texto: Caixa) -> float:
 
 def alturas(
     telas: Sequence[Cue], visual: Visual, textos: Sequence[NaTela], rostos: Callable[[float], list[Caixa]] | None = None,
-    trocas: Sequence[float] = (), fora: Callable[[Cue], bool] = lambda cue: False,
+    trocas: Sequence[float] = (), fora: Callable[[Cue], bool] = lambda cue: False, do_rosto: bool = False,
 ) -> list[int]:
     """A altura de cada tela (o `visual.altura` dela). `textos`: os que continuam à vista. `trocas`: os instantes em que
     o enquadramento muda, e a legenda pode mudar de lugar junto. `fora`: as telas que ficam na emenda da tela dividida.
+    `do_rosto`: desvia do rosto mesmo sem texto por perto.
 
     É a combinação de menor custo: longe do texto e do rosto primeiro, depois perto do lugar de sempre e sem pular."""
-    padrao = visual.altura
-    if not telas or not textos:
+    padrao, livre = visual.altura, visual.tela
+    if not telas or not textos and not do_rosto:
         return [padrao] * len(telas)
     base = replace(visual, altura=0)
     blocos = [caixa_da_tela(c, base) for c in telas]
-    limite = max(BASE_LIVRE, padrao + 2 * FONTSIZE_PADRAO if padrao > ALTURA_LIVRE else 0)
-    lugares = sorted({padrao, *range(TOPO_LIVRE, BASE_LIVRE, PASSO_DA_ALTURA)})
+    folga = FOLGA_DO_ROSTO if livre.em_pe else FOLGA_FORA_DO_EM_PE
+    limite = max(livre.fim_da_legenda, padrao + 2 * FONTSIZE_PADRAO * livre.letra if padrao > livre.altura_da_legenda else 0)
+    lugares = sorted({padrao, *range(livre.topo_da_legenda, livre.fim_da_legenda, PASSO_DA_ALTURA)})
     antes: dict[int, tuple[float, list[int]]] = {}
     for n, (cue, bloco) in enumerate(zip(telas, blocos)):
         perto = [] if fora(cue) else [t.caixa for t in textos if t.inicio < cue.fim - 0.05 and t.fim > cue.inicio + 0.05]
-        caras = rostos((cue.inicio + cue.fim) / 2) if perto and rostos else []
+        caras = rostos((cue.inicio + cue.fim) / 2) if (perto or do_rosto and not fora(cue)) and rostos else []
         agora: dict[int, tuple[float, list[int]]] = {}
         trocou = n > 0 and any(telas[n - 1].inicio < t <= cue.inicio + 0.05 for t in trocas)
         for y in lugares:
@@ -146,7 +151,7 @@ def alturas(
                 continue
             custo = 0.0 if fora(cue) else abs(y - padrao) / 100
             custo += sum(_perto_do_texto(caixa, t) for t in perto)
-            custo += sum(EM_CIMA_DO_ROSTO for r in caras if encosta(caixa, r, FOLGA_DO_ROSTO))
+            custo += sum(EM_CIMA_DO_ROSTO for r in caras if encosta(caixa, r, folga))
             if antes:
                 de, (total, caminho) = min(
                     antes.items(), key=lambda i: i[1][0] + (0 if i[0] == y or trocou else MUDAR + abs(i[0] - y) / 100))
@@ -162,14 +167,14 @@ def alturas(
 # --- cobrir ---------------------------------------------------------------------------------------------------------
 
 
-def coberturas(textos: Sequence[NaTela], trocas: Sequence[float]) -> list[NaTela]:
+def coberturas(textos: Sequence[NaTela], trocas: Sequence[float], largura: int = VERTICAL.largura) -> list[NaTela]:
     """As faixas que escondem a legenda queimada: uma por plano, do tamanho da maior frase dele. Uma por frase mudaria de
     tamanho a cada dois segundos, e a troca de uma para a outra deixaria ver as letras de antes."""
     faixas: list[NaTela] = []
     for texto in sorted((t for t in textos if t.tipo == LEGENDA), key=lambda t: t.inicio):
         dx, dy = BORDA_DA_TAMPA
         x0, y0, x1, y1 = texto.caixa
-        caixa = max(0.0, x0 - dx), y0 - dy, min(float(LARGURA), x1 + dx), y1 + dy
+        caixa = max(0.0, x0 - dx), y0 - dy, min(float(largura), x1 + dx), y1 + dy
         for k in range(len(faixas) - 1, -1, -1):
             f = faixas[k]
             mesma = not any(f.inicio < t - 0.02 and t <= texto.inicio + 0.02 for t in trocas)
@@ -183,8 +188,8 @@ def coberturas(textos: Sequence[NaTela], trocas: Sequence[float]) -> list[NaTela
 
 MASCARA = """[Script Info]
 ScriptType: v4.00+
-PlayResX: 1080
-PlayResY: 1920
+PlayResX: {largura}
+PlayResY: {altura}
 WrapStyle: 2
 YCbCr Matrix: None
 
@@ -199,7 +204,7 @@ RAIO = 26
 ESCURECE = 0.62  # do brilho: a legenda branca se lê em cima da faixa
 
 
-def escrever_mascara(faixas: Sequence[NaTela], caminho: Path) -> None:
+def escrever_mascara(faixas: Sequence[NaTela], caminho: Path, tela: Tela = VERTICAL) -> None:
     """Em branco, o que `filtro_da_cobertura` desfoca; as bordas são macias."""
     eventos = []
     for f in faixas:
@@ -207,17 +212,20 @@ def escrever_mascara(faixas: Sequence[NaTela], caminho: Path) -> None:
         eventos.append(
             f"Dialogue: 0,{_tempo_ass(f.inicio)},{_tempo_ass(f.fim)},Faixa,,0,0,0,,"
             rf"{{\an7\pos({x0:.0f},{y0:.0f})\bord0\shad0\blur4\p1}}" + legenda_animada._retangulo(x1 - x0, y1 - y0, RAIO))
-    Path(caminho).write_text(MASCARA + "\n".join(eventos) + "\n", "utf-8", newline="\n")
+    cabecalho = MASCARA.format(largura=tela.largura, altura=tela.altura)
+    Path(caminho).write_text(cabecalho + "\n".join(eventos) + "\n", "utf-8", newline="\n")
 
 
-def filtro_da_cobertura(entrada: str, saida: str, mascara: str, duracao: float) -> list[str]:
+def filtro_da_cobertura(entrada: str, saida: str, mascara: str, duracao: float, tela: Tela = VERTICAL) -> list[str]:
     """`entrada` com as faixas da máscara desfocadas e escurecidas. É um desfoque à vista, e não um retoque: nada é
     desenhado no lugar do que estava ali."""
+    largura, altura = tela.tamanho
+    pequena = f"{round(largura / 32) * 2}:{round(altura / 32) * 2}"
     return [
         f"[{entrada}]split=2[{saida}a][{saida}b]",
-        f"[{saida}b]scale=68:120:flags=area,gblur=sigma=3.6,scale={LARGURA}:{ALTURA}:flags=bicubic,"
+        f"[{saida}b]scale={pequena}:flags=area,gblur=sigma=3.6,scale={largura}:{altura}:flags=bicubic,"
         f"lutyuv=y='16+(val-16)*{ESCURECE}'[{saida}c]",
-        f"color=c=black:s={LARGURA}x{ALTURA}:r=30:d={duracao + 1:.3f},format=yuv420p,ass={mascara},extractplanes=y,"
+        f"color=c=black:s={largura}x{altura}:r=30:d={duracao + 1:.3f},format=yuv420p,ass={mascara},extractplanes=y,"
         f"lut=y='clip((val-16)*255/219,0,255)'[{saida}m]",
         f"[{saida}c][{saida}m]alphamerge[{saida}d]",
         f"[{saida}a][{saida}d]overlay=eof_action=pass,format=yuv420p[{saida}]",
@@ -249,23 +257,23 @@ def trocas_de(segmentos: Sequence[Segmento]) -> list[float]:
 
 def arranjar(
     telas: Sequence[Cue], visual: Visual, textos: Sequence[NaTela], trocas: Sequence[float],
-    divididos: Sequence[tuple[float, float]] = (), rostos: Callable[[float], list[Caixa]] | None = None,
+    divididos: Sequence[tuple[float, float]] = (), rostos: Callable[[float], list[Caixa]] | None = None, do_rosto: bool = False,
 ) -> Arranjo:
     """`telas`: as que o render ia desenhar. `divididos`: os trechos em que a legenda fica na emenda das duas metades."""
     from esteira.dividida import partir_legenda
 
     telas, textos, alertas = list(telas), list(textos), []
     queimada = [t for t in textos if t.tipo == LEGENDA]
-    if not textos:
+    if not textos and not do_rosto:
         return Arranjo(telas, [visual.altura] * len(telas), [], [], [])
     faixas: list[NaTela] = []
     da_imagem: list[tuple[float, float]] = []
     if queimada and visual.queimada == ORIGINAL:
-        da_imagem = [(f.inicio, f.fim) for f in coberturas(queimada, ())]
+        da_imagem = [(f.inicio, f.fim) for f in coberturas(queimada, (), visual.tela.largura)]
         telas = [c for c in telas if not any(a <= (c.inicio + c.fim) / 2 < b for a, b in da_imagem)]
         alertas.append(ALERTAS[ORIGINAL])
     elif queimada and visual.queimada == COBRIR and telas:
-        faixas = coberturas(queimada, trocas)
+        faixas = coberturas(queimada, trocas, visual.tela.largura)
         telas = partir_legenda(telas, [(f.inicio, f.fim) for f in faixas])
         alertas.append(ALERTAS[COBRIR])
     elif queimada and telas:
@@ -275,7 +283,11 @@ def arranjar(
     def na_emenda(cue: Cue) -> bool:
         return any(d[0] <= (cue.inicio + cue.fim) / 2 < d[1] for d in divididos)
 
-    lugares = alturas(telas, visual, a_vista, rostos, trocas, na_emenda)
+    if not visual.tela.em_pe:  # a frase que atravessa a troca do close para a chamada inteira muda de lugar com ela
+        telas = partir_legenda(telas, [(t, t) for t in trocas])
+    lugares = alturas(telas, visual, a_vista, rostos, trocas, na_emenda, do_rosto)
+    if not visual.tela.em_pe:
+        telas, lugares = _sem_corte_a_toa(telas, lugares)
     for n, cue in enumerate(telas):
         faixa = next((f for f in faixas if f.inicio <= (cue.inicio + cue.fim) / 2 < f.fim), None)
         if faixa is not None and not na_emenda(cue):
@@ -286,9 +298,23 @@ def arranjar(
         atras = [t for t in a_vista if t.inicio < cue.fim - 0.05 and t.fim > cue.inicio + 0.05 and encosta(caixa, t.caixa, 4)]
         if atras:
             dx, dy = BORDA_DA_TAMPA
-            faixas.append(NaTela(cue.inicio, cue.fim, (max(0, caixa[0] - dx), caixa[1] - dy / 2, min(LARGURA, caixa[2] + dx),
-                                                       caixa[3] + dy / 2), atras[0].tipo))
+            faixas.append(NaTela(cue.inicio, cue.fim, (max(0, caixa[0] - dx), caixa[1] - dy / 2,
+                                                       min(visual.tela.largura, caixa[2] + dx), caixa[3] + dy / 2), atras[0].tipo))
     return Arranjo(telas, lugares, faixas, textos, alertas, da_imagem)
+
+
+def _sem_corte_a_toa(telas: Sequence[Cue], lugares: Sequence[int]) -> tuple[list[Cue], list[int]]:
+    """Os dois pedaços da mesma frase voltam a ser um quando ficaram na mesma altura."""
+    juntas: list[Cue] = []
+    alturas_delas: list[int] = []
+    for cue, y in zip(telas, lugares):
+        antes = juntas[-1] if juntas else None
+        if antes and antes.fim == cue.inicio and antes.palavras and antes.palavras == cue.palavras and alturas_delas[-1] == y:
+            juntas[-1] = replace(antes, fim=cue.fim)
+        else:
+            juntas.append(cue)
+            alturas_delas.append(y)
+    return juntas, alturas_delas
 
 
 ALERTAS = {
@@ -308,7 +334,7 @@ def fora_do_lugar(arranjo: Arranjo, visual: Visual, ate: float) -> list[Caixa]:
 
 
 def _emenda(cue: Cue, divididos: Sequence[tuple[float, float]]) -> float | None:
-    return legenda_animada.emenda_da_tela(cue, [(d[0], d[1], getattr(d, "y", ALTURA // 2)) for d in divididos])
+    return legenda_animada.emenda_da_tela(cue, [(d[0], d[1], getattr(d, "y", VERTICAL.altura // 2)) for d in divididos])
 
 
 def _dentro_da_faixa(cue: Cue, visual: Visual, faixa: NaTela, a_vista: Sequence[NaTela]) -> int | None:
@@ -316,7 +342,7 @@ def _dentro_da_faixa(cue: Cue, visual: Visual, faixa: NaTela, a_vista: Sequence[
     bloco = caixa_da_tela(cue, replace(visual, altura=0))
     alto = bloco[3] - bloco[1]
     y = (faixa.caixa[1] + faixa.caixa[3]) / 2 - alto / 2 - bloco[1]
-    y = round(min(BASE_LIVRE - bloco[3], max(TOPO_LIVRE - bloco[1], y)))
+    y = round(min(visual.tela.fim_da_legenda - bloco[3], max(visual.tela.topo_da_legenda - bloco[1], y)))
     caixa = (bloco[0], bloco[1] + y, bloco[2], bloco[3] + y)
     perto = [t.caixa for t in a_vista if t.inicio < cue.fim - 0.05 and t.fim > cue.inicio + 0.05]
     return y if encosta(caixa, faixa.caixa, 4) and not any(encosta(caixa, t, FOLGA) for t in perto) else None
@@ -359,4 +385,6 @@ def do_corte(
         trecho = segmentos[0][0], segmentos[-1][1]
         areas = (texto_na_imagem.ler(video, *trecho, guardar) if video else texto_na_imagem.guardadas(guardar, *trecho)) or []
     textos = sem_os_cobertos(no_corte(areas, segmentos, fonte, visual.altura), cobertos)
-    return arranjar(telas, visual, textos, trocas_de(segmentos), divididos, _rostos(pasta, segmentos, fonte, visual.altura))
+    # Onde a tarja de nome da gravação saiu do quadro, o recorte fechou e o queixo desceu: a legenda desce com ele.
+    fechou = bool(not visual.tela.em_pe and segmentos and texto_na_imagem.tarjas_em(areas, segmentos[0][0], segmentos[-1][1]))
+    return arranjar(telas, visual, textos, trocas_de(segmentos), divididos, _rostos(pasta, segmentos, fonte, visual.altura), fechou)

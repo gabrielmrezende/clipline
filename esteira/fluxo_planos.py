@@ -15,24 +15,24 @@ from dataclasses import asdict, replace
 from functools import partial
 from pathlib import Path
 
-from esteira import config, quem_fala, rostos
+from esteira import config, quem_fala, rostos, texto_na_imagem
+from esteira import tela as telas
 from esteira.aparencia import resolver
 from esteira.acompanhar import Amostra, acompanhar_planos, rosto_do_plano
 from esteira.conferir_quadro import so_foto
 from esteira.cortar import TRABALHO, ler_aprovados, pasta_de_trabalho, pasta_do_corte
 from esteira.enquadrar import Cena, Rosto, TrechoVoz, _mmss, enquadrar_cena, falante_em
 from esteira.dividida import dividir_planos
-from esteira.fonte import so_audio
+from esteira.fonte import LUGAR_DA_CAPA, fundo_liso, sem_capa, so_audio
 from esteira.leitura import ROSTOS, Leitura, achar_falas, gravar_falas, identificar, ler_corte, ler_falas, tamanho_do_video
 from esteira.midia import ErroMidia
 from esteira.modelos import Corte, Palavra
-from esteira.fonte import sem_capa
 from esteira.nitidez import corte_parado, olhar_cena
 from esteira.pessoas import folha_pessoas, gravar_pessoas, ler_pessoas, ligar
 from esteira.planos import Plano, gerar_folha, gravar_planos, ler_planos, limites_de_cena
 from esteira.quadro import (
     CARTAO, CONTEUDO, DIVIDIDA, FAIXA, INTEIRO, UM_QUADRO, Fonte, caixa_na_folha, disposicao, montar_quadros, mostrar_todos,
-    plano_com_titulo, plano_de_cartao, plano_em_pe, seguir_na_faixa,
+    manter_a_tarja, plano_com_titulo, plano_de_cartao, plano_em_pe, seguir_na_faixa,
 )
 from esteira.quem_fala import NAO_SEI, Fala, como_vozes, juntar_trocas_rapidas
 from esteira.ritmo import APROXIMAR, APROXIMAR_FORTE, alternar_zoom, fins_de_frase, pausas, planos_em_pe
@@ -189,15 +189,26 @@ def _enquadrar_quem_fala(corte: Corte, cenas: list[Cena], falas: list[Fala]) -> 
     return planos, sorted(alertas)
 
 
+def _olhar_com_tarjas(video: Path, amostras: dict[str, list[Amostra]], escritos: list[texto_na_imagem.Area]):
+    """O `olhar_cena` que também diz que tarjas a gravação mostra na cena."""
+    def olhar(cena: Cena, rostos_da_cena: list[Rosto]):
+        visto = olhar_cena(video, amostras, cena, rostos_da_cena)
+        tarjas = texto_na_imagem.tarjas_em(escritos, cena.inicio, cena.fim)
+        return replace(visto, escritos=tarjas) if tarjas else visto
+    return olhar
+
+
 def enquadramento_dinamico(
     planos: list[Plano], cenas: list[Cena], vozes: list[TrechoVoz], ligacao: dict[str, str],
     amostras: dict[str, list[Amostra]], fonte: Fonte, ajustes: config.Config, video: Path,
+    escritos: list[texto_na_imagem.Area] = (),
 ) -> list[Plano]:
     """Os recursos de `[enquadramento]`: primeiro a tela dividida, depois o acompanhamento suave (que também vale para
     as duas metades da tela dividida). O quadro cheio usa os dois, do jeito dele."""
-    if ajustes.enquadramento_quadro == "cheio":
+    if ajustes.enquadramento_quadro == "cheio" or not fonte.tela.em_pe:
         planos = dividir_planos(planos, cenas, vozes, ligacao)
-        return montar_quadros(planos, cenas, amostras, partial(olhar_cena, video, amostras), fonte, resolver(ajustes).altura)
+        legenda = resolver(ajustes, fonte.tela.no_visual).altura
+        return montar_quadros(planos, cenas, amostras, _olhar_com_tarjas(video, amostras, escritos), fonte, legenda)
     if ajustes.enquadramento_tela_dividida:
         planos = dividir_planos(planos, cenas, vozes, ligacao)
     if ajustes.enquadramento_suave:
@@ -216,11 +227,22 @@ def _vozes_nos_cortes(vozes: list[TrechoVoz], cortes: list[Corte]) -> list[Trech
     return recortados
 
 
+def _textos_da_gravacao(video: Path, corte: Corte, destino: Path, cenas: list[Cena]) -> list[texto_na_imagem.Area]:
+    """O que já vem escrito na gravação, para o recorte não cortar uma tarja ao meio. Vazio sem o modelo de texto."""
+    if not any(cena.rostos for cena in cenas):
+        return []
+    return texto_na_imagem.ler(
+        video, corte.inicio, corte.fim, pasta_de_trabalho(destino), arquivo=texto_na_imagem.DO_ENQUADRAMENTO) or []
+
+
 def _sem_ninguem_em_cena(pasta: Path, video: Path, leitura: Leitura, fonte: Fonte, cheio: bool) -> list[Plano] | None:
     """O plano de um corte que é uma imagem parada do começo ao fim, ou só áudio. None: há o que enquadrar."""
     corte = leitura.corte
     if sem_capa(pasta):
-        return [plano_com_titulo(corte.inicio, corte.fim, corte.titulo)]
+        fundo = () if fonte.tela.em_pe else (fundo_liso(fonte.tela.proporcao),)
+        return [plano_com_titulo(corte.inicio, corte.fim, corte.titulo, *fundo)]
+    if so_audio(pasta) and not fonte.tela.em_pe:  # a cópia de trabalho é 9:16: daqui sai só a capa
+        return [plano_de_cartao(corte.inicio, corte.fim, LUGAR_DA_CAPA)]
     area = corte_parado(video, corte.inicio, corte.fim, leitura.bocas) if cheio else None
     if area is None:
         return None
@@ -264,9 +286,11 @@ def planejar_episodio(
         ajustes = config.atual()
     except config.ErroConfig as erro:
         return {0: f"erro: {erro}"}
-    cheio = ajustes.enquadramento_quadro == "cheio"
     pela_boca = ajustes.acha_quem_fala
-    dinamico = cheio or ajustes.enquadramento_suave or ajustes.enquadramento_tela_dividida
+    # A faixa é só da tela em pé: nas outras, quem fala ocupa a tela toda, seja qual for o `quadro` do canal.
+    formatos = {corte.numero: telas.do_corte(pasta_do_corte(pasta, corte)) for corte in ler_aprovados(pasta)}
+    sempre_cheio = ajustes.enquadramento_quadro == "cheio"
+    dinamico = sempre_cheio or not all(t.em_pe for t in formatos.values()) or ajustes.enquadramento_suave or ajustes.enquadramento_tela_dividida
     video = Path(json.loads((pasta / "episodio.json").read_text("utf-8"))["video"])
     try:
         vozes = ler_vozes(pasta)
@@ -354,7 +378,6 @@ def planejar_episodio(
     if globais:
         resultados[0] = f"ok com alertas: {'; '.join(globais)}"
 
-    fonte = Fonte(*tamanho)
     frases, silencios = fins_de_frase(palavras), pausas(palavras)
     for leitura, quem in zip(leituras, donos):
         corte = leitura.corte
@@ -363,6 +386,8 @@ def planejar_episodio(
         trechos, pessoas = como_vozes(falas[corte.numero]) if pela_boca else (vozes, ligacao)
         cenas = cenas_por_corte[corte.numero]
         destino = pasta_do_corte(pasta, corte)
+        fonte = Fonte(*tamanho, formatos[corte.numero])
+        cheio = sempre_cheio or not fonte.tela.em_pe
         try:
             if (destino / TRABALHO / "enquadramento.json").exists() and not forcar:
                 planos = ler_planos(destino / TRABALHO)
@@ -374,23 +399,27 @@ def planejar_episodio(
                         planos, alertas = _enquadrar_quem_fala(corte, cenas, falas[corte.numero])
                     else:
                         planos, alertas = _enquadrar_corte(corte, cenas, vozes, ligacao)
-                    vistos, legenda = amostras_por_corte[corte.numero], resolver(ajustes).altura
+                    vistos, legenda = amostras_por_corte[corte.numero], resolver(ajustes, fonte.tela.no_visual).altura
+                    escritos = _textos_da_gravacao(video, corte, destino, cenas) if cheio else []
                     if cheio and fonte.em_pe:
-                        olhar = partial(olhar_cena, video, vistos)
+                        olhar = _olhar_com_tarjas(video, vistos, escritos)
                         planos = planos_em_pe(planos, cenas, vistos, olhar, fonte, legenda, frases, silencios)
                     elif dinamico:
-                        planos = enquadramento_dinamico(planos, cenas, trechos, pessoas, vistos, fonte, ajustes, video)
+                        planos = enquadramento_dinamico(planos, cenas, trechos, pessoas, vistos, fonte, ajustes, video, escritos)
                     if cheio:
+                        parados = planos
                         planos = alternar_zoom(
                             planos, vistos, frases, fonte, legenda, silencios,
                             APROXIMAR_FORTE if config.atual().enquadramento_aproximacao == "forte" else APROXIMAR)
+                        if escritos:
+                            planos = manter_a_tarja(parados, planos, partial(texto_na_imagem.tarjas_em, escritos), vistos, fonte, legenda)
                     elif pela_boca and fonte.em_pe:
                         planos = [plano_em_pe(corte.inicio, corte.fim)]
                     elif pela_boca:
                         planos = mostrar_todos(planos, cenas, vistos, fonte)
                         planos = seguir_na_faixa(planos, cenas, vistos, fonte)
                 trabalho = pasta_de_trabalho(destino)
-                gravar_planos(trabalho, planos)
+                gravar_planos(trabalho, planos, fonte.tela)
                 if pela_boca:
                     gravar_falas(destino, leitura, quem, falas[corte.numero])
                     lido = ler_falas(destino, corte)

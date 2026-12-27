@@ -15,6 +15,7 @@ MAXIMO_DE_MINUTOS = 20
 # O que TikTok, Reels e Shorts não cobrem com botão, nome e legenda do post: (x, y, x final, y final), em frações.
 AREAS_LIVRES = {
     "em pé": (0.06, 0.10, 0.94, 0.79),
+    "retrato": (0.05, 0.05, 0.95, 0.95),  # 4:5, no feed: os botões ficam embaixo da imagem, e não em cima dela
     "deitado": (0.04, 0.05, 0.96, 0.95),
     "quadrado": (0.05, 0.05, 0.95, 0.95),
 }
@@ -31,8 +32,13 @@ class Problema:
 
 
 def orientacao(linha: Linha) -> str:
-    proporcao = linha.largura / linha.altura
-    return "em pé" if proporcao < 0.9 else "deitado" if proporcao > 1.1 else "quadrado"
+    return forma(linha.largura, linha.altura)
+
+
+def forma(largura: int, altura: int) -> str:
+    """O nome da tela em `AREAS_LIVRES`."""
+    proporcao = largura / altura
+    return "em pé" if proporcao < 0.7 else "retrato" if proporcao < 0.9 else "deitado" if proporcao > 1.1 else "quadrado"
 
 
 def area_livre(linha: Linha) -> tuple[float, float, float, float]:

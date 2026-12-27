@@ -45,6 +45,7 @@ Crédito: <crédito exato>
 - Opcional, só se `../Contexto/redes-e-publicacao.md` pedir: na seção `## YouTube`, entre `Título:` e
   `Descrição:`, as linhas `Tags: a, b, c` (até 500 caracteres no total) e `Playlist: <ID ou link>`. Não escreva
   `Miniatura:`: a imagem é escolha do dono. Formato e limites em `docs/publicacao.md`.
+- Corte em 16:9 (`visual.formato` no `montagem.json`): no YouTube é um vídeo comum. Não o chame de Short nem ponha `#Shorts`.
 - Nenhuma linha dos textos começa com `## `.
 - O crédito da música é copiado como está em `montagem.json`. Aqui é você quem escreve; no automático, a esteira põe.
 - Sem aviso de IA: ele entra na publicação, a partir do vídeo aprovado. O `agendar` e o painel cobram.

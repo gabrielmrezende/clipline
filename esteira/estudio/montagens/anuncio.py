@@ -8,8 +8,7 @@ from pathlib import Path
 
 from esteira.estudio import operacoes
 from esteira.estudio.linha import TELA, Caixa, Linha, Movimento, Texto, Transicao, Trilha, Visual, micros
-from esteira.estudio.montagens import Contexto, Visto, fala, ficha as fichas, foto_de_produto as fotos, pecas, vitrine
-from esteira.quebra import fecha_frase
+from esteira.estudio.montagens import Contexto, Visto, conversa, fala, ficha as fichas, foto_de_produto as fotos, pecas, vitrine
 
 PAPEIS = ("gancho", "problema", "solucao", "prova", "chamada")
 NOMES = {"gancho": "gancho", "problema": "o problema", "solucao": "a solução", "prova": "a prova", "chamada": "a chamada", "fala": "a fala"}
@@ -70,18 +69,6 @@ MOLDURAS = {
 }
 
 
-# (a faixa, o título nela) de quando o rosto está no alto da tela.
-FAIXAS = {
-    "em pé": (Caixa(0, 0, 1, .235), Caixa(.07, .105, .86, .115)), "retrato": (Caixa(0, 0, 1, .235), Caixa(.07, .105, .86, .115)),
-    "quadrado": (Caixa(0, 0, 1, .205), Caixa(.06, .052, .88, .135)), "deitado": (Caixa(0, 0, 1, .205), Caixa(.08, .052, .84, .135)),
-}
-
-
-def _tela(c: Contexto) -> str:
-    largura, altura = c.tamanho
-    return "retrato" if c.orientacao == "em pé" and largura / altura > 0.7 else c.orientacao
-
-
 # --- o que a pessoa enviou ------------------------------------------------------------------------------------------------
 
 
@@ -101,18 +88,8 @@ def _ficha(c: Contexto) -> fichas.Ficha:
 
 
 def _frases(visto: Visto) -> list[Frase]:
-    """As frases inteiras. Uma pausa no meio não fecha a frase: "sou professor da... Universidade" é uma só. Sem pontuação
-    na transcrição, vale a pausa."""
     palavras = visto.analise.palavras
-    partes = pecas.frases(palavras)
-    pontuada = sum(fecha_frase(palavras[j - 1].texto) for _, j in partes) >= 0.4 * len(partes)
-    juntas: list[tuple[int, int]] = []
-    for i, j in partes:
-        if juntas and pontuada and not fecha_frase(palavras[juntas[-1][1] - 1].texto):
-            juntas[-1] = juntas[-1][0], j
-        else:
-            juntas.append((i, j))
-    return [Frase(palavras[i].inicio, palavras[j - 1].fim, pecas.texto_das(palavras[i:j])) for i, j in juntas]
+    return [Frase(palavras[i].inicio, palavras[j - 1].fim, pecas.texto_das(palavras[i:j])) for i, j in conversa.frases_inteiras(palavras)]
 
 
 def _comeca_com(texto: str, comecos: Sequence[str]) -> str:
@@ -476,7 +453,7 @@ def _blocos(c: Contexto, plano: dict) -> list[Bloco]:
         antes = max((p.fim for p in palavras if p.fim <= frases[i].de + 0.01), default=0.0)
         depois = min((p.inicio for p in palavras if p.inicio >= frases[j].ate - 0.01), default=visto.duracao)
         de, ate = max(antes, frases[i].de - ANTES_S, 0.0), min(depois, frases[j].ate + DEPOIS_S, visto.duracao)
-        pedacos = pecas.enfileirar(fala._faixas(c, visto, [(de, ate)]), c.fps, inicio)
+        pedacos = pecas.enfileirar(conversa.faixas(c, visto, [(de, ate)]), c.fps, inicio)
         if pedacos:
             saida.append(Bloco(parte["papel"], parte["video"], visto, tuple(pedacos)))
             inicio = pedacos[-1].fim
@@ -495,14 +472,6 @@ def _quadro(blocos: list[Bloco], video: int, tempo: float, fps: int) -> int | No
     return None
 
 
-def _reenquadrar(c: Contexto, item: Visual, vistos: dict[str, Visto], caixa: Caixa, zoom: float = 1.0, **campos) -> Visual:
-    """O mesmo pedaço da gravação noutra caixa, com o rosto no lugar certo dela."""
-    visto, de = vistos[item.arquivo], item.entrada_us / 1e6
-    ate = de + item.duracao / c.fps * item.velocidade
-    olhar = pecas.foco(visto, c, de, ate, caixa, zoom)
-    return replace(item, caixa=caixa, zoom=round(zoom if olhar.encaixe == "cobrir" else 1.0, 3), foco=olhar.pontos, encaixe=olhar.encaixe, **campos)
-
-
 def _camera(c: Contexto, blocos: list[Bloco], fortes: dict[int, set[int]]) -> list[Visual]:
     """A pessoa falando. As partes seguidas do mesmo vídeo vão juntas, para o corte entre elas mudar o tamanho do plano."""
     itens: list[Visual] = []
@@ -515,17 +484,17 @@ def _camera(c: Contexto, blocos: list[Bloco], fortes: dict[int, set[int]]) -> li
         pedacos = [p for b in juntos for p in b.pedacos]
         novos = fala.planos_da_camera(c, blocos[k].visto, pedacos, sorted(fortes.get(blocos[k].video, ())), float(c["zoom"]), f"fala-{k}")
         for b in juntos:
-            novos = [replace(i, motivo=f"{NOMES[b.papel]}: {i.motivo}", entrada=_emenda(c, i.inicio)) if i.inicio == b.inicio else i for i in novos]
+            novos = [replace(i, motivo=f"{NOMES[b.papel]}: {i.motivo}", entrada=_emenda(c, i.inicio, i.duracao)) if i.inicio == b.inicio else i for i in novos]
         itens += novos
         k = fim + 1
     if c["quadro"] == "moldura":
-        vistos, caixa = {b.visto.arquivo: b.visto for b in blocos}, MOLDURAS[_tela(c)].video
-        itens = [_reenquadrar(c, i, vistos, caixa, 1 + (i.zoom - 1) * 0.6, raio=0.03, sombra=0.35) for i in itens]
+        vistos, caixa = {b.visto.arquivo: b.visto for b in blocos}, MOLDURAS[conversa.tela(c)].video
+        itens = [conversa.reenquadrar(c, i, vistos, caixa, 1 + (i.zoom - 1) * 0.6, raio=0.03, sombra=0.35) for i in itens]
     return itens
 
 
-def _emenda(c: Contexto, inicio: int) -> Transicao:
-    return Transicao("flash", c.q(0.16), "sai_rapido") if inicio and c["emenda"] == "flash" else Transicao()
+def _emenda(c: Contexto, inicio: int, duracao: int) -> Transicao:
+    return Transicao("flash", min(c.q(0.16), duracao), "sai_rapido") if inicio and c["emenda"] == "flash" else Transicao()
 
 
 def _janelas(c: Contexto, plano: dict, blocos: list[Bloco], livre_de: int) -> list[tuple[int, int, int]]:
@@ -546,13 +515,18 @@ def _janelas(c: Contexto, plano: dict, blocos: list[Bloco], livre_de: int) -> li
         a[2] = min(a[2], b[1])
     if saida and total - saida[-1][2] < c.q(0.5):
         saida[-1][2] = total
+    apoios = _apoios(c)
+    for n, (imagem, a, b) in enumerate(saida):
+        visto, colado = apoios[imagem - 1], n + 1 < len(saida) and saida[n + 1][1] == b or b == total
+        if visto.video and visto.analise.rostos and not colado:
+            saida[n][2] = min(b, a + int(_com_gente(visto, min((b - a) / c.fps, visto.duracao))[1] * c.fps))
     return [tuple(x) for x in saida if x[2] - x[1] >= c.q(0.6)]
 
 
 def _caixas_do_apoio(c: Contexto) -> tuple[Caixa, Caixa | None]:
     """(a da imagem, a da pessoa enquanto a imagem está na tela)."""
     if c["quadro"] == "moldura":
-        return MOLDURAS[_tela(c)].video, None
+        return MOLDURAS[conversa.tela(c)].video, None
     if c["apoio_modo"] == "dividida":
         return (Caixa(0, 0, 0.5, 1), Caixa(0.5, 0, 0.5, 1)) if c.orientacao == "deitado" else (Caixa(0, 0, 1, 0.5), Caixa(0, 0.5, 1, 0.5))
     if c["apoio_modo"] == "janela":
@@ -575,38 +549,58 @@ def _apoio(c: Contexto, n: int, visto: Visto, inicio: int, fim: int, caixa: Caix
     onde = Caixa(0.08, 0.15, 0.84, 0.42) if caixa == TELA and c.orientacao == "em pé" else Caixa(0.10, 0.08, 0.80, 0.70)
 
     def forro(cor: str) -> tuple[str, Visual]:
-        return "forro", Visual(f"forro-{n:02d}", inicio, dura, cor_lisa=cor, **{**comum, "cor": "original", "motivo": "o fundo atrás da imagem de apoio"})
+        return "forro", Visual(f"forro-{n:02d}", inicio, dura, cor_lisa=cor, **{**comum, "cor": "", "motivo": "o fundo atrás da imagem de apoio"})
 
     if foto.tipo == fotos.RECORTE:
         claro = "#ECEAE6" if fotos.sem_cor(foto.cor) else fotos.na_luz(foto.cor, 0.90, 0.30)
         dentro = Caixa(caixa.x + onde.x * caixa.w, caixa.y + onde.y * caixa.h, onde.w * caixa.w, onde.h * caixa.h)
         return [forro(f"{claro},{fotos.misturar(claro, '#8A8A90', .25)},redondo"),
-                ("apoio", Visual(f"apoio-{n:02d}", inicio, dura, arquivo=foto.recortada, encaixe="caber", zoom=0.9, sombra=0.35,
+                ("apoio", Visual(f"imagem-{n:02d}", inicio, dura, arquivo=foto.recortada, encaixe="caber", zoom=0.9, sombra=0.35,
                                  movimento=Movimento("aproximar", min(0.1, forca)), **{**comum, "caixa": dentro, "raio": 0.0}))]
     if foto.tipo == fotos.LISO and not foto.encosta and not visto.video:
         pontos = round(caixa.w * tw), round(caixa.h * th)
-        return [("apoio", Visual(f"apoio-{n:02d}", inicio, dura, arquivo=fotos.estudio_continuado(c, visto, foto, onde, pontos),
+        return [("apoio", Visual(f"imagem-{n:02d}", inicio, dura, arquivo=fotos.estudio_continuado(c, visto, foto, onde, pontos),
                                  movimento=Movimento("aproximar", forca), **comum))]
     campos: dict = {"arquivo": visto.arquivo}
     if visto.video:
         segundos = min(dura / c.fps, visto.duracao)
-        de = pecas.melhor_trecho(visto, segundos)
+        de, _ = _com_gente(visto, segundos)
         campos |= {"entrada_us": micros(de), "repetir": visto.duracao < dura / c.fps, "prova": pecas.prova(visto, de, de + segundos)}
+        if visto.analise.rostos:  # com gente na imagem de apoio, a câmera olha para ela, e não para o meio
+            olhar = pecas.foco(visto, c, de, de + segundos, caixa, junta=not conversa.uma_manda(visto, de, de + segundos))
+            olhar = olhar if olhar.encaixe == "cobrir" else pecas.foco(visto, c, de, de + segundos, caixa, junta=False)
+            if olhar.rosto and caixa.w * tw / (pecas.janela_mostrada(visto, c, caixa)[0] * visto.medidas.largura) <= ESTICA_ATE:
+                return [("apoio", Visual(f"imagem-{n:02d}", inicio, dura, foco=olhar.pontos, **campos, **comum))]
     p, (w, h) = foto.produto, pecas.janela_mostrada(visto, c, caixa)
     meio_x, meio_y = p.x + p.w / 2, p.y + p.h / 2
     if p.w > w * 1.04 or p.h > h * 1.04:
-        if caixa.w * tw / (w * foto.largura) > ESTICA_ATE:  # cheia, ela borraria: vai num cartão, quase inteira
+        if caixa.w * tw / (w * visto.medidas.largura) > ESTICA_ATE:  # cheia, ela borraria: vai num cartão, quase inteira
             cartao, foco = vitrine._cartao(foto, Caixa(0.04, 0.12, 0.92, 0.46) if caixa == TELA else _menor(caixa, 0.90), c.tamanho, True, False)
-            return [forro(_fundo(c)), ("apoio", Visual(f"apoio-{n:02d}", inicio, dura, foco=((0, *foco),), sombra=0.4, **campos, **{
+            return [forro(_fundo(c)), ("apoio", Visual(f"imagem-{n:02d}", inicio, dura, foco=((0, *foco),), sombra=0.4, **campos, **{
                 **comum, "caixa": cartao, "raio": 0.025, "entrada": entrada if entrada.duracao else Transicao("zoom", c.q(0.2), "sai_rapido")}))]
         # Devagar, e só o tanto que a imagem tem para mostrar.
         anda_x = min(max(0.0, p.w - w), 1 - w, 0.05 * dura / c.fps) / 2 * (1 if n % 2 else -1)
         anda_y = min(max(0.0, p.h - h), 1 - h, 0.05 * dura / c.fps) / 2
         x, y = (min(max(v, lado / 2 + abs(anda)), 1 - lado / 2 - abs(anda)) for v, lado, anda in ((meio_x, w, anda_x), (meio_y, h, anda_y)))
         pontos = ((0, x - anda_x, y - anda_y), (max(1, dura - 1), x + anda_x, y + anda_y))
-        return [("apoio", Visual(f"apoio-{n:02d}", inicio, dura, foco=tuple((q, pecas._01(a), pecas._01(b)) for q, a, b in pontos), **campos, **comum))]
+        return [("apoio", Visual(f"imagem-{n:02d}", inicio, dura, foco=tuple((q, pecas._01(a), pecas._01(b)) for q, a, b in pontos), **campos, **comum))]
     movimento = Movimento() if visto.video else pecas.movimento_alternado(n, forca)
-    return [("apoio", Visual(f"apoio-{n:02d}", inicio, dura, foco=((0, pecas._01(meio_x), pecas._01(meio_y)),), movimento=movimento, **campos, **comum))]
+    return [("apoio", Visual(f"imagem-{n:02d}", inicio, dura, foco=((0, pecas._01(meio_x), pecas._01(meio_y)),), movimento=movimento, **campos, **comum))]
+
+
+def _com_gente(visto: Visto, segundos: float) -> tuple[float, float]:
+    """(começo, duração) do pedaço do vídeo de apoio. Com alguém grande na imagem, ele já começa com a pessoa: abrir na parede
+    vazia, para ela entrar um segundo depois, parece um erro. Para isso o pedaço pode ficar até um quarto mais curto."""
+    de = pecas.melhor_trecho(visto, segundos)
+    tempos = sorted({r.tempo for r in visto.analise.rostos if r.altura >= 0.15 and 0.1 < r.x < 0.9})
+    if len(tempos) < 4 or any(abs(t - de) < 0.26 for t in tempos):
+        return de, segundos
+    # O instante medido e o seguinte: um rosto só num quadro pode ser engano do detector. A folga é para ele acabar de entrar.
+    boas = [t + 0.1 for t in tempos if any(0 < x - t < 0.6 for x in tempos) and visto.duracao - t - 0.1 >= 0.75 * segundos]
+    if not boas:
+        return de, segundos
+    de = min(boas, key=lambda t: (visto.duracao - t < segundos, abs(t - de)))
+    return round(de, 3), min(segundos, visto.duracao - de)
 
 
 def _menor(caixa: Caixa, quanto: float) -> Caixa:
@@ -620,7 +614,7 @@ def _pessoa_na_janela(c: Contexto, camera: list[Visual], vistos: dict[str, Visto
         for item in camera:
             parte = operacoes.aparar(item, max(inicio, item.inicio), min(fim, item.fim), c.fps)
             if parte is not None and parte.duracao >= 2:
-                saida.append(_reenquadrar(c, replace(parte, id=f"pessoa-{len(saida):03d}", volume_db=None, entrada=Transicao(), movimento=Movimento()), vistos, caixa,
+                saida.append(conversa.reenquadrar(c, replace(parte, id=f"pessoa-{len(saida):03d}", volume_db=None, entrada=Transicao(), movimento=Movimento()), vistos, caixa,
                                           1.25 if pequena else 1.0, raio=0.035 if pequena else 0.0, sombra=0.4 if pequena else 0.0,
                                           motivo="quem fala continua na tela, ao lado da imagem"))
     return saida
@@ -651,36 +645,19 @@ def _alto_do_rosto(camera: Sequence[Visual], vistos: dict[str, Visto], c: Contex
     return topo
 
 
-def _faixa_do_titulo(c: Contexto, camera: list[Visual], vistos: dict[str, Visto]) -> tuple[list[Visual], int]:
-    """(a câmera, até que quadro vai a faixa). Com o rosto no alto da tela, o título fica numa faixa em cima, e o vídeo
-    desce para caber embaixo dela; depois ele toma a tela toda, na troca de plano mais próxima."""
-    trocas = [i.inicio for i in camera if c.q(1.8) <= i.inicio <= c.q(TITULO_S + 1.0)]
-    ate = min(trocas, key=lambda q: abs(q - c.q(TITULO_S)), default=min(c.q(TITULO_S), camera[-1].fim))
-    faixa, saida = FAIXAS[_tela(c)][0], []
-    embaixo = Caixa(0, faixa.h, 1, round(1 - faixa.h, 4))
-    for item in camera:
-        antes = operacoes.aparar(item, item.inicio, min(ate, item.fim), c.fps) if item.inicio < ate else None
-        depois = operacoes.aparar(item, max(ate, item.inicio), item.fim, c.fps) if item.fim > ate else None
-        if antes is not None:
-            saida.append(_reenquadrar(c, replace(antes, id=f"{item.id}-titulo"), vistos, embaixo, 1 + (item.zoom - 1) * 0.5))
-        if depois is not None:
-            saida.append(depois)
-    return saida, ate
-
-
-def _titulo(c: Contexto, texto: str, total: int, na_faixa: int) -> list[Trilha]:
+def _titulo(c: Contexto, texto: str, total: int, na_faixa: int, livre: Caixa | None) -> list[Trilha]:
     if not texto:
         return []
     estilo, cor, trilhas = str(c["estilo_do_gancho"]), "", []
     if c["quadro"] == "moldura":  # a manchete do anúncio fica: ela não está em cima de nada
-        caixa, dura, estilo, tamanho, cor = MOLDURAS[_tela(c)].titulo, total, "liso", 0.070, _tinta(c)
+        caixa, dura, estilo, tamanho, cor = MOLDURAS[conversa.tela(c)].titulo, total, "liso", 0.070, _tinta(c)
     elif na_faixa:
-        (faixa, caixa), dura, tamanho, cor = FAIXAS[_tela(c)], na_faixa, 0.074, _tinta(c)
+        (faixa, caixa), dura, tamanho, cor = conversa.FAIXAS[conversa.tela(c)], na_faixa, 0.074, _tinta(c)
         estilo = "manchete" if estilo == "impacto" else "liso"
         trilhas.append(Trilha("faixa-do-titulo", "visual", "apoio", (Visual(
             "faixa-do-titulo", 0, na_faixa, cor_lisa=_fundo(c), caixa=faixa, motivo="o título fica fora do rosto"),)))
     else:
-        caixa, dura, tamanho = pecas.lugar(c, "titulo"), min(total, c.q(TITULO_S)), 0.0
+        caixa, dura, tamanho = livre or pecas.lugar(c, "titulo"), min(total, c.q(TITULO_S)), 0.0
     trilhas.append(Trilha("titulo", "texto", "titulo", (Texto(
         "titulo", 0, dura, texto=texto, estilo=estilo, tamanho=tamanho, caixa=caixa, cor=cor, entrada="subir" if estilo == "liso" else "mola",
         saida="nenhuma" if na_faixa else "fusao", motivo="gancho escrito: diz o assunto antes de a pessoa decidir passar"),)))
@@ -701,7 +678,7 @@ def _cartoes(c: Contexto, plano: dict, blocos: list[Bloco], dados: fichas.Ficha,
             continue
         inicio = max(inicio, livre_de)
         if c["quadro"] == "moldura":
-            caixa = MOLDURAS[_tela(c)].cartao
+            caixa = MOLDURAS[conversa.tela(c)].cartao
         else:
             caixa = Caixa(0.08, 0.112, 0.84, 0.060) if c.orientacao == "em pé" else Caixa(0.10, 0.06, 0.80, 0.085)
             if c["apoio_modo"] == "janela" and any(a < inicio + dura and inicio < b for _, a, b in janelas):
@@ -743,15 +720,18 @@ def _fundo(c: Contexto) -> str:
     return f"{fotos.misturar(base, '#FFFFFF', 0.06)},{fotos.misturar(base, '#000000', 0.35)}"
 
 
-def _legenda(c: Contexto, blocos: list[Bloco], camera, janelas, fortes: dict[int, set[int]], total: int, dividida: bool) -> Trilha | None:
+def _legenda(c: Contexto, blocos: list[Bloco], camera, janelas, fortes: dict[int, set[int]], total: int, dividida: bool, na_faixa: int) -> Trilha | None:
     if c["legenda"] == "nenhuma":
         return None
     faladas = [f for b in blocos for f in pecas.fala_na_linha(b.visto.analise.palavras, b.pedacos, c.fps, fortes.get(b.video, set()))]
     if c["quadro"] == "moldura":
-        caixa = MOLDURAS[_tela(c)].legenda
+        caixa = MOLDURAS[conversa.tela(c)].legenda
     else:  # a mais baixa que algum dos vídeos pede: a legenda não pula de lugar entre um e outro
         caixa = max((pecas.legenda_sem_cobrir_a_boca(c, v, camera) for v in {b.visto.arquivo: b.visto for b in blocos}.values()), key=lambda x: x.y)
     trilha = pecas.legenda(faladas, c, str(c["legenda"]), int(c["palavras_por_tela"]), str(c["legenda_modo"]), str(c["cor_de_destaque"]), caixa, ate=total)
+    trilha = conversa.legenda_sob_a_faixa(c, trilha, na_faixa)
+    if c["quadro"] != "moldura":
+        trilha = conversa.legenda_sob_o_queixo(c, trilha, {b.visto.arquivo: b.visto for b in blocos}, camera, na_faixa)
     if dividida:  # na tela dividida ela fica na emenda, entre a imagem e a pessoa
         emenda = Caixa(0.06, 0.44, 0.88, 0.12) if c.orientacao != "deitado" else Caixa(0.10, 0.80, 0.80, 0.14)
         trilha = replace(trilha, itens=tuple(
@@ -763,7 +743,7 @@ def _legenda(c: Contexto, blocos: list[Bloco], camera, janelas, fortes: dict[int
 
 
 def _chamada_por_cima(c: Contexto, dados: fichas.Ficha, ultimo: Bloco, total: int, camera, vistos, janelas) -> Trilha | None:
-    caixa = MOLDURAS[_tela(c)].cartao if c["quadro"] == "moldura" else Caixa(0.08, 0.112, 0.84, 0.06) if c.orientacao == "em pé" else Caixa(0.10, 0.06, 0.80, 0.09)
+    caixa = MOLDURAS[conversa.tela(c)].cartao if c["quadro"] == "moldura" else Caixa(0.08, 0.112, 0.84, 0.06) if c.orientacao == "em pé" else Caixa(0.10, 0.06, 0.80, 0.09)
     inicio = max(ultimo.inicio, total - c.q(4.5), min(total - c.q(1.5), c.q(TITULO_S + 0.2)))
     if c["quadro"] != "moldura" and _alto_do_rosto(camera, vistos, c, inicio, total, janelas) < caixa.y + caixa.h:
         return None
@@ -785,11 +765,11 @@ def montar(c: Contexto, plano: dict) -> Linha:
             fortes.setdefault(f["video"], set()).add(i)
     camera, total = _camera(c, blocos, fortes), blocos[-1].fim
     vistos = {b.visto.arquivo: b.visto for b in blocos}
-    titulo, na_faixa = str(c["gancho"] or (plano.get("titulo", "") if c["mostra_gancho"] else "")).strip(), 0
+    titulo, na_faixa, livre = str(c["gancho"] or (plano.get("titulo", "") if c["mostra_gancho"] else "")).strip(), 0, None
     if titulo and c["quadro"] == "cheio":
-        lugar = pecas.lugar(c, "titulo")
-        if _alto_do_rosto(camera, vistos, c, 0, c.q(TITULO_S), ()) < lugar.y + lugar.h:
-            camera, na_faixa = _faixa_do_titulo(c, camera, vistos)
+        livre = conversa.lugar_do_titulo(c, camera, c.q(TITULO_S))
+        if livre is None:
+            camera, na_faixa = conversa.faixa_do_titulo(c, camera, vistos, TITULO_S)
     janelas = _janelas(c, plano, blocos, max(c.q(ROSTO_PRIMEIRO_S), na_faixa))
     da_imagem, da_pessoa = _caixas_do_apoio(c)
     apoios = _apoios(c)
@@ -804,8 +784,8 @@ def montar(c: Contexto, plano: dict) -> Linha:
         Trilha("forro", "visual", "apoio", tuple(v for t, v in pecas_de_apoio if t == "forro")),
         Trilha("apoio", "visual", "apoio", tuple(v for t, v in pecas_de_apoio if t == "apoio")),
         Trilha("pessoa", "visual", "apoio", tuple(pessoa)),
-        _legenda(c, blocos, camera, janelas, fortes, total, bool(da_pessoa) and c["apoio_modo"] == "dividida"),
-        *_titulo(c, titulo, total, na_faixa),
+        _legenda(c, blocos, camera, janelas, fortes, total, bool(da_pessoa) and c["apoio_modo"] == "dividida", na_faixa),
+        *_titulo(c, titulo, total, na_faixa, livre),
         _cartoes(c, plano, blocos, dados, camera, vistos, janelas, total),
     ]
     fim, tela = total, []

@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from esteira.caminhos import FONTES, gravar_atomico
 from esteira.midia import executar_ffmpeg, saida_ffmpeg
+from esteira.tela import VERTICAL, Tela
 
 PROPORCAO_FAIXA = 1080 / 1036
 PROPORCAO_PAINEL = 1080 / 960  # cada metade da tela dividida
@@ -216,8 +217,9 @@ def planos_iniciais(video: Path, inicio: float, fim: float) -> list[Plano]:
     return [Plano(a, b) for a, b in zip(limites, limites[1:])]
 
 
-def gravar_planos(pasta: Path, planos: list[Plano]) -> None:
-    conteudo = {"planos": [plano_em_dict(p) for p in planos]}
+def gravar_planos(pasta: Path, planos: list[Plano], tela: Tela = VERTICAL) -> None:
+    """`tela`: para que tamanho de vídeo os recortes foram calculados. A em pé não é escrita: o arquivo de sempre não muda."""
+    conteudo = {**tela.no_visual, "planos": [plano_em_dict(p) for p in planos]}
     gravar_atomico(Path(pasta) / "enquadramento.json", json.dumps(conteudo, indent=2))
 
 

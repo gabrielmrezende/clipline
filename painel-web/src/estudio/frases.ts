@@ -74,7 +74,17 @@ const FRASES: [string, string][] = [
   ["Proposta feita por regras simples, sem um agente de IA escolher pelo assunto.", "Made with simple rules, without an AI agent choosing by subject."],
   ["Sem agente, a proposta é sempre a mesma para o mesmo pedido. Mude o preset ou os ajustes.", "Without an agent, the same request always gives the same version. Change the style or the settings."],
   ["O agente não respondeu ({}). A proposta saiu por regras simples.", "The agent did not answer ({}). This version was made with simple rules."],
+  ["O modelo que acha rostos não está neste computador: a câmera fica no centro. Rode `clipline preparar`.", "The model that finds faces is not on this computer, so the camera stays centered. Run “clipline preparar”."],
+  ["O modelo que acha textos na imagem não está neste computador: a legenda pode cair em cima deles. Rode `clipline preparar`.", "The model that finds text in the picture is not on this computer, so captions may land on top of it. Run “clipline preparar”."],
+  ["Faltou material: a peça ficou com {} s, e cabiam {} s. Envie mais gravações ou fotos para ela chegar lá.", "Not enough material: the video came out at {} s, and there was room for {} s. Send more footage or photos to fill it."],
+  ["Os dois dividem a tela, em vez de um ficar no canto: {}.", "The two share the screen instead of one sitting in the corner: {}."],
   // Conferência da edição e do vídeo pronto
+  ["o Estúdio monta até {} minutos; este vídeo passa disso", "The Studio builds up to {} minutes, and this video is longer"],
+  ["sem imagem de {} a {} s", "There is no picture from {} to {} s"],
+  ["o arquivo precisa estar na pasta do projeto: {}", "The file must be in the project folder: {}"],
+  ["não achei o arquivo {}", "File not found: {}"],
+  ["passa {} s do fim de {}: encurte ou repita", "It runs {} s past the end of {}: shorten it or repeat it"],
+  ["passa {} quadros do fim do vídeo", "It runs {} frames past the end of the video"],
   ["falta o arquivo", "The file is missing"],
   ["a timeline está vazia", "The timeline is empty"],
   ["tem duração zero", "It has zero length"],
@@ -230,6 +240,38 @@ const FRASES: [string, string][] = [
   ["no mesmo instante do outro: o som dos dois se encontra com {} s de diferença", "at the same moment as the other: their sound matches with a {} s offset"],
   ["corre sozinho, sem pular quando a fala é cortada", "runs on its own, without jumping when the speech is cut"],
   ["os dois começam juntos", "both start together"],
+  ["os dois dividem a tela, em vez de um ficar no canto", "the two share the screen instead of one sitting in the corner"],
+  ["nenhum canto ficava livre do rosto e do cabelo de quem está na tela", "no corner was clear of the face and hair of the person on screen"],
+  ["em tela cheia, o nome escrito na gravação sairia cortado", "in full screen, the name written on the recording would be cut off"],
+  ["quem conversa também aparece, na outra metade", "the other person is shown too, in the other half"],
+  ["as duas pessoas, uma em cima da outra", "both people, one above the other"],
+  ["esconde o nome da gravação, que sairia cortado", "hides the name on the recording, which would be cut off"],
+  ["a câmera da gravação trocou aqui", "the recording switches cameras here"],
+  ["o gancho fica fora do rosto", "the hook stays off the face"],
+  ["deixa o título legível sobre imagem clara", "keeps the title readable over bright images"],
+  ["deixa o título legível sobre a imagem", "keeps the title readable over the image"],
+  ["deixa o rótulo legível sobre imagem clara", "keeps the label readable over bright images"],
+  ["as fotos aparecem inteiras em cima dele", "the photos appear whole on top of it"],
+  ["a revelação, com as duas alinhadas, na batida da música", "the reveal, with the two aligned, on the beat of the music"],
+  ["a revelação, com as duas alinhadas", "the reveal, with the two aligned"],
+  ["a revelação, na batida da música", "the reveal, on the beat of the music"],
+  ["o eco da palavra que está sozinha na tela", "the echo of the word that is alone on screen"],
+  ["\"{}\" fica enorme: {}, e a cor vira junto", "“{}” gets huge: {}, and the color flips with it"],
+  ["\"{}\" fica enorme: {}", "“{}” gets huge: {}"],
+  ["dita na hora em que aparece", "said as it appears"],
+  ["cai na batida", "it lands on the beat"],
+  ["carrega a ideia da frase", "it carries the idea of the sentence"],
+  ["leva até a palavra forte", "leads up to the strong word"],
+  ["completa a frase", "completes the sentence"],
+  ["um respiro antes da próxima", "a breather before the next one"],
+  ["o produto inteiro, sem cortar nada", "the whole product, with nothing cut off"],
+  ["o produto de novo, para fechar", "the product again, to close"],
+  ["o nome do produto, junto do preço", "the product name, next to the price"],
+  ["o nome do produto, atrás dele", "the product name, behind it"],
+  ["o nome do produto", "the product name"],
+  ["o preço, como a pessoa escreveu", "the price, as you wrote it"],
+  ["o que a pessoa diz do produto", "what you say about the product"],
+  ["um destaque informado pela pessoa", "a highlight you gave"],
 ];
 
 const exatas = new Map(FRASES.filter(([pt]) => !pt.includes("{}")));
@@ -247,6 +289,14 @@ export function emIngles(frase: string): string {
     if (!achado) continue;
     let n = 0;
     return en.replace(/\{\}/g, () => emIngles(achado[++n] ?? ""));
+  }
+  // Dois motivos juntos, ou o nome do item antes do problema dele. Só vale se tudo o que é frase tem tradução.
+  for (const junta of ["; ", ": "]) {
+    const onde = frase.indexOf(junta);
+    if (onde < 0) continue;
+    const [antes, depois] = [frase.slice(0, onde), frase.slice(onde + junta.length)];
+    const [um, outro] = [emIngles(antes), emIngles(depois)];
+    if (outro !== depois && (um !== antes || /^[\w-]+$/.test(antes))) return `${um}${junta}${outro}`;
   }
   return frase;
 }

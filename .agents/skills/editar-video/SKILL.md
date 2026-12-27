@@ -1,6 +1,6 @@
 ---
 name: editar-video
-description: Turns a long video or podcast (YouTube link, file or episode folder) into finished vertical clips with captions, speaker zoom, music, images and post texts, without asking questions on the way. Transforma um vídeo longo em cortes prontos. Use when the user says "make clips from this", "turn this podcast into shorts", "faz os cortes deste episódio", "edita esse vídeo", "corta esse podcast", pastes a video link, or wants to change a finished clip ("começa mais tarde", "tira essa foto").
+description: Turns a long video or podcast (YouTube link, file or episode folder) into finished clips, vertical (Shorts, Reels, TikTok), horizontal 16:9, square or 4:5, with captions, speaker zoom, music, images and post texts, without asking questions on the way. Transforma um vídeo longo em cortes prontos. Use when the user says "make clips from this", "turn this podcast into shorts", "faz os cortes deste episódio", "edita esse vídeo", "corta esse podcast", "quero os cortes na horizontal", pastes a video link, or wants to change a finished clip ("começa mais tarde", "tira essa foto").
 ---
 
 # Editar um vídeo, do link ao corte pronto
@@ -20,6 +20,16 @@ esteira fazer "<link, arquivo ou pasta do episódio>" --motor sessao
   `--quadro`, `--numero`, `--convidado`, `--quantos`.
 - **Pediu cortes sobre um assunto?** `--sobre "impostos e pão"`, com as palavras dela. Se o comando disser que não achou o
   assunto, diga isso a ela; não troque o assunto por conta própria.
+- **O formato sai do que ela pediu.** Sem pedido, não passe nada: vale o do canal, que costuma ser em pé.
+
+  | Ela diz | Passe |
+  |---|---|
+  | na horizontal, deitado, para o YouTube normal, widescreen | `--formato 16:9` |
+  | quadrado, square | `--formato 1:1` |
+  | para o feed do Instagram, quase em pé | `--formato 4:5` |
+  | em pé, na vertical, Shorts, Reels, TikTok, num canal que usa outro | `--formato 9:16` |
+
+  Sempre assim? Mostre `formato = "16:9"`, em `[video]`, para o dono pôr no `clipline.toml`.
 - Transcrever e montar levam minutos: rode em segundo plano, se puder, e conte o andamento em linguagem comum.
 
 | Código | O que fazer |
@@ -34,7 +44,7 @@ precisa ler mais nada.
 ## Mudar um corte pronto
 
 ```
-esteira refazer "<pasta do episódio>" --numero 3 "começa mais tarde e tira a foto do Senado"
+esteira refazer "<pasta do episódio>" --numero 3 "começa mais tarde e tira a foto do porto"
 ```
 
 Para tirar uma frase do meio, use a frase como foi dita: `--tirar "deixa eu beber uma água"` (pode repetir). Só sai frase
@@ -44,6 +54,12 @@ com `--devolver "a mesma frase"` e avise a pessoa.
 Passe o que a pessoa disse, com as palavras dela. O `refazer` também pode parar com o código 3 e uma pergunta em
 `<episódio>/agente/`: responda como na tabela acima e rode **o mesmo comando**, com o mesmo texto. Se o comando recusar porque o corte já foi mexido ou aprovado, diga que
 ela pode pedir o mesmo no painel, em **Refazer**.
+
+## No Codex
+
+- O Codex pede permissão para usar a rede (baixar o vídeo e as fotos) e para gravar em `../2 - Cortes`. Peça as duas logo no
+  primeiro comando e diga à pessoa para que servem. Sem a permissão, o comando para com código 1: não tente outro caminho.
+- Comando que demora: deixe rodando e leia a saída de tempos em tempos. Se ele foi interrompido, rode o mesmo de novo.
 
 ## O que é decisão do dono
 

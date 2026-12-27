@@ -7,7 +7,7 @@ import { Andamento } from "./Andamento";
 import { Escolha } from "./campos";
 import { Creditos } from "./Escolhas";
 import { doServidor } from "./frases";
-import { proporcao } from "./MeusVideos";
+import { formatoDeAntes, proporcao } from "./MeusVideos";
 import { textosDoEstudio } from "./textos";
 import { andando, Estado } from "./useProjeto";
 
@@ -37,6 +37,12 @@ export function Exportar({ estado, aoAjustar, aoAproveitar }: Props) {
   }
   const grave = !!pronto && (!pronto.certo || pronto.achados.some((a) => a.nivel === "erro"));
   const mostrar = video ?? projeto.previa?.url;
+  // A forma é a do arquivo que aparece: o formato pode ter sido trocado depois dele.
+  const [medida, setMedida] = useState<{ url: string; proporcao: number } | null>(null);
+  const feito = video && pronto ? pronto : projeto.linha;
+  const forma = mostrar && medida?.url === mostrar ? medida.proporcao : feito ? feito.largura / feito.altura : proporcao(projeto.formato);
+
+  const antes = formatoDeAntes(projeto);
 
   const comoExportar = (
     <div className="exportar-como">
@@ -59,8 +65,22 @@ export function Exportar({ estado, aoAjustar, aoAproveitar }: Props) {
   return (
     <div className="exportar">
       <section className="palco" aria-label={t.exportar.titulo}>
-        <div className="palco-quadro" style={{ "--proporcao": proporcao(projeto.formato) } as React.CSSProperties}>
-          {mostrar ? <video ref={tela} key={mostrar} src={video ? video : `${mostrar}#t=0.6`} poster={projeto.capa ?? projeto.amostra ?? undefined} controls={!!video} playsInline preload="metadata" aria-label={projeto.nome} /> : null}
+        <div className="palco-quadro" style={{ "--proporcao": forma } as React.CSSProperties}>
+          {mostrar ? (
+            <video
+              ref={tela}
+              key={mostrar}
+              src={video ? video : `${mostrar}#t=0.6`}
+              poster={projeto.capa ?? projeto.amostra ?? undefined}
+              controls={!!video}
+              playsInline
+              preload="metadata"
+              aria-label={projeto.nome}
+              onLoadedMetadata={({ currentTarget: { videoWidth: w, videoHeight: h } }) => {
+                if (w && h) setMedida({ url: mostrar, proporcao: w / h });
+              }}
+            />
+          ) : null}
           <Andamento estado={estado} acao={trabalho?.faz === "video" || trabalho?.faz === "previa" ? exportar : undefined} />
         </div>
       </section>
@@ -70,6 +90,9 @@ export function Exportar({ estado, aoAjustar, aoAproveitar }: Props) {
             {!pronto || exportando ? t.exportar.titulo : grave ? t.exportar.comErros : pronto.achados.length > 0 ? t.exportar.comAvisos : t.exportar.certo}
           </h2>
           {!pronto || exportando ? <p className="exportar-texto">{t.exportar.texto}</p> : null}
+          {antes ? (
+            <p className="recado">{t.preparo.formatoAntes(t.preparo.formatos[antes][0], t.preparo.formatos[projeto.formato]?.[0] ?? projeto.formato)}</p>
+          ) : null}
           {erros.length > 0 ? (
             <div className="avisos">
               <h3>{t.exportar.problemas}</h3>

@@ -598,7 +598,7 @@ class Bloco:
 
 def _palco(c: Contexto, rodape: bool) -> Palco:
     largura, altura = c.tamanho
-    x0, y0, x1, y1 = AREAS_LIVRES[c.orientacao]
+    x0, y0, x1, y1 = AREAS_LIVRES[pecas.forma_da_tela(c)]
     folga = 0.022 if c.orientacao == "em pé" else 0.03
     if rodape:
         y1 -= 0.055 if c.orientacao == "em pé" else 0.08

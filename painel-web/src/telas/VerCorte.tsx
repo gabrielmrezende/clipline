@@ -35,6 +35,7 @@ import { FotosDoCorte } from "../componentes/FotosDoCorte";
 import { FotosEsperando } from "../componentes/FotosEsperando";
 import { FrasesDoCorte } from "../componentes/FrasesDoCorte";
 import { esperando } from "../componentes/ParaVer";
+import { medidasDe, moldura } from "../componentes/formato";
 import { TraduzirLegenda } from "../componentes/TraduzirLegenda";
 import { copiarTexto } from "../copiar";
 import { frase } from "../frase";
@@ -247,7 +248,7 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
   if (!dados) {
     // Já com a capa e o título que a pessoa tocou: nada pula de lugar quando os dados chegam.
     return (
-      <main className="ver" aria-busy="true">
+      <main className="ver" aria-busy="true" {...moldura(previa)}>
         <div className="ver-palco">
           <div className="ver-quadro">{previa?.capa ? <img src={previa.capa} alt="" /> : null}</div>
         </div>
@@ -358,7 +359,7 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
   }
 
   return (
-    <main className="ver">
+    <main className="ver" {...moldura(dados)}>
       <div className="ver-palco">
         <div className="ver-quadro">{quadro}</div>
       </div>
@@ -452,10 +453,11 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
                   abrirCorte(e, navegar, endereco(proximo.numero), {
                     capa: urlDaCapa(ep, proximo.numero, proximo.video!),
                     titulo: proximo.titulo,
+                    ...medidasDe(proximo),
                   })
                 }
               >
-                <span className="ver-seguir-capa" data-quadro>
+                <span className="ver-seguir-capa" data-quadro {...moldura(proximo)}>
                   <img src={urlDaCapa(ep, proximo.numero, proximo.video!)} alt="" />
                 </span>
                 <span>

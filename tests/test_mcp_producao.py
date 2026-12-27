@@ -5,6 +5,7 @@ import io
 import json
 import re
 import threading
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -209,6 +210,9 @@ def test_frase_do_meio_assunto_e_aparencia_chegam_ao_comando(servidor):
     lido = criar_parser().parse_args(linha)
     assert lido.tirar == ["deixa eu beber uma água", "--confirmar"] and lido.estilo == "impacto"  # o texto nunca vira opção
     f = servidor()
+    f.fazer("Podcast 01 - Ana", formato="16:9")
+    f.trabalhos.esperar(5)
+    assert f.computador.linhas.pop()[-1] == "--formato=16:9"
     f.fazer("Podcast 01 - Ana", sobre="impostos e pão")
     assert f.computador.linhas[0][-1] == "--sobre=impostos e pão"
 
@@ -242,6 +246,9 @@ def test_configuracao_tem_o_python_deste_computador(capsys):
     dados = json.loads(capsys.readouterr().out)
     assert dados == configuracao(sys.executable)
     bloco = dados["mcpServers"]["clipline"]
+    assert cli.principal(["mcp", "--configuracao", "codex"]) == 0
+    codex = tomllib.loads(capsys.readouterr().out)["mcp_servers"]["clipline"]
+    assert codex["tool_timeout_sec"] >= 600 and {k: codex[k] for k in bloco} == bloco
     assert bloco["args"] == ["-m", "esteira", "mcp"] and (Path(bloco["env"]["PYTHONPATH"]) / "esteira" / "cli.py").is_file()
 
 

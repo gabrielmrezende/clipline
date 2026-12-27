@@ -22,8 +22,9 @@ from esteira.planos import (
     troca_de_camera_na_folga,
 )
 from esteira.quadro import Fonte
-from esteira.quadro_filtros import filtro_do_quadro, so_no_quadro
+from esteira.quadro_filtros import desfocar, filtro_do_quadro, so_no_quadro
 from esteira.receita import ImagemNoVideo, Musica, Receita, duracao_principal
+from esteira.tela import VERTICAL, Tela
 from esteira.volume import filtro_do_acerto, filtro_por_pessoa, ganho_que_falta, nivelar
 
 ZOOM_IMAGEM = 1.08
@@ -77,9 +78,12 @@ def filtro_dividido(
     )
 
 
-def _filtro_do_plano(entrada: str, saida: str, plano: Plano, largura: int, altura: int, de: float, ate: float) -> str:
-    if so_no_quadro(plano, largura, altura):
-        return filtro_do_quadro(entrada, saida, plano, largura, altura, de, ate, resolver(config.atual()).altura)
+def _filtro_do_plano(
+    entrada: str, saida: str, plano: Plano, largura: int, altura: int, de: float, ate: float, tela: Tela = VERTICAL,
+) -> str:
+    if so_no_quadro(plano, largura, altura, tela):
+        legenda = resolver(config.atual(), tela.no_visual).altura
+        return filtro_do_quadro(entrada, saida, plano, largura, altura, de, ate, legenda, tela)
     if plano.divisao:
         cima, baixo = (recorte_no_tempo(p, largura, altura, de, ate, PROPORCAO_PAINEL) for p in paineis(plano))
         return filtro_dividido(entrada, saida, cima, baixo)
@@ -146,6 +150,7 @@ def _filtro_das_falas(
 def _filtro_segmentos(
     segmentos: list[tuple[float, float, Plano]], largura: int, altura: int, deslocamento: float, lados: str = "",
     segurar: bool = False, congelar: float | None = None, som: str = "0:a", fade_final: float = FADE_EMENDA,
+    tela: Tela = VERTICAL,
 ) -> list[str]:
     """Os segmentos emendados: a imagem em [vprin] e o som em [abruto], os dois com a mesma conta de quadros.
     `segurar`: o vídeo tem buracos sem quadro novo, e cada quadro fica na tela até o próximo.
@@ -166,7 +171,7 @@ def _filtro_segmentos(
             f"[{f'q{i}' if segurar else '0:v'}]trim=start={max(0.0, a - FOLGA_DO_TRECHO):.3f}:end={ultimo:.3f},setpts=PTS-{a:.3f}/TB,"
             f"fps={QUADROS}:start_time=0,tpad=stop_mode=clone:stop={n},trim=end_frame={n}[t{i}]"
         )
-        partes.append(_filtro_do_plano(f"t{i}", f"v{i}", plano, largura, altura, de, ate))
+        partes.append(_filtro_do_plano(f"t{i}", f"v{i}", plano, largura, altura, de, ate, tela))
         imagens += f"[v{i}]"
     partes.append(f"{imagens}concat=n={imagens.count('[')}:v=1:a=0[vprin]")
     return partes + _filtro_das_falas(segmentos, deslocamento, "abruto", lados, som, fade_final)
@@ -202,13 +207,31 @@ def _ganho_do_som(
     return ganho_que_falta(medir, alvo)
 
 
-def _filtro_cartao(cartao: int, logo: int | None, tem_audio: bool, duracao: float) -> list[str]:
+def _encerramento_na_tela(cartao: int, tela: Tela, proporcao: float) -> str:
+    """O vídeo de encerramento no tamanho do corte. O feito para outro formato entra inteiro sobre ele mesmo escuro: esticado
+    ele sairia torto, e recortado perderia o que está escrito."""
+    largura, altura = tela.tamanho
+    if tela.em_pe or abs(proporcao / tela.proporcao - 1) < 0.02:
+        return f"[{cartao}:v]scale={largura}:{altura},setsar=1,fps=30"
+    return (
+        f"[{cartao}:v]fps=30,split=2[fimfundo][fimfrente];"
+        f"[fimfundo]{desfocar(largura, altura, 30)},colorchannelmixer=rr=0.6:gg=0.6:bb=0.6,setsar=1[fimatras];"
+        f"[fimfrente]scale={largura}:{altura}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1[fimnafrente];"
+        "[fimatras][fimnafrente]overlay=(W-w)/2:(H-h)/2,setsar=1"
+    )
+
+
+def _filtro_cartao(
+    cartao: int, logo: int | None, tem_audio: bool, duracao: float, tela: Tela = VERTICAL, proporcao: float = VERTICAL.proporcao,
+) -> list[str]:
     partes: list[str] = []
-    fim = f"[{cartao}:v]scale=1080:1920,setsar=1,fps=30"
+    fim = _encerramento_na_tela(cartao, tela, proporcao)
     if logo is not None:
         partes.append(f"{fim}[base]")
-        partes.append(f"[{logo}:v]format=rgba,fade=t=in:st=0:d=0.4:alpha=1[logo]")
-        partes.append("[base][logo]overlay=0:0:shortest=1,format=yuv420p[vfim]")
+        # A arte do canal pode ser 9:16: nas outras telas ela entra inteira, no meio.
+        cabe = "" if tela.em_pe else f",scale={tela.largura}:{tela.altura}:force_original_aspect_ratio=decrease"
+        partes.append(f"[{logo}:v]format=rgba{cabe},fade=t=in:st=0:d=0.4:alpha=1[logo]")
+        partes.append(f"[base][logo]overlay={'0:0' if tela.em_pe else '(W-w)/2:(H-h)/2'}:shortest=1,format=yuv420p[vfim]")
     else:
         partes.append(f"{fim},format=yuv420p[vfim]")
     if tem_audio:
@@ -218,11 +241,14 @@ def _filtro_cartao(cartao: int, logo: int | None, tem_audio: bool, duracao: floa
     return partes
 
 
-def _filtro_imagem(entrada: int, saida: str, ordem: int, imagem: ImagemNoVideo, suave: bool = False) -> str:
-    """Imagem em 1080x1920 (cobre a tela sem distorcer), com zoom lento: aproxima na posição par, afasta na ímpar.
+def _filtro_imagem(
+    entrada: int, saida: str, ordem: int, imagem: ImagemNoVideo, suave: bool = False, tela: Tela = VERTICAL,
+) -> str:
+    """Imagem do tamanho da tela (cobre a tela sem distorcer), com zoom lento: aproxima na posição par, afasta na ímpar.
 
     `out_range=tv`: o JPEG chega em faixa cheia; sem converter para a faixa do vídeo, o overlay desbota o corte inteiro."""
-    filtro = f"[{entrada}:v]scale=1080:1920:force_original_aspect_ratio=increase:out_range=tv,crop=1080:1920"
+    tamanho = f"{tela.largura}:{tela.altura}"
+    filtro = f"[{entrada}:v]scale={tamanho}:force_original_aspect_ratio=increase:out_range=tv,crop={tamanho}"
     if ZOOM_IMAGEM > 1:
         quadros = round((imagem.fim - imagem.inicio) * 30)
         passo = f"{ZOOM_IMAGEM - 1:.4f}*in/{max(quadros - 1, 1)}"
@@ -340,7 +366,7 @@ def escrever_legenda(
         emendas = [(d[0], d[1], getattr(d, "y", ALTURA_PAINEL)) for d in divididos]
         legenda_animada.escrever(arranjo.telas, ass, visual, emendas, fotos, arranjo.alturas)
         return
-    escrever_ass(arranjo.telas, ass, visual.legenda, visual.cor_ass, arranjo.alturas, visual.tamanho)
+    escrever_ass(arranjo.telas, ass, visual.legenda, visual.cor_ass, arranjo.alturas, visual.tamanho, visual.tela)
     if divididos:
         ass.write_text(legenda_no_meio(ass.read_text("utf-8"), divididos), "utf-8", newline="\n")
 
@@ -367,9 +393,9 @@ def _cartao_do_gancho(
     """O cartão desenhado e com lugar marcado, longe dos rostos, do que já vem escrito na imagem e da legenda que subiu
     (`arranjo`). Sem o modelo de rosto, só vale o quadro que deixa a faixa de cima livre."""
     duracao = sum(ate - de for de, ate, _ in segmentos)
-    dividida = any(a < gancho.DURACAO for a, _ in intervalos_na_saida(segmentos))
-    rostos = gancho.rostos_do_comeco(quadro, entrada, duracao)
-    rostos = rostos_ou_livre(rostos, dividida)
+    dividida = any(a < gancho.DURACAO for a, _ in intervalos_na_saida(segmentos, visual.tela))
+    rostos = gancho.rostos_do_comeco(quadro, entrada, duracao, tela=visual.tela)
+    rostos = rostos_ou_livre(rostos, dividida or not visual.tela.em_pe)
     if rostos is None:
         return None
     temporaria.mkdir(exist_ok=True)
@@ -404,7 +430,9 @@ def _sem_musica(video: Path, inicio: float, fim: float, pasta: Path, lados: str)
         return None, f"a música que já vinha no vídeo não foi tirada: {erro}"
 
 
-def _emojis(partes: list[str], entradas: list[list[str]], rotulo: str, arranjo: lugar_da_legenda.Arranjo) -> str:
+def _emojis(
+    partes: list[str], entradas: list[list[str]], rotulo: str, arranjo: lugar_da_legenda.Arranjo, tela: Tela = VERTICAL,
+) -> str:
     """Os desenhos por cima do vídeo legendado. Devolve o rótulo de saída."""
     from esteira import emojis
 
@@ -412,7 +440,7 @@ def _emojis(partes: list[str], entradas: list[list[str]], rotulo: str, arranjo: 
     alturas = {t.inicio: y for t, y in zip(arranjo.telas, arranjo.alturas)}
     for n, e in enumerate(emojis.escolher(telas, fala.idioma())):
         entradas.append(["-loop", "1", "-framerate", str(QUADROS), "-t", f"{e.fim - e.inicio:.3f}", "-i", str(e.arquivo)])
-        partes += emojis.filtros(len(entradas) - 1, rotulo, f"vemoji{n}", e, alturas[e.inicio], n)
+        partes += emojis.filtros(len(entradas) - 1, rotulo, f"vemoji{n}", e, alturas[e.inicio], n, tela)
         rotulo = f"vemoji{n}"
     return rotulo
 
@@ -445,12 +473,13 @@ def renderizar_final(
         deslocamento = max(0.0, min(deslocamento, parado - 0.05))
     divididas = [i for i in imagens if foto_em_cima.e_dividida(i)]
     segmentos = dividir_em_segmentos(faixas, receita.planos)
-    segmentos = foto_em_cima.abrir_espaco(segmentos, divididas, Fonte(origem.largura, origem.altura))
+    ajustes = config.atual()
+    visual = resolver(ajustes, receita.visual)
+    tela, fonte_na_tela = visual.tela, Fonte(origem.largura, origem.altura, visual.tela)
+    segmentos = foto_em_cima.abrir_espaco(segmentos, divididas, fonte_na_tela)
     entradas = [
         ["-ss", f"{deslocamento:.3f}", "-t", f"{faixas[-1][1] - deslocamento + FOLGA_BUSCA:.3f}", "-i", str(video)]
     ]
-    ajustes = config.atual()
-    visual = resolver(ajustes, receita.visual)
     lados = juntar_lados(video, faixas) if ajustes.voz_juntar_lados and origem.tem_audio else ""
     alertas: list[str] = []
     limpo = None
@@ -464,7 +493,7 @@ def renderizar_final(
         entradas.append(["-i", str(limpo.resolve())])
     partes = _filtro_segmentos(
         segmentos, origem.largura, origem.altura, deslocamento, "" if limpo else lados, parado is not None,
-        troca_de_camera_na_folga(video, faixas, receita.planos), "1:a" if limpo else "0:a", FADE_FINAL)
+        troca_de_camera_na_folga(video, faixas, receita.planos), "1:a" if limpo else "0:a", FADE_FINAL, tela)
     lufs = receita.lufs if receita.lufs is not None else ajustes.voz_lufs if ajustes.normalizar_voz else None
     curva = nivelar(video, faixas, vozes, lados)
     da_voz = len(partes)
@@ -487,9 +516,9 @@ def renderizar_final(
     entrada_do_quadro = [arg for entrada in entradas for arg in entrada]
     quadro = list(partes)  # só o vídeo enquadrado, sem legenda nem imagem: é onde o cartão do gancho procura os rostos
     temporaria = saida.parent / ".legenda_tmp"
-    divididos = intervalos_na_saida(segmentos)
+    divididos = intervalos_na_saida(segmentos, tela)
     rotulo_video = audiograma.com_a_onda(
-        partes, "vprin", segmentos, Fonte(origem.largura, origem.altura), resolver(ajustes).altura, visual.cor.replace("#", "0x"))
+        partes, "vprin", segmentos, fonte_na_tela, resolver(ajustes, tela.no_visual).altura, visual.cor.replace("#", "0x"))
     titulo = audiograma.titulo_dos_planos(receita.planos)
     texto_do_gancho = "" if titulo else gancho_do_corte(receita, visual)  # o título já diz o mesmo, o corte todo
     if cobre_palavrao:
@@ -497,32 +526,37 @@ def renderizar_final(
     cobertos = [(i.inicio, i.fim) for i in imagens if not foto_em_cima.e_dividida(i)]
     arranjo = lugar_da_legenda.do_corte(
         telas_do_corte(receita, visual, fala.idioma(), cobertos, divididos), visual, video, segmentos,
-        Fonte(origem.largura, origem.altura), divididos, cobertos, Path(pasta), bool(texto_do_gancho))
+        fonte_na_tela, divididos, cobertos, Path(pasta), bool(texto_do_gancho))
     if arranjo.coberturas:
         partes += lugar_da_legenda.filtro_da_cobertura(
-            rotulo_video, "vcoberto", ".legenda_tmp/cobertura.ass", duracao_principal(receita))
+            rotulo_video, "vcoberto", ".legenda_tmp/cobertura.ass", duracao_principal(receita), tela)
         rotulo_video = "vcoberto"
     if titulo:
         temporaria.mkdir(exist_ok=True)
         titulo = gancho_do_corte(receita, visual) or titulo
-        entradas.append(["-i", str(audiograma.desenhar_titulo(titulo, temporaria / "titulo.png"))])
-        partes.append(audiograma.filtro_do_titulo(len(entradas) - 1, rotulo_video, "vtitulo"))
+        entradas.append(["-i", str(audiograma.desenhar_titulo(titulo, temporaria / "titulo.png", tela))])
+        partes.append(audiograma.filtro_do_titulo(len(entradas) - 1, rotulo_video, "vtitulo", tela))
         rotulo_video = "vtitulo"
     for ordem, imagem in enumerate(divididas):  # antes da legenda, que fica por cima da emenda
         temporaria.mkdir(exist_ok=True)
-        foto = foto_em_cima.da_imagem(Path(pasta), imagem, temporaria / f"foto{ordem}.png")
+        foto = foto_em_cima.da_imagem(Path(pasta), imagem, temporaria / f"foto{ordem}.png", tela)
         entradas.append(["-loop", "1", "-framerate", "30", "-t", f"{imagem.fim - imagem.inicio + 0.1:.3f}", "-i", str(foto)])
-        partes.append(foto_em_cima.filtro_da_foto(len(entradas) - 1, f"foto{ordem}", ordem, imagem))
+        partes.append(foto_em_cima.filtro_da_foto(len(entradas) - 1, f"foto{ordem}", ordem, imagem, tela))
         partes.append(foto_em_cima.colar(rotulo_video, f"foto{ordem}", f"vf{ordem}", imagem))
         rotulo_video = f"vf{ordem}"
     if not visual.sobre_imagens:
         partes.append(FILTRO_DA_LEGENDA.format(entrada=rotulo_video))
         rotulo_video = "vass"
     cheias = [i for i in imagens if not foto_em_cima.e_dividida(i)]
+    fotos: list[tuple[float, float, Path]] = []
     for ordem, imagem in enumerate(cheias):
         arquivo = (Path(pasta) / imagem.arquivo).resolve()
+        if not tela.em_pe:  # o arquivo é 9:16, seja qual for o tamanho do corte
+            temporaria.mkdir(exist_ok=True)
+            arquivo = foto_em_cima.na_tela_toda(Path(pasta), imagem, temporaria / f"cheia{ordem}.png", tela, visual.altura).resolve()
+        fotos.append((imagem.inicio, imagem.fim, arquivo))
         entradas.append(["-loop", "1", "-framerate", "30", "-t", f"{imagem.fim - imagem.inicio:.3f}", "-i", str(arquivo)])
-        partes.append(_filtro_imagem(len(entradas) - 1, f"img{ordem}", ordem, imagem, ajustes.imagens_entrada == "suave"))
+        partes.append(_filtro_imagem(len(entradas) - 1, f"img{ordem}", ordem, imagem, ajustes.imagens_entrada == "suave", tela))
         partes.append(
             f"[{rotulo_video}][img{ordem}]overlay={_lugar_da_imagem(imagem, ajustes.imagens_entrada)}enable='between(t,{imagem.inicio:.3f},{imagem.fim:.3f})'"
             f":eof_action=pass[vi{ordem}]"
@@ -532,7 +566,7 @@ def renderizar_final(
         partes.append(FILTRO_DA_LEGENDA.format(entrada=rotulo_video))
         rotulo_video = "vass"
     if ajustes.legenda_emoji:
-        rotulo_video = _emojis(partes, entradas, rotulo_video, arranjo)
+        rotulo_video = _emojis(partes, entradas, rotulo_video, arranjo, tela)
     alertas += arranjo.alertas
     if texto_do_gancho:
         feito = _cartao_do_gancho(texto_do_gancho, visual, segmentos, quadro, entrada_do_quadro, temporaria, arranjo)
@@ -573,7 +607,7 @@ def renderizar_final(
         if sobreposicao is not None:
             entradas.append(["-loop", "1", "-framerate", "30", "-i", str(Path(sobreposicao).resolve())])
             indice_logo = len(entradas) - 1
-        partes += _filtro_cartao(indice_cartao, indice_logo, fim.tem_audio, fim.duracao)
+        partes += _filtro_cartao(indice_cartao, indice_logo, fim.tem_audio, fim.duracao, tela, fim.largura / fim.altura)
         partes.append(
             f"[vleg]fps=30,settb=1/30,tpad=stop_mode=clone:stop_duration={TRANSICAO_ENCERRAMENTO}[vleg30];"
             "[vfim]fps=30,settb=1/30[vfim30]"
@@ -604,9 +638,8 @@ def renderizar_final(
         pico = pico_de_audio(arquivo, duracao_principal(receita))
 
     try:
-        fotos = [(i.inicio, i.fim, Path(pasta) / i.arquivo) for i in cheias]
         escrever_legenda(arranjo, visual, divididos, temporaria / "legenda.ass", fotos)
-        lugar_da_legenda.escrever_mascara(arranjo.coberturas, temporaria / "cobertura.ass")
+        lugar_da_legenda.escrever_mascara(arranjo.coberturas, temporaria / "cobertura.ass", tela)
         if em_arquivo:
             (temporaria / "filtro.txt").write_text(grafo, "utf-8")
         for fonte in legenda_animada.arquivos_de_fonte(visual):

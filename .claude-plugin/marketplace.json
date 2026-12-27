@@ -1,12 +1,12 @@
 {
   "name": "clipline",
   "owner": { "name": "Gabriel Rezende" },
-  "metadata": { "description": "Long video in, finished vertical clips out. Do episódio aos cortes prontos." },
+  "metadata": { "description": "Long video in, finished clips out. Do episódio aos cortes prontos." },
   "plugins": [
     {
       "name": "clipline",
       "source": "./",
-      "description": "Turn a long video or podcast into finished vertical clips, on your own computer.",
+      "description": "Turn a long video or podcast into finished clips, vertical, horizontal or square, on your own computer.",
       "category": "productivity"
     }
   ]

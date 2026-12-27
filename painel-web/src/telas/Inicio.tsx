@@ -11,6 +11,7 @@ import {
 } from "../api";
 import { Andando, ESPERA_ANDANDO_MS, trabalhos, useInicio } from "../componentes/Andando";
 import { Capa } from "../componentes/Capa";
+import { EscolhaDeFormato } from "../componentes/EscolhaDeFormato";
 import { EsqueletoEpisodios } from "../componentes/Esqueleto";
 import { Fita } from "../componentes/Fita";
 import { ParaVer, esperando } from "../componentes/ParaVer";
@@ -34,6 +35,7 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
   const [quantos, setQuantos] = useState("");
   const [sobre, setSobre] = useState("");
   const [fotos, setFotos] = useState(lerFotos);
+  const [formato, setFormato] = useState(""); // vazio: o do canal
   const [lido, setLido] = useState<(VideoLido & { alvo: string }) | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -68,7 +70,7 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
           return;
         }
       }
-      await pedirCortes(alvo, quantos ? Number(quantos) : null, direito, fotos, sobre.trim(), daCriar.estilo);
+      await pedirCortes(alvo, quantos ? Number(quantos) : null, direito, fotos, sobre.trim(), daCriar.estilo, formato);
       setLido(null);
       setLink("");
       setSobre("");
@@ -159,6 +161,14 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
               />
               <small>{t.sobreTexto}</small>
             </label>
+            {dados?.formatos?.length ? (
+              <EscolhaDeFormato
+                formatos={dados.formatos}
+                escolhido={formato || dados.formato_do_canal || ""}
+                doCanal={dados.formato_do_canal ?? ""}
+                aoEscolher={(f) => setFormato(f === dados.formato_do_canal ? "" : f)}
+              />
+            ) : null}
             <div className="pedir-opcoes">
               {daCriar.skill ? (
                 <label>

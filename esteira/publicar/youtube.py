@@ -7,12 +7,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from esteira import config
+from esteira.midia import ErroMidia, sondar
 from esteira.publicar import credenciais
 from esteira.publicar.credenciais import PORTA, REDIRECIONAMENTO, ErroConexao, esperar_codigo, pedir_segredo, pkce
 from esteira.publicar.http import ErroIncerto, ErroRede, Resultado, cabecalho, json_de, pedir
 from esteira.publicar.post import TIPOS_MINIATURA, ExtrasYouTube, Textos
 
 REDE = "youtube"
+SHORTS, ASSISTIR = "https://youtube.com/shorts/", "https://youtube.com/watch?v="
 AUTORIZAR = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN = "https://oauth2.googleapis.com/token"
 ENVIO = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status"
@@ -61,6 +63,16 @@ def ultimo_byte(cabecalhos: dict) -> int:
     return int(achado.group(1)) if achado else -1
 
 
+def _pagina(video: Path) -> str:
+    """O começo do endereço do vídeo. Só o que está em pé ou é quadrado vira Short; o deitado é um vídeo comum:
+    https://support.google.com/youtube/answer/15424877"""
+    try:
+        midia = sondar(video)
+    except (ErroMidia, OSError):
+        return SHORTS
+    return ASSISTIR if midia.largura > midia.altura else SHORTS
+
+
 class YouTube:
     def __init__(self, pedir_http=pedir, esperar=time.sleep, parte: int = PARTE):
         if parte <= 0 or parte % QUANTUM:
@@ -80,6 +92,7 @@ class YouTube:
             status["privacyStatus"] = "public"  # passou da hora: publica já
         elif modo == "agendado":
             status["publishAt"] = data.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        pagina = _pagina(Path(video))
         snippet = {
             "title": textos.youtube_titulo, "description": textos.youtube_descricao,
             "categoryId": config.atual().youtube_categoria,
@@ -110,7 +123,7 @@ class YouTube:
             raise ErroRede("youtube: envio sem id do vídeo", False)
         estado = "publicado" if modo == "agendado" else "privado"
         avisos = self._depois_do_envio(id_video, extras, acesso)
-        return Resultado(estado, f"https://youtube.com/shorts/{id_video}", id_video, "; ".join(avisos))
+        return Resultado(estado, pagina + id_video, id_video, "; ".join(avisos))
 
     def _enviar(self, sessao: str, video: Path, total: int, acesso: str) -> bytes:
         """Manda o vídeo em partes e devolve o corpo da resposta final (o recurso do vídeo).
@@ -199,7 +212,7 @@ class YouTube:
         return avisos
 
     def _esperar_processamento(self, id_video: str, autorizacao: dict) -> bool:
-        """Em Shorts, a miniatura só pega depois que o YouTube termina de processar o vídeo."""
+        """A miniatura só pega depois que o YouTube termina de processar o vídeo."""
         consulta = urllib.parse.urlencode({"part": "processingDetails", "id": id_video})
         for vez in range(CONSULTAS_PROCESSAMENTO):
             if vez:

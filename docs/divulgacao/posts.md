@@ -25,7 +25,7 @@ para você escrever com as suas palavras, em inglês simples. Erro de inglês n�
 Título (começa com *Show HN*, até 80 letras, sem adjetivo e sem ponto de exclamação):
 
 ```text
-Show HN: Clipline – Podcast link to vertical clips with Claude Code or Codex
+Show HN: Clipline – Podcast link to finished clips with Claude Code or Codex
 ```
 
 Link: `https://github.com/gabrielmrezende/clipline`
@@ -104,12 +104,12 @@ para todas: conta que só fala do próprio projeto costuma ser banida, então pa
 Para r/ClaudeAI e r/codex (troque o nome do agente):
 
 ```text
-I built an open-source tool that lets Claude Code turn a podcast link into finished vertical clips
+I built an open-source tool that lets Claude Code turn a podcast link into finished clips
 ```
 
 ```markdown
 I run a small channel, and cutting clips by hand took me [hours per episode]. So I built Clipline. You paste a podcast link
-into Claude Code. It transcribes on your computer, Claude picks the moments, and you get vertical clips with captions, music,
+into Claude Code. It transcribes on your computer, Claude picks the moments, and you get vertical or horizontal clips with captions, music,
 photos and post texts.
 
 What I learned about using an agent for this:
@@ -130,7 +130,7 @@ I made it, so I am biased. If you try it, tell me which clip came out wrong.
 Para o tópico de ferramentas do r/podcasting:
 
 ```markdown
-I made Clipline, a free, open-source program that turns an episode into vertical clips with captions, music and post texts.
+I made Clipline, a free, open-source program that turns an episode into vertical or horizontal clips with captions, music and post texts.
 It runs on your own computer and nothing is posted without your OK. It needs Claude Code or Codex, and setting it up is a
 job for someone comfortable with a terminal. https://github.com/gabrielmrezende/clipline
 ```
@@ -147,8 +147,8 @@ Deixe por último: quem está ali espera instalar em dois cliques. Só faz senti
 | Campo | Texto |
 |---|---|
 | Nome | Clipline |
-| Frase (até 60 letras) | `Turn a podcast link into finished vertical clips` |
-| Descrição (até 500) | `Paste a podcast link into Claude Code or Codex. Clipline transcribes it on your computer, your agent picks the moments, and each one becomes a vertical clip with the speaker in frame, captions, music, photos and post texts. Every clip is checked, and nothing is posted without your OK. Free and open source. Windows and Linux; macOS is experimental.` |
+| Frase (até 60 letras) | `Turn a podcast link into finished clips` |
+| Descrição (até 500) | `Paste a podcast link into Claude Code or Codex. Clipline transcribes it on your computer, your agent picks the moments, and each one becomes a vertical, horizontal or square clip with the speaker in frame, captions, music, photos and post texts. Every clip is checked, and nothing is posted without your OK. Free and open source. Windows and Linux; macOS is experimental.` |
 | Ícone | `docs/marca/clipline/png/clipline-icone-512.png` (pedem 240x240, até 2 MB) |
 | Galeria | De três a cinco imagens de 1270x760: antes e depois, o painel no computador, o painel no celular, a conferência |
 
@@ -167,7 +167,7 @@ No primeiro comentário, conte por que fez, para quem serve e os limites, com as
 Uma linha para as que aceitam, sem propaganda e sem emoji, como a primeira pede:
 
 ```text
-Turns a podcast link into vertical clips with captions, speaker framing, music, photos and post texts, and checks each finished file.
+Turns a podcast link into vertical or horizontal clips with captions, speaker framing, music, photos and post texts, and checks each finished file.
 ```
 
 ## Comunidades em português

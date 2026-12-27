@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 from esteira import aparencia
 from esteira import fuso as fusos
 from esteira.caminhos import AUTOMACAO, ErroPastas, resolver
+from esteira.tela import FORMATOS
 
 ARQUIVO = AUTOMACAO / "clipline.toml"
 ESTILOS_LEGENDA = aparencia.LEGENDAS
@@ -48,6 +49,7 @@ class Config:
     duracao_maxima: float = 120.0
     # Aparência (aparencia.py): um conjunto pronto; "" = a de sempre. As chaves de [legenda] e [gancho] valem mais.
     visual_estilo: str = ""
+    video_formato: str = "9:16"  # o tamanho dos cortes novos: um de tela.FORMATOS
     # Legenda: "fixa" (bloco branco, como sempre), "palavra" (a palavra falada acende na cor de destaque) ou uma das
     # novas (aparencia.LEGENDAS_NOVAS)
     legenda_estilo: str = "fixa"
@@ -141,7 +143,7 @@ SECOES = {
     ("legenda", "queimada"): "legenda_queimada", ("legenda", "palavrao"): "legenda_palavrao",
     ("legenda", "emoji"): "legenda_emoji", ("voz", "tirar_musica"): "voz_tirar_musica",
     ("legenda", "segunda_escuta"): "legenda_segunda_escuta",
-    ("visual", "estilo"): "visual_estilo", ("gancho", "ligado"): "gancho_ligado", ("gancho", "cartao"): "gancho_cartao",
+    ("visual", "estilo"): "visual_estilo", ("video", "formato"): "video_formato", ("gancho", "ligado"): "gancho_ligado", ("gancho", "cartao"): "gancho_cartao",
     ("voz", "normalizar"): "normalizar_voz", ("voz", "lufs"): "voz_lufs",
     ("voz", "por_pessoa"): "voz_por_pessoa", ("voz", "juntar_lados"): "voz_juntar_lados",
     ("voz", "limpar_ruido"): "voz_limpar_ruido",
@@ -241,6 +243,7 @@ def _validar_aparencia(config: Config) -> None:
             raise ErroConfig(f"clipline.toml: {secao} deve ser um destes: {', '.join(validos)}")
 
     um_destes("[visual] estilo", config.visual_estilo, aparencia.ESTILOS)
+    um_destes("[video] formato", config.video_formato or "?", FORMATOS)
     um_destes("[legenda] quebra", config.legenda_quebra, aparencia.QUEBRAS)
     um_destes("[legenda] queimada", config.legenda_queimada or "?", aparencia.QUEIMADAS)
     um_destes("[legenda] palavrao", config.legenda_palavrao, ("legenda", "som"))

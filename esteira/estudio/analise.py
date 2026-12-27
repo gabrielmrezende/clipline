@@ -24,6 +24,11 @@ VERSAO = 1
 SEM_MODELO = {"rostos": "O modelo que acha rostos não está neste computador: a câmera fica no centro. Rode `clipline preparar`.",
               "textos": "O modelo que acha textos na imagem não está neste computador: a legenda pode cair em cima deles. Rode `clipline preparar`."}
 
+# O que uma medida ganhou depois: a que foi guardada sem isto é refeita, e só ela.
+MEDE_TAMBEM = {"silencios": "vazios", "volume": "niveis"}
+
+PASSO_DO_NIVEL = 0.1  # segundos entre duas medidas do volume percebido
+
 POR_SEGUNDO = 15  # quadros olhados por segundo na busca de trocas de cena
 LADO = 96  # pontos: bastam para comparar um quadro com o seguinte
 MUDA_MINIMO = 0.085  # diferença média (0 a 1) para uma troca de cena
@@ -54,6 +59,7 @@ class Analise:
     idioma: str = ""
     palavras: tuple[Palavra, ...] = ()
     silencios: tuple[tuple[float, float], ...] = ()
+    vazios: tuple[tuple[float, float], ...] | None = None  # onde ninguém fala, com ou sem barulho; None: não foi medido
     cenas: tuple[float, ...] = ()  # segundos em que a cena troca
     trechos: tuple[Trecho, ...] = ()
     rostos: tuple[RostoVisto, ...] = ()
@@ -62,6 +68,7 @@ class Analise:
     batidas: tuple[float, ...] = ()
     fortes: tuple[float, ...] = ()
     lufs: float | None = None  # volume percebido
+    niveis: tuple[float, ...] = ()  # o mesmo, a cada `PASSO_DO_NIVEL`: diz quem fala mais baixo
     feitas: tuple[str, ...] = field(default=(), compare=False)
     avisos: tuple[str, ...] = field(default=(), compare=False)
 
@@ -229,12 +236,34 @@ def _ritmo(arquivo: Path) -> dict:
     return {"andamento": medido.andamento, "batidas": list(medido.batidas), "fortes": list(medido.fortes)}
 
 
+def _pausas(arquivo: Path, duracao: float) -> dict:
+    """Os silêncios pelo volume e, com o detector de voz, onde ninguém fala. Na rua não há silêncio nenhum, e sem a voz
+    nenhuma pausa sairia."""
+    from esteira.voz_no_som import medir_trecho
+
+    quietos = silencios(arquivo, 0, duracao)
+    medido: dict = {"silencios": [list(s) for s in quietos], "vazios": None}
+    if (escuta := medir_trecho(arquivo, 0.0, duracao)) is not None:
+        juntos: list[list[float]] = []
+        for a, b in sorted([*quietos, *escuta.vazios(0.0, duracao)]):
+            if juntos and a <= juntos[-1][1]:
+                juntos[-1][1] = max(juntos[-1][1], b)
+            else:
+                juntos.append([a, b])
+        medido["vazios"] = [[round(a, 3), round(b, 3)] for a, b in juntos]
+    return medido
+
+
 def medir_volume(arquivo: Path) -> dict:
     from esteira.midia import saida_ffmpeg
 
     texto = saida_ffmpeg(["-i", str(arquivo), "-map", "0:a:0", "-af", "ebur128", "-f", "null", "-"])
     achado = re.search(r"I:\s+(-?[\d.]+) LUFS", texto[texto.rfind("Summary:"):])
-    return {"lufs": float(achado.group(1))} if achado else {}
+    if not achado:
+        return {}
+    # Cada medida olha os 0,4 s de antes dela: o número n é o do instante n * 0,1.
+    niveis = {round((float(t) - 0.2) / PASSO_DO_NIVEL): float(v) for t, v in re.findall(r"\bt:\s*([\d.]+)\s+TARGET:.*?\bM:\s*(-?[\d.]+)", texto)}
+    return {"lufs": float(achado.group(1)), "niveis": [round(max(-99.0, niveis.get(n, -99.0)), 1) for n in range(max(niveis, default=-1) + 1)]}
 
 
 # --- juntar e guardar -------------------------------------------------------------------------------------------------
@@ -268,7 +297,8 @@ def como_analise(medidas: dict) -> Analise:
         silencios=tuple((a, b) for a, b in juntas.get("silencios", [])), cenas=tuple(juntas.get("cenas", [])),
         trechos=tuple(Trecho(**t) for t in juntas.get("trechos", [])), rostos=tuple(RostoVisto(**r) for r in juntas.get("rostos", [])),
         textos=tuple(tuple(t) for t in juntas.get("textos", [])), andamento=juntas.get("andamento", 0.0), batidas=tuple(juntas.get("batidas", [])), fortes=tuple(juntas.get("fortes", [])),
-        lufs=juntas.get("lufs"),
+        vazios=tuple((a, b) for a, b in juntas["vazios"]) if juntas.get("vazios") is not None else None,
+        lufs=juntas.get("lufs"), niveis=tuple(juntas.get("niveis", ())),
         feitas=tuple(medidas), avisos=tuple(v["aviso"] for v in medidas.values() if v.get("aviso")))
 
 
@@ -283,7 +313,7 @@ def analisar(
     faltou: dict[str, dict] = {}
     fazer: dict[str, Callable[[Callable[[float], None]], dict]] = {
         "fala": lambda p: _fala(arquivo, p, idioma, nomes or []) if dele.tem_som else {},
-        "silencios": lambda p: {"silencios": [list(s) for s in silencios(arquivo, 0, dele.duracao)]} if dele.tem_som else {},
+        "silencios": lambda p: _pausas(arquivo, dele.duracao) if dele.tem_som else {},
         "cenas": lambda p: _cenas(arquivo, p) if dele.largura and not dele.parada else {},
         "rostos": lambda p: _rostos(arquivo, p) if dele.largura else {},
         "textos": lambda p: _textos(arquivo) if dele.largura and not dele.parada else {},
@@ -291,7 +321,8 @@ def analisar(
         "volume": lambda p: medir_volume(arquivo) if dele.tem_som else {},
     }
     for nome in pedidas:
-        if nome in medidas and not (nome == "fala" and idioma and medidas[nome].get("idioma") not in ("", None, idioma)):
+        antiga = medidas.get(nome) and MEDE_TAMBEM.get(nome, "") not in ("", *medidas[nome])
+        if nome in medidas and not antiga and not (nome == "fala" and idioma and medidas[nome].get("idioma") not in ("", None, idioma)):
             continue
         avisar(nome, 0.0)
         try:

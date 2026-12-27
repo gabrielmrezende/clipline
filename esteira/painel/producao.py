@@ -55,6 +55,7 @@ class Item:
     sobre: str | None = None  # o assunto pedido; "" é um pedido novo sem assunto, None é continuar um que parou
     mais: int | None = None  # quantos cortes a mais, num episódio que já tem os dele
     estilo: str = ""  # a aparência escolhida na página Criar; vazio é a do canal
+    formato: str = ""  # o tamanho do vídeo escolhido na página Criar; vazio é o do canal
     mensagem: str = ""
     episodio: str = ""
     terminado: float | None = None
@@ -143,13 +144,14 @@ class Producao:
             return [replace(i) for i in reversed(self._itens)]
 
     def pedir(self, alvo: str, titulo: str, quantos: int | None = None, baixar: bool = False, episodio: str = "",
-              fotos: bool = False, sobre: str | None = None, mais: int | None = None, estilo: str = "") -> Item:
+              fotos: bool = False, sobre: str | None = None, mais: int | None = None, estilo: str = "",
+              formato: str = "") -> Item:
         with self._trava:
             if any(i.alvo == alvo and i.estado in ATIVOS for i in self._itens):
                 raise JaPedido("Este vídeo já está na fila.")
             self._itens = [i for i in self._itens if i.alvo != alvo]  # o pedido novo toma o lugar do que parou
             item = Item(secrets.token_hex(4), alvo, titulo, NA_FILA, self._relogio(), quantos, baixar, fotos, sobre, mais,
-                        estilo, episodio=episodio)
+                        estilo, formato, episodio=episodio)
             self._itens = [*self._itens, item][-LIMITE:]
             self._gravar()
             if self._trabalhador is None:
@@ -228,6 +230,8 @@ class Producao:
             argumentos += ["--mais", str(item.mais)]
         if item.estilo:
             argumentos += ["--estilo", item.estilo]
+        if item.formato:
+            argumentos += ["--formato", item.formato]
         if item.sobre is not None:
             argumentos.append(f"--sobre={item.sobre}")  # junto, para um assunto que começa com "-" não virar opção
         if item.fotos:

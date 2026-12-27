@@ -1,6 +1,6 @@
 # Servidor MCP, revisão visual e classificador
 
-Três peças para o agente (Claude Code) trabalhar com menos poder e mais conferência:
+Três peças para o agente (Claude Code ou Codex) trabalhar com menos poder e mais conferência:
 
 - **Servidor MCP** (`esteira mcp`): a esteira como ferramentas tipadas, para o agente não precisar do shell.
 - **Revisão visual por IA** (`esteira revisao-visual`): um modelo de visão olha alguns quadros de cada `corte.mp4`
@@ -9,6 +9,16 @@ Três peças para o agente (Claude Code) trabalhar com menos poder e mais confer
   imagem de IA.
 
 As três são opcionais. Sem instalar os extras e sem `clipline.toml`, a esteira faz exatamente o que fazia.
+
+## Qual agente abre o servidor
+
+| Onde você conversa | O que fazer |
+|---|---|
+| Aplicativo do Claude, sem terminal | [Colar um bloco](#usar-no-aplicativo-do-claude-sem-terminal) na configuração dele |
+| Claude Code (terminal, VS Code ou a aba de código do aplicativo) | [Copiar o `.mcp.json`](#ligar-no-claude-code) para a pasta do clipline |
+| Codex (aplicativo, terminal ou editor) | [Colar um bloco](#ligar-no-codex) no `config.toml`: os três leem o mesmo arquivo |
+
+O Claude Code e o Codex, abertos na pasta do clipline, também funcionam sem o servidor: eles usam o terminal e as skills.
 
 ## Instalar
 
@@ -51,12 +61,6 @@ mostra cada corte pronto. Nada é publicado nem aprovado por ali.
    mostra. Se já houver outros servidores em `mcpServers`, acrescente só a parte `clipline`.
 3. Feche e abra o aplicativo.
 
-No Codex, a mesma coisa é um comando (use os caminhos que o passo 1 mostrou):
-
-```
-codex mcp add clipline --env "PYTHONPATH=C:\caminho\Automacao" -- "C:\caminho\Automacao\.venv\Scripts\python.exe" -m esteira mcp
-```
-
 O servidor roda no seu computador, com os seus arquivos. Uma conversa no navegador não alcança o seu computador: use o
 aplicativo do Claude, o Claude Code ou o Codex.
 
@@ -64,15 +68,31 @@ aplicativo do Claude, o Claude Code ou o Codex.
 
 1. Instale o extra `[mcp]` (acima).
 2. Copie `.mcp.exemplo.json` para `.mcp.json`, na pasta `Automacao/`. O caminho do Python é relativo à pasta onde a
-   sessão abre (`Automacao/`, como manda o `CLAUDE.md`); se o Claude Code não achar o servidor, troque
+   sessão abre (`Automacao/`, como manda o `AGENTS.md`); se o Claude Code não achar o servidor, troque
    `.venv/Scripts/python.exe` pelo caminho completo.
 3. Abra a sessão. O Claude Code pergunta se aprova o servidor `clipline` do projeto; aprove. O comando `/mcp` mostra
    o servidor e as ferramentas.
 
 Para outra pasta de episódios, acrescente `"--cortes", "<pasta>"` em `args`. Sem isso, vale `../2 - Cortes`.
 
-`montar` leva minutos por corte. Se o Claude Code desistir de esperar, aumente o tempo das ferramentas MCP com a
-variável `MCP_TOOL_TIMEOUT` (em milissegundos; veja o bloco de configuração abaixo) e monte um corte por vez.
+`montar` leva minutos por corte e não manda notícia no meio. O Claude Code desiste de uma ferramenta que passa 30 minutos
+calada: monte um corte por vez, ou use o `fazer`, que volta logo e continua num processo à parte.
+
+### Ligar no Codex
+
+1. Instale o extra `[mcp]` (acima) e peça o bloco pronto:
+
+   ```
+   .venv\Scripts\python.exe -m esteira mcp --configuracao codex
+   ```
+
+2. Cole no fim do arquivo `config.toml` da pasta `.codex`, que fica na sua pasta de usuário (`%USERPROFILE%\.codex` no
+   Windows, `~/.codex` no macOS e no Linux). O aplicativo, o terminal e o editor leem o mesmo arquivo.
+3. Feche e abra o Codex. No terminal, `/mcp` mostra o servidor e as ferramentas.
+
+O bloco traz `tool_timeout_sec = 1800`. Sem essa linha, o Codex desiste de cada ferramenta em 60 segundos, e `planos`,
+`preparar`, `montar`, `separar` e `parecidas` passam disso. O comando `codex mcp add` também liga o servidor, mas não tem
+opção para esse prazo: quem usou o comando precisa pôr a linha depois.
 
 ### Ferramentas
 
@@ -91,7 +111,7 @@ variável `MCP_TOOL_TIMEOUT` (em milissegundos; veja o bloco de configuração a
 | `revisao` | Refaz o relatório `revisao.md` | sim (relatório gerado) |
 | `resumo_publicacao` | Confere um agendamento e mostra o resumo que o dono confirmaria | não |
 | `resumo_revisao_visual` | Quantos cortes iriam à revisão visual e o custo estimado | não |
-| `fazer` | Do vídeo aos cortes prontos; começa ou continua o trabalho num processo à parte e volta em até 40 s | sim, só o que falta |
+| `fazer` | Do vídeo aos cortes prontos, em pé, deitados, quadrados ou 4:5 (`formato`); começa ou continua o trabalho num processo à parte e volta em até 40 s | sim, só o que falta |
 | `andamento` | O passo de agora, as perguntas que esperam ou o que ficou pronto | não |
 | `ler_pergunta` | O texto de uma pergunta e as folhas de fotos ou de quadros, como imagem | não |
 | `responder` | Guarda a resposta; depois da última, o trabalho continua sozinho | sim |
@@ -145,15 +165,14 @@ o dono acrescenta em `.claude/settings.local.json` (pessoal, fora do git; o hook
     "allow": ["mcp__clipline"],
     "deny": ["Bash", "PowerShell"]
   },
-  "enabledMcpjsonServers": ["clipline"],
-  "env": {"MCP_TOOL_TIMEOUT": "1800000"}
+  "enabledMcpjsonServers": ["clipline"]
 }
 ```
 
 - `allow: mcp__clipline` libera todas as ferramentas do servidor sem perguntar a cada chamada.
 - `deny: Bash, PowerShell` tira o terminal do agente. O hook continua ligado para `Write` e `Edit`.
 - `enabledMcpjsonServers` aprova o servidor do `.mcp.json` sem a pergunta do começo da sessão.
-- `MCP_TOOL_TIMEOUT` (30 minutos) dá tempo ao `montar`.
+- Se você copiou daqui a linha `MCP_TOOL_TIMEOUT` numa versão antiga, pode tirar: o prazo que o Claude Code já traz é maior.
 
 Confira com `/permissions` e `/mcp` na sessão. Sem o terminal, o agente ainda escreve `candidatos.md` e
 `calendario.md` com `Write`, e o dono roda o que não virou ferramenta:
@@ -180,7 +199,7 @@ Sem `--confirmar`, só mostra quantos cortes vão, quantos quadros cada e o cust
 `--confirmar` (só o dono; o hook barra o agente), para cada corte já montado:
 
 1. tira de 4 a 6 quadros do `corte.mp4` com o ffmpeg (começo, fim, o meio de cada imagem sobreposta e pontos
-   espalhados entre eles), em 540x960;
+   espalhados entre eles), com 540 pontos no lado menor;
 2. manda os quadros ao modelo com a legenda e a imagem sobreposta de cada instante, o texto do começo e do fim do corte
    e o que é dito logo antes e logo depois;
 3. grava a lista de problemas em `revisao-visual.md`, na pasta do episódio, com link para cada quadro

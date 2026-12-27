@@ -10,14 +10,17 @@ import json
 from dataclasses import dataclass, fields, replace
 from pathlib import Path
 
+from esteira import tela as telas
+from esteira.tela import VERTICAL, Tela
+
 LEGENDAS_NOVAS = ("impacto", "caixa", "limpa", "gigante", "karaoke", "placa")  # desenhadas palavra por palavra em legenda_animada.py
 LEGENDAS = ("fixa", "palavra", *LEGENDAS_NOVAS)
 QUEBRAS = ("simples", "equilibrada")
 CARTOES = ("bloco", "papel", "vidro")
 QUEIMADAS = ("cobrir", "desviar", "original")  # o que fazer com a legenda que já vem na imagem (lugar_da_legenda.py)
-FIM_DA_AREA_LIVRE = 1440  # onde o TikTok começa a cobrir o vídeo; o Shorts e os Reels, em 1500
-ALTURA_LIVRE = 1240  # duas linhas terminam antes dele
-ALTURA_MINIMA, ALTURA_MAXIMA = 200, 1700
+# As medidas da tela em pé; as das outras estão em tela.py.
+FIM_DA_AREA_LIVRE = VERTICAL.fim_da_legenda  # onde o TikTok começa a cobrir o vídeo; o Shorts e os Reels, em 1500
+ALTURA_LIVRE = VERTICAL.altura_da_legenda  # duas linhas terminam antes dele
 TAMANHO_MINIMO, TAMANHO_MAXIMO = 70, 140
 CONTRASTE_MINIMO = 4.5  # WCAG AA
 PRETO, BRANCO = "#0B0B0F", "#FFFFFF"
@@ -57,6 +60,7 @@ class Visual:
     cartao: str = "papel"
     estilo: str = "classico"
     queimada: str = "cobrir"  # a legenda que já vem na imagem do episódio: uma de QUEIMADAS
+    tela: Tela = VERTICAL  # o tamanho do vídeo pronto; as alturas acima são em pixels dela
 
     @property
     def nova(self) -> bool:
@@ -132,7 +136,7 @@ _CHAVES = {
     "legenda": "legenda_estilo", "altura": "legenda_altura", "tamanho": "legenda_tamanho", "enfase": "legenda_enfase",
     "gancho": "gancho_ligado", "cartao": "gancho_cartao", "queimada": "legenda_queimada",
 }
-CAMPOS_DO_CORTE = ("estilo", "legenda", "altura", "tamanho", "gancho", "gancho_texto", "queimada")
+CAMPOS_DO_CORTE = ("estilo", "legenda", "altura", "tamanho", "gancho", "gancho_texto", "queimada", "formato")
 
 
 def _escrita(ajustes, campo: str) -> bool:
@@ -150,8 +154,10 @@ def _cor(ajustes) -> tuple[str, str]:
 
 
 def resolver(ajustes, do_corte: dict | None = None) -> Visual:
-    """A aparência de um corte. `ajustes`: a Config; `do_corte`: o `visual` do montagem.json, quando há."""
+    """A aparência de um corte. `ajustes`: a Config; `do_corte`: o `visual` do montagem.json, quando há. É ele que diz o
+    tamanho do vídeo: sem `formato`, 9:16."""
     do_corte = do_corte or {}
+    tela = telas.do_visual(do_corte)
     estilo = do_corte.get("estilo") or ajustes.visual_estilo or "classico"
     conjunto = ESTILOS[estilo]
     valores: dict = {"estilo": estilo}
@@ -172,21 +178,23 @@ def resolver(ajustes, do_corte: dict | None = None) -> Visual:
         valores["cor"], valores["cor_ass"] = _cor(ajustes)
         if "altura" not in do_corte and not _escrita(ajustes, "legenda_altura"):
             valores["altura"] = ALTURA_LIVRE  # 1530 é o lugar da "fixa", já atrás do texto dos aplicativos
+    if not tela.em_pe and "altura" not in do_corte:  # [legenda] altura é em pixels da tela em pé
+        valores["altura"] = tela.altura_da_legenda if valores["legenda"] in LEGENDAS_NOVAS else tela.altura_da_fixa
     nova = bool(conjunto) or valores["legenda"] in LEGENDAS_NOVAS
     valores["sobre_imagens"] = ajustes.legenda_sobre_imagens if _escrita(ajustes, "legenda_sobre_imagens") else nova
     # Quem já usava "palavra" continua com a quebra de sempre até pedir a outra.
     valores["quebra"] = ajustes.legenda_quebra or ("equilibrada" if nova and valores["legenda"] != "fixa" else "simples")
-    return _na_area_livre(Visual(**valores))
+    return _na_area_livre(Visual(**valores, tela=tela))
 
 
 def _na_area_livre(visual: Visual) -> Visual:
     """A letra maior desce mais: quem está na área livre dos aplicativos sobe o bastante para continuar nela. A altura que
     a pessoa escreveu mais para baixo fica como está, e a conferência avisa."""
-    if not visual.nova or visual.altura > ALTURA_LIVRE:
+    if not visual.nova or visual.altura > visual.tela.altura_da_legenda:
         return visual
     from esteira import legenda_animada
 
-    return replace(visual, altura=min(visual.altura, FIM_DA_AREA_LIVRE - legenda_animada.descida(visual)))
+    return replace(visual, altura=min(visual.altura, visual.tela.fim_da_legenda - legenda_animada.descida(visual)))
 
 
 def chaves_no_caminho(ajustes) -> list[str]:
@@ -201,8 +209,12 @@ def chaves_no_caminho(ajustes) -> list[str]:
 
 
 def do_episodio(pasta: Path) -> dict:
-    """O `visual` com que nascem os cortes de um episódio pedido com `fazer --estilo`. Vazio: vale o do canal. `pasta`: a
-    do episódio, ou a de um corte dele."""
+    """O `visual` com que nascem os cortes de um episódio pedido com `fazer --estilo` ou `--formato`. Vazio: vale o do
+    canal. `pasta`: a do episódio, ou a de um corte dele."""
+    return {**_estilo_do_episodio(pasta), **telas.do_episodio(pasta).no_visual}
+
+
+def _estilo_do_episodio(pasta: Path) -> dict:
     onde = next((p for p in (Path(pasta), *Path(pasta).parents[:2]) if (p / "fazer.json").is_file()), None)
     if onde is None:
         return {}
@@ -226,7 +238,13 @@ def conferir_do_corte(dados: dict) -> list[str]:
         problemas.append(f"visual.estilo precisa ser um destes: {', '.join(ESTILOS)}")
     if "legenda" in dados and dados["legenda"] not in LEGENDAS:
         problemas.append(f"visual.legenda precisa ser um destes: {', '.join(LEGENDAS)}")
-    for campo, minimo, maximo in (("altura", ALTURA_MINIMA, ALTURA_MAXIMA), ("tamanho", TAMANHO_MINIMO, TAMANHO_MAXIMO)):
+    try:
+        tela = telas.por_nome(dados["formato"]) if "formato" in dados else VERTICAL  # vazio não vale como 9:16
+    except ValueError as erro:
+        problemas.append(f"visual.formato: {erro}")
+        tela = VERTICAL
+    for campo, minimo, maximo in (
+            ("altura", tela.altura_minima, tela.altura_maxima), ("tamanho", TAMANHO_MINIMO, TAMANHO_MAXIMO)):
         valor = dados.get(campo, minimo)
         if isinstance(valor, bool) or not isinstance(valor, int) or not minimo <= valor <= maximo:
             problemas.append(f"visual.{campo} vai de {minimo} a {maximo}")

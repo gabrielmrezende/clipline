@@ -152,6 +152,11 @@ function Barra({ estado, parte, aoIr, aoAproveitar }: PropsDaBarra) {
   const projeto = estado.projeto!;
   const [nome, setNome] = useState<string | null>(null);
   const semProposta = !projeto.linha;
+  // Numa tela estreita as partes correm de lado: a que está aberta aparece inteira.
+  const partes = useRef<HTMLElement>(null);
+  useEffect(() => {
+    partes.current?.querySelector("[aria-current]")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [parte]);
 
   function guardarNome() {
     const novo = nome?.trim();
@@ -182,7 +187,7 @@ function Barra({ estado, parte, aoIr, aoAproveitar }: PropsDaBarra) {
           }}
         />
       </div>
-      <nav className="barra-partes" aria-label={t.projeto.rotuloDosPassos}>
+      <nav className="barra-partes" ref={partes} aria-label={t.projeto.rotuloDosPassos}>
         {PARTES.map((p) => (
           <button
             key={p}
@@ -190,6 +195,7 @@ function Barra({ estado, parte, aoIr, aoAproveitar }: PropsDaBarra) {
             aria-current={p === parte ? "page" : undefined}
             disabled={semProposta && p !== "arquivos"}
             title={semProposta && p !== "arquivos" ? t.projeto.semProposta : undefined}
+            onFocus={(e) => e.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" })}
             onClick={() => aoIr(p)}
           >
             {t.projeto.passos[p]}

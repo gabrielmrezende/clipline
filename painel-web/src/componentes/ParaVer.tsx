@@ -3,6 +3,7 @@ import { CorteDaFita, EpisodioDaTela, urlDaCapa } from "../api";
 import { textos } from "../textos";
 import { abrirCorte } from "../transicao";
 import { Quadro, enderecoDoCorte } from "./Capa";
+import { medidasDe, moldura, proporcaoDe } from "./formato";
 
 export interface Espera {
   ep: string;
@@ -25,10 +26,16 @@ export function ParaVer({ fila }: { fila: Espera[] }) {
   const { ep, corte } = primeiro;
   const para = enderecoDoCorte(ep, corte.numero);
   const capa = urlDaCapa(ep, corte.numero, corte.video!);
+  const atras = resto.filter((r) => proporcaoDe(r.corte) === proporcaoDe(corte)).slice(0, 2); // na pilha, só capas do mesmo tamanho
   return (
-    <Link to={para} className="para-ver" onClick={(e) => abrirCorte(e, navegar, para, { capa, titulo: corte.titulo })}>
+    <Link
+      to={para}
+      className="para-ver"
+      {...moldura(corte)}
+      onClick={(e) => abrirCorte(e, navegar, para, { capa, titulo: corte.titulo, ...medidasDe(corte) })}
+    >
       <span className="para-ver-pilha">
-        {resto.slice(0, 2).map((r, i) => (
+        {atras.map((r, i) => (
           <img key={`${r.ep}/${r.corte.numero}`} src={urlDaCapa(r.ep, r.corte.numero, r.corte.video!)} alt="" data-atras={i + 1} />
         ))}
         <Quadro ep={ep} corte={corte} />

@@ -17,6 +17,9 @@ CENA_MINIMA_S = 0.9
 LEITURA_S = 0.055  # por letra, depois que o texto chegou
 MUSICA_SOZINHA = 5.0  # dB: sem ninguém falando, a música é o som da peça
 TROCA_S = {"corte": 0.0, "fusao": 0.42, "esquerda": 0.34, "subir": 0.36, "chicote": 0.20, "zoom": 0.24}
+TAPA_DEMAIS = 0.15  # fração de uma linha do nome atrás do produto: acima disto, falta letra
+RECORTE_DE_LONGE = 0.72  # fora do 9:16 a caixa é grande: muito de perto, o produto recortado vira uma mancha de cor
+LOGO_LEGIVEL = 4.5  # contraste do logo com o fundo: abaixo disto, ele ganha uma placa atrás
 ESTICA_ATE = 1.7  # pontos da tela por ponto da foto: além disso a aproximação borra
 
 
@@ -44,42 +47,42 @@ PLANTAS: dict[str, dict[str, Planta]] = {
     "palco": {
         "em pé": _p((.07, .115, .86, .10), (.10, .218, .80, .045), (.05, .30, .90, .52), (.05, .105, .90, .545), (.07, .675, .86, .11),
                     (.09, .10, .82, .36), (.06, .525, .88, .095), (.08, .645, .84, .05), (.34, .72, .32, .065), (.08, .48, .84, .032)),
-        "retrato": _p((.07, .105, .86, .11), (.10, .217, .80, .05), (.10, .29, .80, .62), (.06, .05, .88, .575), (.07, .65, .86, .135),
-                      (.18, .05, .64, .37), (.07, .495, .86, .12), (.08, .635, .84, .06), (.36, .715, .28, .07), (.08, .44, .84, .04)),
+        "retrato": _p((.07, .07, .86, .12), (.10, .195, .80, .05), (.08, .26, .84, .68), (.06, .05, .88, .665), (.07, .765, .86, .16),
+                      (.12, .05, .76, .45), (.07, .61, .86, .14), (.08, .78, .84, .07), (.36, .875, .28, .07), (.08, .55, .84, .045)),
         "quadrado": _p((.07, .06, .86, .12), (.10, .18, .80, .055), (.12, .26, .76, .66), (.06, .055, .88, .665), (.07, .755, .86, .18),
                        (.20, .05, .60, .40), (.07, .545, .86, .135), (.08, .71, .84, .075), (.37, .82, .26, .12), (.08, .475, .84, .05)),
-        "deitado": _p((.06, .27, .40, .27), (.06, .56, .38, .12), (.49, .10, .45, .80), (.47, .08, .48, .84), (.06, .32, .36, .36),
-                      (.51, .10, .43, .80), (.06, .33, .42, .20), (.06, .58, .40, .09), (.06, .74, .18, .15), (.06, .24, .40, .06)),
+        "deitado": _p((.06, .24, .39, .40), (.06, .66, .38, .12), (.50, .10, .44, .80), (.50, .07, .44, .86), (.06, .20, .38, .60),
+                      (.50, .10, .44, .80), (.06, .36, .40, .24), (.072, .60, .38, .17), (.06, .76, .18, .13), (.06, .28, .42, .07)),
     },
     "cartaz": {
         "em pé": _p((.06, .105, .88, .245), (.08, .735, .84, .05), (.04, .272, .92, .545), (0, 0, 1, .595), (.07, .62, .86, .165),
                     (.08, .085, .84, .40), (.06, .53, .88, .115), (.08, .665, .84, .05), (.35, .73, .30, .06), (.08, .493, .84, .032)),
-        "retrato": _p((.06, .10, .88, .25), (.08, .735, .84, .05), (.08, .275, .84, .67), (0, 0, 1, .60), (.07, .62, .86, .16),
-                      (.12, .04, .76, .39), (.06, .505, .88, .13), (.08, .65, .84, .06), (.36, .725, .28, .06), (.08, .46, .84, .035)),
+        "retrato": _p((.06, .05, .88, .26), (.08, .90, .84, .05), (.06, .24, .88, .70), (0, 0, 1, .68), (.06, .71, .88, .23),
+                      (.08, .04, .84, .47), (.06, .605, .88, .165), (.08, .79, .84, .07), (.36, .88, .28, .07), (.08, .55, .84, .04)),
         "quadrado": _p((.05, .05, .90, .28), (.08, .895, .84, .05), (.10, .255, .80, .715), (0, 0, 1, .62), (.05, .65, .90, .285),
                        (.14, .04, .72, .43), (.05, .56, .90, .17), (.08, .745, .84, .075), (.37, .845, .26, .10), (.08, .51, .84, .04)),
-        "deitado": _p((.045, .12, .44, .72), (.045, .86, .44, .07), (.47, .05, .51, .90), (.50, 0, .50, 1), (.045, .20, .415, .60),
-                      (.52, .06, .45, .88), (.045, .29, .45, .24), (.045, .58, .42, .09), (.045, .74, .18, .15), (.045, .20, .42, .06)),
+        "deitado": _p((.045, .17, .40, .66), (.045, .86, .44, .07), (.47, .05, .51, .90), (.50, 0, .50, 1), (.045, .12, .415, .76),
+                      (.52, .06, .45, .88), (.045, .29, .41, .30), (.057, .60, .40, .17), (.045, .76, .18, .14), (.045, .20, .42, .07)),
     },
     "noturno": {
         "em pé": _p((.07, .665, .86, .06), (.10, .735, .80, .045), (.12, .165, .76, .43), (0, 0, 1, .69), (.08, .685, .84, .10),
                     (.17, .125, .66, .31), (.06, .565, .88, .08), (.08, .665, .84, .045), (.35, .73, .30, .055), (.08, .52, .84, .032)),
-        "retrato": _p((.07, .665, .86, .065), (.10, .738, .80, .05), (.16, .10, .68, .50), (0, 0, 1, .71), (.08, .69, .84, .095),
-                      (.24, .06, .52, .37), (.06, .56, .88, .09), (.08, .665, .84, .05), (.36, .73, .28, .055), (.08, .51, .84, .035)),
+        "retrato": _p((.07, .785, .86, .075), (.10, .868, .80, .055), (.14, .09, .72, .58), (0, 0, 1, .82), (.08, .80, .84, .12),
+                      (.16, .06, .68, .46), (.06, .635, .88, .11), (.08, .765, .84, .055), (.36, .867, .28, .065), (.08, .575, .84, .04)),
         "quadrado": _p((.07, .79, .86, .08), (.10, .875, .80, .06), (.18, .09, .64, .61), (0, 0, 1, .80), (.08, .80, .84, .13),
                        (.26, .05, .48, .43), (.07, .60, .86, .12), (.08, .745, .84, .06), (.37, .83, .26, .11), (.08, .54, .84, .045)),
-        "deitado": _p((.06, .36, .40, .16), (.06, .54, .38, .12), (.54, .14, .36, .72), (.47, .06, .485, .88), (.06, .34, .38, .32),
-                      (.55, .16, .34, .68), (.06, .36, .42, .16), (.06, .57, .38, .07), (.06, .72, .18, .16), (.06, .27, .38, .05)),
+        "deitado": _p((.06, .28, .38, .34), (.06, .62, .36, .12), (.52, .12, .42, .76), (.40, 0, .60, 1), (.06, .25, .38, .50),
+                      (.53, .13, .40, .74), (.06, .36, .38, .20), (.06, .60, .38, .15), (.06, .74, .18, .13), (.06, .27, .38, .07)),
     },
     "revista": {
         "em pé": _p((.09, .655, .84, .075), (.09, .737, .80, .045), (.09, .10, .82, .525), (.09, .10, .82, .525), (.09, .67, .83, .115),
                     (.09, .10, .82, .37), (.09, .56, .84, .09), (.09, .665, .82, .045), (.09, .73, .28, .055), (.09, .515, .82, .032)),
-        "retrato": _p((.09, .66, .84, .08), (.09, .745, .78, .045), (.09, .06, .82, .57), (.09, .06, .82, .57), (.09, .675, .83, .11),
-                      (.09, .06, .82, .38), (.09, .52, .82, .11), (.09, .65, .82, .05), (.09, .72, .26, .065), (.09, .47, .82, .035)),
+        "retrato": _p((.09, .775, .84, .09), (.09, .875, .78, .05), (.09, .06, .82, .655), (.09, .06, .82, .655), (.09, .785, .83, .14),
+                      (.09, .06, .82, .47), (.09, .625, .82, .13), (.09, .77, .82, .055), (.09, .87, .26, .065), (.09, .57, .82, .04)),
         "quadrado": _p((.08, .765, .84, .10), (.08, .87, .80, .06), (.08, .065, .84, .65), (.08, .065, .84, .65), (.08, .785, .84, .15),
                        (.08, .06, .84, .44), (.08, .595, .84, .13), (.08, .745, .84, .06), (.08, .83, .24, .11), (.08, .53, .84, .045)),
-        "deitado": _p((.06, .36, .37, .22), (.06, .60, .36, .12), (.49, 0, .51, 1), (.49, 0, .51, 1), (.06, .37, .36, .32),
-                      (.49, 0, .51, 1), (.06, .36, .38, .18), (.06, .58, .38, .07), (.06, .73, .17, .15), (.06, .27, .38, .05)),
+        "deitado": _p((.06, .28, .37, .36), (.06, .64, .36, .12), (.49, 0, .51, 1), (.49, 0, .51, 1), (.06, .25, .36, .50),
+                      (.49, 0, .51, 1), (.06, .36, .38, .22), (.06, .60, .38, .15), (.06, .74, .17, .13), (.06, .27, .38, .07)),
     },
 }
 
@@ -103,6 +106,14 @@ JEITOS = {
     "cartaz": Jeito(("manchete", .40), ("manchete", .165), ("manchete", .27), "carimbo"),
     "noturno": Jeito(("espacado", .074), ("espacado", .046), ("liso", .094), "desfoque", raio=.02, botao=False),
     "revista": Jeito(("liso", .100), ("liso", .074), ("liso", .105), "revelar", alinhar="esquerda", botao=False),
+}
+
+# Deitada, a tela tem espaço dos lados: o texto encosta na margem da coluna dele e a letra cresce.
+DEITADOS = {
+    "palco": replace(JEITOS["palco"], nome=("liso", .165), destaque=("liso", .105), preco=("liso", .175), alinhar="esquerda"),
+    "cartaz": replace(JEITOS["cartaz"], destaque=("manchete", .22), preco=("manchete", .32), alinhar="esquerda"),
+    "noturno": replace(JEITOS["noturno"], nome=("espacado", .085), destaque=("espacado", .062), preco=("liso", .145), alinhar="esquerda"),
+    "revista": replace(JEITOS["revista"], nome=("liso", .140), destaque=("liso", .100), preco=("liso", .160)),
 }
 
 
@@ -360,9 +371,11 @@ class _Mesa:
         return self.entrada(seguinte).duracao if seguinte else 0
 
     def visual(self, trilha: str, cena: Cena, **campos) -> None:
-        sobra = self.sobra(cena)
+        sobra, entrada = self.sobra(cena), campos.pop("entrada", None) or self.entrada(cena, campos.pop("tipo", ""))
+        # A cena anterior espera a troca inteira: uma entrada própria mais curta deixaria as duas na mesma trilha.
+        entrada = replace(entrada, duracao=max(entrada.duracao, self.entrada(cena).duracao)) if entrada.tipo != "corte" and cena.inicio else entrada
         self.trilhas[trilha].append(Visual(
-            self.novo(trilha), cena.inicio, cena.fim - cena.inicio + sobra, entrada=campos.pop("entrada", None) or self.entrada(cena, campos.pop("tipo", "")),
+            self.novo(trilha), cena.inicio, cena.fim - cena.inicio + sobra, entrada=entrada,
             saida=Transicao() if trilha == "cena" else Transicao("fusao", sobra), **campos))
 
     def texto(self, trilha: str, cena: Cena, texto: str, estilo: str, tamanho: float, caixa: Caixa, cor: str, motivo: str, atraso: float = 0.12,
@@ -370,11 +383,18 @@ class _Mesa:
         if not texto:
             return
         inicio = cena.inicio + max(self.c.q(atraso), self.entrada(cena).duracao if cena.inicio else 0)
+        if self.arranjo == "cartaz" and trilha == "texto" and not self.entrada(cena).duracao:
+            inicio = cena.inicio  # no corte seco, o painel chegaria vazio
         if campos.pop("numa_linha", False):
             tamanho = _numa_linha(texto, estilo, tamanho, caixa, self.c.tamanho)
+        fica, saida = 0, "fusao" if self.arranjo != "cartaz" else "nenhuma"
+        if pecas.forma_da_tela(self.c) != "em pé" and self.sobra(cena):
+            # Com o texto ao lado da foto, sumir antes da troca deixaria meia tela vazia: ele sai junto com a cena.
+            seguinte = next(x for x in self.cenas if x.inicio == cena.fim)
+            fica, saida = (self.sobra(cena) // 2, saida) if self.entrada(seguinte).tipo == "fusao" else (0, "nenhuma")
         self.trilhas[trilha].append(Texto(
-            self.novo(trilha), inicio, cena.fim - inicio, texto=texto, estilo=estilo, tamanho=tamanho, caixa=caixa, cor=cor,
-            alinhar=campos.pop("alinhar", self.jeito.alinhar), entrada=entrada or self.jeito.entrada, saida="fusao" if self.arranjo != "cartaz" else "nenhuma",
+            self.novo(trilha), inicio, cena.fim - inicio + fica, texto=texto, estilo=estilo, tamanho=tamanho, caixa=caixa, cor=cor,
+            alinhar=campos.pop("alinhar", self.jeito.alinhar), entrada=entrada or self.jeito.entrada, saida=saida,
             motivo=motivo, **campos))
 
     # --- a imagem do produto ---
@@ -388,7 +408,7 @@ class _Mesa:
         visto, foto = self.vistos[n], self.fotos[n]
         if not visto.video:
             return {"arquivo": visto.arquivo}
-        dura = (cena.fim - cena.inicio) / self.c.fps
+        dura = (cena.fim - cena.inicio + self.sobra(cena)) / self.c.fps
         de = max(0.0, min(foto.quando - dura / 3, visto.duracao - dura))
         return {"arquivo": visto.arquivo, "entrada_us": micros(de), "repetir": visto.duracao < dura,
                 "prova": pecas.prova(visto, de, min(visto.duracao, de + dura))}
@@ -418,6 +438,11 @@ class _Mesa:
                         cresce_na_batida=self._no_ritmo(cena), tipo="zoom" if self.arranjo == "cartaz" else "")
             return cor
         caixa, foco = _cartao(foto, onde, self.c.tamanho, inteira=foto.tipo == AMBIENTE or visto.video, encher=moldura == "painel")
+        if moldura == "painel" and self.c.orientacao == "deitado" and caixa != onde:  # a coluna cheia, quando o produto cabe nela
+            cheia, olhar = _cartao(foto, onde, self.c.tamanho, inteira=False, encher=True)
+            caixa, foco = (cheia, olhar) if cheia == onde else (replace(caixa, y=round(onde.y + (onde.h - caixa.h) / 2, 4)), foco)
+        elif self.arranjo == "revista" and pecas.forma_da_tela(self.c) != "em pé" and caixa.w < onde.w:  # na margem do texto
+            caixa = replace(caixa, x=onde.x)
         if foto.recortada and foto.tipo == RECORTE:  # transparente, num arranjo de painel: o cartão tem cor própria
             self.visual("forro", cena, cor_lisa=self._forro(foto), caixa=onde, raio=self.jeito.raio, motivo="dá um chão para o produto recortado")
             self.visual("foto", cena, arquivo=foto.recortada, caixa=_menor(onde, 0.84), encaixe="caber", zoom=0.94, sombra=0.3,
@@ -453,6 +478,8 @@ class _Mesa:
         mostra_w, mostra_h = min(1.0, da_caixa / da_foto), min(1.0, da_foto / da_caixa)
         zoom = min(mostra_w / (w * 1.12), mostra_h / (h * 1.12))
         nitido = ESTICA_ATE * mostra_w * largura / (onde.w * tw)
+        if foto.tipo == RECORTE and self.c.orientacao != "em pé":
+            zoom *= RECORTE_DE_LONGE
         zoom = max(1.0, min(zoom, nitido))
         self.visual("foto", cena, **campos, caixa=onde, foco=((0, pecas._01(x), pecas._01(y)),), zoom=round(zoom, 3), raio=self.jeito.raio,
                     sombra=self.jeito.sombra if foto.tipo != RECORTE else 0.0, movimento=self.movimento(n), cor=str(self.c["cor"]),
@@ -532,6 +559,10 @@ def _planta(c: Contexto, arranjo: str) -> Planta:
     return PLANTAS[arranjo]["retrato" if c.orientacao == "em pé" and largura / altura > 0.7 else c.orientacao]
 
 
+def _jeito(c: Contexto, arranjo: str) -> Jeito:
+    return (DEITADOS if c.orientacao == "deitado" else JEITOS)[arranjo]
+
+
 def montar(c: Contexto, plano: dict) -> Linha:
     vistos, vistas, dados = _produtos(c), _fotos(c), _ficha(c)
     arranjo = str(c["arranjo"])
@@ -545,7 +576,7 @@ def montar(c: Contexto, plano: dict) -> Linha:
     entrada = _marcar(c, cenas, faixa)
     total = cenas[-1].fim
     batidas = [c.q(b - entrada) for b in faixa.analise.fortes if 0 < c.q(b - entrada) < total] if faixa else []
-    mesa = _Mesa(c, vistos, vistas, arranjo, _planta(c, arranjo), JEITOS[arranjo], _paleta(c, vistas[cenas[0].foto], arranjo), cenas, batidas)
+    mesa = _Mesa(c, vistos, vistas, arranjo, _planta(c, arranjo), _jeito(c, arranjo), _paleta(c, vistas[cenas[0].foto], arranjo), cenas, batidas)
     for n, cena in enumerate(cenas):
         _ARRANJOS[arranjo](mesa, cena, n, nome, frase, dados)
     _avisar(c, dados, nome, vistas, cenas)
@@ -592,7 +623,9 @@ def tela_final(
     foto = fotos.olhar(c, visto) if visto else Foto("", 1, 1, AMBIENTE, TELA, (), str(com["cor_da_marca"]) or "#8A8A8A", 0.5)
     cena = Cena("fecho", 0, texto=dados.preco or dados.chamada or dados.nome, inicio=inicio, fim=inicio + duracao)
     planta = _planta(c, arranjo)
-    mesa = _Mesa(c, [visto], [foto], arranjo, planta, JEITOS[arranjo], _paleta(c, foto, arranjo), [cena])
+    mesa = _Mesa(c, [visto], [foto], arranjo, planta, _jeito(c, arranjo), _paleta(c, foto, arranjo), [cena])
+    if not visto:  # sem imagem não há coluna: o texto volta para o meio
+        mesa.jeito = replace(mesa.jeito, alinhar=JEITOS[arranjo].alinhar)
     if visto:
         _ARRANJOS[arranjo](mesa, cena, 0, dados.nome, "", dados)
     else:
@@ -663,7 +696,8 @@ def _arrumar_o_fim(m: _Mesa, cena: Cena, nome: str, dados: fichas.Ficha) -> Plan
     """A planta do fim: a imagem toma o lugar do que não foi informado, e o texto chega perto de uma imagem baixinha."""
     p, tem = m.planta, _no_fim(m, nome, dados)
     if m.c.orientacao == "deitado":
-        return p
+        letras = _letras_do_fim(m, nome, dados)
+        return replace(p, **_empilhar(m, {parte: (getattr(p, parte), *letras.get(parte, ("", "", 0.0))) for parte in tem}))
     vao = max(0.014, p.preco.y - (p.rotulo.y + p.rotulo.h))
     ganho = min(0.17, sum(getattr(p, parte).h + vao for parte in ("rotulo", "preco", "chamada", "logo") if parte not in tem))
     fim, topo, pe = replace(p.fim, h=round(p.fim.h + ganho - 0.02 * (ganho > 0), 4)), p.rotulo.y + ganho, p.logo.y + p.logo.h
@@ -681,11 +715,53 @@ def _arrumar_o_fim(m: _Mesa, cena: Cena, nome: str, dados: fichas.Ficha) -> Plan
     return replace(p, fim=fim, **caixas)
 
 
+def _letras_do_fim(m: _Mesa, nome: str, dados: fichas.Ficha) -> dict[str, tuple[str, str, float]]:
+    """{parte: (texto, estilo, tamanho)} do que a tela do fim escreve."""
+    j, tem, deitado = m.jeito, _no_fim(m, nome, dados), m.c.orientacao == "deitado"
+    preco = (dados.preco, j.preco[0], _numa_linha(dados.preco, *j.preco, m.planta.preco, m.c.tamanho)) if dados.preco else (
+        nome, j.preco[0], round(j.preco[1] * 0.68, 4))
+    letras = {"rotulo": (nome, "espacado", 0.040 if pecas.forma_da_tela(m.c) == "em pé" else 0.050), "preco": preco,
+              "chamada": (dados.chamada, "etiqueta", 0.066 if deitado else 0.056) if j.botao else (dados.chamada, "liso", 0.064 if deitado else 0.054)}
+    return {parte: x for parte, x in letras.items() if parte in tem}
+
+
+def _altura_das_letras(m: _Mesa, texto: str, estilo: str, tamanho: float, caixa: Caixa) -> tuple[float, float]:
+    """(topo, pé) do que o texto ocupa de verdade na caixa, em frações da tela."""
+    from esteira.estudio.montagens.desvio import _letras
+
+    area = _letras(Texto("medida", 0, 2, texto=texto, estilo=estilo, tamanho=tamanho, caixa=caixa, alinhar=m.jeito.alinhar), m.c) if texto else None
+    # Embaixo conta metade da perna do "p" e do "ç": a maioria dos textos daqui não tem nenhuma.
+    return (area[1], area[3] - 0.14 * tamanho * min(m.c.tamanho) / m.c.tamanho[1]) if area else (caixa.y, caixa.y + caixa.h)
+
+
+def _que_cabe(m: _Mesa, texto: str, estilo: str, tamanho: float, caixa: Caixa) -> float:
+    """O maior corpo, até `tamanho`, em que as letras não passam do pé da caixa, com o texto em quantas linhas precisar."""
+    from esteira.estudio.letreiro import dispor
+
+    corpo = dispor(Texto("medida", 0, 2, texto=texto, estilo=estilo, tamanho=tamanho, caixa=caixa), *m.c.tamanho, m.c.idioma).corpo
+    tamanho = min(tamanho, corpo / min(m.c.tamanho))
+    while tamanho > 0.05 and _altura_das_letras(m, texto, estilo, tamanho, caixa)[1] > caixa.y + caixa.h - 0.012:
+        tamanho *= 0.95
+    return round(tamanho, 4)
+
+
+def _empilhar(m: _Mesa, partes: dict[str, tuple[Caixa, str, str, float]], vao: float = 0.055) -> dict[str, Caixa]:
+    """As caixas uma embaixo da outra, com o mesmo respiro entre as letras, e o conjunto no meio da altura da tela."""
+    medidas = {parte: _altura_das_letras(m, texto, estilo, tamanho, caixa) for parte, (caixa, texto, estilo, tamanho) in partes.items()}
+    y = 0.5 - (sum(pe - topo for topo, pe in medidas.values()) + vao * (len(medidas) - 1)) / 2
+    saida = {}
+    for parte, (topo, pe) in medidas.items():
+        caixa = partes[parte][0]
+        saida[parte] = replace(caixa, y=round(caixa.y + y - topo, 4))
+        y += pe - topo + vao
+    return saida
+
+
 def _rodape(m: _Mesa, cena: Cena, sobre: str, nome: str, dados: fichas.Ficha) -> None:
     """O nome pequeno, o preço grande, a chamada e o logo, nos lugares que `_arrumar_o_fim` deu."""
     p, j, forte, tem = m.planta, m.jeito, fotos.tinta(sobre), _no_fim(m, nome, dados)
     if "rotulo" in tem:
-        m.texto("apoio", cena, nome, "espacado", 0.040, p.rotulo, fotos.misturar(forte, sobre, 0.25), "o nome do produto, junto do preço")
+        m.texto("apoio", cena, *_letras_do_fim(m, nome, dados)["rotulo"], p.rotulo, fotos.misturar(forte, sobre, 0.25 if pecas.forma_da_tela(m.c) == "em pé" else 0.08), "o nome do produto, junto do preço")
     if dados.preco:
         m.texto("texto", cena, dados.preco, *j.preco, p.preco, forte, "o preço, como a pessoa escreveu", atraso=0.35, numa_linha=True)
     elif "preco" in tem:
@@ -693,10 +769,10 @@ def _rodape(m: _Mesa, cena: Cena, sobre: str, nome: str, dados: fichas.Ficha) ->
     if "chamada" in tem:
         acento = m.cores.acento if fotos.contraste(m.cores.acento, sobre) > 1.7 else forte
         if j.botao:
-            m.texto("apoio", cena, dados.chamada, "etiqueta", 0.056, p.chamada, fotos.tinta(acento), "a chamada, como a pessoa escreveu",
+            m.texto("apoio", cena, *_letras_do_fim(m, nome, dados)["chamada"], p.chamada, fotos.tinta(acento), "a chamada, como a pessoa escreveu",
                     atraso=0.65, entrada="pulo", fundo=acento)
         else:
-            m.texto("apoio", cena, dados.chamada, "liso", 0.054, p.chamada, acento if fotos.contraste(acento, sobre) > 3.5 else forte,
+            m.texto("apoio", cena, *_letras_do_fim(m, nome, dados)["chamada"], p.chamada, acento if fotos.contraste(acento, sobre) > 3.5 else forte,
                     "a chamada, como a pessoa escreveu", atraso=0.65)
     if "logo" in tem:
         _logo(m, cena, p.logo, sobre)
@@ -713,8 +789,8 @@ def _logo(m: _Mesa, cena: Cena, caixa: Caixa, sobre: str) -> None:
     if imagem.shape[2] == 4 and (imagem[..., 3] > 128).any():
         b, g, r = np.median(imagem[imagem[..., 3] > 128][:, :3], axis=0)
         dele = hexa(r, g, b)
-        if fotos.contraste(dele, sobre) < 1.8:
-            m.visual("linha", cena, cor_lisa=fotos.tinta(dele), caixa=_menor(caixa, 1.12), raio=0.012, motivo="separa o logo do fundo")
+        if fotos.contraste(dele, sobre) < (1.8 if pecas.forma_da_tela(m.c) == "em pé" and m.arranjo != "cartaz" else LOGO_LEGIVEL):
+            m.visual("linha", cena, cor_lisa=fotos.tinta(dele), caixa=_menor(caixa, 1.12), raio=0.012, tipo="fusao", motivo="separa o logo do fundo")
             caixa = _menor(caixa, 0.86)
     tw, th = m.c.tamanho
     if m.jeito.alinhar == "esquerda":  # a caixa abraça o logo: encostado na margem, e não no meio dela
@@ -728,12 +804,18 @@ def _risco(m: _Mesa, cena: Cena, x: float, y: float, w: float) -> None:
     grosso = max(3, round(min(tw, th) * 0.0045)) / th
     m.visual("linha", cena, cor_lisa=m.cores.acento, caixa=Caixa(x, y, w, grosso), entrada=Transicao("corte"),
              mascara=Mascara("x", 0, 1, m.c.q(0.15), m.c.q(0.6), "chega_suave"), motivo="liga a imagem ao texto")
+    seguinte = next((x for x in m.cenas if x.inicio == cena.fim), None)
+    if pecas.forma_da_tela(m.c) != "em pé" and seguinte and m.entrada(seguinte).tipo != "fusao":  # sai com o texto, e não por cima da imagem que chega
+        m.trilhas["linha"][-1] = replace(m.trilhas["linha"][-1], duracao=cena.fim - cena.inicio, saida=Transicao())
 
 
 def _abre(m: _Mesa, cena: Cena, sobre: str, nome: str, frase: str) -> None:
     p, j, forte = m.planta, m.jeito, fotos.tinta(sobre)
+    if m.c.orientacao == "deitado":
+        p = replace(p, **_empilhar(m, {parte: x for parte, x in {
+            "nome": (p.nome, nome, *j.nome), "frase": (p.frase, frase, "liso", 0.050)}.items() if x[1]}))
     m.texto("texto", cena, nome, *j.nome, p.nome, forte, "o nome do produto", atraso=0.25, numa_linha=m.c.orientacao != "deitado")
-    m.texto("apoio", cena, frase, "liso", 0.042, p.frase, fotos.misturar(forte, sobre, 0.22), "o que a pessoa diz do produto", atraso=0.6, entrada="fusao")
+    m.texto("apoio", cena, frase, "liso", 0.050 if m.c.orientacao == "deitado" else 0.042, p.frase, fotos.misturar(forte, sobre, 0.22), "o que a pessoa diz do produto", atraso=0.6, entrada="fusao")
 
 
 def _sem_texto(m: _Mesa, cena: Cena, n: int) -> bool:
@@ -772,6 +854,54 @@ def _palco(m: _Mesa, cena: Cena, n: int, nome: str, frase: str, dados: fichas.Fi
         m.texto("texto", cena, cena.texto, *m.jeito.destaque, p.destaque, fotos.tinta(sobre), "um destaque informado pela pessoa", atraso=0.3)
 
 
+def _ate_a_borda(m: _Mesa, cena: Cena, onde: Caixa) -> Caixa:
+    """No cartaz, uma foto com o fundo dela vai até a borda da tela, e não num quadrado solto. No 9:16, continua como era."""
+    foto, forma = m.fotos[cena.foto], pecas.forma_da_tela(m.c)
+    if forma == "em pé" or foto.recortada or foto.tipo != LISO or foto.encosta:
+        return onde
+    if forma == "deitado":
+        return Caixa(0.50, 0, 0.50, 1)
+    return Caixa(0, onde.y, 1, round(1 - onde.y, 4)) if cena.papel == "abertura" or not cena.texto else Caixa(0, 0, 1, round(onde.y + onde.h, 4))
+
+
+def _numa_linha_grande(m: _Mesa, nome: str) -> float:
+    """O corpo do nome do cartaz numa linha só, ou zero, quando ele ficaria pequeno demais e pede duas linhas."""
+    from esteira.estudio.letreiro import dispor
+
+    estilo, tamanho = m.jeito.nome
+    numa = _numa_linha(nome, estilo, tamanho, m.planta.nome, m.c.tamanho)
+    posto = dispor(Texto("medida", 0, 2, texto=nome, estilo=estilo, tamanho=numa, caixa=m.planta.nome), *m.c.tamanho, m.c.idioma)
+    return numa if len(posto.linhas) == 1 else 0.0
+
+
+def _some_atras(m: _Mesa, nome: str, estilo: str, tamanho: float, onde: Caixa) -> bool:
+    """O produto recortado tapa o nome a ponto de não dar para ler? Uma ponta atrás dele é o desenho do cartaz; uma linha, não."""
+    import cv2
+
+    from esteira.estudio import quadros
+    from esteira.estudio.letreiro import dispor
+
+    produto = m.trilhas["foto"][-1]
+    if not produto.arquivo:
+        return False
+    tw, th = m.c.tamanho
+    posto = dispor(Texto("medida", 0, 2, texto=nome, estilo=estilo, tamanho=_numa_linha(nome, estilo, tamanho, onde, m.c.tamanho), caixa=onde), tw, th, m.c.idioma)
+    imagem = quadros.ler_imagem(m.c.projeto.pasta / produto.arquivo, 400)
+    if imagem.shape[2] != 4:
+        return False
+    h, w = imagem.shape[:2]
+    cx, cy, cw, ch = produto.caixa.x * tw, produto.caixa.y * th, produto.caixa.w * tw, produto.caixa.h * th
+    escala = min(cw / w, ch / h)
+    w, h = max(1, round(w * escala)), max(1, round(h * escala))
+    tapa, x0, y0 = cv2.resize(imagem[..., 3], (w, h)) > 128, round(cx + (cw - w) / 2), round(cy + (ch - h) / 2)
+    for x, base, largura in posto.linhas:
+        alto, pe, e, d = round(base - posto.subida) - y0, round(base) - y0, round(x) - x0, round(x + largura) - x0
+        area = max(1.0, largura * posto.subida)
+        if pe > 0 and tapa[max(0, alto):max(0, pe), max(0, e):max(0, d)].sum() / area > TAPA_DEMAIS:
+            return True
+    return False
+
+
 def _cartaz(m: _Mesa, cena: Cena, n: int, nome: str, frase: str, dados: fichas.Ficha) -> None:
     """Cartaz de rua: uma cor chapada que troca a cada corte, letra gigante e o produto na frente dela."""
     p, j = m.planta, m.jeito
@@ -779,16 +909,23 @@ def _cartaz(m: _Mesa, cena: Cena, n: int, nome: str, frase: str, dados: fichas.F
     forte = fotos.tinta(fundo)
     if cena.papel == "fecho" and cena.texto:
         m.planta = p = _arrumar_o_fim(m, cena, nome, dados)
-        m.inteiro(cena, p.fim, n, fundo, "solta")
+        m.inteiro(cena, _ate_a_borda(m, cena, p.fim), n, fundo, "solta")
         _rodape(m, cena, fundo, nome, dados)
         return
     if cena.papel in ("abertura", "fecho"):
         onde, atras = p.nome, bool(m.fotos[cena.foto].recortada) and not m.vistos[cena.foto].video
-        if not atras and m.c.orientacao != "deitado":  # um cartão taparia as letras: o nome cabe inteiro em cima dele
-            onde = replace(p.nome, h=round(p.produto.y - p.nome.y - 0.012, 4))
-        m.inteiro(cena, p.produto if nome else _menor(TELA, 0.84), n, fundo, "solta")
-        m.texto("nome", cena, nome, *j.nome, onde, forte, "o nome do produto" + (", atrás dele" if atras else ""), atraso=0.0,
-                numa_linha=m.c.orientacao != "deitado")
+        em_pe, deitado = pecas.forma_da_tela(m.c) == "em pé", m.c.orientacao == "deitado"
+        numa = 0.0 if em_pe or deitado or not nome else _numa_linha_grande(m, nome)
+        if not deitado and (not atras or not (em_pe or numa)):  # em cima da imagem: em duas linhas, a de baixo sumiria atrás
+            onde = replace(p.nome, h=round(p.produto.y - p.nome.y - (0.012 if em_pe or numa else 0.03), 4))
+        m.inteiro(cena, _ate_a_borda(m, cena, p.produto) if nome else _menor(TELA, 0.84), n, fundo, "solta")
+        estilo, tamanho = j.nome
+        if nome and em_pe and atras and _some_atras(m, nome, estilo, tamanho, onde):  # o nome sai de trás e fica em cima do produto
+            em_pe, onde = False, replace(p.nome, h=round(p.produto.y - p.nome.y - 0.03, 4))
+        if nome and not em_pe:
+            tamanho = numa or _que_cabe(m, nome, estilo, tamanho, onde)
+        m.texto("nome", cena, nome, estilo, tamanho, onde, forte, "o nome do produto" + (", atrás dele" if atras else ""), atraso=0.0,
+                numa_linha=em_pe)
         return
     if _sem_texto(m, cena, n):
         return
@@ -806,13 +943,20 @@ def _noturno(m: _Mesa, cena: Cena, n: int, nome: str, frase: str, dados: fichas.
         m.planta = _arrumar_o_fim(m, cena, nome, dados)
     p, escuro, foto = m.planta, m.cores.papel, m.fotos[cena.foto]
     em_faixa = m.c.orientacao != "deitado"  # a foto vai de lado a lado e some no escuro embaixo
+    fecha = cena.papel == "fecho" and bool(cena.texto)
+    solta = bool(foto.recortada) or (foto.tipo == LISO and foto.encosta)  # sem fundo para sumir no escuro
     if cena.papel == "destaque" and _sem_texto(m, cena, n):
         return
     if cena.detalhe is not None:
         m.visual("cena", cena, cor_lisa=escuro, motivo="o escuro de onde o produto sai")
+        cantos = m.jeito
+        if pecas.forma_da_tela(m.c) != "em pé":  # a imagem encosta na borda da tela: sem canto redondo
+            m.jeito = replace(cantos, raio=0.0)
         m.de_perto(cena, p.detalhe, n)
-        if em_faixa:
-            _sumir(m, cena, p.detalhe)
+        m.jeito = cantos
+        _sumir(m, cena, p.detalhe)
+    elif pecas.forma_da_tela(m.c) != "em pé" and not solta and (fecha or (not em_faixa and (nome or cena.texto))):
+        _do_escuro(m, cena, p.fim if fecha else p.produto)
     elif em_faixa and foto.tipo == LISO and not foto.recortada and not foto.encosta and not (cena.papel == "fecho" and cena.texto):
         tw, th = m.c.tamanho
         arquivo = fotos.estudio_continuado(m.c, m.vistos[cena.foto], foto, Caixa(0.08, 0.16, 0.84, 0.56), (tw, round(p.detalhe.h * th)))
@@ -822,7 +966,7 @@ def _noturno(m: _Mesa, cena: Cena, n: int, nome: str, frase: str, dados: fichas.
         _sumir(m, cena, p.detalhe)
     elif em_faixa and foto.tipo == AMBIENTE and not (cena.papel == "fecho" and cena.texto):
         caixa, foco = _cartao(foto, p.detalhe, m.c.tamanho, inteira=True, encher=True)
-        if caixa.w < 0.999:  # foto mais alta que o lugar: fica inteira, com o escuro dos lados
+        if caixa.w < 0.999 or pecas.forma_da_tela(m.c) != "em pé":  # foto mais alta que o lugar: fica inteira, com o escuro dos lados
             caixa, foco = Caixa(0, 0, 1, p.detalhe.h), foco
         if caixa.h < p.detalhe.h * 0.8:
             caixa = replace(caixa, y=round((p.detalhe.h - caixa.h) / 2, 4))
@@ -835,7 +979,7 @@ def _noturno(m: _Mesa, cena: Cena, n: int, nome: str, frase: str, dados: fichas.
         m.inteiro(cena, onde, n, m.cores.fundos[0], "meia_luz")
     if cena.papel == "abertura" or (cena.papel == "fecho" and not cena.texto):
         if nome and em_faixa:
-            _risco(m, cena, 0.44, p.nome.y - 0.012, 0.12)
+            _risco(m, cena, 0.44, _acima(m, nome, p.nome, 0.012), 0.12)
         _abre(m, cena, escuro, nome, frase if cena.papel == "abertura" else "")
     elif cena.papel == "fecho":
         _rodape(m, cena, escuro, nome, dados)
@@ -843,9 +987,41 @@ def _noturno(m: _Mesa, cena: Cena, n: int, nome: str, frase: str, dados: fichas.
         m.texto("texto", cena, cena.texto, *m.jeito.destaque, p.destaque, "#F4F1EA", "um destaque informado pela pessoa", atraso=0.35)
 
 
+def _acima(m: _Mesa, texto: str, caixa: Caixa, antes: float, qual: str = "nome") -> float:
+    """A altura do fio em cima de um texto: perto das letras, e não da caixa. `antes`: a folga de sempre do 9:16."""
+    if pecas.forma_da_tela(m.c) == "em pé":
+        return caixa.y - antes
+    estilo, tamanho = getattr(m.jeito, qual)
+    if qual == "nome" and m.c.orientacao != "deitado":
+        tamanho = _numa_linha(texto, estilo, tamanho, caixa, m.c.tamanho)
+    return round(_altura_das_letras(m, texto, estilo, tamanho, caixa)[0] - (0.058 if m.c.orientacao == "deitado" else 0.038), 4)
+
+
+def _do_escuro(m: _Mesa, cena: Cena, onde: Caixa) -> None:
+    """O produto em `onde`, com a foto continuada até a borda da tela e sumindo no escuro do lado do texto."""
+    foto, visto = m.fotos[cena.foto], m.vistos[cena.foto]
+    area = Caixa(0.34, 0, 0.66, 1) if m.c.orientacao == "deitado" else Caixa(0, 0, 1, round(min(1.0, onde.y + onde.h + 0.05), 4))
+    campos = {"caixa": area, "cor": str(m.c["cor"]), "movimento": Movimento("aproximar", min(0.05, float(m.c["movimento"])))}
+    m.visual("cena", cena, cor_lisa=m.cores.papel, motivo="o escuro de onde o produto sai")
+    if foto.tipo == LISO:
+        tw, th = m.c.tamanho
+        dentro = Caixa((onde.x - area.x) / area.w, (onde.y - area.y) / area.h, onde.w / area.w, onde.h / area.h)
+        arquivo = fotos.estudio_continuado(m.c, visto, foto, dentro, (round(area.w * tw), round(area.h * th)))
+        m.visual("foto", cena, arquivo=arquivo, motivo="o produto inteiro, na luz da própria foto, sumindo no escuro", **campos)
+    else:
+        _, foco = _cartao(foto, area, m.c.tamanho, inteira=True, encher=True)
+        m.visual("foto", cena, **m._fonte(cena.foto, cena), foco=((0, *foco),), motivo="o produto no lugar dele, sumindo no escuro", **campos)
+    _sumir(m, cena, area)
+
+
 def _sumir(m: _Mesa, cena: Cena, caixa: Caixa) -> None:
-    """A foto se apaga no escuro, embaixo e, quando não encosta no topo da tela, também em cima."""
+    """A foto se apaga no escuro, embaixo e, quando não encosta no topo da tela, também em cima. Deitada, some para o lado do
+    texto."""
     cor, alto = m.cores.papel, caixa.h * 0.34
+    if m.c.orientacao == "deitado":
+        m.visual("veu", cena, cor_lisa=f"{cor}FF,{cor}00,de_lado", caixa=Caixa(round(caixa.x - 0.002, 4), 0, round(caixa.w * 0.42, 4), 1),
+                 motivo="a foto some no escuro, e o texto fica fora do produto")
+        return
     m.visual("veu", cena, cor_lisa=f"{cor}00,{cor}FF", caixa=Caixa(0, round(caixa.y + caixa.h - alto, 4), 1, round(alto + 0.002, 4)),
              motivo="a foto some no escuro, e o texto fica fora do produto")
     if caixa.y > 0.01:
@@ -867,6 +1043,9 @@ def _revista(m: _Mesa, cena: Cena, n: int, nome: str, frase: str, dados: fichas.
 
     fecho = cena.papel == "fecho" and bool(cena.texto)
     fundo = m.cores.papel if fecho else m.cores.fundos[0]
+    foto = m.fotos[cena.foto]
+    if fecho and pecas.forma_da_tela(m.c) != "em pé" and foto.tipo == LISO and foto.fundo[0] and fotos.contraste(fundo, foto.fundo[0]) < 1.7:
+        fundo = m.cores.fundos[0]  # a cor do fim sumiria no fundo da foto: fica o papel
     imagem = p.fim if fecho else p.detalhe if cena.papel == "destaque" else p.produto
     if deitado:
         imagem = lado(imagem)
@@ -886,11 +1065,12 @@ def _revista(m: _Mesa, cena: Cena, n: int, nome: str, frase: str, dados: fichas.
         _rodape(m, cena, fundo, nome, dados)
     elif cena.papel == "destaque":
         if cena.texto:
-            _risco(m, cena, q.destaque.x, q.destaque.y - 0.02, 0.10)
+            _risco(m, cena, q.destaque.x, _acima(m, cena.texto, q.destaque, 0.02, "destaque"), 0.10)
         m.texto("texto", cena, cena.texto, *m.jeito.destaque, q.destaque, fotos.tinta(fundo), "um destaque informado pela pessoa", atraso=0.3)
     else:
         if nome:
-            _risco(m, cena, q.nome.x, q.nome.y - 0.014, 0.10)
+            com_frase = replace(q, **_empilhar(m, {"nome": (q.nome, nome, *m.jeito.nome), **({"frase": (q.frase, frase, "liso", 0.050)} if frase else {})})) if deitado and cena.papel == "abertura" else q
+            _risco(m, cena, q.nome.x, _acima(m, nome, com_frase.nome, 0.014), 0.10)
         _abre(m, cena, fundo, nome, frase if cena.papel == "abertura" else "")
     m.planta = antes
 

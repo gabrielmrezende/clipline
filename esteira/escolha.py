@@ -7,6 +7,7 @@ pronto. Quem escolhe diz o que vê e por que combina. Foto de pessoa sem prova d
 from pathlib import Path
 
 from esteira.pedidos import MAXIMO_ESCOLHAS, Momento
+from esteira.tela import VERTICAL, Tela
 
 ABERTURA_LIVRE = 3.0  # segundos do gancho: o rosto de quem fala segura o vídeo
 FIM_LIVRE = 3.0  # a frase de efeito costuma fechar o corte
@@ -16,8 +17,8 @@ RESPOSTA_CURTA = 8  # letras: menos que isso não descreve uma foto
 SEM_IMAGEM = "sem imagem: "  # começo do motivo que o dono lê
 
 EXEMPLO_DE_MOMENTO = """{"inicio": 12.4, "fim": 15.8, "fala": "trecho dito nesse momento", "tipo": "foto",
-   "nome": "rótulo curto", "quem": "", "o_que": "Congresso Nacional do Brasil", "contexto": "prédio em Brasília",
-   "buscas": ["Congresso Nacional Brasília fachada", "National Congress of Brazil building"]}"""
+   "nome": "rótulo curto", "quem": "", "o_que": "Porto de Santos", "contexto": "porto no litoral de São Paulo",
+   "buscas": ["Porto de Santos navios", "Port of Santos ships"]}"""
 
 
 def texto_dos_momentos(duracao: float, tipos: str, ia: str, maximo: int) -> str:
@@ -33,7 +34,7 @@ Em cada foto, diga o que ela precisa mostrar:
   ponha o nome em nomes_suspeitos. Se não sabe quem é, não peça foto da pessoa.
 - `o_que`: a coisa com nome próprio (lugar, instituição, objeto, acontecimento), como na Wikipédia.
 - `contexto`: em poucas palavras, o cargo, a profissão ou o lugar que separa essa pessoa ou coisa das outras de mesmo
-  nome. "vereador de Campinas", não "pessoa importante". Só o que você sabe; na dúvida, menos.
+  nome. "vereador de Campinas" ou "ginasta brasileira", não "pessoa importante". Só o que você sabe; na dúvida, menos.
 - `buscas`: até {MAXIMO_DE_BUSCAS} buscas de 2 ou 3 palavras, como alguém escreveria no título da foto: o objeto e o
   lugar, não a ideia nem a ação. "students classroom", e não "alunos usando o computador para pesquisar". Uma no idioma
   do lugar de que se fala, outra em inglês, a terceira com um sinônimo. Para pessoa pode ficar vazia.
@@ -44,7 +45,7 @@ Preencha `quem` ou `o_que` ou, se for uma cena sem nome próprio, só `buscas`. 
 
 Pede imagem:
 - "metade disso sai pelo porto de Santos": o_que "Porto de Santos", na hora em que o nome é dito.
-- "quando a senadora Fulana assumiu": quem, com o contexto "senadora", só na primeira vez que ela aparece.
+- "quando a Fulana ganhou o ouro no solo": quem, com o contexto "ginasta", só na primeira vez que ela aparece.
 - "the rig burned for two days": buscas ["Deepwater Horizon fire", "oil rig fire"], se a conversa diz qual foi.
 Fica no rosto de quem fala:
 - "eu achei que ia morrer ali", "and I just started crying": a emoção é a cena.
@@ -129,16 +130,21 @@ NOVOS_TERMOS = " e, se a coisa puder ser\nachada com outras palavras, dê até 2
 
 
 QUADRO_CHEIO = "um quadro vertical, a tela inteira do celular"
+QUADROS = {"16:9": "um quadro deitado (16:9), a tela inteira", "1:1": "um quadro quadrado, a tela inteira",
+           "4:5": "um quadro 4:5, quase quadrado, a tela inteira"}  # fora do vídeo em pé
 QUADRO_DE_CIMA = "um quadro quase quadrado (1080x884), a parte de cima da tela"
 
 
 def texto_das_fotos(
     numero: int, titulo: str, momentos: dict[int, Momento], folhas: dict[int, Path], hoje: str, segunda: bool = True,
-    dividida: bool = False,
+    dividida: bool = False, tela: Tela = VERTICAL,
 ) -> tuple[str, str, str]:
     """(tarefa, formato da resposta, dados) da pergunta. `hoje`: o mês, para julgar se uma foto é antiga. `segunda`: se
-    nada servir, ainda há uma procura com termos novos. `dividida`: a foto fica na parte de cima da tela."""
+    nada servir, ainda há uma procura com termos novos. `dividida`: a foto divide a tela com quem fala."""
     quadro = QUADRO_DE_CIMA if dividida else QUADRO_CHEIO
+    if not tela.em_pe:
+        largura, altura = tela.apoio[0].tamanho
+        quadro = f"um quadro de {largura}x{altura}, metade da tela" if dividida else QUADROS[tela.nome]
     itens = [
         f'Momento {p} ({m.nome}), fala: "{m.fala}"\nprecisa mostrar: {_o_que_mostrar(m)}\nfolha: {folhas[p].name}\n'
         + "\n".join(_candidata(k, c) for k, c in enumerate(m.candidatas, 1))
@@ -170,8 +176,8 @@ a parte que a faz reconhecível. Só diga [0, 0, 1, 1] se nada pode ser cortado:
 Se nenhuma servir, deixe `escolhas` vazia e diga o `motivo` em uma frase para o dono do canal\
 {NOVOS_TERMOS if segunda else ""}. Nenhuma foto é melhor que a foto errada."""
     novos = ', "buscas": ["Banco Central sede Brasília"]' if segunda else ""
-    resposta = f"""{{"fotos": {{"1": {{"escolhas": [3, 1], "vejo": "prédio branco com duas torres e duas cúpulas, de dia",
-   "combina": "é o Congresso Nacional, de que a fala trata", "onde": [0.1, 0.2, 0.9, 0.8]}},
+    resposta = f"""{{"fotos": {{"1": {{"escolhas": [3, 1], "vejo": "navios de carga e guindastes num cais, de dia",
+   "combina": "é o Porto de Santos, de que a fala trata", "onde": [0.1, 0.2, 0.9, 0.8]}},
   "2": {{"escolhas": [], "motivo": "só há fotos do logotipo"{novos}}}}}}}"""
     return tarefa, resposta, "\n\n".join(itens)
 
@@ -270,9 +276,13 @@ def por_olhar(momentos: list[Momento]) -> dict[int, Momento]:
 
 
 def texto_dos_quadros(
-    numero: int, titulo: str, momentos: dict[int, Momento], folhas: dict[int, Path], dividida: bool = False
+    numero: int, titulo: str, momentos: dict[int, Momento], folhas: dict[int, Path], dividida: bool = False,
+    tela: Tela = VERTICAL,
 ) -> tuple[str, str, str]:
     embaixo = " A foto fica em cima; embaixo, no cinza, fica quem fala." if dividida else ""
+    if dividida and tela.deitada:
+        embaixo = " A foto fica à esquerda; à direita, no cinza, fica quem fala."
+    onde = "do celular" if tela.em_pe else f"do vídeo, em {tela.nome}"
     itens = [
         f'Momento {p} ({m.nome}), fala: "{m.fala}"\nprecisa mostrar: {_o_que_mostrar(m)}\n'
         f"folha: {folhas[p].name}, com {len(m.escolhas)} quadro(s)"
@@ -280,7 +290,7 @@ def texto_dos_quadros(
     ]
     pasta = folhas[next(iter(folhas))].parent.as_posix() if folhas else "-"
     tarefa = f"""\
-Último olhar nas fotos do corte {numero} ("{titulo}"), já montadas como vão aparecer na tela do celular.{embaixo} As
+Último olhar nas fotos do corte {numero} ("{titulo}"), já montadas como vão aparecer na tela {onde}.{embaixo} As
 folhas estão em:
 {pasta}
 

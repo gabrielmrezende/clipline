@@ -30,7 +30,8 @@ def _bgra(texto: str) -> tuple[int, int, int, int]:
 def _lisa(texto: str, largura: int, altura: int) -> tuple[np.ndarray, np.ndarray | None]:
     """(cor, opacidade) de uma cor lisa ou de um degradê, com ruído fino contra as faixas.
 
-    "#a": uma cor. "#a,#b": de cima para baixo. "#a,#b,redondo": do meio para as bordas."""
+    "#a": uma cor. "#a,#b": de cima para baixo. "#a,#b,redondo": do meio para as bordas. "#a,#b,mancha": igual,
+    e já é a segunda cor quando chega às bordas. "#a,#b,de_lado": da esquerda para a direita."""
     cores = [c.strip() for c in texto.split(",")]
     if len(cores) == 1:
         *cor_dela, opaca = _bgra(cores[0])
@@ -40,6 +41,13 @@ def _lisa(texto: str, largura: int, altura: int) -> tuple[np.ndarray, np.ndarray
         lado = max(largura, altura)
         t = np.sqrt((x * largura / lado) ** 2 + (y * altura / lado) ** 2).astype(np.float32)
         t = np.clip(t / math.hypot(largura / lado, altura / lado) * 1.15, 0, 1)[..., None]
+        t = t * t * (3 - 2 * t)
+    elif cores[2:] == ["mancha"]:
+        y, x = np.ogrid[-1:1:altura * 1j, -1:1:largura * 1j]
+        t = np.clip(np.sqrt(x ** 2 + y ** 2).astype(np.float32), 0, 1)[..., None]
+        t = t * t * (3 - 2 * t)
+    elif cores[2:] == ["de_lado"]:
+        t = np.repeat(np.linspace(0, 1, largura, dtype=np.float32)[None, :, None], altura, axis=0)
         t = t * t * (3 - 2 * t)
     else:
         t = np.linspace(0, 1, altura, dtype=np.float32)[:, None, None]
@@ -281,8 +289,8 @@ def desenhar_visual(tela: np.ndarray, item: Visual, imagem: np.ndarray | None, q
     if cortina < 1:
         x1 = min(x1, round(w * cortina))
     _por_na_tela(tela, cores[y0:y1, x0:x1], None if alfa is None else alfa[y0:y1, x0:x1], round(x + dx) + x0, round(y + dy) + y0, opacidade)
-    if borda is not None and item.mascara.linha and 0 < borda < (w if item.mascara.eixo == "x" else h):
-        grossura = max(2, round(min(largura, altura) * 0.006))
+    grossura = max(2, round(min(largura, altura) * 0.006))  # encostada na beirada, a linha sobraria como um fio parado
+    if borda is not None and item.mascara.linha and grossura < borda < (w if item.mascara.eixo == "x" else h) - grossura:
         if item.mascara.eixo == "x":
             cv2.rectangle(tela, (x + borda - grossura // 2, y), (x + borda + (grossura - 1) // 2, y + h - 1), _bgr(item.mascara.linha), -1)
         else:

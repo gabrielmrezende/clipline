@@ -133,6 +133,8 @@ const pt = {
   },
   preparo: {
     estilo: "Estilo pronto",
+    imagensEmPe: (nome: string, formato: string) =>
+      `As imagens são de vídeos em pé (9:16). No formato ${nome.toLowerCase()} (${formato}), o estilo é o mesmo, mas o desenho da tela muda.`,
     guardarEstilo: "Guardar como meu estilo",
     guardarEstiloTexto: "Para usar estas escolhas nos próximos vídeos deste tipo.",
     nomeDoEstilo: "Nome do estilo",
@@ -146,6 +148,8 @@ const pt = {
       "1:1": ["Quadrado", "Feed e anúncio"],
       "4:5": ["Retrato", "Feed do Instagram"],
     } as Record<string, [string, string]>,
+    formatoAntes: (antes: string, novo: string) =>
+      `O vídeo montado ainda está no formato ${antes.toLowerCase()}. Para ele sair no formato ${novo.toLowerCase()}, use Montar de novo, em Arquivos e estilo.`,
     pedido: "Peça com as suas palavras",
     pedidoExemplo: "Comece pela parte mais forte e use um título curto.",
     pedidoSemAgente:
@@ -574,6 +578,8 @@ const en: TextosDoEstudio = {
   },
   preparo: {
     estilo: "Ready-made style",
+    imagensEmPe: (nome, formato) =>
+      `The images come from vertical videos (9:16). In the ${nome.toLowerCase()} shape (${formato}), the style is the same but the layout changes.`,
     guardarEstilo: "Save as my style",
     guardarEstiloTexto: "To use these choices in your next videos of this type.",
     nomeDoEstilo: "Style name",
@@ -587,6 +593,8 @@ const en: TextosDoEstudio = {
       "1:1": ["Square", "Feed and ads"],
       "4:5": ["Portrait", "Instagram feed"],
     },
+    formatoAntes: (antes, novo) =>
+      `The video you built is still ${antes.toLowerCase()}. To get it in the ${novo.toLowerCase()} shape, use Build again, in Files and style.`,
     pedido: "Ask in your own words",
     pedidoExemplo: "Start with the strongest part and use a short title.",
     pedidoSemAgente: "There is no AI agent installed on this computer. Your request is kept, and simple rules make the proposal.",

@@ -49,6 +49,30 @@ rótulo fica do lado da sua imagem: o depois à esquerda e o antes à direita. N
 Se a gravação já tem legenda, nome na tela ou slide, a legenda nova muda de altura para não cobrir. Dá para desligar em "Desviar do
 texto que já está na imagem".
 
+## O formato
+
+| Formato | Para onde | Onde o texto pode ficar |
+|---|---|---|
+| 9:16, em pé | Shorts, Reels e TikTok | Longe do alto, do pé e das bordas, onde o aplicativo põe os botões |
+| 16:9, deitado | YouTube e televisão | Quase a tela toda |
+| 1:1, quadrado | Feed e anúncio | Quase a tela toda |
+| 4:5, retrato | Feed do Instagram | Quase a tela toda: no feed, os botões ficam embaixo do vídeo, e não em cima dele. Por isso a legenda desce mais que no 9:16 |
+
+Cada formato tem composição própria; não é o vídeo em pé cortado:
+
+- **Vitrine de produto.** No 16:9, o texto fica numa margem e o produto ao lado. Nome longo quebra em linhas.
+- **Antes e depois.** Foto em pé num vídeo deitado aparece inteira, num cartão. No fim, as duas ficam no arranjo em que aparecem maiores.
+- **Cinematográfico.** A imagem enche a tela, o enquadramento segue a cabeça inteira, e as faixas do 16:9 não cobrem ninguém. Se faltar
+  trecho bom para a duração pedida, a proposta avisa em vez de esticar.
+- **Fala com legenda.** Em 9:16, duas pessoas que não cabem juntas ficam uma em cima da outra, com a legenda na emenda.
+- **Tela dividida.** Quando nenhum canto fica livre do rosto e do cabelo, os dois vídeos dividem a tela, e a proposta diz o motivo.
+
+Em todos, a legenda sai de cima do rosto e do texto que já vem na imagem, e as pausas são achadas pela voz, mesmo com barulho de fundo.
+
+Dá para trocar o formato de um vídeo já montado, em Arquivos e estilo. O vídeo só muda depois de "Montar de novo"; até lá, a tela diz em
+que formato ele ainda está. Pelo terminal, é `--formato 16:9`. As imagens dos estilos prontos são sempre de vídeos em 9:16, e o painel avisa
+isso quando você escolhe outro formato.
+
 ## Experimente sem arquivo nenhum
 
 `clipline exemplo` monta um vídeo de verdade com um texto nosso, em cerca de um minuto, sem agente e sem placa de vídeo. Ele aparece na

@@ -2,8 +2,78 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
-## [Não lançado]
+## [0.5.0] - 2026-12-27
 
+A suíte de testes não rodou depois destas mudanças. Os vídeos foram montados e olhados em quadros parados.
+
+### Cortes em 16:9, 1:1 e 4:5
+- `fazer <link> --formato 16:9` para um episódio, ou `formato` em `[video]`, no `clipline.toml`, para o canal. Sem a chave, continua 9:16.
+- `refazer --formato 1:1` muda o formato de um corte pronto. Também vale pedir em texto, como "na horizontal" ou "quadrado".
+- Em 16:9, a gravação larga ocupa a tela inteira, o quadro se aproxima de quem fala, duas imagens separadas ficam lado a lado e a gravação
+  de tela aparece inteira com a câmera.
+- O formato fica gravado com o corte: conferir, refazer, capa, prévia, pacote e publicar usam o tamanho certo.
+- Um corte em 16:9 entra no YouTube como vídeo comum, sem o limite de tempo dos Shorts.
+- O nome que já vem escrito na gravação de uma chamada aparece inteiro ou fica fora do quadro, nos quatro formatos, sempre que isso não
+  estraga o rosto. No mosaico em 9:16, os nomes das pontas não saem mais cortados. Sem tarja, o enquadramento não muda.
+- Fora do 9:16, a legenda muda de lugar junto com a troca de plano, para não ficar sobre um rosto.
+
+### Estúdio em 16:9, 1:1 e 4:5
+- Vitrine de produto, antes e depois, cinematográfico, sem rosto, história e tipografia animada têm composição própria em cada
+  formato. No 16:9 da vitrine, o texto fica numa margem e o produto ao lado; nome longo quebra em linhas e não fica atrás da foto.
+- Antes e depois: foto em pé em vídeo deitado aparece inteira, em cartão. No fim, as duas ficam lado a lado.
+- A câmera anda pela foto que não cabe na tela e termina no assunto.
+- O 4:5 tem área segura própria: no feed, os botões não ficam em cima do vídeo. A legenda desce um pouco nesse formato.
+- Sem rosto e história: título legível sobre céu claro, episódio e aviso de voz no canto, e legenda que não repete o cartão.
+- Antes e depois "obra": o rótulo acompanha o que está na tela enquanto a linha volta. A tarja de um texto entra junto com as palavras.
+- Vitrine: no cartaz em pé, o nome sobe quando o produto recortado o cobriria.
+- Vitrine: logo escura ganha placa clara sobre cor forte. Letra pequena não perde mais o espaço entre as palavras.
+
+### Estúdio com gravação de verdade
+- Cinematográfico: a abertura em pé enche a tela, tomada repetida sai, o enquadramento segue a cabeça inteira e o título desvia dos
+  rostos. Em 16:9, as faixas não cobrem mais a imagem. Se faltar trecho bom para a duração pedida, a proposta avisa.
+- A pausa é achada pela voz, e não só pelo volume: gravação com barulho de fundo também perde as pausas longas.
+- Em 9:16, duas pessoas que não cabem juntas ficam uma em cima da outra, com a legenda na emenda. A câmera acompanha quem está em cena.
+- A legenda sai de cima do rosto e do texto que já vem na imagem, e fica numa altura só. O volume é acertado frase a frase.
+- O gancho automático só usa frase inteira, e o título fica numa faixa ou ao lado da pessoa.
+- Com duas pessoas empilhadas, a legenda fica entre o queixo de uma e o cabelo da outra; com o rosto muito grande, desce e diminui.
+- Tela dividida: o nome que já vem escrito na gravação aparece inteiro ou fica fora do quadro, sem sair cortado.
+- Anúncio de criador: o vídeo de apoio com gente já começa com a pessoa na imagem.
+- Reação: quando nenhum canto fica livre do rosto e do cabelo, os dois vídeos dividem a tela, e a proposta diz o motivo.
+- Tela dividida: o círculo escolhe um canto sem texto, e a sobra do fim é aparada quando um vídeo acaba um pouco antes do outro.
+
+### Painel
+- Escolha do formato do vídeo ao pedir os cortes, com o do canal já marcado. "Mais cortes" segue o formato do episódio e diz qual é.
+- Player, miniaturas, amostras, enquadramento, capa e Programar aparecem na proporção de cada corte, no computador e no celular. As
+  áreas das redes só aparecem em vídeo 9:16.
+- Estúdio nos quatro formatos: vídeo deitado maior em Ajustar, miniaturas na proporção certa e escolha do formato com o uso de cada um.
+  Quem troca o formato de um vídeo pronto vê em que formato ele ainda está.
+- Teclado em Ajustar: o foco não some ao abrir uma escolha nem para atrás do vídeo ou do rodapé.
+- O enquadramento não quebra mais em cenas de conteúdo e de cartão.
+
+### Para quem já tem projeto no Estúdio
+- Fala com legenda, tela dividida e anúncio agora olham também as trocas de cena. Um projeto deles feito na 0.4.0 aparece como
+  desatualizado, e `clipline criar --projeto` monta outra proposta. O vídeo já exportado não muda.
+
+### Claude Code e Codex
+- O painel e a vigia acham o Claude Code e o Codex instalados mesmo quando o comando não está no PATH. **Quem usa a vigia e não
+  tinha nenhum dos dois no PATH pode passar a ter os trechos escolhidos com a própria conta.** Para continuar escolhendo na conversa,
+  `[automatico] motor = "sessao"`, que a vigia agora respeita.
+- `clipline mcp --configuracao codex`: o bloco pronto do servidor MCP para o Codex, com prazo que não corta a montagem.
+- `sugerir-cortes` chama o Claude sem ferramentas, como o `fazer`: a transcrição é texto de terceiros.
+- Os pedidos ao agente servem para qualquer canal: saíram as frases que falavam só de política.
+
+### Correções
+- Se a montagem falha ao trocar o formato, o corte não passa mais a constar como mexido à mão.
+- A altura da legenda é conferida com os limites do formato do corte, no terminal, no servidor MCP e no pedido em texto.
+- `aprender-estilo --cortes` compara só cortes em pé com os Shorts do canal.
+- Em cortes com o recorte 4:5 sobre o desfoque ou com cartão, a imagem perdia um quadro em cada trecho e se adiantava em relação à legenda e
+  às fotos (0,37 s num corte de 90 s). **Para corrigir um corte antigo, monte de novo.**
+- A prévia de estilos podia quebrar ao desenhar a amostra.
+- Em programa só de áudio e sem capa, a conferência dizia que o gancho não apareceu, mesmo com o título na tela.
+- Anúncio de criador com dois vídeos de apoio parava com erro.
+- Vitrine com vídeo de produto e anúncio com trecho muito curto podiam parar com erro na hora de montar.
+- Alguns vídeos curtos paravam na hora de ouvir de novo os trechos em dúvida.
+- Antes e depois com a linha que volta: o texto do resultado aparecia desde o início, em cima do título.
 - O topo do painel cabe em tela de 320 px com a letra aumentada.
 
 ## [0.4.0] - 2026-12-27

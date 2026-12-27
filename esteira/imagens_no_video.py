@@ -11,7 +11,7 @@ from pathlib import Path
 
 from esteira import config
 from esteira.cortar import CORTE_MP4, IMAGENS_SUGERIDAS, TRABALHO
-from esteira.fluxo_imagens import FOTOS_BAIXADAS, _arquivos, _ler_sugeridas, chave_momento, ler_creditos, ler_ia
+from esteira.fluxo_imagens import FOTOS_BAIXADAS, IA_ORIGINAIS, _arquivos, _ler_sugeridas, chave_momento, ler_creditos, ler_ia
 from esteira.foto_em_cima import DIVIDIDA
 from esteira.imagens_ia.gerar import MAXIMO_VERSOES, arquivo_de_versao
 from esteira.pedidos import ARQUIVO, TIPOS, Momento, ajustar_tempos, ler_pedidos, rotulo_momento
@@ -139,6 +139,11 @@ def _baixada(credito: dict) -> dict:
     return {"original": f"{TRABALHO}/{FOTOS_BAIXADAS}/{original}", "onde": onde if isinstance(onde, list) and len(onde) == 4 else None}
 
 
+def _da_ia(trabalho: Path, arquivo: str) -> dict:
+    """A imagem de IA como veio, nos cortes que não são 9:16; vazio nos outros."""
+    return {"original": f"{TRABALHO}/{IA_ORIGINAIS}/{arquivo}"} if (trabalho / IA_ORIGINAIS / arquivo).is_file() else {}
+
+
 def imagens_do_corte(destino: Path) -> tuple[list[ImagemNoVideo], list[str]]:
     """As imagens que entram no corte.mp4 (em ordem de tempo) e os alertas do que ficou de fora."""
     destino = Path(destino)
@@ -165,7 +170,7 @@ def imagens_do_corte(destino: Path) -> tuple[list[ImagemNoVideo], list[str]]:
         lista.append(ImagemNoVideo(
             e.inicio_tela, e.fim_tela, f"{IMAGENS_SUGERIDAS}/{e.arquivo}", e.momento.tipo, e.chave,
             caminho.stat().st_mtime_ns, credito, DIVIDIDA if config.atual().imagens_disposicao == DIVIDIDA else "",
-            **_baixada(creditos.get(e.arquivo) or {}),
+            **(_da_ia(trabalho, e.arquivo) if e.momento.tipo == "ia" else _baixada(creditos.get(e.arquivo) or {})),
         ))
     return sorted(lista, key=lambda i: i.inicio), alertas
 

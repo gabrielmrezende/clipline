@@ -13,7 +13,9 @@ publicado.
    lê o título e o canal antes de baixar. Se o canal não está em `[automatico] canais`, ele pergunta se o vídeo é seu ou
    se você pode usar, e só baixa depois do sim. `Colocar fotos que combinam com a fala` autoriza, para esse pedido, baixar
    as fotos que o agente escolher: só de licença livre e com crédito. Em `Sobre o quê?`, que é opcional, escreva um
-   assunto para receber só trechos sobre ele ([como funciona](automatico.md#cortes-sobre-um-assunto)).
+   assunto para receber só trechos sobre ele ([como funciona](automatico.md#cortes-sobre-um-assunto)). Em `Formato do
+   vídeo`, escolha 9:16, 16:9, 1:1 ou 4:5; o do canal já vem marcado. A escolha vale para esse episódio, e `Mais cortes`
+   continua nela e diz qual é.
 2. **Acompanhe.** A tela diz o que está sendo feito e em que passo está. Pode fechar o navegador; o painel precisa
    continuar aberto no computador. `Parar` guarda o que já ficou pronto e `Continuar` segue dali. Um pedido por vez: os
    outros esperam na fila.
@@ -27,15 +29,19 @@ publicado.
    - **O que é dito.** Toque numa frase para tirar do corte, ou numa palavra sublinhada ("né", "tipo", uma palavra
      repetida) para tirar só ela. A tela mostra como a fala fica. O que muda o sentido não sai, e a tela diz por quê.
      `Trazer de volta` desfaz ([regras](automatico.md#tirar-uma-frase)).
-   - **Aparência.** Os quatro estilos desenhados no começo deste corte. Dá para aumentar, subir ou descer a legenda e
+   - **Aparência.** Os estilos desenhados no começo deste corte. Dá para aumentar, subir ou descer a legenda e
      ligar o gancho escrito; a amostra acompanha.
-   - **Enquadramento.** Cada cena do corte, com o quadro original e a parte que aparece no celular. Arraste para o lado de
-     quem fala, aproxime, ou mostre a imagem inteira. As mudanças de várias cenas vão numa montagem só. Precisa do vídeo do
+   - **Enquadramento.** Cada cena do corte, com o quadro original e a parte que aparece no vídeo. Arraste para o lado de
+     quem fala, aproxime, ou mostre a imagem inteira. Com duas pessoas, as janelas ficam uma em cima da outra em 9:16 e
+     4:5, e lado a lado em 16:9 e 1:1. As mudanças de várias cenas vão numa montagem só. Precisa do vídeo do
      episódio no computador.
    - **Fotos e imagens.** O que entrou, por que cada foto foi escolhida e de quem ela é, e os momentos que ficaram sem
      imagem, com o motivo. `Tirar do vídeo` e `Pôr de volta` valem na próxima montagem.
 6. **Escolha a capa.** Três quadros bons do corte; a parte escura é a que o perfil do Instagram corta. Sem escolha, cada
    rede usa a dela.
+
+O vídeo, as miniaturas, as amostras e a capa aparecem na proporção de cada corte. As áreas que os botões das redes cobrem,
+na edição avançada, só existem no 9:16: nos outros formatos o controle some, e a sua escolha volta no próximo corte em pé.
 
 A tela também conta o que a esteira decidiu: por que escolheu o trecho, o que corrigiu na legenda ("Ouvi Wikipedia,
 corrigi para Wikipédia") e o que vale olhar antes de aprovar. Um corte que a conferência não liberou aparece como
@@ -293,15 +299,15 @@ montagem, num quadro parado dos primeiros segundos; o corte não muda.
 
 | Pedido | O que faz |
 |---|---|
-| `GET /api/episodios/{ep}/cortes/{n}/aparencia` | o estilo em uso e os quatro estilos, cada um com o endereço da amostra, se é igual ao vídeo (`igual`), se o gancho tem lugar sem cobrir o rosto (`cabe`) e os ajustes que ainda mudam algo (`pode`) |
-| o mesmo, com `?ajuste=legenda-maior&ajuste=sem-gancho` | os quatro estilos com esses ajustes, na ordem |
+| `GET /api/episodios/{ep}/cortes/{n}/aparencia` | o estilo em uso e todos os estilos, cada um com o endereço da amostra, se é igual ao vídeo (`igual`), se o gancho tem lugar sem cobrir o rosto (`cabe`) e os ajustes que ainda mudam algo (`pode`) |
+| o mesmo, com `?ajuste=legenda-maior&ajuste=sem-gancho` | os mesmos estilos com esses ajustes, na ordem |
 | `POST /api/episodios/{ep}/cortes/{n}/refazer`, com `{"botoes": ["estilo-podcast", "legenda-maior"]}` | monta uma vez só com tudo o que foi escolhido |
 
 ## Enquadramento e pacote
 
 | Pedido | O que faz |
 |---|---|
-| `GET /api/episodios/{ep}/cortes/{n}/cenas` | as cenas do corte, com o quadro original de cada uma e as janelas que aparecem no celular; `"disponivel": false` e o motivo, sem o vídeo do episódio |
+| `GET /api/episodios/{ep}/cortes/{n}/cenas` | as cenas do corte, com o quadro original de cada uma e as janelas que aparecem no vídeo (`topo` e `altura`, e também `esquerda` e `largura` quando ficam lado a lado); `"disponivel": false` e o motivo, sem o vídeo do episódio |
 | `POST` no mesmo endereço, com `{"confirmado": true, "versao": "...", "cenas": [{"numero": 1, "tela": "", "janelas": [{"x": 0.4, "y": 0.5, "zoom": 1.2}]}]}` | monta com o novo enquadramento; 409 se ele mudou desde que a tela abriu |
 | `GET /api/episodios/{ep}/cortes/{n}/pacote.zip` | o vídeo (o final, se já foi aprovado), a capa e os textos de cada rede |
 

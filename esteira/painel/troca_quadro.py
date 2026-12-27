@@ -13,12 +13,13 @@ from esteira.quadro import (
     ALTURA, ALTURA_DE_BAIXO, ALTURA_DE_CIMA, ALTURA_MEDIO, CHEIO, DIVIDIDA, DUPLA, FAIXA, INTEIRO, LARGURA, MEDIO, SANGRIA,
     TOPO_DA_FAIXA, TOPO_MEDIO, Fonte, disposicao, plano_inteiro, tamanho_do_recorte,
 )
+from esteira.tela import Painel, Tela
 
 ZOOM = (1.0, 2.0)  # os limites da montagem
 VISIVEL = 0.2  # segundos: cena mais curta que isso ninguém chega a ver
 MESMA_PESSOA = 0.5  # larguras da janela: arrastada mais que isso, ela foi para outra pessoa, e o caminho de antes não vale
 APOIO_AO_REDOR = 0.98  # com uma foto em cima, quem fala aparece embaixo quase na altura inteira do quadro
-# Onde cada janela fica na tela: (topo, altura) em pixels de 1920.
+# Onde cada janela fica na tela em pé: (topo, altura) em pixels de 1920.
 LUGARES: dict[str, tuple[tuple[int, int], ...]] = {
     CHEIO: ((0, ALTURA),), MEDIO: ((TOPO_MEDIO, ALTURA_MEDIO),), FAIXA: ((TOPO_DA_FAIXA, round(LARGURA / PROPORCAO_FAIXA)),),
     DUPLA: ((0, ALTURA_DE_CIMA), (ALTURA_DE_CIMA, ALTURA_DE_BAIXO)), INTEIRO: (),
@@ -63,20 +64,30 @@ def cenas(faixas: Sequence[tuple[float, float]], planos: Sequence[Plano]) -> lis
     return saida
 
 
-def _proporcao(altura: int, fonte: Fonte) -> float:
+def _lugares(nome: str, tela: Tela) -> tuple[Painel, ...]:
+    """Onde cada janela da disposição fica na tela. Vazio: não há janela para mover (a imagem inteira, um slide)."""
+    if tela.em_pe:
+        return tuple(Painel(0, topo, LARGURA, altura) for topo, altura in LUGARES.get(nome, ()))
+    if nome in (CHEIO, FAIXA, MEDIO):
+        return (Painel(0, 0, *tela.tamanho),)
+    return tela.dupla if nome in (DUPLA, DIVIDIDA) else ()
+
+
+def _proporcao(onde: Painel, fonte: Fonte) -> float:
     """Largura da janela dividida pela altura dela, contando a forma do quadro original."""
-    return LARGURA / altura / fonte.proporcao
+    return onde.largura / onde.altura / fonte.proporcao
 
 
 def janelas(cena: Cena, fonte: Fonte) -> list[dict]:
     """Cada janela da cena sobre o quadro original (centro e zoom no instante mostrado) e o lugar dela na tela."""
     nome = disposicao(cena.plano)
     alvos = paineis(cena.plano) if nome in (DUPLA, DIVIDIDA) else [cena.plano]
-    saida = []
-    for alvo, (topo, altura) in zip(alvos, LUGARES[nome]):
+    saida, tela = [], fonte.tela
+    for alvo, onde in zip(alvos, _lugares(nome, tela)):
         x, y = centro_em(alvo, cena.instante)
-        saida.append({"x": round(x, 4), "y": round(y, 4), "zoom": round(alvo.zoom, 3), "proporcao": round(_proporcao(altura, fonte), 4),
-                      "topo": round(topo / ALTURA, 4), "altura": round(altura / ALTURA, 4)})
+        saida.append({"x": round(x, 4), "y": round(y, 4), "zoom": round(alvo.zoom, 3), "proporcao": round(_proporcao(onde, fonte), 4),
+                      "topo": round(onde.y / tela.altura, 4), "altura": round(onde.altura / tela.altura, 4),
+                      "esquerda": round(onde.x / tela.largura, 4), "largura": round(onde.largura / tela.largura, 4)})
     return saida
 
 
@@ -97,11 +108,11 @@ def _preso(centro: float, tamanho: float) -> float:
     return round(min(max(centro, metade), 1 - metade), 4)
 
 
-def _mover(alvo: Plano, instante: float, nova: tuple[float, float, float], altura: int, fonte: Fonte) -> Plano:
+def _mover(alvo: Plano, instante: float, nova: tuple[float, float, float], onde: Painel, fonte: Fonte) -> Plano:
     """`alvo` com o centro e o zoom novos no `instante` mostrado. Se ele segue a pessoa, o caminho anda junto."""
     x, y, zoom = nova
-    zoom = min(max(zoom, ZOOM[0]), ZOOM[1])
-    janela = tamanho_do_recorte(zoom, fonte, LARGURA, altura)
+    zoom = min(max(zoom, ZOOM[0]), max(ZOOM[1], alvo.zoom))
+    janela = tamanho_do_recorte(zoom, fonte, *onde.tamanho)
     x, y = _preso(x, janela.largura), _preso(y, janela.altura)
     antes = centro_em(alvo, instante)
     dx, dy = x - antes[0], y - antes[1]
@@ -116,18 +127,18 @@ def _mostra(rosto: Sequence[float], x: float, y: float, janela: Janela) -> bool:
 
 
 def _um_quadro(plano: Plano, instante: float, nova: tuple[float, float, float], nome: str, fonte: Fonte) -> Plano:
-    altura, igual = LUGARES[nome][0][1], disposicao(plano) == nome
-    movido = _mover(plano if igual else replace(plano, trajeto=None, divisao=None), instante, nova, altura, fonte)
+    onde, igual = _lugares(nome, fonte.tela)[0], disposicao(plano) == nome
+    movido = _mover(plano if igual else replace(plano, trajeto=None, divisao=None), instante, nova, onde, fonte)
     if nome == FAIXA:
         return movido
     antes = plano.divisao[0] if igual else {}
     x, y = centro_em(movido, instante)
-    janela = tamanho_do_recorte(movido.zoom, fonte, LARGURA, altura)
+    janela = tamanho_do_recorte(movido.zoom, fonte, *onde.tamanho)
     rosto = antes.get("rosto")
     if isinstance(rosto, list) and len(rosto) == 4 and _mostra(rosto, x, y, janela):
         painel = dict(antes)
     else:  # a foto dividida precisa saber que parte do quadro mostrar embaixo, e o rosto medido era de outra pessoa
-        metade = min(LARGURA / ALTURA_DE_BAIXO / fonte.proporcao * APOIO_AO_REDOR, 1 - 2 * SANGRIA) / 2
+        metade = min(_proporcao(fonte.tela.apoio[1], fonte) * APOIO_AO_REDOR, 1 - 2 * SANGRIA) / 2
         meio = min(max(x, SANGRIA + metade), 1 - SANGRIA - metade)
         painel = {"quadro": nome, "area": [round(v, 4) for v in (meio - metade, SANGRIA, meio + metade, 1 - SANGRIA)]}
     return replace(movido, divisao=[painel])
@@ -141,13 +152,16 @@ def mudar(cena: Cena, mudanca: Mudanca, fonte: Fonte) -> Plano:
         raise ValueError(f"a cena {mudanca.numero} não pode virar {nome!r}")
     if nome == INTEIRO:
         return plano if atual == INTEIRO else plano_inteiro(plano.inicio, plano.fim, None)
-    if len(mudanca.janelas) != len(LUGARES[nome]):
-        raise ValueError(f"a cena {mudanca.numero} precisa de {len(LUGARES[nome])} janela(s)")
+    lugares = _lugares(nome, fonte.tela)
+    if not lugares:
+        raise ValueError(f"a cena {mudanca.numero} mostra a imagem inteira e não tem janela para mover")
+    if len(mudanca.janelas) != len(lugares):
+        raise ValueError(f"a cena {mudanca.numero} precisa de {len(lugares)} janela(s)")
     if nome not in (DUPLA, DIVIDIDA):
         return _um_quadro(plano, cena.instante, mudanca.janelas[0], nome, fonte)
     novos = []
-    for metade, antes, nova, (_, altura) in zip(paineis(plano), plano.divisao, mudanca.janelas, LUGARES[nome]):
-        movida = _mover(metade, cena.instante, nova, altura, fonte)
+    for metade, antes, nova, onde in zip(paineis(plano), plano.divisao, mudanca.janelas, lugares):
+        movida = _mover(metade, cena.instante, nova, onde, fonte)
         painel = {**antes, "x": movida.x, "y": movida.y, "zoom": movida.zoom}
         painel.pop("trajeto", None)
         novos.append({**painel, "trajeto": movida.trajeto} if movida.trajeto else painel)

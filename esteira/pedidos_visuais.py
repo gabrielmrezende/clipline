@@ -8,17 +8,19 @@ import re
 import unicodedata
 
 from esteira.aparencia import (
-    ALTURA_MAXIMA, ALTURA_MINIMA, ESTILOS, LEGENDAS, TAMANHO_MAXIMO, TAMANHO_MINIMO, Visual,
+    ESTILOS, LEGENDAS, TAMANHO_MAXIMO, TAMANHO_MINIMO, Visual,
 )
 from esteira.cartao import GANCHO_MAXIMO
+from esteira.tela import FORMATOS, PADRAO, VERTICAL, Tela, do_visual, por_nome
 
 PASSO_DO_TAMANHO, PASSO_DA_ALTURA = 15, 120  # por cento e pixels de 1920
 POUCO, MUITO = 0.5, 1.8
-SOBE_ATE, DESCE_ATE = 460, 1500  # sem entrar no lugar do cartão nem no texto do post
+SOBE_ATE, DESCE_ATE = 460, 1500  # no vídeo em pé: sem entrar no lugar do cartão nem no texto do post
 BOTOES = {
     "legenda-maior": "legenda maior", "legenda-menor": "legenda menor", "legenda-mais-alta": "legenda mais alta",
     "legenda-mais-baixa": "legenda mais baixa", "sem-gancho": "sem gancho", "com-gancho": "com gancho",
     **{f"estilo-{nome}": f"estilo {nome}" for nome in ESTILOS},
+    **{f"formato-{nome.replace(':', 'x')}": f"formato {nome}" for nome in FORMATOS},
 }
 
 _LEGENDA = r"(?:legendas?|letras?|fontes?|captions?|subtitles?|subs|font|text)"
@@ -45,6 +47,29 @@ def _quanto(parte: str) -> float:
 
 def _sem_quanto(parte: str) -> str:
     return re.sub(r"\b(?:um pouco|um pouquinho|pouco|pouquinho|a bit|a little|slightly|muito|much|a lot|way)\b", " ", parte)
+
+
+_FORMATOS = {
+    "9:16": r"9 16|9x16|vertical|em pe|portrait",
+    "16:9": r"16 9|16x9|horizontal|deitado|deitada|widescreen|landscape",
+    "1:1": r"1 1|1x1|quadrado|quadrada|square",
+    "4:5": r"4 5|4x5",
+}
+
+
+def _formato(parte: str) -> dict | None:
+    """O tamanho do vídeo: "faz na horizontal", "formato 1:1"."""
+    for nome, palavras in _FORMATOS.items():
+        if re.search(rf"\b(?:{palavras})\b", parte):
+            return {"formato": nome} if not _sobra(parte, rf"{palavras}|formato|format|tamanho|size|video|tela|versao|em") else None
+    return None
+
+
+def _limites(tela: Tela) -> tuple[int, int]:
+    """Até onde a legenda sobe e desce por pedido."""
+    if tela.em_pe:
+        return SOBE_ATE, DESCE_ATE
+    return tela.topo_da_legenda, tela.altura_da_legenda + round(0.04 * tela.altura)
 
 
 def _estilo(parte: str) -> dict | None:
@@ -114,11 +139,13 @@ def _tamanho_e_altura(parte: str, visual: Visual, em_legenda: bool) -> dict | No
         if chave == "tamanho":
             novo = round(visual.tamanho + sinal * PASSO_DO_TAMANHO * _quanto(parte))
             return {"tamanho": min(TAMANHO_MAXIMO, max(TAMANHO_MINIMO, novo))}
-        novo = round(visual.altura + sinal * PASSO_DA_ALTURA * _quanto(parte))
+        tela = visual.tela
+        sobe_ate, desce_ate = _limites(tela)
+        novo = round(visual.altura + sinal * PASSO_DA_ALTURA * tela.altura / VERTICAL.altura * _quanto(parte))
         # Nunca passa do limite do lado para onde anda, e nunca anda para o lado contrário do pedido.
-        limite = max(SOBE_ATE, novo) if sinal < 0 else min(DESCE_ATE, novo)
+        limite = max(sobe_ate, novo) if sinal < 0 else min(desce_ate, novo)
         limite = min(limite, visual.altura) if sinal < 0 else max(limite, visual.altura)
-        return {"altura": min(ALTURA_MAXIMA, max(ALTURA_MINIMA, limite))}
+        return {"altura": min(tela.altura_maxima, max(tela.altura_minima, limite))}
     return None
 
 
@@ -140,7 +167,7 @@ def entender(pedido: str, visual: Visual) -> dict | None:
     for parte in re.split(r"\s*(?:,|;|\+|&|\be\b|\band\b|\bmas\b|\bbut\b)\s*", _simples(pedido)):
         if not _ENFEITE.sub(" ", parte).split():
             continue
-        achada = _gancho(parte) or _queimada(parte) or _estilo(parte) or _tamanho_e_altura(parte, visual, em_legenda)
+        achada = _gancho(parte) or _queimada(parte) or _formato(parte) or _estilo(parte) or _tamanho_e_altura(parte, visual, em_legenda)
         if achada is None:
             return None
         em_legenda = bool(re.search(rf"\b{_LEGENDA}\b", parte)) or em_legenda
@@ -154,6 +181,12 @@ def do_botao(botao: str, visual: Visual) -> dict:
 
 
 def juntar(guardado: dict, mudancas: dict) -> dict:
-    """O `visual` do corte com as mudanças. Um estilo novo traz a legenda dele: a escolhida antes deixa de valer."""
+    """O `visual` do corte com as mudanças. Um estilo novo traz a legenda dele: a escolhida antes deixa de valer. Num formato
+    novo, a altura de antes também: ela é em pixels da outra tela."""
     antes = {c: v for c, v in guardado.items() if not (c == "legenda" and "estilo" in mudancas)}
-    return {**antes, **mudancas}
+    if "formato" not in mudancas:
+        return {**antes, **mudancas}
+    if por_nome(mudancas["formato"] or PADRAO) != do_visual(guardado):
+        antes.pop("altura", None)
+    antes.pop("formato", None)
+    return {**antes, **{c: v for c, v in mudancas.items() if c != "formato"}, **por_nome(mudancas["formato"] or PADRAO).no_visual}

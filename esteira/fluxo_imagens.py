@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from esteira import caminhos, config, fala, foto_em_cima, rede, servicos as modulo_servicos, wikimedia
+from esteira import caminhos, config, fala, foto_em_cima, rede, servicos as modulo_servicos, tela as telas, wikimedia
 from esteira.cartao import gerar_cartao, linha_fonte
 from esteira.cortar import IMAGENS_SUGERIDAS, TRABALHO, ler_aprovados, pasta_de_trabalho, pasta_do_corte
 from esteira.episodio import slug
@@ -29,7 +29,8 @@ from esteira.wikimedia import Consulta
 
 SUGERIDAS = "sugeridas.json"
 CREDITOS = "creditos.json"
-FOTOS_BAIXADAS = "fotos"  # em trabalho/: as fotos como vieram, para a parte de cima da tela dividida
+FOTOS_BAIXADAS = "fotos"  # em trabalho/: as fotos como vieram, para a tela dividida e os formatos que não são 9:16
+IA_ORIGINAIS = "ia"  # em trabalho/: as imagens de IA como vieram, nos cortes que não são 9:16
 CAMPOS_CREDITO = ("autor", "licenca", "pagina", "titulo")
 GUIA = "guia.md"
 IA = "ia.json"
@@ -112,7 +113,8 @@ def buscar_episodio(
         with tempfile.TemporaryDirectory() as temporaria:
             if consultar is None and config.atual().imagens_busca == "conferida":
                 do_corte = servicos or modulo_servicos.do_corte(PRAZO_CONFERIDA)
-                conferida = ProcuraConferida(do_corte, config.atual().imagens_licencas, detector_de_rostos())
+                conferida = ProcuraConferida(do_corte, config.atual().imagens_licencas, detector_de_rostos(),
+                                             not telas.do_corte(destino).deitada)
                 conferida.preparar([momentos[p - 1] for p in posicoes])
 
                 def procurar(p: int) -> Achado:
@@ -189,15 +191,20 @@ def recorte_da_foto(m: Momento, candidata: dict) -> Caixa | None:
 
 def montar_ultimo_olhar(destino: Path, numero: int, momentos: dict[int, Momento]) -> dict[int, Path]:
     """Uma folha por momento com as fotos escolhidas do jeito que vão aparecer, feitas das miniaturas."""
-    candidatas, folhas = pasta_de_trabalho(destino) / "candidatas", {}
+    candidatas, folhas, tela = pasta_de_trabalho(destino) / "candidatas", {}, telas.do_corte(destino)
     with tempfile.TemporaryDirectory() as temporaria:
         for p, m in momentos.items():
             quadros = []
             for escolha in m.escolhas:
                 mini = candidatas / MINIATURAS / f"{numero:02d}-{p}-{escolha}.jpg"
                 quadro, candidata = Path(temporaria) / f"{p}-{escolha}.jpg", m.candidatas[escolha - 1]
-                quadros.append(foto_em_cima.previa(mini, quadro, candidata.get("onde")) if _dividida()
-                               else preparar_foto(mini, quadro, recorte_da_foto(m, candidata)))
+                if _dividida():
+                    quadros.append(foto_em_cima.previa(mini, quadro, candidata.get("onde"), tela))
+                elif tela.em_pe:
+                    quadros.append(preparar_foto(mini, quadro, recorte_da_foto(m, candidata)))
+                else:
+                    quadros.append(foto_em_cima.encher(mini, "foto", quadro, tela, tela.altura_da_legenda, candidata.get("onde"),
+                                                       baixada=True))
             folhas[p] = candidatas / f"{numero:02d}-{p}-quadros.jpg"
             montar_quadros(f"Corte {numero:02d} · momento {p} · {m.nome}", quadros, folhas[p])
     return folhas
@@ -348,7 +355,7 @@ def _bloco_guia(
         linha = _linha_ia(pasta, chave, ia)
         if linha:
             linhas.append(linha)
-        linhas.append(f'Prompt (9:16): "{m.prompt}"')
+        linhas.append(f'Prompt ({telas.do_corte(pasta.parent).nome}): "{m.prompt}"')
         return "\n".join(linhas)
     presentes = [(k, nome) for k, nome in enumerate(_arquivos(m, chave), 1) if nome in geradas and (pasta / nome).exists()]
     if presentes:
@@ -424,11 +431,11 @@ def _gravar_creditos(trabalho: Path, creditos: dict[str, dict]) -> None:
     os.replace(temporario, caminho)
 
 
-def _credito(m: Momento, k: int) -> dict:
-    """A procedência da opção k: a candidata escolhida na hora do download."""
+def _credito(m: Momento, k: int, guardada: bool) -> dict:
+    """A procedência da opção k: a candidata escolhida na hora do download. `guardada`: a foto como veio está no disco."""
     c = m.candidatas[m.escolhas[k - 1] - 1]
     credito = {campo: c.get(campo, "") for campo in CAMPOS_CREDITO}
-    return {**credito, "original": _nome_da_baixada(c), "onde": c.get("onde") or []} if _dividida() else credito
+    return {**credito, "original": _nome_da_baixada(c), "onde": c.get("onde") or []} if guardada else credito
 
 
 def _dividida() -> bool:
@@ -484,6 +491,8 @@ def _sugerir_um(
     pasta.mkdir(exist_ok=True)
     # Só o que a própria esteira gerou sai da frente, e vai para uma reserva (não para o lixo): se o download de
     # uma foto falhar (sem rede, por exemplo), a versão anterior com o mesmo nome volta, com o crédito dela.
+    # A imagem sugerida é sempre 9:16: na tela dividida e nos outros formatos, o vídeo é montado com a foto como veio.
+    guardar = _dividida() or not telas.do_corte(destino).em_pe
     reserva = trabalho / RESERVA
     shutil.rmtree(reserva, ignore_errors=True)
     reserva.mkdir()
@@ -520,7 +529,7 @@ def _sugerir_um(
                     ) -> None:
                         baixar(url, baixada)
                         preparar_foto(baixada, c, recorte)
-                        if _dividida():  # depois da sugerida: mais nova que ela, enquanto ninguém a troca
+                        if guardar:  # depois da sugerida: mais nova que ela, enquanto ninguém a troca
                             _guardar_baixada(baixada, trabalho, candidata)
                     motivo = _produzir(pasta / nome, produzir, "download falhou")
                 if motivo and (reserva / nome).is_file() and not (pasta / nome).exists():
@@ -535,7 +544,7 @@ def _sugerir_um(
                     falhas.append((k, motivo))
                 else:
                     if m.tipo == "foto":  # antes da lista: foto listada sempre tem a procedência
-                        creditos[nome] = _credito(m, k)
+                        creditos[nome] = _credito(m, k, guardar)
                         _gravar_creditos(trabalho, creditos)
                     geradas.append(nome)
                     _gravar_sugeridas(trabalho, geradas)  # lista sempre em dia, mesmo se interromper

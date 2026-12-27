@@ -11,7 +11,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from difflib import SequenceMatcher
 
-from esteira import pedacos
+from esteira import pedacos, som
 from esteira.certeza import fracao
 from esteira.modelos import Palavra
 from esteira.voz_no_som import Escuta
@@ -98,6 +98,20 @@ def ouvinte(modelo, video: str, idioma: str, lotes: Sequence[int]) -> Ouvir:
 
 
 def _nas_janelas(modelo, video: str, idioma: str, lote: int, janelas: list[Janela], exemplo: str) -> Blocos:
+    """O faster-whisper para com erro quando as janelas de um pedido, que se cruzam, somam mais que o som inteiro. É o que
+    acontece num vídeo de meio minuto: ali elas vão em mais de um pedido."""
+    amostras = getattr(modelo, "amostras", None)
+    inteiro = len(amostras(video)) / som.TAXA if amostras else float("inf")
+    grupos: list[list[Janela]] = []
+    for a, b in janelas:
+        if grupos and sum(y - x for x, y in grupos[-1]) + b - a < inteiro:
+            grupos[-1].append((a, b))
+        else:
+            grupos.append([(a, b)])
+    return [bloco for grupo in grupos for bloco in _num_pedido(modelo, video, idioma, lote, grupo, exemplo)]
+
+
+def _num_pedido(modelo, video: str, idioma: str, lote: int, janelas: list[Janela], exemplo: str) -> Blocos:
     opcoes = {"initial_prompt": exemplo} if exemplo else {}
     segmentos, _ = modelo.transcribe(
         video, language=idioma, word_timestamps=True, vad_filter=False, batch_size=lote,

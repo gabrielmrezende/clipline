@@ -15,7 +15,19 @@ export type SeloValor =
   | "vídeo final desatualizado"
   | "pronto";
 
-export interface Bloco {
+/** O tamanho do vídeo de um corte, em pixels, e o nome do formato ("16:9"). Sem elas, é o 9:16 de sempre. */
+export interface Medidas {
+  formato?: string;
+  largura?: number;
+  altura?: number;
+}
+
+/** Um dos formatos que dá para pedir. */
+export interface FormatoDoVideo extends Medidas {
+  descricao: string;
+}
+
+export interface Bloco extends Medidas {
   numero: number;
   titulo: string;
   pasta: string;
@@ -58,7 +70,7 @@ export interface Aprovacao {
   motivo: string | null;
 }
 
-export interface CorteDetalhe {
+export interface CorteDetalhe extends Medidas {
   bloco: Bloco;
   guia: string | null;
   imagens: string[];
@@ -481,7 +493,7 @@ export interface Ritmo {
   calendario: boolean;
 }
 
-export interface CorteAProgramar {
+export interface CorteAProgramar extends Medidas {
   numero: number;
   titulo: string;
   video: string | null;
@@ -497,7 +509,7 @@ export interface CorteAProgramar {
   falhas: { rede: string; erro: string }[];
 }
 
-export interface CorteProgramado {
+export interface CorteProgramado extends Medidas {
   numero: number;
   titulo: string;
   video: string | null;
@@ -656,7 +668,7 @@ export function segundosTexto(segundos: number): string {
 /** "revisar": há vídeo, mas a esteira não confia nele e diz o motivo. */
 export type EstadoDoCorte = "para ver" | "revisar" | "aprovado" | "fazendo" | "erro";
 
-export interface CorteDaFita {
+export interface CorteDaFita extends Medidas {
   numero: number;
   titulo: string;
   inicio: number;
@@ -677,6 +689,8 @@ export type EstadoDoFazer = "na fila" | "fazendo" | "parando" | "esperando" | "p
 export interface EpisodioDaTela {
   nome: string;
   duracao: number;
+  /** O formato dos cortes novos deste episódio. */
+  formato?: string;
   cortes: CorteDaFita[];
   aviso: string | null;
   /** O assunto pedido, e o que dele não apareceu na conversa. */
@@ -713,6 +727,8 @@ export interface PedidoFazer {
   mais?: number | null;
   /** A aparência escolhida na página Criar; vazia, a do canal. */
   estilo?: string;
+  /** O formato pedido; vazio, o do canal. */
+  formato?: string;
 }
 
 export interface Inicio {
@@ -721,6 +737,9 @@ export interface Inicio {
   episodios: EpisodioDaTela[];
   pode_fazer: boolean;
   videos: string[];
+  /** Os formatos que dá para pedir e o que o canal usa. */
+  formatos?: FormatoDoVideo[];
+  formato_do_canal?: string;
 }
 
 export interface VideoLido {
@@ -738,8 +757,8 @@ export interface Conferencia {
 
 export const lerInicio = () => pedir<Inicio>("/api/inicio");
 export const consultarVideo = (alvo: string) => enviarJson<VideoLido>("/api/fazer/consultar", "POST", { alvo });
-export const pedirCortes = (alvo: string, quantos: number | null, direito: boolean, fotos: boolean, sobre: string, estilo = "") =>
-  enviarJson<PedidoFazer>("/api/fazer", "POST", { alvo, quantos, direito, fotos, sobre, ...(estilo ? { estilo } : {}) });
+export const pedirCortes = (alvo: string, quantos: number | null, direito: boolean, fotos: boolean, sobre: string, estilo = "", formato = "") =>
+  enviarJson<PedidoFazer>("/api/fazer", "POST", { alvo, quantos, direito, fotos, sobre, ...(estilo ? { estilo } : {}), ...(formato ? { formato } : {}) });
 export const pararFazer = (id: string) =>
   enviarJson<PedidoFazer>(`/api/fazer/${encodeURIComponent(id)}/parar`, "POST", { confirmado: true });
 export const continuarEpisodio = (ep: string, fotos = false) =>
@@ -834,22 +853,24 @@ export interface JanelaDoQuadro {
   zoom: number;
   /** Largura dividida pela altura da janela, em frações do quadro original. */
   proporcao: number;
-  /** Onde ela aparece na tela do celular, em frações da altura. */
+  /** Onde ela aparece no vídeo pronto, em frações da altura e da largura dele. Sem as duas últimas, a largura toda. */
   topo: number;
   altura: number;
+  esquerda?: number;
+  largura?: number;
 }
 export interface CenaDoCorte {
   numero: number;
   /** Segundo do vídeo pronto em que ela começa e quanto dura. */
   em: number;
   dura: number;
-  tela: "cheio" | "medio" | "faixa" | "dupla" | "dividida" | "inteiro";
+  tela: "cheio" | "medio" | "faixa" | "dupla" | "dividida" | "inteiro" | "conteudo" | "cartao";
   /** A janela acompanha a pessoa. */
   segue: boolean;
   janelas: JanelaDoQuadro[];
   imagem: string;
 }
-export interface Cenas {
+export interface Cenas extends Medidas {
   disponivel: boolean;
   motivo: string;
   versao: string;

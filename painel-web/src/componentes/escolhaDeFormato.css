@@ -1,0 +1,90 @@
+/* O formato do vídeo: um retângulo na proporção certa e o que ele é. Fica sobre o azul da tela inicial. */
+.formatos {
+  max-width: 45.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  border: 0;
+}
+.formatos legend {
+  padding: 0;
+  font-size: 0.9375rem;
+  font-weight: 560;
+}
+.formatos-opcoes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.35rem;
+}
+.formato {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: transform 0.16s var(--ease-out);
+}
+.formato:active {
+  transform: scale(0.98);
+}
+.formato input {
+  position: absolute;
+  opacity: 0;
+}
+.formato:has(input:checked) {
+  border-color: var(--momento);
+  box-shadow: inset 0 0 0 1px var(--momento);
+}
+.formato:has(input:focus-visible) {
+  outline: 3px solid var(--momento);
+  outline-offset: 3px;
+}
+.formato-desenho {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+}
+.formato-desenho > span {
+  width: calc(1.125rem * var(--escala, 1));
+  aspect-ratio: var(--proporcao, 9 / 16);
+  border: 2px solid currentColor;
+  border-radius: 4px;
+}
+.formato:has(input:checked) .formato-desenho > span {
+  border-color: var(--momento);
+  background: var(--momento);
+}
+.formato-texto {
+  display: grid;
+  gap: 0.15rem;
+}
+.formato-nome {
+  font-weight: 700;
+}
+.formato-canal {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.formato small {
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+@media (min-width: 640px) {
+  .formatos-opcoes {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .formato {
+    transition: none;
+  }
+  .formato:active {
+    transform: none;
+  }
+}

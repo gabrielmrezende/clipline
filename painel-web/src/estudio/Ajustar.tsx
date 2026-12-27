@@ -47,6 +47,7 @@ function Mesa({ estado, opcoes, aoExportar, linha }: Props & { linha: Linha }) {
   const achado = achar(linha, escolhido);
   const desligado = estado.ocupado;
   const folha = useRef<HTMLDivElement>(null);
+  const naFolha = useRef(false);
 
   // O item saiu (tirado ou desfeito): a folha volta para as escolhas.
   useEffect(() => {
@@ -54,6 +55,9 @@ function Mesa({ estado, opcoes, aoExportar, linha }: Props & { linha: Linha }) {
   }, [escolhido, achado]);
   useEffect(() => {
     folha.current?.scrollTo?.({ top: 0 });
+    // O botão apertado na folha saiu junto com ela: o teclado continua no começo do que entrou no lugar, e não no alto da página.
+    if (document.activeElement === document.body && naFolha.current) folha.current?.querySelector<HTMLElement>("h2")?.focus();
+    naFolha.current = false;
   }, [escolhido]);
 
   const mudar = (...mudancas: Mudanca[]) => void estado.mudar(...mudancas);
@@ -61,6 +65,7 @@ function Mesa({ estado, opcoes, aoExportar, linha }: Props & { linha: Linha }) {
   const atualizar = () => void estado.fazer("previa");
 
   function abrir(item: ItemCru | null) {
+    naFolha.current = larga && !!folha.current?.contains(document.activeElement);
     setEscolhido(item?.id ?? null);
     if (item && (tocador.quadro < item.inicio || tocador.quadro >= fimDe(item))) {
       tocador.ir(item.inicio + Math.min(Math.round(linha.fps * 0.4), Math.floor(item.duracao / 2)));
@@ -99,13 +104,13 @@ function Mesa({ estado, opcoes, aoExportar, linha }: Props & { linha: Linha }) {
       decisao={projeto.decisoes.find((d) => d.id === achado.item.id)}
       desligado={desligado || !!achado.trilha.trancada}
       aoAjustar={(novos, logo) => ajustar(achado.item.id, novos, logo)}
-      aoFechar={larga ? () => setEscolhido(null) : undefined}
+      aoFechar={larga ? () => abrir(null) : undefined}
     />
   ) : null;
   const escolhas = <Escolhas projeto={projeto} agente={opcoes?.agente ?? ""} aoIr={(id) => abrir(achar(linha, id)?.item ?? null)} />;
 
   return (
-    <div className="mesa">
+    <div className="mesa" data-deitado={linha.largura > linha.altura || undefined} data-em-pe={linha.largura / linha.altura < 0.7 || undefined} style={{ "--proporcao": linha.largura / linha.altura } as React.CSSProperties}>
       <Palco
         projeto={projeto}
         previa={mostra}

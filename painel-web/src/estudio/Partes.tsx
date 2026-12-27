@@ -68,6 +68,7 @@ export function Partes({ linha, quadro, escolhido, desligado, retratos, mapa, ao
                 {trilha.papel === "principal" && retratos ? (
                   <span
                     className="parte-foto"
+                    data-em-pe={retratos.proporcao < 0.7 || undefined}
                     aria-hidden="true"
                     style={fundoDoRetrato(retratos, segundoNaPrevia(mapa, item, Math.floor(item.duracao / 2), linha.fps))}
                   />

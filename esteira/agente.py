@@ -11,8 +11,7 @@ ajustar as regras do canal e comparar modelos e versões da skill.
 import hashlib
 import json
 import re
-import shutil
-import subprocess
+import tempfile
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -27,7 +26,6 @@ CANDIDATOS_PROPOSTA = "candidatos.proposta.md"
 APRENDIZADO = "aprendizado.md"
 SKILL = caminhos.AUTOMACAO / "skills" / "escolher-cortes" / "SKILL.md"
 LIMITE_TRANSCRICAO = 400_000  # caracteres; um episódio de 2 h fica bem abaixo
-TEMPO_LIMITE = 900
 SEM_REGRAS = "(o canal ainda não escreveu as regras dele: siga só a skill)"
 MODELOS_DE_CONTEXTO = ("Contexto.exemplo", "Contexto.exemplo.en")
 # Os modelos que o `init` de versões anteriores copiou, pela `_marca`. Mudou um modelo? A marca do antigo entra aqui.
@@ -45,17 +43,10 @@ class ErroAgente(Exception):
 
 
 def _executar_claude(comando: list[str], entrada: str) -> str:
-    programa = shutil.which(comando[0])  # o caminho completo: no Windows, o do npm é um .cmd que o Python não acha só pelo nome
-    if programa is None:
-        raise ErroAgente("Claude Code não encontrado no PATH: instale-o ou faça a etapa 3 numa sessão interativa.")
-    try:
-        r = subprocess.run([programa, *comando[1:]], input=entrada, capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=TEMPO_LIMITE)
-    except subprocess.TimeoutExpired:
-        raise ErroAgente(f"o Claude não respondeu em {TEMPO_LIMITE // 60} min") from None
-    if r.returncode != 0:
-        raise ErroAgente(f"o Claude terminou com erro: {r.stderr.strip()[-400:]}")
-    return r.stdout
+    from esteira.motor import executar  # o motor usa este módulo
+
+    with tempfile.TemporaryDirectory(prefix="clipline-", ignore_cleanup_errors=True) as vazia:
+        return executar(comando, entrada, Path(vazia))
 
 
 def _marca(texto: str) -> str:
@@ -141,8 +132,10 @@ def sugerir_cortes(
     pasta_contexto: Path | None = None,
 ) -> Path:
     """Grava aprovados.proposta.json (e candidatos.proposta.md). Nunca toca no aprovados.json."""
+    from esteira.motor import comando_claude
+
     pasta = caminhos.garantir_escrita(Path(pasta))
-    comando = ["claude", "-p", "--output-format", "json"] + (["--model", modelo] if modelo else [])
+    comando = comando_claude(modelo or "", com_imagens=False)  # sem ferramentas: a transcrição é texto de terceiros
     dados = extrair_json(executar(comando, montar_pedido(pasta, pasta_contexto)))
     candidatos = dados.pop("candidatos_md", None)
     proposta = {

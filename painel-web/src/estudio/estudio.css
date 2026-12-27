@@ -549,6 +549,13 @@ input:disabled ~ * {
   padding: 1.25rem;
   border: 0;
 }
+/* O pé da folha fica preso embaixo: quem anda pelo teclado não para atrás dele. */
+.lateral-corpo :is(a, button, input, select, textarea, summary) {
+  scroll-margin-bottom: 5.5rem;
+}
+.lateral-corpo h2:focus {
+  outline: none;
+}
 .lateral-corpo h2 {
   margin: 0;
   font-size: 1.0625rem;

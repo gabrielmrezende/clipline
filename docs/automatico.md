@@ -41,7 +41,16 @@ O alvo pode ser um link, um arquivo de vídeo ou a pasta de um episódio já com
 - Sem o extra `vozes-locais` (nem o pyannote), o enquadramento segue o rosto que aparece, sem separar as vozes.
 
 Opções: `--quantos 5`, `--sobre "impostos e pão"`, `--quadro "Meu Podcast"`, `--numero 12`, `--convidado "Nome"`,
-`--pessoas 2`, `--motor claude|codex|sessao`, `--modelo`, `--json`.
+`--pessoas 2`, `--formato 16:9`, `--motor claude|codex|sessao`, `--modelo`, `--json`.
+
+## Em pé, deitado, quadrado ou 4:5
+
+```powershell
+.venv\Scripts\python.exe -m esteira fazer "<link>" --formato 16:9
+```
+
+`9:16` é em pé, para Shorts, Reels e TikTok, e é o que sai se você não disser nada. `16:9` é deitado, para o YouTube de sempre.
+`1:1` é quadrado e `4:5` é quase em pé, para o feed. Para o canal inteiro, `formato = "16:9"` em `[video]`, no `clipline.toml`.
 
 ## Mais cortes do mesmo episódio
 
@@ -154,7 +163,27 @@ como indício na próxima escolha ([como](resultados.md)).
 | `sessao` | O agente com quem você já está conversando responde (ver abaixo). Não abre outro agente nem gasta outra sessão |
 
 Sem `--motor`, vale o de `[automatico] motor`; depois `sessao`, se o comando foi rodado de dentro do Claude Code ou do
-Codex; depois o que estiver instalado.
+Codex; depois o que estiver instalado, primeiro o do `PATH`.
+
+### Tenho só o aplicativo, sem o comando `claude` ou `codex`
+
+Abra a pasta do clipline no aplicativo e peça na conversa: "faz os cortes deste episódio: <link>". Quem responde é a própria
+conversa (`sessao`), e nada mais precisa ser instalado.
+
+O **painel**, o Estúdio aberto pelo painel e a **vigia** trabalham sem conversa, então precisam de um programa que o clipline
+possa chamar. Ele procura no `PATH` e, se não achar, nestes lugares:
+
+| Agente | Onde |
+|---|---|
+| Claude Code | `.local/bin` (o instalador oficial), WinGet, npm e Homebrew, e a cópia que vem na extensão do VS Code ou do Cursor |
+| Codex | `.local/bin`, `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` (o instalador oficial), WinGet, npm e Homebrew, a extensão do VS Code e a cópia que o aplicativo do Codex guarda |
+
+- O aplicativo do Claude não oferece um programa para os outros chamarem. Para o painel usar o Claude, instale o Claude Code
+  de terminal ([como](https://code.claude.com/docs/en/setup)) e entre na sua conta uma vez.
+- O Codex de terminal e o aplicativo do Codex usam a mesma conta: quem já entrou em um não precisa entrar no outro.
+- A cópia de dentro de um aplicativo ou de uma extensão pode mudar de lugar numa atualização. O instalador oficial é o caminho
+  garantido.
+- Falta entrar na conta? A mensagem de erro mostra o comando para colar no terminal.
 
 ### Dentro de uma conversa (`sessao`)
 
@@ -190,20 +219,17 @@ e nenhuma servia. Aí o corte sai sem foto naquele momento, e rodar de novo não
 ## Refazer um corte
 
 ```powershell
-.venv\Scripts\python.exe -m esteira refazer "..\2 - Cortes\Meu Podcast 12 - Nome" --numero 3 "mais curto e sem a foto do Senado"
+.venv\Scripts\python.exe -m esteira refazer "..\2 - Cortes\Meu Podcast 12 - Nome" --numero 3 "mais curto e sem a foto do porto"
 ```
 
 O texto livre vira uma mudança conferida: começo e fim (sempre em frase inteira), música, imagens, aparência e textos.
-Também dá para dizer direto: `--inicio`, `--fim`, `--clima tenso`, `--volume -24`, `--tirar-imagem 0012-senado`,
-`--foto "0012-senado=plenário vazio"`, `--sem-imagens`, `--estilo impacto`, `--legenda-tamanho 115`,
+Também dá para dizer direto: `--inicio`, `--fim`, `--clima tenso`, `--volume -24`, `--tirar-imagem 0012-porto`,
+`--foto "0012-porto=navio de carga"`, `--sem-imagens`, `--estilo impacto`, `--legenda-tamanho 115`,
 `--legenda-altura 1120`, `--gancho "a frase"`, `--sem-gancho`. Se a montagem falhar, o corte volta ao que era.
 
 Pedido só de aparência ("legenda maior", "legenda mais para cima", "sem gancho", "muda o estilo para impacto", "bigger
 captions", "no hook") é entendido na hora, em português ou inglês, sem gastar uma pergunta ao agente. A mudança vale só para
 aquele corte e continua valendo se você trocar o trecho ou a música depois.
-
-O `refazer` usa os mesmos códigos de saída. Com o motor `sessao`, ele também para com o código 3: responda e rode o mesmo
-comando, com o mesmo texto.
 
 O `refazer` usa os mesmos códigos de saída. Com o motor `sessao`, ele também para com o código 3: responda e rode o mesmo
 comando, com o mesmo texto.

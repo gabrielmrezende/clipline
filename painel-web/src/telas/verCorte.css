@@ -10,9 +10,9 @@
 }
 .ver-quadro {
   position: relative;
-  width: min(100%, calc((100svh - 19rem) * 9 / 16));
+  width: min(100%, calc((100svh - 19rem) * var(--proporcao, 9 / 16)));
   min-width: 11rem;
-  aspect-ratio: 9 / 16;
+  aspect-ratio: var(--proporcao, 9 / 16);
   margin: 0 auto;
   overflow: hidden;
   border-radius: 12px;
@@ -161,8 +161,8 @@
 .ver-seguir-capa {
   display: block;
   flex: none;
-  width: 3.5rem;
-  aspect-ratio: 9 / 16;
+  width: calc(3.5rem * var(--escala, 1));
+  aspect-ratio: var(--proporcao, 9 / 16);
   overflow: hidden;
   border-radius: 8px;
   background: #16213d;
@@ -371,7 +371,8 @@
     background: none;
   }
   .ver-quadro {
-    width: min(27rem, calc((100svh - 7rem) * 9 / 16));
+    /* Os dois últimos só pesam no vídeo largo: sem eles, a coluna do texto sumiria. */
+    width: min(calc(27rem * var(--escala, 1)), calc((100svh - 7rem) * var(--proporcao, 9 / 16)), 40rem, 52vw);
   }
   .ver-folha {
     padding: 0 0 2rem;

@@ -38,6 +38,7 @@ LETRAS_POR_SEGUNDO = 32  # "digitar"
 ACENDE_S = 0.09
 APAGADA = 0.42  # opacidade da palavra ainda não dita, no karaokê
 TRACO_DO_VAZADO = 0.02  # em corpos
+MIUDA, AMPLIA = 56, 4  # abaixo destes pontos, a letra é medida e desenhada tantas vezes maior: arredondada, comeria o espaço
 FOLGA = 1.18  # a peça é desenhada maior que o normal: crescer nunca borra a letra
 
 
@@ -255,8 +256,8 @@ def _donas(item: Texto) -> list[int] | None:
 
 
 def _medir(texto: str, arquivo: str, corpo: int, entre_letras: float) -> float:
-    fonte = _fonte(fonte_para(texto, arquivo), corpo)
-    return fonte.getlength(texto) + entre_letras * corpo * max(0, len(texto) - 1)
+    vezes = AMPLIA if corpo < MIUDA else 1
+    return _fonte(fonte_para(texto, arquivo), corpo * vezes).getlength(texto) / vezes + entre_letras * corpo * max(0, len(texto) - 1)
 
 
 @dataclass(frozen=True)
@@ -417,7 +418,20 @@ def _escrever(desenho: ImageDraw.ImageDraw, x: float, base: float, texto: str, f
 
 
 @lru_cache(maxsize=1024)
-def _peca(texto: str, arquivo: str, corpo: int, cor: str, contorno: float, cor_do_contorno: str, sombra: float,
+def _peca(texto: str, arquivo: str, corpo: int, *resto) -> Peca:
+    if corpo >= MIUDA or liga_as_letras(texto):
+        return _desenhar_peca(texto, arquivo, corpo, *resto)
+    import cv2
+
+    alta = _desenhar_peca(texto, arquivo, corpo * AMPLIA, *resto)
+    h, w = alta.imagem.shape[:2]
+    imagem = cv2.copyMakeBorder(alta.imagem, 0, -h % AMPLIA, 0, -w % AMPLIA, cv2.BORDER_CONSTANT, value=(0, 0, 0, 0))
+    imagem = cv2.resize(imagem, (imagem.shape[1] // AMPLIA, imagem.shape[0] // AMPLIA), interpolation=cv2.INTER_AREA)
+    # O centro de um ponto grande cai entre os pequenos: meio ponto de diferença.
+    return Peca(imagem, (alta.cx + 0.5) / AMPLIA - 0.5, (alta.cy + 0.5) / AMPLIA - 0.5, alta.escala)
+
+
+def _desenhar_peca(texto: str, arquivo: str, corpo: int, cor: str, contorno: float, cor_do_contorno: str, sombra: float,
           entre_letras: float, camada: str) -> Peca:
     """`camada`: "base" (sombra e contorno), "cara" (a letra) ou "vazada" (só o contorno dela, na cor da letra)."""
     grande = max(8, round(corpo * FOLGA))
@@ -576,7 +590,9 @@ def estados(item: Texto, disposicao: Disposicao, quadro: int, fps: int) -> list[
         falada = item.palavras[p.indice] if p.indice < len(item.palavras) else None
         espera_a_fala = item.modo in ("uma_a_uma", "acumular") and falada is not None
         # Sem animação de entrada, a frase aparece inteira: palavra pingando só onde alguém pediu.
-        comeca = falada.quadro if espera_a_fala else 0 if item.entrada == "nenhuma" else round(p.indice * ATRASO_ENTRE_PALAVRAS * fps)
+        # Numa faixa também: a faixa é uma só, e apareceria vazia esperando as últimas palavras.
+        inteira = item.entrada == "nenhuma" or (estilo.fundo == "faixa" and item.entrada != "digitar")
+        comeca = falada.quadro if espera_a_fala else 0 if inteira else round(p.indice * ATRASO_ENTRE_PALAVRAS * fps)
         if item.entrada == "digitar":
             aparece = (quadro + 1) / fps * LETRAS_POR_SEGUNDO - (0 if espera_a_fala else escritas)
             if espera_a_fala:

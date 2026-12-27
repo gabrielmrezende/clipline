@@ -18,7 +18,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from esteira import ajustes, assunto, capa as capas, caminhos, conferencia, config, entrada, motor, mudar_visual, tirar
+from esteira import ajustes, assunto, capa as capas, caminhos, conferencia, config, entrada, motor, mudar_visual, tela as telas, tirar
 from esteira.agente import ErroAgente
 from esteira.aparencia import ESTILOS
 from esteira.aprovacao import DO_DONO, esta_aprovado, estado_aprovacao
@@ -150,12 +150,12 @@ def resumo_da_tela(pasta: Path, montando: Callable[[str, int], bool]) -> dict:
         estado, motivo = _estado_do_corte(pasta, c, andamento, montando(pasta.name, c.numero), vivo)
         itens.append({
             "numero": c.numero, "titulo": c.titulo, "inicio": c.inicio, "fim": c.fim, "data": c.data or "",
-            "estado": estado, "motivo": motivo,
+            "estado": estado, "motivo": motivo, **telas.do_corte(pasta_do_corte(pasta, c)).medidas,
             "video": str(video.stat().st_mtime_ns) if video.is_file() else None,  # muda quando o corte é refeito
             "nota": None, "porque": "", **opinioes.get(c.numero, {}),
         })
     return {
-        "nome": pasta.name, "duracao": _duracao(pasta), "cortes": itens, "aviso": aviso, **_programacao(pasta, itens),
+        "nome": pasta.name, "duracao": _duracao(pasta), "formato": telas.do_episodio(pasta).nome, "cortes": itens, "aviso": aviso, **_programacao(pasta, itens),
         **_assunto_pedido(andamento), "fotos_esperando": 0 if vivo or aviso or not cortes else _fotos_esperando(pasta),
         "modificado": max((a.stat().st_mtime for a in (pasta / ANDAMENTO, pasta / "aprovados.json", pasta / "episodio.json")
                            if a.is_file()), default=0.0),
@@ -176,6 +176,8 @@ def inicio(requisicao: Request) -> dict:
     return {
         "passos": list(PASSOS), "pedidos": [asdict(i) for i in estado.producao.itens()],
         "episodios": sorted(episodios, key=lambda e: e["modificado"], reverse=True),
+        "formatos": [{**t.medidas, "descricao": telas.DESCRICOES[t.nome]} for t in telas.FORMATOS.values()],
+        "formato_do_canal": telas.por_nome(config.atual().video_formato).nome,
         "pode_fazer": estado.pode_fazer, "videos": _videos_no_computador() if estado.pode_fazer else [],
     }
 
@@ -204,6 +206,7 @@ class PedidoFazer(Alvo):
     fotos: bool = False  # "baixar as fotos livres que combinam", marcado na tela
     sobre: str | None = Field(None, max_length=assunto.LIMITE)  # só trechos sobre isto; vazio: os melhores
     estilo: Literal["", *ESTILOS] = ""  # a aparência dos cortes deste episódio; vazio: a do canal
+    formato: Literal["", *telas.FORMATOS] = ""  # o tamanho do vídeo dos cortes deste episódio; vazio: o do canal
 
 
 def _exigir_pasta(requisicao: Request) -> None:
@@ -254,7 +257,7 @@ def fazer(corpo: PedidoFazer, requisicao: Request) -> dict:
             raise HTTPException(403, "Confirme que o vídeo é seu ou que você pode usá-lo.")
         titulo = dados["titulo"]
     return _pedir(requisicao.app.state.producao, alvo, titulo, corpo.quantos, e_link(alvo) and corpo.direito,
-                  fotos=corpo.fotos, sobre=None if corpo.sobre is None else assunto.limpar(corpo.sobre), estilo=corpo.estilo)
+                  fotos=corpo.fotos, sobre=None if corpo.sobre is None else assunto.limpar(corpo.sobre), estilo=corpo.estilo, formato=corpo.formato)
 
 
 def _pedir(producao: Producao, *pedido, **extra) -> dict:
@@ -295,7 +298,8 @@ def continuar(ep: str, corpo: Continuar, requisicao: Request) -> dict:
     # Um pedido de mais cortes que parou continua sendo o mesmo pedido: o `fazer` sabe o que dele já entrou.
     mais = next((i.mais for i in antes if i.mais and i.estado not in (PRONTO, *ATIVOS)), None)
     estilo = next((i.estilo for i in antes if i.estilo), "")
-    return _pedir(producao, str(pasta), pasta.name, episodio=pasta.name, fotos=fotos, mais=mais, estilo=estilo)
+    formato = next((i.formato for i in antes if i.formato), "")
+    return _pedir(producao, str(pasta), pasta.name, episodio=pasta.name, fotos=fotos, mais=mais, estilo=estilo, formato=formato)
 
 
 class MaisCortes(Clique):

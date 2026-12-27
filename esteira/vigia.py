@@ -156,8 +156,11 @@ def _fazer(alvo: str, motor: Motor, dizer: Callable[[str], None]) -> Resultado:
 
 def escolher_motor() -> Motor:
     """O Claude Code ou o Codex, com a conta da pessoa. Sem nenhum, a `sessao`: ela baixa, transcreve e deixa a pergunta
-    escrita na pasta do episódio, para quem abrir depois."""
+    escrita na pasta do episódio, para quem abrir depois. `[automatico] motor = "sessao"` pede isso de propósito: a vigia
+    não gasta da conta sozinha."""
     ajustes = config.atual()
+    if ajustes.auto_motor == "sessao":
+        return Motor("sessao")
     try:
         return Motor(motores.sem_conversa(ajustes.auto_motor), ajustes.auto_modelo)
     except ErroAgente:
@@ -437,8 +440,9 @@ def _anotar(r: Ronda, video: Video, feito: Resultado) -> bool:
         _terminar(r, video, PRONTO, feito.mensagem)
         return True
     if feito.estado == fazer.ESPERANDO:
-        _terminar(r, video, ESCOLHER, "Baixado e transcrito. Falta escolher os trechos: não achei o Claude Code nem o Codex "
-                  "neste computador")
+        motivo = "o clipline.toml deixa essa parte para a conversa" if config.atual().auto_motor == "sessao" \
+            else "não achei o Claude Code nem o Codex neste computador"
+        _terminar(r, video, ESCOLHER, f"Baixado e transcrito. Falta escolher os trechos: {motivo}")
         return True
     if feito.mensagem.startswith(fazer.FALTA_PREPARAR):
         _devolver(r, video)

@@ -14,18 +14,19 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from esteira import cartao, gancho, legenda_animada, letras, lugar_da_legenda, quebra, texto_na_imagem
-from esteira.aparencia import CONTRASTE_MINIMO, FIM_DA_AREA_LIVRE, Visual
+from esteira.aparencia import CONTRASTE_MINIMO, Visual
+from esteira.audiograma import titulo_dos_planos
 from esteira.conferencia import AVISO, COBERTURA_DO_ROSTO, FALHA, OK, Caixa, Item, _cobertura, _dentro, _tempo, _trechos
 from esteira.cortar import TRABALHO
-from esteira.legenda import FONTSIZE_PADRAO, _chave, _no_corte, tamanho_que_cabe
+from esteira.legenda import _chave, _no_corte, fontsize_das_linhas
 from esteira.midia import executar_ffmpeg
 from esteira.modelos import Cue, Palavra
 from esteira.quadro import Fonte
 from esteira.receita import Receita
 from esteira.render import ALTURA_PAINEL, gancho_do_corte, telas_do_corte
+from esteira.tela import VERTICAL, Tela
 
-LARGURA, ALTURA, FPS = 1080, 1920, 30
-AREA_LIVRE = (192, 220, 888, FIM_DA_AREA_LIVRE)  # sem as abas em cima, os botões à direita e o texto do post embaixo
+FPS = 30
 CONTRASTE_FALHA = 3.0  # abaixo disso nem letra grande se lê (WCAG); entre um e outro, vale olhar
 SEM_LEGENDA_MINIMO = 0.25  # s; menos que isso é a troca de uma tela para a outra
 FORA_DE_HORA = 0.35  # s entre a palavra falada e a tela em que ela está escrita
@@ -66,7 +67,7 @@ class Vista:
 
 def _vista_nova(cue: Cue, visual: Visual, emenda: float | None) -> Vista:
     tela = legenda_animada.montar_tela(cue, visual, emenda)
-    estilo = legenda_animada.ESTILOS[visual.legenda]
+    estilo = legenda_animada.estilo_de(visual)
     maior = max(tela.palavras, key=lambda p: p.fim - p.inicio)
     olhar = maior.inicio + 0.7 * (maior.fim - maior.inicio)
     escritos = []
@@ -76,20 +77,25 @@ def _vista_nova(cue: Cue, visual: Visual, emenda: float | None) -> Vista:
             continue  # ainda está mudando de tamanho: as vizinhas medem o mesmo lugar
         escala = legenda_animada._escala(p.destaque, estilo) * (1.05 if acesa else 1.0)
         meio = legenda_animada._meio(p.base, tela.corpo, estilo.letra.arquivo)
-        escritos.append(Escrito(p.texto, p.x, meio + (p.base - meio) * escala, tela.corpo * escala, estilo.letra.arquivo))
+        escritos.append(Escrito(p.texto, p.x, meio + (p.base - meio) * escala, tela.corpo * escala, estilo.letra.arquivo, _volta(visual.tela)))
     return Vista(cue, tela.caixa, olhar, escritos)
+
+
+def _volta(tela: Tela, contorno: int = Escrito.volta) -> int:
+    """O contorno diminui com a letra: medir além dele pegaria o fundo."""
+    return max(2, int(contorno * tela.letra))
 
 
 def _vista_antiga(cue: Cue, visual: Visual, emenda: float | None) -> Vista:
     arquivo = letras.MONTSERRAT_BOLD
-    fontsize = FONTSIZE_PADRAO if visual.tamanho == 100 else tamanho_que_cabe(cue.linhas, FONTSIZE_PADRAO * visual.tamanho / 100)
+    fontsize, meio = fontsize_das_linhas(cue.linhas, visual.tamanho, visual.tela), visual.tela.largura / 2
     corpo, subida = letras.corpo_do_fontsize(fontsize, arquivo), letras.medidas(arquivo)[0]
     altura = fontsize * len(cue.linhas)
     topo = visual.altura if emenda is None else emenda - fontsize
     largura = max(letras.largura(linha, arquivo) for linha in cue.linhas) * corpo
-    escritos = [Escrito(linha, LARGURA / 2, topo + n * fontsize + subida * corpo, corpo, arquivo, CONTORNO_ANTIGO)
+    escritos = [Escrito(linha, meio, topo + n * fontsize + subida * corpo, corpo, arquivo, _volta(visual.tela, CONTORNO_ANTIGO))
                 for n, linha in enumerate(cue.linhas)]
-    return Vista(cue, (LARGURA / 2 - largura / 2, topo, LARGURA / 2 + largura / 2, topo + altura),
+    return Vista(cue, (meio - largura / 2, topo, meio + largura / 2, topo + altura),
                  (cue.inicio + cue.fim) / 2, escritos)
 
 
@@ -121,7 +127,7 @@ def vistas(
 # --- contraste ------------------------------------------------------------------------------------------------------
 
 
-def _quadros(video: Path, tempos: list[float], y0: int, y1: int, pasta: Path):
+def _quadros(video: Path, tempos: list[float], y0: int, y1: int, pasta: Path, largura: int = VERTICAL.largura):
     """Os quadros de `tempos` numa leitura só do vídeo, cortados na altura da legenda."""
     import numpy as np
 
@@ -129,12 +135,12 @@ def _quadros(video: Path, tempos: list[float], y0: int, y1: int, pasta: Path):
     escolha = "+".join(f"eq(n,{n})" for n in numeros)
     saida = pasta / "quadros.rgb"
     executar_ffmpeg(["-y", "-t", f"{numeros[-1] / FPS + 0.5:.3f}", "-i", str(video), "-an", "-vf",
-                     f"select='{escolha}',crop={LARGURA}:{y1 - y0}:0:{y0},format=rgb24", "-fps_mode", "passthrough",
+                     f"select='{escolha}',crop={largura}:{y1 - y0}:0:{y0},format=rgb24", "-fps_mode", "passthrough",
                      "-f", "rawvideo", str(saida)])
     dados = np.fromfile(saida, np.uint8)
-    tamanho = LARGURA * (y1 - y0) * 3
+    tamanho = largura * (y1 - y0) * 3
     lidos = len(dados) // tamanho
-    return {n: dados[k * tamanho:(k + 1) * tamanho].reshape(y1 - y0, LARGURA, 3) for k, n in enumerate(numeros[:lidos])}
+    return {n: dados[k * tamanho:(k + 1) * tamanho].reshape(y1 - y0, largura, 3) for k, n in enumerate(numeros[:lidos])}
 
 
 def _luminancia(pixels):
@@ -154,7 +160,7 @@ def contraste_do_escrito(quadro, y0: int, escrito: Escrito) -> float | None:
 
     fonte = ImageFont.truetype(str(FONTES / escrito.arquivo), escrito.corpo)
     meia = fonte.getlength(escrito.texto) / 2
-    a, b = max(0, int(escrito.x - meia) - 12), min(LARGURA, int(escrito.x + meia) + 12)
+    a, b = max(0, int(escrito.x - meia) - 12), min(quadro.shape[1], int(escrito.x + meia) + 12)
     c, d = max(y0, int(escrito.base - escrito.corpo)), min(y0 + quadro.shape[0], int(escrito.base + 0.35 * escrito.corpo))
     if b - a < 8 or d - c < 8:
         return None
@@ -174,15 +180,15 @@ def contraste_do_escrito(quadro, y0: int, escrito: Escrito) -> float | None:
     return (alto + 0.05) / (baixo + 0.05)
 
 
-def medir_contraste(video: Path, telas: list[Vista]) -> list[tuple[float, Vista]]:
+def medir_contraste(video: Path, telas: list[Vista], tela: Tela = VERTICAL) -> list[tuple[float, Vista]]:
     """O pior contraste de cada tela, no quadro em que ela é olhada."""
     if not telas:
         return []
     y0 = max(0, int(min(v.caixa[1] for v in telas)) - 12)
-    y1 = min(ALTURA, int(max(v.caixa[3] for v in telas)) + 12)
+    y1 = min(tela.altura, int(max(v.caixa[3] for v in telas)) + 12)
     y1 -= (y1 - y0) % 2
     with tempfile.TemporaryDirectory(prefix="contraste-", ignore_cleanup_errors=True) as pasta:
-        quadros = _quadros(video, [v.olhar for v in telas], y0, y1, Path(pasta))
+        quadros = _quadros(video, [v.olhar for v in telas], y0, y1, Path(pasta), tela.largura)
     medidos = []
     for v in telas:
         quadro = quadros.get(round(v.olhar * FPS))
@@ -210,9 +216,12 @@ def julgar_contraste(medidos: list[tuple[float, Vista]]) -> list[Item]:
 # --- lugar ----------------------------------------------------------------------------------------------------------
 
 
-def julgar_lugar(telas: list[Vista], rostos: dict[float, list[Caixa]], *, consertavel: bool = False) -> list[Item]:
-    """Só para os estilos novos: dentro da área livre dos aplicativos e fora do rosto."""
-    itens, (esquerda, cima, direita, baixo) = [], AREA_LIVRE
+def julgar_lugar(
+    telas: list[Vista], rostos: dict[float, list[Caixa]], *, consertavel: bool = False, tela: Tela = VERTICAL,
+) -> list[Item]:
+    """Só para os estilos novos: fora do rosto e dentro da área livre: no vídeo em pé, sem as abas dos aplicativos em cima,
+    os botões à direita e o texto do post embaixo; nos outros, longe das bordas."""
+    itens, (esquerda, cima, direita, baixo) = [], tela.area_livre
     fora = [v for v in telas if v.caixa[0] < esquerda - 2 or v.caixa[2] > direita + 2]
     if fora:
         itens.append(Item("legenda", FALHA, f"a legenda passa da área livre em {_tempo(fora[0].cue.inicio)}: \"{' '.join(fora[0].cue.linhas)}\"",
@@ -224,13 +233,16 @@ def julgar_lugar(telas: list[Vista], rostos: dict[float, list[Caixa]], *, conser
                           f"{_tempo(min(por_cima))}", "peça \"legenda mais para baixo\" em Refazer ou ajuste o enquadramento no painel",
                           min(por_cima), "quadro" if consertavel else ""))
     fundo, topo = max(v.caixa[3] for v in telas), min(v.caixa[1] for v in telas)
+    if not tela.em_pe and (fundo > baixo + 2 or topo < cima - 2):
+        borda, lado = ("de baixo", "cima") if fundo > baixo + 2 else ("de cima", "baixo")
+        return [*itens, Item("legenda-apps", AVISO, f"a legenda fica perto demais da borda {borda}", f"peça \"legenda mais para {lado}\" em Refazer")]
     if fundo > baixo + 2:
         itens.append(Item("legenda-apps", AVISO, f"a legenda vai até a altura {fundo:.0f}, e o TikTok cobre o vídeo a partir de {baixo} com o "
                           "nome e o texto do post", "peça \"legenda mais para cima\" em Refazer; para todos os cortes, [legenda] altura no clipline.toml"))
     if topo < cima - 2:
         itens.append(Item("legenda-apps", AVISO, f"a legenda começa na altura {topo:.0f}, embaixo das abas dos aplicativos",
                           "peça \"legenda mais para baixo\" em Refazer"))
-    return itens or [Item("legenda", OK, f"{len(telas)} telas de legenda, fora do rosto e na área livre dos aplicativos")]
+    return itens or [Item("legenda", OK, f"{len(telas)} telas de legenda, fora do rosto e {'na área livre dos aplicativos' if tela.em_pe else 'longe das bordas'}")]
 
 
 # --- o texto que não é nosso ----------------------------------------------------------------------------------------
@@ -247,7 +259,7 @@ def _fora_do_bloco(regiao: Caixa, bloco: Caixa) -> bool:
 
 def julgar_textos(
     quadros: Sequence[texto_na_imagem.Quadro], telas: list[Vista], fotos: Sequence[tuple[float, float]] = (), *,
-    consertavel: bool = False,
+    consertavel: bool = False, tela: Tela = VERTICAL,
 ) -> list[Item]:
     """A nossa legenda por cima de outro texto. `quadros`: o que `texto_na_imagem.olhar` viu no corte pronto. `fotos`: os
     tempos das imagens que a esteira pôs: a legenda passa por cima delas de propósito, com uma mancha escura atrás.
@@ -260,7 +272,7 @@ def julgar_textos(
             continue
         vista = next((v for v in telas if v.cue.inicio + 0.1 <= t < v.cue.fim - 0.05), None)
         for x0, y0, x1, y1 in regioes if vista else []:
-            regiao = x0 * LARGURA, y0 * ALTURA, x1 * LARGURA, y1 * ALTURA
+            regiao = x0 * tela.largura, y0 * tela.altura, x1 * tela.largura, y1 * tela.altura
             if _fora_do_bloco(regiao, vista.caixa) and lugar_da_legenda.encosta(vista.caixa, regiao, -ENTRA):
                 misturas.append((t, vista))
                 break
@@ -274,12 +286,14 @@ def julgar_textos(
                  "peça \"legenda mais para cima\" ou \"legenda mais para baixo\" em Refazer", t, "remontar" if consertavel else "")]
 
 
-def atras_do_cartao(quadros: Sequence[texto_na_imagem.Quadro], lugar: Caixa, mostra: float, trocas: Sequence[float]) -> bool:
+def atras_do_cartao(
+    quadros: Sequence[texto_na_imagem.Quadro], lugar: Caixa, mostra: float, trocas: Sequence[float], tela: Tela = VERTICAL,
+) -> bool:
     """O cartão do gancho tapava um texto da imagem: ele aparece no mesmo lugar assim que o cartão sai. Só vale antes da
     primeira troca de enquadramento."""
     ate = min([mostra + DEPOIS_DO_CARTAO, *trocas])
     return any(
-        lugar_da_legenda.encosta(lugar, (x0 * LARGURA, y0 * ALTURA, x1 * LARGURA, y1 * ALTURA), -ENTRA)
+        lugar_da_legenda.encosta(lugar, (x0 * tela.largura, y0 * tela.altura, x1 * tela.largura, y1 * tela.altura), -ENTRA)
         for t, regioes in quadros if mostra < t < ate for x0, y0, x1, y1 in regioes)
 
 
@@ -361,8 +375,9 @@ def julgar_leitura(telas: list[Cue], legenda: str = "") -> list[Item]:
 # --- o cartão do gancho ---------------------------------------------------------------------------------------------
 
 
-def achar_cartao(quadro, imagem) -> tuple[Caixa, float] | None:
-    """Onde o cartão está no quadro (centrado na largura) e quanto ele difere do desenho, de 0 a 255."""
+def achar_cartao(quadro, imagem, tela: Tela = VERTICAL) -> tuple[Caixa, float] | None:
+    """Onde o cartão está no quadro (centrado na largura ou, no vídeo deitado, também numa das colunas) e quanto ele difere do
+    desenho, de 0 a 255."""
     import numpy as np
 
     desenho = np.asarray(imagem.convert("RGBA")).astype(np.float32)
@@ -372,14 +387,32 @@ def achar_cartao(quadro, imagem) -> tuple[Caixa, float] | None:
     ys, xs = np.nonzero(opaco)
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
     certo, mascara = desenho[y0:y1:4, x0:x1:4, :3], opaco[y0:y1:4, x0:x1:4]
-    esquerda = (LARGURA - imagem.width) // 2 + x0
-    tela = np.asarray(quadro.convert("RGB")).astype(np.float32)[:, esquerda:esquerda + (x1 - x0):4]
+    colunas = [(tela.largura - imagem.width) // 2]
+    if tela.ao_lado:
+        margem = tela.area_livre[0] - cartao.FOLGA_DA_SOMBRA
+        colunas += [margem, tela.largura - margem - imagem.width]
+    pixels = np.asarray(quadro.convert("RGB")).astype(np.float32)
     altura, melhor = y1 - y0, None
-    for y in range(gancho.TOPO - 30, ALTURA - 400 - altura):
-        diferenca = float(np.abs(tela[y:y + altura:4] - certo)[mascara].mean())
-        if melhor is None or diferenca < melhor[1]:
-            melhor = ((esquerda, y, esquerda + (x1 - x0), y + altura), diferenca)
+    ate = tela.altura - (400 if tela.em_pe else 0) - altura
+    for esquerda in (c + x0 for c in colunas):
+        coluna = pixels[:, esquerda:esquerda + (x1 - x0):4]
+        for y in range(max(0, tela.gancho[0] - 30), ate):
+            diferenca = float(np.abs(coluna[y:y + altura:4] - certo)[mascara].mean())
+            if melhor is None or diferenca < melhor[1]:
+                melhor = ((esquerda, y, esquerda + (x1 - x0), y + altura), diferenca)
     return melhor
+
+
+def _desenhos_do_cartao(texto: str, visual: Visual, idioma: str) -> list:
+    """O cartão em cada largura que a montagem tenta. Na coluna do vídeo deitado, uma frase comprida pode não caber."""
+    desenhos = []
+    for largura in dict.fromkeys(visual.tela.largura_do_gancho):
+        try:
+            desenhos.append(cartao.desenhar_gancho(texto, visual.cartao, visual.cor, largura, idioma, visual.tela))
+        except ValueError:
+            if visual.tela.em_pe:
+                raise
+    return desenhos
 
 
 def julgar_cartao(
@@ -390,7 +423,7 @@ def julgar_cartao(
     from PIL import Image
 
     texto = gancho_do_corte(receita, visual)
-    if not texto:
+    if not texto or titulo_dos_planos(receita.planos):  # no programa sem capa, a frase já é o título na tela
         return []
     mostra = min(gancho.DURACAO, duracao)
     with tempfile.TemporaryDirectory(prefix="gancho-", ignore_cleanup_errors=True) as pasta:
@@ -398,8 +431,7 @@ def julgar_cartao(
         executar_ffmpeg(["-ss", f"{mostra / 2:.3f}", "-i", str(video), "-frames:v", "1", str(arquivo)])
         with Image.open(arquivo) as aberto:
             quadro = aberto.convert("RGB")
-    achados = [achar_cartao(quadro, cartao.desenhar_gancho(texto, visual.cartao, visual.cor, largura, idioma))
-               for largura in (gancho.LARGURA_NO_ALTO, gancho.LARGURA_EMBAIXO)]
+    achados = [achar_cartao(quadro, desenho, visual.tela) for desenho in _desenhos_do_cartao(texto, visual, idioma)]
     lugar, diferenca = min((a for a in achados if a), key=lambda a: a[1], default=((0, 0, 0, 0), 255.0))
     if diferenca > SEMELHANCA_DO_CARTAO:
         return [Item("gancho-na-tela", AVISO, "o gancho escrito não apareceu: o rosto ou o texto da imagem ocupa o lugar dele",
@@ -408,7 +440,7 @@ def julgar_cartao(
     faces = [f for t, caixas in rostos.items() if t <= mostra + 0.5 for f in caixas]
     if any(_cobertura(face, lugar) > 0 for face in faces):
         return [Item("gancho-na-tela", FALHA, "o gancho escrito passa por cima do rosto", "peça \"sem gancho\" em Refazer", 0.0)]
-    if atras_do_cartao(textos, lugar, mostra, trocas):
+    if atras_do_cartao(textos, lugar, mostra, trocas, visual.tela):
         return [Item("gancho-na-tela", FALHA, "o gancho escrito tapa um texto ou um logotipo que já vem na imagem",
                      "monte o corte de novo, e o cartão muda de lugar; ou peça \"sem gancho\" em Refazer", 0.0)]
     return [Item("gancho-na-tela", OK, f"o gancho está escrito nos {mostra:.1f} primeiros segundos, fora do rosto")]

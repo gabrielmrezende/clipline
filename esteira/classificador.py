@@ -24,13 +24,14 @@ ARQUIVO = "classificador.json"
 MAX_TOKENS = 2048
 ESFORCO = "low"
 
-SISTEMA = """Você é uma trava de segurança de um canal de política. Antes de gerar uma imagem por IA, você decide se o
-prompt retrata ou identifica uma pessoa real.
+SISTEMA = """Você é uma trava de segurança de um programa que faz vídeos, para canais de qualquer assunto. Antes de gerar uma
+imagem por IA, você decide se o prompt retrata ou identifica uma pessoa real.
 
 Responda pessoa_real = true quando o prompt:
 - cita uma pessoa real pelo nome, apelido ou sobrenome (as da lista do canal ou qualquer outra);
-- descreve um cargo ocupado por alguém real e identificável ("o presidente do Brasil", "a ministra da Saúde");
-- descreve alguém de forma que um leitor brasileiro reconheceria a pessoa (traços, história, contexto);
+- descreve um cargo ou um posto ocupado por alguém real e identificável ("o presidente do Brasil", "a ministra da Saúde",
+  "o técnico da seleção", "a dona daquela rede de lojas");
+- descreve alguém de forma que o público do canal ou um leitor do país reconheceria a pessoa (traços, história, contexto);
 - pede o rosto ou a aparência de uma pessoa famosa, mesmo "no estilo de" ou "parecida com".
 
 Responda pessoa_real = false para pessoas genéricas e anônimas ("um eleitor na fila", "uma professora em sala de

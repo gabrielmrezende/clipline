@@ -16,7 +16,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
-from esteira import ajustes, caminhos, config, fala, gancho, legenda_animada, mudar_visual, rostos
+from esteira import ajustes, caminhos, conferencia_visual as na_tela, config, fala, gancho, legenda_animada, mudar_visual, rostos
 from esteira.aparencia import ESTILOS, Visual, resolver
 from esteira.cortar import TRABALHO, pasta_do_corte
 from esteira.dividida import intervalos_na_saida
@@ -26,11 +26,13 @@ from esteira.montar import _legenda_com_a_fala, _planos_do_corte
 from esteira.pedidos_visuais import juntar
 from esteira.planos import Plano, dividir_em_segmentos
 from esteira.receita import NOME_ARQUIVO, Receita, duracao_principal, ler_receita
+from esteira.quadro import Fonte
 from esteira.render import _filtro_do_plano, escrever_legenda, gancho_do_corte, rostos_ou_livre
+from esteira.tela import Tela, do_visual
 
 PASTA = "aparencia"
 VERSAO = 2  # muda quando o desenho muda: as amostras guardadas deixam de valer
-TAMANHO = (540, 960)
+TAMANHO = (540, 960)  # da amostra de um corte em pé; as dos outros têm a mesma área
 INSTANTE = 1.6  # segundos: o gancho já parou e ainda não saiu
 JANELA = (0.4, gancho.DURACAO - gancho.SAIDA)
 PALAVRA_PARADA = 0.25  # numa palavra mais curta, o destaque mal chega e já sai
@@ -87,11 +89,11 @@ def _segmento(segmentos: Sequence[tuple[float, float, Plano]], t: float) -> tupl
     return segmentos[-1][1] - 0.1, segmentos[-1][2]
 
 
-def _quadro_limpo(video: Path, segmentos: Sequence[tuple[float, float, Plano]], t: float, destino: Path) -> Path:
+def _quadro_limpo(video: Path, segmentos: Sequence[tuple[float, float, Plano]], t: float, destino: Path, tela: Tela) -> Path:
     """O quadro do corte sem legenda, gancho nem foto, no enquadramento da montagem."""
     no_episodio, plano = _segmento(segmentos, t)
     medidas = sondar(video)
-    filtro = _filtro_do_plano("0:v", "v", plano, medidas.largura, medidas.altura, no_episodio, no_episodio + 0.2)
+    filtro = _filtro_do_plano("0:v", "v", plano, medidas.largura, medidas.altura, no_episodio, no_episodio + 0.2, tela=tela)
     executar_ffmpeg(["-y", "-ss", f"{max(0.0, no_episodio):.3f}", "-i", str(video), "-an", "-filter_complex", filtro, "-map", "[v]",
                      "-frames:v", "1", "-q:v", "2", str(destino)], timeout=TEMPO_LIMITE)
     if not destino.is_file():
@@ -99,32 +101,32 @@ def _quadro_limpo(video: Path, segmentos: Sequence[tuple[float, float, Plano]], 
     return destino
 
 
-def _reduzido(quadro: Path, destino: Path) -> Path:
+def _reduzido(quadro: Path, destino: Path, tela: Tela) -> Path:
     from PIL import Image
 
     with Image.open(quadro) as aberta:
-        aberta.convert("RGB").resize(TAMANHO, Image.BICUBIC).save(destino)
+        aberta.convert("RGB").resize((tela.largura // 2, tela.altura // 2), Image.BICUBIC).save(destino)
     return destino
 
 
 def _preparar_cena(receita: Receita, video: Path, quadro: Path) -> Cena:
     from PIL import Image
 
-    segmentos = dividir_em_segmentos(receita.faixas, receita.planos)
+    segmentos, tela = dividir_em_segmentos(receita.faixas, receita.planos), do_visual(receita.visual)
     duracao = duracao_principal(receita)
     t = instante(receita.legenda, duracao)
-    dividida = any(a < gancho.DURACAO for a, _ in intervalos_na_saida(segmentos))
+    dividida = any(a < gancho.DURACAO for a, _ in intervalos_na_saida(segmentos, tela))
     achados: list | None = []
     try:
-        _quadro_limpo(video, segmentos, t, quadro)
+        _quadro_limpo(video, segmentos, t, quadro, tela)
         with tempfile.TemporaryDirectory(prefix="aparencia-") as pasta:
-            outros = [_quadro_limpo(video, segmentos, i, Path(pasta) / f"{k}.jpg")
+            outros = [_quadro_limpo(video, segmentos, i, Path(pasta) / f"{k}.jpg", tela)
                       for k, i in enumerate(gancho.INSTANTES) if i < duracao]
             # Do tamanho em que a montagem procura: num quadro maior, o detector não vê um rosto que toma meia tela.
-            menores = [_reduzido(q, Path(pasta) / f"menor-{k}.png") for k, q in enumerate([quadro, *outros])]
-            achados = rostos_ou_livre(gancho.rostos_nos_quadros(menores), dividida)
+            menores = [_reduzido(q, Path(pasta) / f"menor-{k}.png", tela) for k, q in enumerate([quadro, *outros])]
+            achados = rostos_ou_livre(gancho.rostos_nos_quadros(menores, **({} if tela.em_pe else {"tela": tela})), dividida or not tela.em_pe)
     except (ErroMidia, OSError):  # sem o vídeo do episódio, a amostra mostra a letra e as cores num fundo liso
-        Image.new("RGB", (gancho.LARGURA, gancho.ALTURA), SEM_VIDEO).save(quadro, quality=92)
+        Image.new("RGB", tela.tamanho, SEM_VIDEO).save(quadro, quality=92)
     return Cena(quadro, t, achados, dividida)
 
 
@@ -182,7 +184,7 @@ def opcoes(pasta: Path, corte: Corte, pedidos: Sequence[str], base: Path) -> dic
             "cabe": not texto or _cartao(receita, visual, texto, cena, None) is not None,
             "pode": [b for b in AJUSTES if _pedido(receita, [*botoes, b])[1] != visual],
         })
-    return {"em_uso": atual.estilo, "gancho": str(receita.visual.get("gancho_texto") or receita.gancho or ""),
+    return {"em_uso": atual.estilo, **atual.tela.medidas, "gancho": str(receita.visual.get("gancho_texto") or receita.gancho or ""),
             "tem_video": video.is_file(), "estilos": estilos}
 
 
@@ -208,7 +210,8 @@ def desenhar(pasta: Path, corte: Corte, estilo: str, pedidos: Sequence[str], bas
         return destino
     with _AO_MESMO_TEMPO, tempfile.TemporaryDirectory(prefix="aparencia-") as provisoria:
         receita = replace(receita, legenda=_telas(pasta, corte, receita, pedido, video), visual=pedido)
-        _compor(receita, visual, texto, cena, Path(provisoria), destino)
+        fonte = Fonte(*_tamanho(video), visual.tela)
+        _compor(receita, visual, texto, cena, Path(provisoria), destino, fonte, trabalho.parent)
     _limpar(destino.parent)
     return destino
 
@@ -222,11 +225,23 @@ def _cartao(receita: Receita, visual: Visual, texto: str, cena: Cena, destino: P
                                destino or Path(pasta) / "gancho.png")
 
 
-def _compor(receita: Receita, visual: Visual, texto: str, cena: Cena, provisoria: Path, destino: Path) -> None:
+def _tamanho(video: Path) -> tuple[int, int]:
+    try:
+        medidas = sondar(video)
+    except (ErroMidia, OSError):  # sem o vídeo do episódio, a amostra sai no fundo liso
+        return 1920, 1080
+    return medidas.largura, medidas.altura
+
+
+def _compor(
+    receita: Receita, visual: Visual, texto: str, cena: Cena, provisoria: Path, destino: Path, fonte: Fonte, pasta: Path,
+) -> None:
     from PIL import Image
 
-    divididos = intervalos_na_saida(dividir_em_segmentos(receita.faixas, receita.planos))
-    escrever_legenda(receita, visual, fala.idioma(), [], divididos, provisoria / "legenda.ass")
+    segmentos = dividir_em_segmentos(receita.faixas, receita.planos)
+    divididos = intervalos_na_saida(segmentos, visual.tela)
+    arranjo = na_tela.como_foi_montado(receita, visual, fala.idioma(), [], divididos, segmentos, lambda: fonte, pasta)
+    escrever_legenda(arranjo, visual, divididos, provisoria / "legenda.ass")
     for fonte in legenda_animada.arquivos_de_fonte(visual):
         shutil.copy(fonte, provisoria / fonte.name)
     executar_ffmpeg(["-y", "-loop", "1", "-framerate", "30", "-i", str(cena.quadro.resolve()), "-vf",
@@ -239,7 +254,7 @@ def _compor(receita: Receita, visual: Visual, texto: str, cena: Cena, provisoria
         with Image.open(cartao.arquivo) as aberta:
             imagem.alpha_composite(aberta.convert("RGBA"), (cartao.x, cartao.y))
     provisorio = destino.with_name(f"{destino.stem}-{threading.get_ident()}.tmp")
-    imagem.convert("RGB").resize(TAMANHO, Image.LANCZOS).save(provisorio, "JPEG", quality=90)
+    imagem.convert("RGB").resize(visual.tela.reduzida(TAMANHO[0]), Image.LANCZOS).save(provisorio, "JPEG", quality=90)
     try:
         provisorio.replace(destino)
     except PermissionError:  # no Windows, a mesma amostra já pronta e aberta por outro pedido

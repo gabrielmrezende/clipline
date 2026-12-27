@@ -14,16 +14,19 @@ from esteira.modelos import Palavra
 from esteira.moldura import Parte
 from esteira.planos import Plano, centro_em
 from esteira.quadro import (
-    ALTURA, ALTURA_MEDIO, BORDA_MAXIMA, BORDA_SUPOSTA, CHEIO, EM_PE, FOLGA_DA_LEGENDA, LARGURA, OLHOS, ROSTO_LARGO, UM_QUADRO,
-    ZOOM_MINIMO, Fonte, Medir, Vez, ampliacao, borda_de, caber, caixa_do_rosto, centro_vertical, disposicao, escolher, olhos_de,
-    parte_de, plano_em_pe, preso, recorte_local, rostos_do_plano, seguir, sobra_do_queixo, tamanho_do_recorte, topo_do_medio,
+    ALTURA, BORDA_MAXIMA, BORDA_SUPOSTA, CABELO, CHEIO, EM_PE, FOLGA_DA_LEGENDA, LARGURA, OLHOS, ROSTO_LARGO, UM_QUADRO, ZOOM_MINIMO, Fonte,
+    Medir, Vez, ampliacao, borda_de, caber, caixa_do_rosto, centro_vertical, disposicao, escolher, fora_ou_dentro, olhos_de,
+    painel_de_um, parte_de, plano_em_pe, preso, recorte_local, rostos_do_plano, seguir, sobra_do_queixo, tamanho_do_recorte,
     vezes_da_cena,
 )
+from esteira.tela import VERTICAL
 
 APROXIMAR = 1.12
+APROXIMAR_POUCO = 1.08  # fora da tela em pé a gravação já aparece grande, e às vezes só cabe isto
 APROXIMAR_FORTE = 1.25  # [enquadramento] aproximacao = "forte"
 DIFERENCA_MINIMA = 1.06  # menos que isso, a troca parece um engasgo e não uma escolha
-ROSTO_MAXIMO = 780  # px da tela: mais perto que isso incomoda
+ROSTO_MAXIMO = VERTICAL.rosto_maximo  # px da tela em pé: mais perto que isso incomoda
+ROSTO_ESTREITO = 0.75  # largura / altura do rosto de quem só se conhece pelas amostras
 CAMERA_PARADA = 8.0  # s
 ENTRE_TROCAS = 5.0  # s; nem mais que isso de pressa, nem um pedaço mais curto que PEDACO_MINIMO no fim
 SEM_TROCAR = 9.0  # s; daí em diante, qualquer pausa serve
@@ -36,7 +39,6 @@ MOMENTOS_BONS = 0.95  # dos momentos em que o rosto cabe inteiro no recorte mais
 # Vídeo em pé: quanto maior a pessoa fica em relação ao quadro inteiro. Vai do menor ao maior até ninguém sair pela metade.
 PERTO = 1.2
 PASSOS_DE_PERTO = (1.0, 1.1, 1.2, 1.32, 1.45, 1.6, 1.75)
-CABECA = 0.8  # larguras de rosto do centro até o fim do cabelo e do ombro de quem fica de fora
 
 
 def fins_de_frase(palavras: Sequence[Palavra]) -> list[float]:
@@ -83,41 +85,57 @@ def pontos_de_troca(inicio: float, fim: float, frases: Sequence[float], silencio
 
 
 def _a_outra_distancia(
-    plano: Plano, vezes: float, fonte: Fonte, vistos: list[Amostra], topo_da_legenda: int
+    plano: Plano, vezes: float, fonte: Fonte, vistos: list[Amostra], topo_da_legenda: int, ao_lado: Sequence[Amostra] = (),
 ) -> Plano | None:
     """O plano `vezes` mais perto (ou mais longe), com os olhos na mesma altura da tela. None: a fonte não aguenta, a
-    diferença seria pequena demais, ou o rosto encostaria na borda ou na legenda."""
-    altura, topo = (ALTURA, 0) if disposicao(plano) == CHEIO else (ALTURA_MEDIO, topo_do_medio(plano))
+    diferença seria pequena demais, ou o rosto encostaria na borda ou na legenda. `ao_lado`: onde estavam os outros, que
+    fora da tela em pé também não podem sair cortados ao meio."""
+    onde, na_tela = painel_de_um(plano, fonte.tela), fonte.tela
+    altura = onde.altura
     parte, local = recorte_local(plano, fonte)
-    dentro, rosto = Fonte(*parte.tamanho), parte.rosto(rostos_do_plano(plano)[0])
+    dentro, rosto = fonte.dentro(parte), parte.rosto(rostos_do_plano(plano)[0])
     borda = float(plano.divisao[0].get("borda") or BORDA_SUPOSTA)
     zoom = max(local.zoom * vezes, ZOOM_MINIMO)
-    antes, janela = (tamanho_do_recorte(z, dentro, LARGURA, altura) for z in (local.zoom, zoom))
+    antes, janela = (tamanho_do_recorte(z, dentro, *onde.tamanho) for z in (local.zoom, zoom))
     if max(antes.altura / janela.altura, janela.altura / antes.altura) < DIFERENCA_MINIMA:
         return None
-    borrado = borda * ampliacao(zoom, dentro, LARGURA, altura) > BORDA_MAXIMA
-    if vezes > 1 and (borrado or rosto.altura / janela.altura * altura > ROSTO_MAXIMO):
+    borrado = borda * ampliacao(zoom, dentro, *onde.tamanho) > BORDA_MAXIMA
+    if vezes > 1 and (borrado or rosto.altura / janela.altura * altura > na_tela.rosto_maximo):
         return None
     acima = olhos_de(rosto) - local.y  # os olhos em relação ao centro do recorte
+    cabelo = 0.0 if na_tela.em_pe else CABELO * rosto.altura
+    locais = parte.amostras(vistos)
 
-    def centro(x: float, y: float) -> tuple[float, float]:
-        return preso(x, janela.largura), preso(y + acima * (1 - janela.altura / antes.altura), janela.altura)
+    def centro(x: float, y: float, sobe: float = 0.0) -> tuple[float, float]:
+        return preso(x, janela.largura), preso(y + acima * (1 - janela.altura / antes.altura) - sobe, janela.altura)
 
     x, y = centro(local.x, local.y)
-    trajeto = [[t, *(round(v, 4) for v in centro(px, py))] for t, px, py in local.trajeto] if local.trajeto else None
+    sobe = 0.0
+    if cabelo and locais:  # fora da tela em pé sobra menos altura: o recorte sobe até o cabelo caber
+        cortes = sorted(centro(*centro_em(local, a.tempo))[1] - janela.altura / 2 - (a.y - rosto.altura / 2 - cabelo) for a in locais)
+        sobe = max(0.0, cortes[-1 - len(cortes) // 20])
+        x, y = centro(local.x, local.y, sobe)
+    trajeto = [[t, *(round(v, 4) for v in centro(px, py, sobe))] for t, px, py in local.trajeto] if local.trajeto else None
     novo = replace(plano, x=round(x, 4), y=round(y, 4), zoom=round(zoom, 3), trajeto=trajeto)
-    livre = (topo_da_legenda - FOLGA_DA_LEGENDA - topo) / altura
+    livre = (topo_da_legenda - FOLGA_DA_LEGENDA - onde.y) / altura
 
     def cabe(a: Amostra) -> bool:
         cx, cy = centro_em(novo, a.tempo)
         de = cy - janela.altura / 2
-        return (abs(a.x - cx) + rosto.largura / 2 <= 0.47 * janela.largura and a.y - rosto.altura / 2 >= de
+        return (abs(a.x - cx) + rosto.largura / 2 <= 0.47 * janela.largura and a.y - rosto.altura / 2 - cabelo >= de
                 and a.y + rosto.altura / 2 <= de + livre * janela.altura)
 
-    locais = parte.amostras(vistos)
     if not locais or sum(map(cabe, locais)) < MOMENTOS_BONS * len(locais):
         return None
+    if not na_tela.em_pe and not all(
+            fora_ou_dentro(_rosto_da_amostra(a, dentro), *centro_em(novo, a.tempo), janela.largura, janela.altura)
+            for a in parte.amostras(list(ao_lado))):
+        return None
     return parte.plano_de_volta(novo, janela.altura)
+
+
+def _rosto_da_amostra(amostra: Amostra, fonte: Fonte) -> Rosto:
+    return Rosto("", amostra.x, amostra.y, amostra.altura * ROSTO_ESTREITO / fonte.proporcao, amostra.altura)
 
 
 def alternar_zoom(
@@ -138,10 +156,12 @@ def alternar_zoom(
             pedaco = replace(plano, inicio=a, fim=b)
             if pedacos and pedacos[-1].zoom == plano.zoom:
                 vistos = [v for v in amostras.get(rostos[0].pessoa, []) if a <= v.tempo < b]
+                ao_lado = [v for p, lista in amostras.items() if p != rostos[0].pessoa for v in lista if a <= v.tempo < b]
                 # Onde a troca forte não cabe (o rosto sairia do quadro, a imagem borraria), vale a leve.
+                leves = () if fonte.tela.em_pe else (APROXIMAR_POUCO,)
                 pedaco = next(filter(None, (
-                    _a_outra_distancia(pedaco, v, fonte, vistos, topo_da_legenda)
-                    for v in dict.fromkeys((vezes, APROXIMAR, 1 / vezes, 1 / APROXIMAR)))), None)
+                    _a_outra_distancia(pedaco, v, fonte, vistos, topo_da_legenda, ao_lado)
+                    for v in dict.fromkeys((vezes, APROXIMAR, *leves, 1 / vezes, 1 / APROXIMAR)))), None)
                 if pedaco is None:  # não dá para mudar aqui: continua como estava
                     pedacos[-1] = replace(pedacos[-1], fim=b)
                     continue
@@ -159,21 +179,14 @@ def _respirar(plano: Plano) -> Plano:
 # --- o vídeo que já nasceu em pé --------------------------------------------------------------------------------------
 
 
-def _fora_ou_dentro(outro: Rosto, x: float, y: float, largura: float, altura: float) -> bool:
-    """Quem não fala aparece inteiro ou não aparece: meio rosto na borda parece erro."""
-    dx, dy = abs(outro.x - x), abs(outro.y - y)
-    dentro = dx + outro.largura / 2 <= largura / 2 and dy + outro.altura / 2 <= altura / 2
-    fora = dx - CABECA * outro.largura >= largura / 2 or dy - outro.altura >= altura / 2
-    return dentro or fora
-
-
 def _de_perto(vez: Vez, fonte: Fonte, topo_da_legenda: int) -> Plano | None:
-    """Quem fala, maior do que no quadro inteiro. None: não se sabe quem é, ou não dá sem cortar ninguém nem borrar."""
-    if vez.quem is None or vez.olhar.grafica:
+    """Quem fala, maior do que no quadro inteiro. None: não se sabe quem é, ou não dá sem cortar ninguém nem borrar. Na
+    tela deitada nunca dá: um pedaço deitado de um vídeo em pé tem um terço da altura dele."""
+    if not fonte.tela.em_pe or vez.quem is None or vez.olhar.grafica:
         return None
     de, ate = vez.plano.inicio, vez.plano.fim
     parte: Parte = parte_de(vez.olhar, vez.quem.pessoa, fonte)
-    dentro, local, borda = Fonte(*parte.tamanho), parte.rosto(vez.quem), borda_de(vez.olhar, vez.quem.pessoa)
+    dentro, local, borda = fonte.dentro(parte), parte.rosto(vez.quem), borda_de(vez.olhar, vez.quem.pessoa)
     outros = [parte.rosto(r) for r in vez.cena.rostos if r.pessoa != vez.quem.pessoa and parte.contem(r)]
     vistos = [a for a in parte.amostras(vez.amostras.get(vez.quem.pessoa, [])) if de <= a.tempo < ate]
     inteira = caber((0.0, 0.0, 1.0, 1.0), dentro, 0, ALTURA)[1] / ALTURA
@@ -187,7 +200,7 @@ def _de_perto(vez: Vez, fonte: Fonte, topo_da_legenda: int) -> Plano | None:
             return None
         y = centro_vertical(local, janela.altura, OLHOS, livre)
         x, y, trajeto = seguir((LARGURA, ALTURA), local, zoom, (local.x, y), dentro, vistos, de, ate)
-        if not all(_fora_ou_dentro(o, x, y, janela.largura, janela.altura) for o in outros):
+        if not all(fora_ou_dentro(o, x, y, janela.largura, janela.altura) for o in outros):
             continue
         painel = {"quadro": CHEIO, "pessoa": vez.quem.pessoa, "rosto": caixa_do_rosto(vez.quem), "borda": round(borda, 2)}
         plano = Plano(de, ate, round(x, 4), round(y, 4), round(zoom, 3), trajeto, [painel])
@@ -206,7 +219,7 @@ def planos_em_pe(
     if not planos:
         return []
     vezes = [vez for cena in cenas for vez in vezes_da_cena(cena, planos, amostras, medir)]
-    deitado = sum(v.duracao for v in vezes if Fonte(*parte_de(v.olhar, "", fonte).tamanho).proporcao > EM_PE)
+    deitado = sum(v.duracao for v in vezes if fonte.dentro(parte_de(v.olhar, "", fonte)).proporcao > EM_PE)
     if deitado > sum(v.duracao for v in vezes) / 2:  # um vídeo deitado com tarjas em cima e embaixo
         return escolher(vezes, fonte, topo_da_legenda)
     prontos: list[Plano] = []

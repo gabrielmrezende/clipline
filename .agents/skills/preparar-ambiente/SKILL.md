@@ -45,7 +45,10 @@ origem, tamanho e licença. Sem terminal ele não baixa: mostre a lista, peça o
 | Placa NVIDIA não reconhecida | Tudo funciona no processador, só mais devagar. Não pare por isso |
 | Pouco disco ou internet curta | `esteira preparar --essencial` deixa de fora as músicas e as bibliotecas da placa |
 | Quem fala (vozes) | O `esteira preparar` traz o que precisa, sem conta nem token. Quem já usa o pyannote continua com o `HF_TOKEN` dele, e você nunca vê o valor |
+| O painel diz que não há Claude Code nem Codex | O aplicativo sozinho não basta para o painel. A pessoa instala o Claude Code ou o Codex de terminal e entra na conta uma vez, ou pede os cortes aqui na conversa, que não precisa disso. Os lugares em que ele procura estão em `docs/automatico.md` |
 | Travas do agente diferentes | Só a pessoa atualiza: mostre o comando de `travas/LEIA.md` |
+
+No Codex, instalar e baixar pedem permissão de rede: peça no primeiro comando, junto com as duas perguntas.
 
 ## Limites
 

@@ -1,71 +1,64 @@
-# Notas da versão 0.4.0
+# Notas da versão 0.5.0
 
-O texto publicado em [Releases](https://github.com/gabrielmrezende/clipline/releases). É a primeira versão com tag: o que havia antes está
-no [CHANGELOG](../../CHANGELOG.md).
+O texto publicado em [Releases](https://github.com/gabrielmrezende/clipline/releases). A lista completa está no
+[CHANGELOG](../../CHANGELOG.md).
 
 Título:
 
 ```text
-Clipline 0.4.0: clips from a podcast link, and short videos from your own files
+Clipline 0.5.0: vertical, horizontal, square and 4:5
 ```
 
 Texto (o inglês vem primeiro porque é o que a maioria lê):
 
 ```markdown
-The first public release. Give Claude Code or Codex the link of a podcast or an interview and get vertical clips ready to post, with
-the speaker in frame, captions, music, photos and post texts. Or give it your own photos, videos or text, and Clipline Studio edits a
-short video on a timeline you can change.
+Clips are no longer only vertical. Clipline now makes 9:16, 16:9, 1:1 and 4:5 videos, each with its own framing, captions and safe areas.
 
-![Four vertical videos made with Clipline Studio from still photos and text](https://raw.githubusercontent.com/gabrielmrezende/clipline/v0.4.0/docs/midia/estudio.en.webp)
+![The same two projects in 16:9, 1:1, 4:5 and 9:16](https://raw.githubusercontent.com/gabrielmrezende/clipline/v0.5.0/docs/midia/formatos.en.webp)
 
 **Clips from a long recording**
 
-- One command, `clipline fazer <link>`, from the link to the finished clips. If it stops, running it again continues from the same place.
-- Every finished clip is checked: sound level, black or frozen picture, face, captions, sentence ends, lost words and credits. Clipline
-  repairs what it can and lists the rest with the second it happens.
-- A panel in the browser to watch, approve, download, or ask for a change in plain words, on the computer or on the phone.
-- A folder per clip ready to post by hand, a kit for the full episode, and search by what was said.
+- `clipline fazer <link> --formato 16:9`, or pick the shape in the panel. `refazer --formato 1:1` changes a finished clip.
+- In 16:9 the recording fills the screen and the frame moves closer to whoever is talking. Two separate pictures go side by side.
+- The shape stays with the clip: checks, covers, post texts and publishing use the right size. A 16:9 clip goes to YouTube as a normal
+  video, not as a Short.
+- Fixed: in some clips the picture ran slightly ahead of the captions, 0.37 s at the end of a 90-second clip. Render an old clip again to fix it.
 
-**Clipline Studio, new**
+**Clipline Studio**
 
-- Ten Skills: talking video, clips, product showcase, creator-style ad, cinematic montage, faceless narration, kinetic typography, split
-  screen, story, and before and after. Each has ready styles, and the panel shows a real frame of each one.
-- Every decision says its reason. What you change stays when a new proposal is made.
-- Eight natural narration voices made on your computer, in Portuguese, English, Spanish and French.
-- Your own styles, fonts and Skills, saved outside the repository.
+- Its own layout for each shape in every Skill.
+- Tuned on real footage: pauses are found by voice instead of volume, captions stay off faces and off text already in the picture, and two
+  people who do not fit together are stacked.
 
-**For agents**
+**Claude Code and Codex**
 
-- Ten skills for Claude Code and Codex, from one source, a guard against publishing, spending and deleting, and an MCP server.
+- Both are found even when their command is not on the PATH, and `clipline mcp --configuracao codex` prints the ready block for Codex.
 
-**Before you install**
+**If you already use it**
 
-- It needs Claude Code or Codex on your computer. It does not run in the ordinary website chats.
-- The Studio is new. It has been rendered with still photos and text, but not yet with real video footage, and the full automated test
-  suite has not been run since the last changes of this version. If something breaks, please tell us.
-- It runs on Windows and Linux. The macOS installer exists, but nobody has run it on a real Mac yet.
-- Without an NVIDIA card, transcribing a long episode can take hours, and narration uses a voice that sounds artificial.
-- Captions work in Latin, Cyrillic and Greek letters only.
-- Nothing is published, paid for or deleted without your yes. Use only videos you have the right to edit.
+- Nothing changes unless you pick another shape: without the setting, clips stay 9:16.
+- Studio projects made in 0.4.0 with talking video, split screen or creator ad show as out of date and get a new proposal if you open them
+  from the command line. Finished videos do not change.
+- If you use the watcher (`vigiar`) and Claude Code or Codex was not on your PATH, it can now pick clips with your account. To keep picking in the
+  chat, set `motor = "sessao"` in `[automatico]`.
+
+**What was not tested**
+
+- The automated test suite has not been run since these changes. The videos were rendered and looked at in still frames, not listened to.
+- Nobody has yet made a clip from start to end with the agent in the new shapes, and nothing was published to a social network.
+- The macOS installer exists, but nobody has run it on a real Mac. If something breaks, please tell us.
 
 [Make your first clip](https://github.com/gabrielmrezende/clipline#make-your-first-clip) ·
-[Everything that changed](https://github.com/gabrielmrezende/clipline/blob/v0.4.0/CHANGELOG.md) ·
+[Everything that changed](https://github.com/gabrielmrezende/clipline/blob/v0.5.0/CHANGELOG.md) ·
 [Report a bad clip](https://github.com/gabrielmrezende/clipline/issues/new?template=corte-ruim.yml)
 
 ---
 
-**Em português.** A primeira versão pública. Cole o link de um podcast ou de uma entrevista no Claude Code ou no Codex e receba cortes
-verticais prontos para postar, com quem fala no quadro, legenda, música, fotos e os textos do post. Ou mande as suas fotos, vídeos ou
-texto, e o Clipline Estúdio monta um vídeo curto numa linha do tempo que você pode mudar, com dez Skills e oito vozes naturais feitas no
-seu computador. Nada é publicado sem você mandar.
+**Em português.** Os cortes não são mais só em pé. O Clipline agora faz vídeo 9:16, 16:9, 1:1 e 4:5, cada um com o próprio enquadramento,
+legenda e área segura. Escolha no painel ou use `--formato 16:9`. No Estúdio, cada Skill tem uma composição para cada formato e foi ajustada
+com gravação de verdade. Quem já usa não precisa mudar nada: sem escolher, o corte continua em pé.
 
-O Estúdio é novo: já montou vídeos com fotos paradas e texto, mas ainda não com gravação de verdade, e a suíte inteira de testes não rodou
-depois das últimas mudanças desta versão.
+A suíte de testes não rodou depois destas mudanças. Os vídeos foram montados e olhados em quadros parados, mas não ouvidos.
 
 [Comece por aqui](https://github.com/gabrielmrezende/clipline/blob/master/README.pt-BR.md)
 ```
-
-## Quem já usava
-
-Esta versão muda um padrão: sem `clipline.toml`, o Clipline não assume mais a identidade de nenhum canal. Quem usava os valores antigos
-precisa gravar o arquivo antes de montar ou publicar. O [CHANGELOG](../../CHANGELOG.md) traz as linhas prontas.
