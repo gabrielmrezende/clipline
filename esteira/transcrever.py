@@ -10,7 +10,7 @@ from dataclasses import replace
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from esteira import certeza, fala, pesos, som
+from esteira import certeza, fala, pedacos, pesos, som
 from esteira.modelos import Palavra
 
 MODOS = [
@@ -240,7 +240,8 @@ def _escutar(
                 str(video), language=idioma, word_timestamps=True, vad_filter=True, batch_size=lote, **opcoes)
             blocos, total = [], getattr(info, "duration", 0) or 0
             for s in segmentos:
-                blocos.append([Palavra(p.word.strip(), p.start, p.end, certeza=getattr(p, "probability", 1.0)) for p in s.words])
+                blocos.append(pedacos.juntar(
+                    [Palavra(p.word, p.start, p.end, certeza=getattr(p, "probability", 1.0)) for p in s.words], idioma))
                 if progresso and total and s.words:
                     progresso(min(1.0, s.words[-1].end / total))
             return blocos
@@ -332,7 +333,7 @@ def de_dez_em_dez(mostrar: Callable[[int], None]) -> Callable[[float], None]:
 def ler_palavras(pasta: Path) -> list[Palavra]:
     """As palavras do episódio, com quem disse cada uma quando a diarização rodou."""
     dados = json.loads((Path(pasta) / "transcricao" / "palavras.json").read_text("utf-8"))
-    return _com_vozes([Palavra(**p) for p in dados], pasta)
+    return _com_vozes(pedacos.consertar([Palavra(**p) for p in dados], fala.do_episodio(pasta)), pasta)
 
 
 def _com_vozes(palavras: list[Palavra], pasta: Path) -> list[Palavra]:

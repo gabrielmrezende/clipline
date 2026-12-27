@@ -38,6 +38,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - As palavras em que o modelo ficou na dúvida são guardadas: o agente não abre um corte num trecho confuso, e a
   conferência lista as que foram para a legenda.
 - O modo de cálculo é escolhido pela memória livre da placa: com outro programa usando a placa, a transcrição não cai mais.
+- A palavra não sai mais em pedaços na legenda: “j 'étais”, “d 'água”, “yuna .com” e “100 %” saem inteiras. As transcrições
+  já feitas também saem certas, sem transcrever de novo.
 - Som gravado acima do limite (comum em Opus e AAC) não estoura mais antes da transcrição, e um canal invertido não anula
   o outro.
 

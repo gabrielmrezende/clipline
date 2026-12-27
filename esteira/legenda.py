@@ -3,7 +3,7 @@ import unicodedata
 from dataclasses import replace
 from pathlib import Path
 
-from esteira import aparencia, config, fala, letras
+from esteira import aparencia, config, fala, letras, pedacos
 from esteira import quebra as quebras
 from esteira.limpeza import remapear
 from esteira.modelos import Cue, Palavra
@@ -107,7 +107,7 @@ def montar_cues(
             continue
         de = remapear(palavra.inicio, faixas)
         ate = remapear(palavra.fim, faixas)
-        if palavra.texto.startswith("-") and visiveis:
+        if visiveis and pedacos.gruda(originais[-1], palavra.texto, idioma):
             texto, inicio, _ = visiveis[-1]
             visiveis[-1] = (texto + palavra.texto, inicio, meio if ate is None else ate)
             originais[-1] += palavra.texto
@@ -172,7 +172,7 @@ def _nomes_conhecidos(nomes: list[str]) -> set[str]:
 MEDIDA = quebras.Medida(len, limite=MAX_CARACTERES, alvo=24)
 
 
-def _no_corte(palavras: list[Palavra], faixas: list[tuple[float, float]]) -> list[quebras.Falada]:
+def _no_corte(palavras: list[Palavra], faixas: list[tuple[float, float]], idioma: str = "pt") -> list[quebras.Falada]:
     """As palavras que ficaram no corte, com os tempos dele. A que perdeu uma ponta numa pausa cortada usa o meio."""
     faladas: list[quebras.Falada] = []
     for p in palavras:
@@ -181,7 +181,7 @@ def _no_corte(palavras: list[Palavra], faixas: list[tuple[float, float]]) -> lis
             continue
         de, ate = remapear(p.inicio, faixas), remapear(p.fim, faixas)
         de, ate = meio if de is None else de, meio if ate is None else ate
-        if p.texto.startswith("-") and faladas:  # "pós" + "-crise"
+        if faladas and pedacos.gruda(faladas[-1].texto, p.texto, idioma):  # "pós" + "-crise"
             faladas[-1] = replace(faladas[-1], texto=faladas[-1].texto + p.texto, fim=ate)
         else:
             faladas.append(quebras.Falada(p.texto, de, ate, p.voz))
@@ -192,7 +192,7 @@ def _cues_equilibradas(
     palavras: list[Palavra], faixas: list[tuple[float, float]], nomes: list[str], frase: bool, idioma: str
 ) -> list[Cue]:
     conhecidos = _nomes_conhecidos(nomes)
-    faladas = quebras.limpar(_no_corte(palavras, faixas), idioma)
+    faladas = quebras.limpar(_no_corte(palavras, faixas, idioma), idioma)
     q = quebras.Quebra(faladas, idioma, nomes)
     telas = quebras.dividir(q, MEDIDA)
     cues = []

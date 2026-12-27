@@ -201,6 +201,7 @@ flowchart TB
 | `preparar.py` | O que falta no computador, a pergunta única e as instalações (`esteira preparar` sem pasta). |
 | `episodio.py` | Cria a pasta do episódio e o `episodio.json`; recusa vídeo sem som e pasta que já pertence a outro vídeo. |
 | `transcrever.py` | Whisper na GPU, com recuo em falta de memória. Lê nomes do glossário. |
+| `pedacos.py` | Junta os pedaços que o Whisper entrega separados (`d` + `'eau`, `10` + `%`), também em transcrição antiga. |
 | `vozes.py` | O comando `vozes`: escolhe o caminho (pyannote ou local) e grava `vozes.json`. |
 | `volume.py` | Volume por pessoa: mede cada voz do corte e sobe quem fala mais baixo. |
 | `microfones.py` | Voz gravada num canal só: mede os dois lados e junta. Estéreo de verdade não muda. |
