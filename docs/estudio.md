@@ -77,6 +77,9 @@ equivalente nesse formato e ficam só no `video.mp4`.
 
 ## Uma Skill nova
 
+A miniatura da biblioteca é `miniatura.webp`, 360×640, na pasta da Skill. As dez de hoje são desenhadas por
+`python scripts/miniaturas_do_estudio.py`. Sem ela, a tela mostra os presets com as cores deles.
+
 Uma Skill é uma pasta em `estudio/skills/` com um `skill.toml`. Ele diz o que a pessoa envia, o que ela pode ajustar, os
 quatro presets e qual montagem usar. A tela, o terminal e o MCP leem esse arquivo: uma Skill nova aparece nos três sem
 mudar código.
