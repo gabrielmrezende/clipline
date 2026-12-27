@@ -12,12 +12,15 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - Cada decisão da proposta diz o motivo e de que trecho do arquivo ela saiu. Até três versões para comparar.
 - Nas Skills narradas, `fotos_livres` procura no Wikimedia uma foto de coisa ou lugar para a frase sem imagem, com o crédito. Desligado
   por padrão, e só baixa com a autorização do dono do canal ou o pedido feito no painel.
+- `clipline criar --otio`: a edição em OpenTimelineIO e a legenda em `.srt`, para continuar em outro editor. `--qualidade leve` ou
+  `maxima` muda quanto o vídeo final ocupa.
 - Narração por computador, na sua máquina, em fase experimental. O vídeo avisa que a voz é de computador.
 - `clipline fazer --estilo impacto`: a aparência dos cortes daquele episódio. Sem a opção, vale a do canal, como antes.
 
 ### Cortes
 - `clipline kit "<pasta>"`: títulos, descrição, capítulos com o tempo, frases para citar, perguntas e carrossel do episódio inteiro.
   Cada frase citada é conferida contra a fala. Nada é publicado.
+- `clipline procurar "a frase"`: em que episódio e segundo alguém disse isso, e se já virou corte.
 - `[legenda] palavrao`: palavrão com asteriscos na legenda ou, com `"som"`, também calado na voz. Desligado por padrão.
 - `[imagens] entrada`: a imagem aparece suave ou deslizando. Canal já configurado continua com o corte seco.
 - `[enquadramento] aproximacao = "forte"`: 25% de zoom nas pausas da fala, em vez de 12%.

@@ -47,6 +47,8 @@ class Qualidade:
 
 FINAL = Qualidade("final", 1.0, 17, "faster")
 PREVIA = Qualidade("previa", 0.5, 27, "ultrafast")
+# O tamanho da imagem não muda: muda quanto dela se guarda. "leve" cabe no WhatsApp; "maxima" serve para editar de novo.
+QUALIDADES = {"leve": Qualidade("leve", 1.0, 24, "faster"), "normal": FINAL, "maxima": Qualidade("maxima", 1.0, 11, "medium")}
 
 
 @dataclass(frozen=True)
@@ -393,4 +395,4 @@ def montar(
     return Resultado(saida, linha.segundos, volume, montados, len(partes) - montados, time.monotonic() - comeco)
 
 
-__all__ = ["FINAL", "PREVIA", "Cancelado", "Item", "Qualidade", "Resultado", "assinatura", "desenhar", "montar", "pedacos"]
+__all__ = ["FINAL", "PREVIA", "QUALIDADES", "Cancelado", "Item", "Qualidade", "Resultado", "assinatura", "desenhar", "montar", "pedacos"]

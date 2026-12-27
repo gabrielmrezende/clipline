@@ -20,6 +20,7 @@ para um corte só, e o resultado sai por corte: `ok`, `ok com alertas: ...` ou `
 | `fazer <link, arquivo ou pasta>` | Faz tudo, sem perguntas no caminho. Rodar de novo continua de onde parou |
 | `refazer <pasta> --numero N "pedido"` | Muda um corte pronto, em texto livre ou pelas opções |
 | `traduzir <pasta> --para en` | A legenda dos cortes prontos em outro idioma, num arquivo `.srt` ou na tela |
+| `procurar "a frase"` | Em que episódio e segundo alguém disse isso, e se já virou corte. `"impost*"` vale para as variações |
 | `kit <pasta>` | Títulos, descrição, capítulos, frases para citar e carrossel do episódio inteiro, em `kit-do-episodio.md` |
 | `conferir-corte <pasta>` | Mede os cortes prontos e diz o que está errado, em que segundo e o conserto |
 | `estilos` | Mostra as aparências de legenda. Com `--amostra`, desenha cada uma num vídeo seu |

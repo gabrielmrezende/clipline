@@ -52,6 +52,14 @@ As Skills se combinam. Com um vídeo já começado, `clipline criar --projeto "m
 noutra Skill, com os mesmos arquivos. Com `--usar video`, o arquivo de partida é o vídeo pronto. O primeiro não muda. Se o
 vídeo pronto já tem legenda, o novo começa sem outra por cima. No painel, é o botão "Usar em outro tipo de vídeo".
 
+## Continuar em outro editor
+
+`clipline criar --projeto "meu-video" --otio` grava `linha.otio` (OpenTimelineIO) e `legenda.srt` na pasta do projeto. Vão os
+cortes, as trilhas, a velocidade e de que segundo de cada arquivo saiu o pedaço. Letreiro, cor, movimento e transição não têm
+equivalente nesse formato e ficam só no `video.mp4`.
+
+`--qualidade leve` faz um vídeo final menor, e `--qualidade maxima`, um para editar de novo. O tamanho da imagem é o mesmo.
+
 ## Os arquivos de um projeto
 
 | Arquivo | O que é |

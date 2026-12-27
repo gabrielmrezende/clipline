@@ -208,6 +208,8 @@ flowchart TB
 | `vozes.py` | O comando `vozes`: escolhe o caminho (pyannote ou local) e grava `vozes.json`. |
 | `traduzir.py` | Comando `traduzir`: a legenda de um corte pronto em outro idioma, frase por frase, no `.srt` ou na tela. |
 | `palavrao.py` | Palavrão, só com `[legenda] palavrao`: asteriscos na legenda e, se o dono quiser, a voz calada naquele instante. |
+| `procurar.py` | Comando `procurar`: onde uma frase foi dita, nos episódios e nos projetos do Estúdio. |
+| `estudio/intercambio.py` | A linha do tempo em OpenTimelineIO e a legenda em `.srt`, para abrir em outro editor. |
 | `kit.py` | Comando `kit`: títulos, descrição, capítulos, frases e carrossel do episódio inteiro; confere tempos e citações. |
 | `volume.py` | Volume por pessoa: mede cada voz do corte e sobe quem fala mais baixo. |
 | `ruido.py` | Barulho de fundo: mede cada corte e, só quando atrapalha a fala, deixa rua e chiado 14 dB mais baixos. |

@@ -145,12 +145,13 @@ def capa(p: projetos.Projeto, linha: Linha, segundo: float = 1.0) -> Path:
     return arquivo
 
 
-def exportar(p: projetos.Projeto, avisar: Avisar = _nada, parar: Callable[[], bool] = lambda: False, onde: Path | None = None) -> Entrega:
+def exportar(p: projetos.Projeto, avisar: Avisar = _nada, parar: Callable[[], bool] = lambda: False, onde: Path | None = None,
+             qualidade: str = "normal") -> Entrega:
     """O vídeo final. Só depois de conferido ele conta como pronto. Nada é publicado."""
     linha, _ = proposta.atual(p)
     if ruins := [x for x in proposta.problemas(linha, p.pasta) if x.nivel == "erro"]:
         raise projetos.ErroProjeto("a edição tem um problema: " + "; ".join(str(x) for x in ruins[:3]))
-    r = _montar(p, linha, projetos.FINAL, renderizar.FINAL, avisar, parar)
+    r = _montar(p, linha, projetos.FINAL, renderizar.QUALIDADES[qualidade], avisar, parar)
     avisar("conferir", 0.0)
     achados = conferir(r.arquivo, linha)
     capa(p, linha)
@@ -165,7 +166,8 @@ def exportar(p: projetos.Projeto, avisar: Avisar = _nada, parar: Callable[[], bo
         "feito": datetime.now().astimezone().isoformat(timespec="seconds"), "skill": p.skill, "preset": p.preset, "formato": p.formato,
         "largura": linha.largura, "altura": linha.altura, "fps": linha.fps, "segundos": round(r.segundos, 3), "lufs": r.volume.lufs,
         "pico": r.volume.pico, "certo": entrega.certo, "achados": [asdict(a) for a in achados], "creditos": creditos,
-        "edicao": impressao(linha)}
+        "qualidade": qualidade, "montagem_s": round(r.tempo, 1), "pedacos": {"montados": r.montados, "aproveitados": r.guardados},
+        "bytes": r.arquivo.stat().st_size, "edicao": impressao(linha)}
     caminhos.gravar_atomico(caminhos.garantir_escrita(p.pasta / RELATORIO, base_extra=p.pasta),
                             json.dumps(relatorio, ensure_ascii=False, indent=2) + "\n", newline="\n")
     if entrega.certo:

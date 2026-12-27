@@ -247,7 +247,15 @@ def criar(args) -> int:
             for d in decisoes if not args.json else ():
                 print(f"  {d['de']:6.1f} s  {d['motivo']}")
             return responder("proposta", 0, **comum, decisoes=decisoes)
-        e = entrega.previa(p, avisar) if args.previa else entrega.exportar(p, avisar)
+        if args.otio:
+            from esteira.estudio import intercambio
+
+            arquivos = intercambio.exportar(p)
+            for a in arquivos:
+                print(f"  {a}", file=para)
+            print("Letreiros, cor, movimento e transições não vão nesse formato.", file=para)
+            return responder("otio", 0, **comum, arquivos=[str(a) for a in arquivos])
+        e = entrega.previa(p, avisar) if args.previa else entrega.exportar(p, avisar, qualidade=args.qualidade)
     except Pendente as pendente:
         print(f"Há uma pergunta para você:\n  {pendente.pedido}\nGrave só o JSON pedido em {pendente.resposta} e rode:\n"
               f'  clipline criar --projeto "{p.id}" --motor sessao', file=para)
@@ -295,6 +303,8 @@ def registrar(comandos) -> None:
     qual.add_argument("--so-proposta", action="store_true", help="mostra as decisões e para, sem montar o vídeo")
     qual.add_argument("--previa", action="store_true", help="monta só a prévia leve")
     qual.add_argument("--versoes", type=int, choices=[2, 3], help="prévias em presets diferentes, para comparar")
+    qual.add_argument("--otio", action="store_true", help="grava a edição para abrir em outro editor (OpenTimelineIO) e a legenda em .srt")
+    c.add_argument("--qualidade", choices=["leve", "normal", "maxima"], default="normal", help="do vídeo final: leve ocupa menos, maxima guarda mais")
     c.add_argument("--versao", action="append", metavar="PRESET", help="com --versoes: quais presets")
     c.add_argument("--motor", choices=["claude", "codex", "sessao", "nenhum"], help="quem decide o que é de gosto (padrão: o que houver)")
     c.add_argument("--modelo", help="modelo do motor")
