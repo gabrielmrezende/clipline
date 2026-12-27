@@ -227,3 +227,10 @@ def test_as_telas_nao_se_sobrepoem_e_entram_antes_da_fala():
 def test_qualquer_cor_de_canal_da_para_ler(cor):
     assert contraste(cor_do_texto(cor), cor) >= 4.5
     assert contraste(cor_acesa(cor), "#0B0B0F") >= 4.5
+
+
+@pytest.mark.parametrize("estilo", NOVAS)
+def test_a_ultima_tela_fica_ate_o_corte_acabar(estilo):
+    palavras = [Palavra("muito", 0.0, 0.4), Palavra("obrigado.", 0.4, 1.0)]
+    cues = montar_cues(palavras, [(0.0, 1.4)], [], "equilibrada", True, "pt")
+    assert animada.telas(cues, Visual(legenda=estilo), "pt")[-1].fim == pytest.approx(1.4)

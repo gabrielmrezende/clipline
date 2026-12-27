@@ -11,7 +11,14 @@ from esteira.dividida import intervalos_na_saida, legenda_no_meio, partir_legend
 from esteira.legenda import escrever_ass, ocultar_durante
 from esteira.microfones import juntar_lados
 from esteira.midia import ErroMidia, executar_ffmpeg, pico_de_audio, quadro_parado, sondar, versao_ffmpeg
-from esteira.planos import PROPORCAO_PAINEL, Plano, dividir_em_segmentos, paineis, recorte_no_tempo
+from esteira.planos import (
+    PROPORCAO_PAINEL,
+    Plano,
+    dividir_em_segmentos,
+    paineis,
+    recorte_no_tempo,
+    troca_de_camera_na_folga,
+)
 from esteira.quadro import Fonte
 from esteira.quadro_filtros import filtro_do_quadro, so_no_quadro
 from esteira.receita import ImagemNoVideo, Musica, Receita, duracao_principal
@@ -35,6 +42,7 @@ TAXA_DO_SOM = 44100
 SOM_COMUM = ["-c:a", "aac", "-b:a", "192k", "-ar", str(TAXA_DO_SOM), "-ac", "2"]
 SAIDA_COMUM = ["-r", str(QUADROS), "-pix_fmt", "yuv420p", *SOM_COMUM]
 FADE_EMENDA = 0.008  # onde o tempo pula, o som desce e sobe em 8 ms: sem isso, estala
+FADE_FINAL = 0.05  # o corte acaba com o som descendo, sem estalo, e a última palavra não perde volume
 FOLGA_DO_TRECHO = 0.1  # quadros e som a mais de cada lado, para sobrar o que aparar
 FILTRO_DA_LEGENDA = "[{entrada}]ass=.legenda_tmp/legenda.ass:fontsdir=.legenda_tmp[vass]"
 ALTURA_PAINEL = 960  # cada metade da tela dividida (1080x960)
@@ -110,19 +118,21 @@ def _falas_seguidas(segmentos: Sequence[tuple[float, float, Plano | None]]) -> l
 
 def _filtro_das_falas(
     segmentos: Sequence[tuple[float, float, Plano | None]], deslocamento: float, saida: str, lados: str = "",
-    som: str = "0:a",
+    som: str = "0:a", fade_final: float = FADE_EMENDA,
 ) -> list[str]:
     """O som dos segmentos emendado em [saida], com o tamanho exato dos quadros e sem estalo onde o tempo pula.
     `lados`: o filtro de microfones.py, quando a voz está num lado só. `som`: de que entrada ele vem."""
     partes: list[str] = []
     rotulos = ""
-    for i, (de, ate, n) in enumerate(_falas_seguidas(segmentos)):
+    falas = _falas_seguidas(segmentos)
+    for i, (de, ate, n) in enumerate(falas):
         amostras = n * TAXA_DO_SOM // QUADROS
+        fade = min(fade_final, amostras / TAXA_DO_SOM / 2) if i == len(falas) - 1 else FADE_EMENDA
         partes.append(
             f"[{som}]atrim=start={de - deslocamento:.3f}:end={ate - deslocamento + FOLGA_DO_TRECHO:.3f},"
             f"asetpts=PTS-STARTPTS,aresample={TAXA_DO_SOM},aformat=channel_layouts=stereo,"
             f"{lados}{',' if lados else ''}apad=whole_len={amostras},atrim=end_sample={amostras},afade=t=in:d={FADE_EMENDA},"
-            f"afade=t=out:st={amostras / TAXA_DO_SOM - FADE_EMENDA:.6f}:d={FADE_EMENDA}[a{i}]"
+            f"afade=t=out:st={amostras / TAXA_DO_SOM - fade:.6f}:d={fade:g}[a{i}]"
         )
         rotulos += f"[a{i}]"
     partes.append(f"{rotulos}concat=n={len(partes)}:v=0:a=1[{saida}]")
@@ -131,10 +141,11 @@ def _filtro_das_falas(
 
 def _filtro_segmentos(
     segmentos: list[tuple[float, float, Plano]], largura: int, altura: int, deslocamento: float, lados: str = "",
-    segurar: bool = False, som: str = "0:a",
+    segurar: bool = False, congelar: float | None = None, som: str = "0:a", fade_final: float = FADE_EMENDA,
 ) -> list[str]:
     """Os segmentos emendados: a imagem em [vprin] e o som em [abruto], os dois com a mesma conta de quadros.
-    `segurar`: o vídeo tem buracos sem quadro novo, e cada quadro fica na tela até o próximo."""
+    `segurar`: o vídeo tem buracos sem quadro novo, e cada quadro fica na tela até o próximo.
+    `congelar`: a câmera muda aqui, com a última palavra ainda no ar; a imagem para no quadro de antes, sem piscar."""
     partes: list[str] = []
     imagens = ""
     if segurar:
@@ -144,14 +155,17 @@ def _filtro_segmentos(
         if n == 0:  # menos de meio quadro
             continue
         a, b = de - deslocamento, ate - deslocamento
+        ultimo = b + FOLGA_DO_TRECHO
+        if congelar is not None and de < congelar <= ate and i == len(segmentos) - 1:
+            ultimo = congelar - deslocamento - 0.5 / QUADROS
         partes.append(
-            f"[{f'q{i}' if segurar else '0:v'}]trim=start={max(0.0, a - FOLGA_DO_TRECHO):.3f}:end={b + FOLGA_DO_TRECHO:.3f},setpts=PTS-{a:.3f}/TB,"
+            f"[{f'q{i}' if segurar else '0:v'}]trim=start={max(0.0, a - FOLGA_DO_TRECHO):.3f}:end={ultimo:.3f},setpts=PTS-{a:.3f}/TB,"
             f"fps={QUADROS}:start_time=0,tpad=stop_mode=clone:stop={n},trim=end_frame={n}[t{i}]"
         )
         partes.append(_filtro_do_plano(f"t{i}", f"v{i}", plano, largura, altura, de, ate))
         imagens += f"[v{i}]"
     partes.append(f"{imagens}concat=n={imagens.count('[')}:v=1:a=0[vprin]")
-    return partes + _filtro_das_falas(segmentos, deslocamento, "abruto", lados, som)
+    return partes + _filtro_das_falas(segmentos, deslocamento, "abruto", lados, som, fade_final)
 
 
 def filtro_voz_normalizada(entrada: str, saida: str, lufs: float) -> str:
@@ -332,7 +346,7 @@ def renderizar_final(
         entradas.append(["-i", str(limpo.resolve())])
     partes = _filtro_segmentos(
         segmentos, origem.largura, origem.altura, deslocamento, "" if limpo else lados, parado is not None,
-        "1:a" if limpo else "0:a")
+        troca_de_camera_na_folga(video, faixas, receita.planos), "1:a" if limpo else "0:a", FADE_FINAL)
     lufs = receita.lufs if receita.lufs is not None else ajustes.voz_lufs if ajustes.normalizar_voz else None
     curva = nivelar(video, faixas, vozes, lados)
     if curva:

@@ -179,6 +179,7 @@ def telas(cues: list[Cue], visual: Visual, idioma: str) -> list[Cue]:
             destaque=next((t for t, p in zip(textos, faladas[i:j]) if p.destaque), None),
             palavras=[[p.inicio, p.fim] for p in faladas[i:j]], originais=[p.texto for p in faladas[i:j]],
         ))
+    saida[-1] = replace(saida[-1], fim=max(saida[-1].fim, cues[-1].fim))  # até o corte acabar (legenda._ate_o_fim)
     return saida
 
 

@@ -201,6 +201,9 @@ flowchart TB
 | `preparar.py` | O que falta no computador, a pergunta única e as instalações (`esteira preparar` sem pasta). |
 | `episodio.py` | Cria a pasta do episódio e o `episodio.json`; recusa vídeo sem som e pasta que já pertence a outro vídeo. |
 | `transcrever.py` | Whisper na GPU, com recuo em falta de memória. Lê nomes do glossário. |
+| `pedacos.py` | Junta os pedaços que o Whisper entrega separados (`d` + `'eau`, `10` + `%`), também em transcrição antiga. |
+| `voz_no_som.py` | Onde alguém fala, pelo detector de voz do faster-whisper (Silero, na CPU). Guarda em `transcricao/voz.npz`. |
+| `tempos_da_voz.py` | Põe na voz o começo e o fim das palavras ao lado de uma pausa, e as pontas do corte. |
 | `vozes.py` | O comando `vozes`: escolhe o caminho (pyannote ou local) e grava `vozes.json`. |
 | `traduzir.py` | Comando `traduzir`: a legenda de um corte pronto em outro idioma, frase por frase, no `.srt` ou na tela. |
 | `volume.py` | Volume por pessoa: mede cada voz do corte e sobe quem fala mais baixo. |
@@ -500,7 +503,12 @@ marca para remover:
 - **hesitações**: `hum`, `hã`, `ahn`, `éé`, `hmm`, `ãh`, `eh`;
 - **repetições**: a mesma palavra duas vezes seguidas com menos de 0,5 s
   entre elas (exceto `né`, `tá`, `não` e palavras que fecham frase);
-- **pausas** de mais de 0,5 s, que encolhem para 0,15 s.
+- **pausas** de mais de 0,5 s, que encolhem para 0,15 s. Quem diz o que é pausa é o detector de voz (`voz_no_som.py`), e
+  não o volume: na rua ou com música no fundo, a pausa é quase tão alta quanto a fala. Sai só a parte vazia; o resto da
+  palavra, uma risada ou uma voz que a transcrição não entendeu ficam. Sem o faster-whisper instalado, vale o volume.
+
+O corte começa um instante antes da voz e acaba quando ela acaba, sempre longe da palavra vizinha (`tempos_da_voz.py`).
+Se a câmera do episódio muda nesse último instante, a imagem para no quadro de antes, para não piscar outra cena.
 
 O resultado são as **faixas mantidas**: lista de intervalos `(de, até)` na
 linha do episódio. Cada remoção vai para `edicoes.md`, para revisão humana.
