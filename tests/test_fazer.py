@@ -165,8 +165,8 @@ def test_do_arquivo_ao_corte_pronto_sem_nenhuma_pergunta(mundo):
         assert list((r.pasta / pasta / "imagens-sugeridas").glob("*.jpg"))
         textos = ler_post(r.pasta / pasta / "post.md")
         assert conferir_textos(textos, None, {"youtube", "instagram", "tiktok"}) == []
-        # a foto CC BY que entrou no vídeo leva o autor nos três textos, sem ninguém pedir
-        assert all(t.count("Foto: Fulano, CC BY 4.0, ") == 1 for t in (textos.youtube_descricao, textos.instagram, textos.tiktok))
+        # a foto com licença CC que entrou no vídeo leva o autor nos três textos, sem ninguém pedir
+        assert all(t.count("Foto: Fulano, CC BY-SA 4.0, ") == 1 for t in (textos.youtube_descricao, textos.instagram, textos.tiktok))
         registro = json.loads((r.pasta / pasta / "trabalho" / "registro.json").read_text("utf-8"))
         assert len(registro["imagens"]) == 1 and registro["imagens"][0]["credito"]["autor"] == "Fulano"
         assert not list((r.pasta / pasta / "video-final").iterdir())
