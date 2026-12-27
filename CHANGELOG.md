@@ -42,6 +42,12 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - O modo de cálculo é escolhido pela memória livre da placa: com outro programa usando a placa, a transcrição não cai mais.
 - A palavra não sai mais em pedaços na legenda: “j 'étais”, “d 'água”, “yuna .com” e “100 %” saem inteiras. As transcrições
   já feitas também saem certas, sem transcrever de novo.
+- **A fala que a transcrição pulava volta.** Onde há voz e nenhuma palavra, e onde uma palavra saiu partida ao meio, a
+  esteira ouve de novo só aquele pedaço. O que aparece só entra quando duas escutas diferentes concordam.
+- **Transcrição sem pontos ganha pontos.** O trecho que veio sem pontuação é ouvido de novo com um exemplo pontuado, no
+  idioma do vídeo. Só os pontos e as maiúsculas são aproveitados: nenhuma palavra muda. A troca de pessoa também passa a
+  valer como fim de frase, na escolha e na conferência dos trechos.
+- O nome de quem fala, que o modelo às vezes escrevia na frente da frase (“MARTIN SPLITT-”), não entra mais.
 - Som gravado acima do limite (comum em Opus e AAC) não estoura mais antes da transcrição, e um canal invertido não anula
   o outro.
 
