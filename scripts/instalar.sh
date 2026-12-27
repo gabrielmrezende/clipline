@@ -87,6 +87,8 @@ achar_python() {
   fi
   local candidato versao
   for candidato in python3.12 python3.13 python3 python; do
+    # O /usr/bin/python3 do macOS é antigo demais e, sem as ferramentas da Apple, só abre uma janela para instalá-las.
+    if [ "$(uname -s)" = Darwin ] && [ "$(command -v "$candidato")" = /usr/bin/python3 ]; then continue; fi
     if command -v "$candidato" >/dev/null 2>&1 && versao_aceita "$candidato"; then
       PYTHON=("$candidato")
       return
