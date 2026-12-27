@@ -41,7 +41,8 @@ from esteira.modelos import Corte
 from esteira.montar import montar_episodio
 from esteira.musica import CLIMAS_VALIDOS
 from esteira.pedidos import (
-    ARQUIVO as PEDIDOS, LISTAS_DA_BUSCA, RESULTADO_DA_BUSCA, Momento, _atualizar, _pessoa_citada, pessoas_do_glossario,
+    ARQUIVO as PEDIDOS, LISTAS_DA_BUSCA, RESULTADO_DA_BUSCA, Momento, _atualizar, _pessoa_citada, pede_outra_coisa,
+    pessoas_do_glossario,
 )
 from esteira.publicar.post import ErroPost, conferir_textos, interpretar_post, versao_dos_bytes
 from esteira.receita import NOME_ARQUIVO, ler_receita
@@ -299,10 +300,14 @@ class Ferramentas:
         for i, item in enumerate(novos):
             m = Momento(**_atualizar(item))
             antigo = por_chave.get(chave_momento(m))
+            buscado = antigo if antigo and not pede_outra_coisa(m, antigo) else None
             for campo in LISTAS_DA_BUSCA:
-                setattr(m, campo, list(getattr(antigo, campo)) if antigo else [])
+                setattr(m, campo, list(getattr(buscado, campo)) if buscado else [])
             for campo, vazio in RESULTADO_DA_BUSCA.items():
-                setattr(m, campo, getattr(antigo, campo) if antigo else vazio)
+                setattr(m, campo, getattr(buscado, campo) if buscado else vazio)
+            if antigo and not buscado:
+                m.escolhas = []
+                avisos.append(f"momentos[{i}]: mudou o que a foto mostra; rode imagens buscar de novo")
             aprovado = bool(antigo and antigo.aprovado and antigo.tipo == m.tipo == "ia" and antigo.prompt == m.prompt)
             if m.aprovado and not aprovado:
                 avisos.append(f"momentos[{i}]: aprovar o prompt é do dono, no painel; ficou aprovado=false")
@@ -322,7 +327,8 @@ class Ferramentas:
         momentos: Annotated[list[dict[str, Any]], Field(description=(
             'Momentos de imagem, tempos em segundos do corte.mp4: {"inicio": 12.4, "fim": 15.8, "fala": "...", '
             '"tipo": "foto|noticia|ia", "nome": "...", "busca": "...", "titulo": "...", "veiculo": "...", '
-            '"data": "...", "prompt": "...", "escolhas": [1, 2], "descartar": false, "motivo": "..."}.'))],
+            '"data": "...", "prompt": "...", "escolhas": [1, 2], "descartar": false, "motivo": "..."}. Em foto, também '
+            '"quem" (pessoa) ou "o_que" (coisa com nome próprio), "contexto" (cargo, profissão ou lugar) e "buscas".'))],
         versao: Versao = "",
         modelo: Modelo = "",
     ) -> dict:

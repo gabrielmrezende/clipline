@@ -61,9 +61,15 @@ class Momento:
 
 # O que a busca e a escolha das fotos escrevem no momento: vem da esteira, e some quando a busca muda.
 LISTAS_DA_BUSCA = ("candidatas", "url", "bytes", "resumidas")
+O_QUE_MOSTRAR = ("quem", "o_que", "contexto", "buscas")
 RESULTADO_DA_BUSCA = {
     "identidade": "", "aviso": "", "vejo": "", "rodada": 0, "olhada": False, "faltou": "", "pendente": "",
 }
+
+
+def pede_outra_coisa(novo: Momento, antigo: Momento) -> bool:
+    """As fotos e a prova de quem é valem para o pedido antigo: com outro nome, elas mostrariam a pessoa errada."""
+    return any(getattr(novo, c) and getattr(novo, c) != getattr(antigo, c) for c in O_QUE_MOSTRAR)
 
 
 def nova_busca(m: Momento, busca: str) -> None:
