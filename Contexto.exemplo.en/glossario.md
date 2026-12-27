@@ -3,10 +3,6 @@
 Names the transcript has to get right. In each section, write the names separated by commas, with no period at the end.
 A line that ends with a period is an explanation and the code skips it: delete it once you fill the section in.
 
-Like this, with the names of your channel:
-
-    Mary Smith, John Brown
-
 Hosts, Guests and People also work as the list of real people: an AI image prompt that names any of them is refused.
 
 ## Hosts

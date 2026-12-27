@@ -7,5 +7,5 @@
 - 1 a 2 cortes por dia, entre 12h e 21h.
 
 ## Hashtags
-- Sempre: #NomeDoCanal
+- Sempre: a do nome do canal, numa palavra só.
 - Até 5 por texto no TikTok, até 10 no Instagram.
