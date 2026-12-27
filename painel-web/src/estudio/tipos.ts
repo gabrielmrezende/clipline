@@ -62,6 +62,19 @@ export interface Skill {
   costume: Costume;
 }
 
+export interface Voz {
+  id: string;
+  nome: DoisIdiomas;
+  tom: DoisIdiomas;
+  idioma: string;
+}
+
+export interface Vozes {
+  vozes: Voz[];
+  /** O que a licença do modelo pede de quem usa. */
+  regras: DoisIdiomas;
+}
+
 export interface Trabalho {
   faz: string;
   estado: "na fila" | "fazendo" | "parando" | "pronto" | "erro" | "parado";

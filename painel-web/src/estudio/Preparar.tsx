@@ -5,6 +5,7 @@ import { Arquivos, BotaoDeArquivo } from "./Arquivos";
 import { CampoDoAjuste } from "./CampoDoAjuste";
 import { Escrita, Icone } from "./campos";
 import { aceita, comAjuste, coresDosEstilos, doPapel, faltando, grupos, letraSobre, valorDe, valorDoEstilo } from "./formulario";
+import { EscolhaDeVoz, eDeVoz } from "./EscolhaDeVoz";
 import { proporcao } from "./MeusVideos";
 import { no, textosDoEstudio } from "./textos";
 import type { Material, Skill } from "./tipos";
@@ -53,6 +54,9 @@ export function Preparar({ estado, skill, envios, agente }: Props) {
                 <h2>{t.arquivos.titulo}</h2>
                 <Arquivos estado={estado} skill={skill} envios={envios} />
               </section>
+              {skill.ajustes.filter(eDeVoz).map((a) => (
+                <EscolhaDeVoz key={a.id} ajuste={a} estado={estado} skill={skill} envios={envios} />
+              ))}
               <Estilos estado={estado} skill={skill} />
               <Formatos estado={estado} skill={skill} />
               <section>
@@ -276,7 +280,7 @@ function Ajustes({ estado, skill }: { estado: Estado; skill: Skill }) {
         ) : null}
       </div>
       <p className="lateral-nota">{t.ajustesTexto}</p>
-      {grupos(skill).map((grupo) => {
+      {grupos({ ...skill, ajustes: skill.ajustes.filter((a) => !eDeVoz(a)) }).map((grupo) => {
         const quantos = grupo.ajustes.filter((a) => mudados.includes(a.id)).length;
         return (
           <details key={grupo.id} name="ajustes-do-video">

@@ -2,6 +2,7 @@
 
 Tudo aqui é da pessoa que está no painel. Nada publica, e apagar um vídeo só o leva para a lixeira do Estúdio."""
 
+import hashlib
 import re
 import secrets
 import shutil
@@ -19,7 +20,7 @@ from esteira import caminhos, config, motor
 from esteira.agente import ErroAgente
 from esteira.aparencia import ESTILOS
 from esteira.estudio import conferir_linha, cor, entrega, letreiro, linha as modelo, operacoes, preferencias
-from esteira.estudio import projeto as projetos, proposta, registro, renderizar
+from esteira.estudio import projeto as projetos, proposta, registro, renderizar, voz
 from esteira.estudio.linha import ErroLinha, como_dict
 from esteira.estudio_comandos import como_dict as skill_em_dict
 from esteira.midia import ErroMidia, executar_ffmpeg
@@ -33,6 +34,13 @@ FOLGA_NO_DISCO = 2 * 1024**3
 SERVIDOS = re.compile(r"midias/[^/\\]+|versoes/[a-z0-9_-]+\.mp4|previa\.mp4|video\.mp4|capa\.jpg|creditos\.txt")
 MAIOR_QUADRO = 1080
 AMOSTRA = ".amostra.jpg"
+VOZES = ".vozes"  # a frase curta de cada voz, guardada depois da primeira vez que alguém a ouve
+FRASE_DA_AMOSTRA = {
+    "pt": "Oi! É assim que eu conto a sua história, do começo ao fim.",
+    "en": "Hi! This is how I tell your story, from beginning to end.",
+    "es": "¡Hola! Así cuento tu historia, de principio a fin.",
+    "fr": "Bonjour ! Voici comment je raconte votre histoire, du début à la fin.",
+}
 _TRAVAS: dict[str, threading.Lock] = {}
 _TRAVA_DAS_TRAVAS = threading.Lock()
 
@@ -116,6 +124,40 @@ def miniatura(skill: str) -> FileResponse:
 @roteador.delete("/skills/{skill}/costume", status_code=204)
 def esquecer(skill: str) -> None:
     preferencias.esquecer(skill)
+
+
+# --- as vozes da narração -------------------------------------------------------------------------------------------------
+
+
+@roteador.get("/vozes")
+def vozes(idioma: str = "pt") -> dict:
+    """As vozes do computador numa língua, a sugerida primeiro. Vazia: a narração não fala essa língua."""
+    return {"vozes": [{"id": v.id, "nome": v.nome, "tom": v.tom, "idioma": v.idioma} for v in voz.vozes(idioma or "pt")],
+            "regras": voz.REGRAS_DE_USO}
+
+
+@roteador.get("/vozes/{id}/amostra")
+def amostra_da_voz(id: str, idioma: str = "") -> FileResponse:
+    """Uma frase curta nesta voz. `idioma`: a língua do vídeo; a mesma voz é ouvida nela, quando fala essa língua."""
+    try:
+        escolhida = voz.achar(id)
+    except voz.ErroVoz as erro:
+        raise HTTPException(404, _recusar(erro).detail) from None
+    tipo = escolhida.id.partition("-")[2]
+    escolhida = next((v for v in voz.vozes(idioma) if v.id.partition("-")[2] == tipo), escolhida)
+    frase = FRASE_DA_AMOSTRA[escolhida.idioma]
+    marca = hashlib.sha256(f"{frase}|{voz.PASTA}".encode()).hexdigest()[:8]  # outra frase ou outro modelo: outra amostra
+    base = projetos.base()
+    guardada = caminhos.garantir_escrita(base / VOZES / f"{escolhida.id}-{marca}.wav", base_extra=base)
+    with _trava(VOZES):  # uma de cada vez: cada modelo aberto ocupa uns 300 MB
+        if not guardada.is_file():
+            try:
+                voz.narrar(frase, escolhida, guardada)
+            except voz.ErroVoz as erro:  # o modelo ou o pacote que falta: a frase diz o que fazer e acaba no comando
+                raise HTTPException(409, _recusar(erro).detail.removesuffix(".")) from None
+            except (OSError, RuntimeError) as erro:
+                raise HTTPException(500, f"Não consegui gerar a amostra desta voz: {erro}") from None
+    return FileResponse(guardada, media_type="audio/wav", headers={"Cache-Control": "max-age=3600"})
 
 
 # --- projetos -------------------------------------------------------------------------------------------------------------

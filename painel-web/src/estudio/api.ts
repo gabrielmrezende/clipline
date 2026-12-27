@@ -1,6 +1,6 @@
-import { ErroApi, enviarJson, pedir } from "../api";
+import { ErroApi, enviarJson, pedir, pedirBlob } from "../api";
 import { textosDoEstudio } from "./textos";
-import type { Mudanca, Opcoes, Projeto, Resumo, Skill, Tarefa, Trabalho, Valor } from "./tipos";
+import type { Mudanca, Opcoes, Projeto, Resumo, Skill, Tarefa, Trabalho, Valor, Vozes } from "./tipos";
 
 const RAIZ = "/api/estudio";
 const do_ = (id: string) => `${RAIZ}/projetos/${encodeURIComponent(id)}`;
@@ -10,6 +10,14 @@ export const lerOpcoes = () => pedir<Opcoes>(`${RAIZ}/opcoes`);
 export const esquecerCostume = (skill: string) =>
   pedir<void>(`${RAIZ}/skills/${encodeURIComponent(skill)}/costume`, { method: "DELETE" });
 export const miniatura = (skill: string) => `${RAIZ}/skills/${encodeURIComponent(skill)}/miniatura.webp`;
+
+export const lerVozes = (idioma: string) => pedir<Vozes>(`${RAIZ}/vozes?${new URLSearchParams({ idioma })}`);
+/** Uma frase curta nesta voz, na língua do vídeo. Na primeira vez o computador ainda precisa gerar. */
+export const amostraDaVoz = (id: string, idioma: string, parar: AbortSignal) =>
+  pedirBlob(`${RAIZ}/vozes/${encodeURIComponent(id)}/amostra?${new URLSearchParams({ idioma })}`, { signal: parar });
+
+/** O som de um arquivo enviado, pelo endereço que o servidor deu. */
+export const somDoProjeto = (url: string, parar: AbortSignal) => pedirBlob(url, { signal: parar });
 
 export const lerProjetos = () => pedir<Resumo[]>(`${RAIZ}/projetos`);
 export const lerProjeto = (id: string) => pedir<Projeto>(do_(id));

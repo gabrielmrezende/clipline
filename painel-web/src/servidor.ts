@@ -218,6 +218,18 @@ export const FRASES: [RegExp, Troca][] = [
   [/^Playlist: (.+) \(o vídeo entra nela depois do envio\)$/, "Playlist: $1 (the video is added after it is sent)"],
   [/^Miniatura: (.+) \(aplicada depois que o YouTube processa o vídeo\)$/, "Thumbnail: $1 (set after YouTube processes the video)"],
 
+  // --- a voz do computador
+  [
+    /^Falta baixar a voz do computador \((.+), só uma vez\)\. Rode: (.+)$/,
+    ([tamanho, comando]) => `The computer voice needs to be downloaded (${tamanho.replace(",", ".")}, just once). Run: ${comando}`,
+  ],
+  [
+    /^Falta o programa que faz a narração\. Para continuar, instale o extra (.+): (.+)$/,
+    "The program that makes the narration is missing. To continue, install the $1 extra: $2",
+  ],
+  [/^O modelo da voz não abriu\. Apague a pasta (.+) e rode: (.+)$/, "The voice model did not open. Delete the folder $1 and run: $2"],
+  [/^Não consegui gerar a amostra desta voz: (.*)$/, "I couldn't make a sample of this voice: $1"],
+
   // --- de onde veio um nome corrigido
   [/^confirmado na Wikipédia: (.+)$/, "confirmed on Wikipedia: $1"],
   [/^confere com o glossário$/, "it matches your glossary"],
