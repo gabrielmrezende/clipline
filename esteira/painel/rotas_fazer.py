@@ -22,7 +22,7 @@ from esteira.agente import ErroAgente
 from esteira.aprovacao import DO_DONO, estado_aprovacao
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.fazer import ARQUIVO as ANDAMENTO
-from esteira.fazer import FAZENDO, IDADE_DA_TRAVA, PASSOS, TRAVA, Dependencias, e_link, ler_andamento
+from esteira.fazer import FAZENDO, IDADE_DA_TRAVA, PASSOS, TRAVA, Dependencias, e_link, fotos_esperando, ler_andamento
 from esteira.midia import ErroMidia, executar_ffmpeg
 from esteira.modelos import Corte
 from esteira.painel.fila import PedidoAtivo
@@ -98,6 +98,13 @@ def _duracao(pasta: Path) -> float:
         return 0.0
 
 
+def _fotos_esperando(pasta: Path) -> int:
+    try:
+        return fotos_esperando(pasta)
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0  # um pedidos.json ilegível aparece na edição avançada, com o motivo
+
+
 def resumo_da_tela(pasta: Path, montando: Callable[[str, int], bool]) -> dict:
     andamento, vivo = _andamento(pasta)
     try:
@@ -116,6 +123,7 @@ def resumo_da_tela(pasta: Path, montando: Callable[[str, int], bool]) -> dict:
         })
     return {
         "nome": pasta.name, "duracao": _duracao(pasta), "cortes": itens, "aviso": aviso,
+        "fotos_esperando": 0 if vivo or aviso or not cortes else _fotos_esperando(pasta),
         "modificado": max((a.stat().st_mtime for a in (pasta / ANDAMENTO, pasta / "aprovados.json", pasta / "episodio.json")
                            if a.is_file()), default=0.0),
         "andamento": {
@@ -160,6 +168,7 @@ class Alvo(BaseModel):
 class PedidoFazer(Alvo):
     quantos: int | None = Field(None, ge=1, le=20)
     direito: bool = False  # "este vídeo é meu ou posso usar", marcado na tela
+    fotos: bool = False  # "baixar as fotos livres que combinam", marcado na tela
 
 
 def _exigir_pasta(requisicao: Request) -> None:
@@ -209,7 +218,8 @@ def fazer(corpo: PedidoFazer, requisicao: Request) -> dict:
         if not dados["autorizado"] and not corpo.direito:
             raise HTTPException(403, "Confirme que o vídeo é seu ou que você pode usá-lo.")
         titulo = dados["titulo"]
-    return _pedir(requisicao.app.state.producao, alvo, titulo, corpo.quantos, e_link(alvo) and corpo.direito)
+    return _pedir(requisicao.app.state.producao, alvo, titulo, corpo.quantos, e_link(alvo) and corpo.direito,
+                  fotos=corpo.fotos)
 
 
 def _pedir(producao: Producao, *pedido, **extra) -> dict:
@@ -233,13 +243,20 @@ def parar(id: str, corpo: Clique, requisicao: Request) -> dict:
         raise NaoEncontrado("pedido não encontrado") from None
 
 
+class Continuar(Clique):
+    fotos: bool = False  # o clique em "colocar as fotos"
+
+
 @roteador.post("/episodios/{ep}/continuar", status_code=202)
-def continuar(ep: str, corpo: Clique, requisicao: Request) -> dict:
+def continuar(ep: str, corpo: Continuar, requisicao: Request) -> dict:
     _exigir_pasta(requisicao)
     pasta = resolver_episodio(requisicao.app.state.cortes, ep)
     if travada(pasta / TRAVA, IDADE_DA_TRAVA):
         raise HTTPException(409, "Este episódio já está sendo feito.")
-    return _pedir(requisicao.app.state.producao, str(pasta), pasta.name, episodio=pasta.name)
+    producao = requisicao.app.state.producao
+    # Quem marcou as fotos no pedido que parou não precisa marcar de novo para continuar.
+    antes = any(i.fotos for i in producao.itens() if i.episodio == pasta.name)
+    return _pedir(producao, str(pasta), pasta.name, episodio=pasta.name, fotos=corpo.fotos or antes)
 
 
 # --- um corte ---------------------------------------------------------------------------------------------------

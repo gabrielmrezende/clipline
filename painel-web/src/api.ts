@@ -564,6 +564,8 @@ export interface EpisodioDaTela {
   duracao: number;
   cortes: CorteDaFita[];
   aviso: string | null;
+  /** Fotos já escolhidas pelo agente que ainda não foram baixadas: falta o ok do dono. */
+  fotos_esperando: number;
   andamento: {
     estado: EstadoDoFazer;
     passo: string;
@@ -582,6 +584,7 @@ export interface PedidoFazer {
   estado: EstadoDoFazer;
   mensagem: string;
   episodio: string;
+  fotos: boolean;
 }
 
 export interface Inicio {
@@ -607,12 +610,12 @@ export interface Conferencia {
 
 export const lerInicio = () => pedir<Inicio>("/api/inicio");
 export const consultarVideo = (alvo: string) => enviarJson<VideoLido>("/api/fazer/consultar", "POST", { alvo });
-export const pedirCortes = (alvo: string, quantos: number | null, direito: boolean) =>
-  enviarJson<PedidoFazer>("/api/fazer", "POST", { alvo, quantos, direito });
+export const pedirCortes = (alvo: string, quantos: number | null, direito: boolean, fotos: boolean) =>
+  enviarJson<PedidoFazer>("/api/fazer", "POST", { alvo, quantos, direito, fotos });
 export const pararFazer = (id: string) =>
   enviarJson<PedidoFazer>(`/api/fazer/${encodeURIComponent(id)}/parar`, "POST", { confirmado: true });
-export const continuarEpisodio = (ep: string) =>
-  enviarJson<PedidoFazer>(`${caminhoEpisodio(ep)}/continuar`, "POST", { confirmado: true });
+export const continuarEpisodio = (ep: string, fotos = false) =>
+  enviarJson<PedidoFazer>(`${caminhoEpisodio(ep)}/continuar`, "POST", { confirmado: true, fotos });
 export const lerConferencia = (ep: string, n: number | string) =>
   pedir<Conferencia>(`${caminhoCorte(ep, n)}/conferencia`);
 export const refazerCorte = (ep: string, n: number | string, pedido: { botao: string } | { texto: string }) =>

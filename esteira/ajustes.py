@@ -295,7 +295,7 @@ def aplicar(
             if ajuste.vazio:
                 raise ErroAjuste("nada para mudar")
             video = Path(json.loads((pasta / "episodio.json").read_text("utf-8"))["video"])
-            r = Rodada(pasta, video, motor, deps, andamento, Opcoes())
+            r = Rodada(pasta, video, motor, deps, andamento, Opcoes(fotos_livres=dono))  # pedir outra foto já é o ok para baixá-la
             avisos = _aplicar(r, corte, ajuste, Path(pasta_musicas), avisar)
             if motivo is None:
                 autoria.registrar(destino, *autoria.VIGIADOS, CORTE_MP4, base=pasta)

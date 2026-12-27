@@ -11,7 +11,8 @@ publicado.
 
 1. **Cole o link** na tela inicial e clique em `Fazer os cortes`, ou escolha um vídeo da pasta `1 - Programas`. O painel
    lê o título e o canal antes de baixar. Se o canal não está em `[automatico] canais`, ele pergunta se o vídeo é seu ou
-   se você pode usar, e só baixa depois do sim.
+   se você pode usar, e só baixa depois do sim. `Colocar fotos que combinam com a fala` autoriza, para esse pedido, baixar
+   as fotos que o agente escolher: só de licença livre e com crédito.
 2. **Acompanhe.** A tela diz o que está sendo feito e em que passo está. Pode fechar o navegador; o painel precisa
    continuar aberto no computador. `Parar` guarda o que já ficou pronto e `Continuar` segue dali. Um pedido por vez: os
    outros esperam na fila.
@@ -21,6 +22,11 @@ publicado.
    botões prontos (outra música, música mais baixa, tirar as imagens), que não gastam nada do seu agente. O pedido por
    texto usa o Claude Code ou o Codex. Se falhar, o corte fica como estava.
 
+Um episódio feito pelo terminal, sem essa autorização, chega com as fotos escolhidas e ainda fora do vídeo. A tela diz
+quantas são, e `Colocar nos cortes` baixa todas e monta de novo o que falta.
+
+`Baixar o vídeo` e `Copiar`, na tela do corte, servem para postar pelo celular. Os dois funcionam pela Wi-Fi.
+
 Aprovar guarda o corte como final. **Nada é publicado aqui**: publicar é outra decisão, no bloco Publicar da edição
 avançada ou no terminal.
 
@@ -28,7 +34,7 @@ avançada ou no terminal.
 está em Configurações, junto com o idioma: as telas principais existem em português e inglês, e a edição avançada, só em
 português.
 
-O clique no painel é do dono: os botões `Fazer`, `Continuar` e `Refazer` valem como autorização para aquele pedido, e só
+O clique no painel é do dono: os botões `Fazer`, `Continuar`, `Colocar nos cortes` e `Refazer` valem como autorização para aquele pedido, e só
 para ele. Um agente não deve usá-los; ele tem os comandos `fazer` e `refazer` (ver [`automatico.md`](automatico.md)).
 
 ## Instalar o FastAPI e o uvicorn

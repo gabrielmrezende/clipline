@@ -21,6 +21,8 @@ const pt = {
     ate: (n: number) => `${n} cortes`,
     pasta: "Ou use um vídeo deste computador",
     escolha: "Escolha um vídeo",
+    fotos: "Colocar fotos que combinam com a fala.",
+    fotosTexto: "Baixadas da internet, só de licença livre e com crédito.",
     canal: (canal: string) => `Este vídeo é do canal ${canal}.`,
     semCanal: "Não sei de que canal é este vídeo.",
     direito: "É seu, ou você tem autorização para usar?",
@@ -58,6 +60,14 @@ const pt = {
     } as Record<string, string>,
     fechar: "Você pode sair desta página. Deixe só o painel aberto no computador.",
   },
+  fotos: {
+    esperam: (n: number) =>
+      n === 1 ? "1 foto escolhida espera o seu ok. Ela tem licença livre e entra com crédito."
+        : `${n} fotos escolhidas esperam o seu ok. Elas têm licença livre e entram com crédito.`,
+    colocar: "Colocar nos cortes",
+    pedido: "Colocando as fotos. Os cortes voltam para você assistir.",
+    acompanhar: "Acompanhar na tela inicial",
+  },
   episodios: {
     titulo: "Episódios",
     vazio: "A conversa inteira aparece aqui numa fita, com cada corte aceso no ponto de onde saiu.",
@@ -83,6 +93,7 @@ const pt = {
     acabou: "Nenhum outro corte deste episódio espera por você.",
     naoPublica: "Aprovar guarda este vídeo como o final. Publicar é outro passo.",
     refazer: "Refazer",
+    baixar: "Baixar o vídeo",
     fechar: "Fechar",
     pergunta: "O que mudar neste corte?",
     exemplo: "Ex.: começa mais tarde, quando ela conta da mudança, e tira a segunda foto",
@@ -134,6 +145,8 @@ const en: Textos = {
     ate: (n) => `${n} clips`,
     pasta: "Or use a video from this computer",
     escolha: "Choose a video",
+    fotos: "Add photos that match what is said.",
+    fotosTexto: "Downloaded from the web, free licenses only, with credit.",
     canal: (canal) => `This video is from the channel ${canal}.`,
     semCanal: "I can't tell which channel this video is from.",
     direito: "Is it yours, or are you allowed to use it?",
@@ -171,6 +184,14 @@ const en: Textos = {
     },
     fechar: "You can leave this page. Just keep the panel running on the computer.",
   },
+  fotos: {
+    esperam: (n) =>
+      n === 1 ? "1 chosen photo is waiting for your OK. It has a free license and gets a credit."
+        : `${n} chosen photos are waiting for your OK. They have free licenses and get a credit.`,
+    colocar: "Add to the clips",
+    pedido: "Adding the photos. The clips will come back for you to watch.",
+    acompanhar: "Follow it on the home screen",
+  },
   episodios: {
     titulo: "Episodes",
     vazio: "The whole conversation shows up here as a tape, with every clip lit at the point it came from.",
@@ -196,6 +217,7 @@ const en: Textos = {
     acabou: "No other clip in this episode is waiting for you.",
     naoPublica: "Approving saves this video as the final one. Publishing is a separate step.",
     refazer: "Redo",
+    baixar: "Download the video",
     fechar: "Close",
     pergunta: "What should change in this clip?",
     exemplo: "E.g. start later, when she talks about moving, and drop the second photo",

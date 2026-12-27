@@ -3,7 +3,6 @@ import { FormEvent, useCallback, useEffect, useId, useRef, useState } from "reac
 import { Link } from "react-router-dom";
 import {
   EpisodioDaTela,
-  ErroApi,
   Inicio as DadosInicio,
   PedidoFazer,
   VideoLido,
@@ -18,13 +17,14 @@ import { Capa } from "../componentes/Capa";
 import { EsqueletoEpisodios } from "../componentes/Esqueleto";
 import { Fita } from "../componentes/Fita";
 import { ParaVer, esperando } from "../componentes/ParaVer";
+import { FotosEsperando } from "../componentes/FotosEsperando";
+import { frase } from "../frase";
+import { gravarFotos, lerFotos } from "../preferencias";
 import { textos } from "../textos";
 
 const ANDANDO = ["na fila", "fazendo", "parando"];
 export const ESPERA_ANDANDO_MS = 2000;
 export const ESPERA_PARADO_MS = 20000; // um corte feito pelo terminal também aparece
-
-export const frase = (x: unknown) => (x instanceof ErroApi ? x.detail : textos().erro);
 
 /** A tela inicial lida de novo enquanto há trabalho andando, e ao voltar para a aba. */
 function useInicio() {
@@ -71,6 +71,7 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
   const id = useId();
   const [link, setLink] = useState("");
   const [quantos, setQuantos] = useState("");
+  const [fotos, setFotos] = useState(lerFotos);
   const [lido, setLido] = useState<(VideoLido & { alvo: string }) | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -93,7 +94,7 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
           return;
         }
       }
-      await pedirCortes(alvo, quantos ? Number(quantos) : null, direito);
+      await pedirCortes(alvo, quantos ? Number(quantos) : null, direito, fotos);
       setLido(null);
       setLink("");
       aoPedir();
@@ -196,6 +197,19 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
                 </label>
               ) : null}
             </div>
+            <label className="pedir-fotos">
+              <input
+                type="checkbox"
+                checked={fotos}
+                onChange={(e) => {
+                  setFotos(e.target.checked);
+                  gravarFotos(e.target.checked);
+                }}
+              />
+              <span>
+                {t.fotos} <small>{t.fotosTexto}</small>
+              </span>
+            </label>
           </form>
         )}
         <p role="alert" className="pedir-erro">
@@ -278,7 +292,7 @@ function Andando({ trabalho, passos, aoMudar }: { trabalho: Trabalho; passos: st
   const continuar = episodio
     ? () => continuarEpisodio(episodio.nome)
     : pedido
-      ? () => pedirCortes(pedido.alvo, null, true)
+      ? () => pedirCortes(pedido.alvo, null, true, pedido.fotos)
       : null;
 
   return (
@@ -336,7 +350,7 @@ function Andando({ trabalho, passos, aoMudar }: { trabalho: Trabalho; passos: st
   );
 }
 
-function Episodio({ episodio }: { episodio: EpisodioDaTela }) {
+function Episodio({ episodio, aoMudar }: { episodio: EpisodioDaTela; aoMudar: () => void }) {
   const t = textos().episodios;
   const [aceso, setAceso] = useState<number | null>(null);
   const conta = (estado: string) => episodio.cortes.filter((c) => c.estado === estado).length;
@@ -353,6 +367,7 @@ function Episodio({ episodio }: { episodio: EpisodioDaTela }) {
         </h3>
         <p>{episodio.aviso ?? (resumo.join(", ") || t.semCortes)}</p>
       </div>
+      <FotosEsperando ep={episodio.nome} quantas={episodio.fotos_esperando} aoPedir={aoMudar} />
       {episodio.cortes.length > 0 ? (
         <>
           <Fita duracao={episodio.duracao} cortes={episodio.cortes} aceso={aceso} />
@@ -423,7 +438,7 @@ export function Inicio() {
             </div>
           ) : null}
           <ul className="rolos">
-            {dados?.episodios.map((e) => <Episodio key={e.nome} episodio={e} />)}
+            {dados?.episodios.map((e) => <Episodio key={e.nome} episodio={e} aoMudar={ler} />)}
           </ul>
         </section>
       </div>

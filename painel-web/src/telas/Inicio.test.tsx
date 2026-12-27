@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, vi } from "vitest";
 import { Inicio as DadosInicio } from "../api";
@@ -89,7 +89,7 @@ describe("Tela inicial", () => {
     fireEvent.change(screen.getByLabelText("Quantos cortes"), { target: { value: "5" } });
     await colar(` ${LINK} `);
     await waitFor(() => expect(chamadas).toHaveLength(2));
-    expect(chamadas[1]).toEqual({ url: "/api/fazer", corpo: { alvo: LINK, quantos: 5, direito: false } });
+    expect(chamadas[1]).toEqual({ url: "/api/fazer", corpo: { alvo: LINK, quantos: 5, direito: false, fotos: true } });
     await waitFor(() => expect((screen.getByLabelText("Link do vídeo") as HTMLInputElement).value).toBe(""));
   });
 
@@ -103,7 +103,7 @@ describe("Tela inicial", () => {
     expect(pergunta.textContent).toContain('canais = ["UC1"]');
     expect(chamadas).toHaveLength(1);
     fireEvent.click(within(pergunta).getByRole("button", { name: "Sim, fazer os cortes" }));
-    await waitFor(() => expect(chamadas[1]?.corpo).toEqual({ alvo: LINK, quantos: null, direito: true }));
+    await waitFor(() => expect(chamadas[1]?.corpo).toEqual({ alvo: LINK, quantos: null, direito: true, fotos: true }));
   });
 
   it("cancelar volta ao link sem baixar", async () => {
@@ -153,6 +153,33 @@ describe("Tela inicial", () => {
     expect(chamadas[0].url).toBe("/api/fazer/p1/parar");
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     await waitFor(() => expect(chamadas[1]?.url).toBe("/api/episodios/Conversa%2001%20-%20Ana/continuar"));
+  });
+
+  it("fotos: a opção fica à vista, e a escolha é lembrada", async () => {
+    await abrir();
+    const opcao = () => screen.getByRole("checkbox", { name: /Colocar fotos que combinam com a fala/ }) as HTMLInputElement;
+    expect(opcao().checked).toBe(true);
+    fireEvent.click(opcao());
+    await colar();
+    await waitFor(() => expect(chamadas[1]?.corpo.fotos).toBe(false));
+    cleanup();
+    await abrir();
+    expect(opcao().checked).toBe(false);
+  });
+
+  it("fotos já escolhidas: um clique coloca nos cortes do episódio", async () => {
+    inicio = dados({ episodios: [episodio({ fotos_esperando: 8 })] });
+    await abrir();
+    expect(screen.getByText(/^8 fotos escolhidas esperam o seu ok/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Colocar nos cortes" }));
+    expect(await screen.findByText(/^Colocando as fotos/)).toBeTruthy();
+    expect(chamadas).toEqual([{ url: "/api/episodios/Conversa%2001%20-%20Ana/continuar", corpo: { confirmado: true, fotos: true } }]);
+  });
+
+  it("sem foto esperando, nada aparece", async () => {
+    inicio = dados({ episodios: [episodio({ fotos_esperando: 0 })] });
+    await abrir();
+    expect(screen.queryByRole("button", { name: "Colocar nos cortes" })).toBeNull();
   });
 
   it("episódio: fita com o resumo, capas com o estado e o link", async () => {

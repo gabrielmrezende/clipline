@@ -35,8 +35,8 @@ Opções: `--quantos 5`, `--quadro "Meu Podcast"`, `--numero 12`, `--convidado "
 ## O que você libera uma vez só
 
 Sem a seção `[automatico]` no `clipline.toml`, o `fazer` funciona com um arquivo seu, sem baixar nada nem gastar: as
-fotos ficam escolhidas, esperando o seu clique no painel. Para ele ir até o fim sozinho, abra o `clipline.toml` e
-escreva o que você autoriza:
+fotos ficam escolhidas, esperando o seu clique no painel (`Colocar nos cortes`, um para o episódio todo). Para ele ir
+até o fim sozinho, abra o `clipline.toml` e escreva o que você autoriza:
 
 ```toml
 [automatico]

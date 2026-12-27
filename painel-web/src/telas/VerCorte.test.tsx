@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, vi } from "vitest";
-import { VerCorte } from "./VerCorte";
+import { VerCorte, nomeDoArquivo } from "./VerCorte";
 
 const BASE = "/api/episodios/Ep%201/cortes/2";
 const bloco = (extra: object = {}) => ({
@@ -21,6 +21,7 @@ const EPISODIO = {
   cortes: [naFita(1, "Um", "para ver"), naFita(2, "Por que ela mudou", "para ver"), naFita(3, "Três", "aprovado"), naFita(4, "Quatro", "para ver")],
 };
 
+let fotosEsperando = 0;
 let detalhe: Record<string, unknown>;
 let conferencia: object;
 let tarefas: object[];
@@ -48,7 +49,7 @@ beforeEach(() => {
       if (url === `${BASE}/conferencia`) return json(conferencia);
       if (url === `${BASE}/post`) return json({ campos, somente_leitura: {}, credito: null, redes: ["youtube", "tiktok"], versao: "v", avisos: [], erro: null });
       if (url === BASE) return json(detalhe);
-      if (url === "/api/inicio") return json({ passos: [], pedidos: [], pode_fazer: true, videos: [], episodios: [EPISODIO] });
+      if (url === "/api/inicio") return json({ passos: [], pedidos: [], pode_fazer: true, videos: [], episodios: [{ ...EPISODIO, fotos_esperando: fotosEsperando }] });
       if (url === "/api/tarefas") return json(tarefas);
       if (url === "/api/tarefas/t1") return json(tarefa);
       return json({ detail: `sem resposta para ${url}` }, 404);
@@ -92,6 +93,24 @@ describe("Tela do corte", () => {
     expect((await screen.findByRole("link", { name: "Ver o próximo Quatro" })).getAttribute("href")).toBe("/episodios/Ep%201/cortes/4");
     expect(chamadas).toEqual([{ url: `${BASE}/aprovar`, corpo: { confirmado: true } }]);
     expect(screen.queryByRole("button", { name: "Aprovar" })).toBeNull();
+  });
+
+  it("baixar o vídeo, com um nome que se reconhece no celular", async () => {
+    await abrir();
+    const baixar = screen.getByRole("link", { name: "Baixar o vídeo" });
+    expect(baixar.getAttribute("href")).toContain(`${BASE}/video?v=`);
+    expect(baixar.getAttribute("download")).toBe("02 Por que ela mudou.mp4");
+    expect(nomeDoArquivo(7, 'E a "PEC": sim/não?')).toBe("07 E a PEC simnão.mp4");
+  });
+
+  it("fotos esperando o ok: coloca daqui e mostra onde acompanhar", async () => {
+    fotosEsperando = 1;
+    await abrir();
+    fotosEsperando = 0;
+    expect(screen.getByText(/^1 foto escolhida espera o seu ok/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Colocar nos cortes" }));
+    expect(await screen.findByText("sem resposta para /api/episodios/Ep%201/continuar")).toBeTruthy(); // o erro aparece e dá para tentar de novo
+    expect((screen.getByRole("button", { name: "Colocar nos cortes" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("enquanto carrega, já mostra a capa e o título que a pessoa tocou", async () => {

@@ -7,6 +7,7 @@ import re
 import pytest
 
 from esteira import autoria, caminhos, config, entrada, fazer
+from esteira.cli import principal
 from esteira.cortar import ler_aprovados, pasta_do_corte, preparar_episodio, registrar
 from esteira.entrada import Origem
 from esteira.fluxo_imagens import buscar_episodio, resumir_episodio, sugerir_episodio
@@ -188,6 +189,26 @@ def test_sem_autorizacao_a_foto_nao_e_baixada_e_o_corte_sai_assim_mesmo(mundo):
     mundo.ajustar(auto_fotos_livres=True)
     r = mundo.rodar(r.pasta)
     assert mundo.chamadas[-4:] == ["fotos 1", "fotos 2", "montar 1", "montar 2"]
+
+
+def test_o_ok_das_fotos_vale_so_para_a_rodada(mundo):
+    r = mundo.rodar()
+    assert fazer.fotos_esperando(r.pasta) == 2
+    r = mundo.rodar(r.pasta, fotos_livres=True)
+    assert mundo.chamadas[-4:] == ["fotos 1", "fotos 2", "montar 1", "montar 2"]
+    assert not any("o seu ok" in a for c in r.cortes.values() for a in c["avisos"])
+    assert "fotos_livres" not in fazer.ler_andamento(r.pasta)["opcoes"]  # não vira autorização permanente
+
+
+def test_foto_de_corte_mexido_pela_pessoa_nao_conta(mundo):
+    r = mundo.rodar()
+    (r.pasta / "01-o-primeiro" / "post.md").write_text("meu texto", "utf-8")
+    assert fazer.fotos_esperando(r.pasta) == 1
+
+
+def test_pelo_terminal_as_fotos_pedem_o_confirmar(mundo, capsys):
+    assert principal(["fazer", str(mundo.video), "--fotos-livres"]) == 2
+    assert "decisão do dono" in capsys.readouterr().err
 
 
 def test_o_que_a_pessoa_mudou_nunca_e_refeito(mundo):

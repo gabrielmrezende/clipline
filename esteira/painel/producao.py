@@ -51,6 +51,7 @@ class Item:
     criado: float
     quantos: int | None = None
     baixar: bool = False  # o dono disse, com um clique, que tem direito a este vídeo
+    fotos: bool = False  # o dono autorizou, com um clique, baixar as fotos livres escolhidas neste episódio
     mensagem: str = ""
     episodio: str = ""
     terminado: float | None = None
@@ -138,12 +139,13 @@ class Producao:
         with self._trava:
             return [replace(i) for i in reversed(self._itens)]
 
-    def pedir(self, alvo: str, titulo: str, quantos: int | None = None, baixar: bool = False, episodio: str = "") -> Item:
+    def pedir(self, alvo: str, titulo: str, quantos: int | None = None, baixar: bool = False, episodio: str = "",
+              fotos: bool = False) -> Item:
         with self._trava:
             if any(i.alvo == alvo and i.estado in ATIVOS for i in self._itens):
                 raise JaPedido("Este vídeo já está na fila.")
             self._itens = [i for i in self._itens if i.alvo != alvo]  # o pedido novo toma o lugar do que parou
-            item = Item(secrets.token_hex(4), alvo, titulo, NA_FILA, self._relogio(), quantos, baixar, episodio=episodio)
+            item = Item(secrets.token_hex(4), alvo, titulo, NA_FILA, self._relogio(), quantos, baixar, fotos, episodio=episodio)
             self._itens = [*self._itens, item][-LIMITE:]
             self._gravar()
             if self._trabalhador is None:
@@ -218,6 +220,8 @@ class Producao:
         argumentos = ["fazer", item.alvo, "--json"]
         if item.quantos:
             argumentos += ["--quantos", str(item.quantos)]
+        if item.fotos:
+            argumentos += ["--fotos-livres", "--confirmar"]  # quem confirma é o clique do dono, guardado no pedido
         _, linhas = self._rodar(item, argumentos)
         dados = ler_saida(linhas)
         if dados is None:

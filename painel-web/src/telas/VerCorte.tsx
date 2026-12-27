@@ -21,12 +21,14 @@ import { gravarAvancado, lerAvancado } from "../avancado";
 import { EditorPost } from "../componentes/EditorPost";
 import { EsqueletoLinhas } from "../componentes/Esqueleto";
 import { Fita } from "../componentes/Fita";
+import { FotosEsperando } from "../componentes/FotosEsperando";
 import { esperando } from "../componentes/ParaVer";
+import { copiarTexto } from "../copiar";
+import { frase } from "../frase";
 import { numero, textos } from "../textos";
 import { abrirCorte, lerPrevia } from "../transicao";
 import { useAcompanharPedido } from "../useTarefas";
 import { Corte } from "./Corte";
-import { frase } from "./Inicio";
 
 const REFAZEM = ["musica", "montar", "trecho", "refazer"];
 const ANDA = ["na fila", "montando"];
@@ -68,8 +70,7 @@ function Copiar({ texto }: { texto: string }) {
       <button
         type="button"
         onClick={() => {
-          Promise.resolve()
-            .then(() => navigator.clipboard.writeText(texto))
+          copiarTexto(texto)
             .then(() => setEstado("copiado"))
             .catch(() => setEstado("falhou"));
         }}
@@ -256,6 +257,7 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
   const meuVideo = bloco.video_final.find((v) => v !== "corte-aprovado.mp4");
   const aprovado = aprovacao?.estado === "aprovado" || Boolean(meuVideo);
   const base = caminhoCorte(ep, n);
+  const arquivo = meuVideo ? `${base}/video-final/${encodeURIComponent(meuVideo)}` : `${base}/video?v=${versao}`;
   const endereco = (numero: number) => `/episodios/${encodeURIComponent(ep)}/cortes/${numero}`;
 
   function irPara(segundos: number) {
@@ -321,7 +323,7 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
       <video
         key={versao}
         ref={video}
-        src={meuVideo ? `${base}/video-final/${encodeURIComponent(meuVideo)}` : `${base}/video?v=${versao}`}
+        src={arquivo}
         poster={previa?.capa ?? urlDaCapa(ep, n, versao)}
         controls
         playsInline
@@ -385,6 +387,10 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
           </section>
         ) : null}
 
+        {!aprovado && !refazendo ? (
+          <FotosEsperando ep={ep} quantas={episodio?.fotos_esperando ?? 0} depois={<Link to="/">{textos().fotos.acompanhar}</Link>} />
+        ) : null}
+
         <div className="ver-acoes">
           {aprovado ? (
             <p className={acabouDeAprovar ? "ver-aprovado carimbo" : "ver-aprovado"}>{t.aprovado}</p>
@@ -445,6 +451,12 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
           </p>
         ) : null}
 
+        {temVideo && !refazendo ? (
+          <a className="ver-baixar" href={arquivo} download={nomeDoArquivo(bloco.numero, bloco.titulo)}>
+            {t.baixar}
+          </a>
+        ) : null}
+
         {abrirRefazer && !refazendo ? (
           <form id={`${id}-refazer`} className="ver-refazer" onSubmit={enviarTexto}>
             <label htmlFor={`${id}-pedido`}>{t.pergunta}</label>
@@ -491,6 +503,10 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
     </main>
   );
 }
+
+/** O nome que o vídeo ganha no celular ou no computador: "02 Por que ela mudou.mp4". */
+export const nomeDoArquivo = (n: number, titulo: string) =>
+  `${String(n).padStart(2, "0")} ${titulo.replace(/[\\/:*?"<>|\p{Cc}]/gu, "").trim().slice(0, 80)}.mp4`;
 
 function Seta({ direita = false }: { direita?: boolean }) {
   return (

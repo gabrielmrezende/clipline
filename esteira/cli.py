@@ -420,9 +420,12 @@ def _fazer(args) -> int:
     """Do link ao corte pronto. Não publica, não aprova e só baixa ou gasta o que o clipline.toml autorizou."""
     from esteira import fazer, motor
 
+    if args.fotos_livres and not args.confirmar:
+        print("Baixar as fotos é decisão do dono do canal: use o botão do painel, ou rode você mesmo com --confirmar.", file=sys.stderr)
+        return 2
     ajustes = config.atual()
     escolhido = motor.Motor(motor.escolher(args.motor or "", ajustes.auto_motor), args.modelo or ajustes.auto_modelo)
-    opcoes = fazer.Opcoes(args.quadro or "", args.numero, args.convidado or "", args.quantos, args.pessoas)
+    opcoes = fazer.Opcoes(args.quadro or "", args.numero, args.convidado or "", args.quantos, args.pessoas, args.fotos_livres)
     avisar = (lambda texto: print(texto, file=sys.stderr, flush=True)) if args.json else (lambda texto: print(texto, flush=True))
     resultado = fazer.fazer(args.alvo, escolhido, opcoes, avisar=avisar)
     if args.json:
@@ -724,6 +727,9 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--motor", choices=["claude", "codex", "sessao"],
                    help="quem escolhe os trechos, as imagens e os textos (padrão: o que houver)")
     c.add_argument("--modelo", help="modelo do motor")
+    c.add_argument("--fotos-livres", action="store_true",
+                   help="só o dono: baixa nesta rodada as fotos escolhidas, com licença livre e crédito (exige --confirmar)")
+    c.add_argument("--confirmar", action="store_true", help="só o dono: confirma o --fotos-livres")
     c.add_argument("--json", action="store_true", help="resposta em JSON; o andamento vai para o stderr")
     c.set_defaults(funcao=_fazer)
 

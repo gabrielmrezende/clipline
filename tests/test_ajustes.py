@@ -94,6 +94,16 @@ def test_trocar_foto_busca_escolhe_e_baixa_de_novo(pronto):
     assert momento["busca"] == "Brasília" and momento["escolhas"] == [1] and pronto.chamadas.count("fotos 1") == pedidas + 1
 
 
+def test_pedir_outra_foto_no_painel_ja_e_o_ok_para_baixar(pronto):
+    pronto.ajustar(auto_fotos_livres=False)
+    pedidas = pronto.chamadas.count("fotos 1")
+    troca = ajustes.Ajuste(trocar_fotos={CHAVE: "Brasília"}), {"escolhas": {"1": [1]}}
+    r = pronto.aplicar(*troca)  # pedido pelo agente, sem clique do dono: a foto fica esperando
+    assert pronto.chamadas.count("fotos 1") == pedidas and any("o seu ok" in a for a in r.avisos)
+    pronto.aplicar(ajustes.Ajuste(trocar_fotos={CHAVE: "Senado"}), troca[1], dono=True)
+    assert pronto.chamadas.count("fotos 1") == pedidas + 1
+
+
 def test_textos_sem_montar_de_novo(pronto):
     montagens = len([c for c in pronto.chamadas if c.startswith("montar")])
     r = pronto.aplicar(ajustes.Ajuste(textos={"youtube_titulo": "Outro título?", "tiktok": "Texto novo."}))

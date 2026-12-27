@@ -67,6 +67,7 @@ class Opcoes:
     convidado: str = ""
     quantos: int | None = None
     pessoas: int = 3
+    fotos_livres: bool = False  # a pessoa autorizou, só nesta rodada, baixar as fotos escolhidas
 
 
 @dataclass
@@ -527,18 +528,32 @@ def _escolher_fotos(r: Rodada, corte: Corte) -> None:
     r.marcar(corte, MOMENTOS)
 
 
-def _trazer_fotos(r: Rodada, corte: Corte) -> None:
-    """Baixa as fotos escolhidas, se a pessoa liberou `fotos_livres`; senão só avisa quantas esperam."""
-    destino = r.destino(corte)
+def fotos_por_baixar(destino: Path) -> list:
+    """Os momentos do corte que já têm foto escolhida e ainda não têm o arquivo."""
     trabalho, imagens = destino / TRABALHO, destino / IMAGENS_SUGERIDAS
     sugeridas, creditos = set(_ler_sugeridas(trabalho)), ler_creditos(trabalho)
-    faltam = [m for m in ler_pedidos(trabalho) if m.tipo == "foto" and not m.descartar and m.escolhas
-              and not fotos_prontas(m, chave_momento(m), imagens, sugeridas, creditos)]
+    return [m for m in ler_pedidos(trabalho) if m.tipo == "foto" and not m.descartar and m.escolhas
+            and not fotos_prontas(m, chave_momento(m), imagens, sugeridas, creditos)]
+
+
+def fotos_esperando(pasta: Path) -> int:
+    """Quantas fotos escolhidas esperam o ok da pessoa, nos cortes que o `fazer` ainda pode mudar."""
+    total = 0
+    for corte in ler_aprovados(pasta):
+        destino = pasta_do_corte(pasta, corte)
+        if (destino / TRABALHO / PEDIDOS).is_file() and autoria.por_que_nao_refazer(destino, corte.numero) is None:
+            total += len(fotos_por_baixar(destino))
+    return total
+
+
+def _trazer_fotos(r: Rodada, corte: Corte) -> None:
+    """Baixa as fotos escolhidas, se a pessoa liberou (no clipline.toml ou nesta rodada); senão só avisa quantas esperam."""
+    faltam = fotos_por_baixar(r.destino(corte))
     if not faltam:
         return
-    if not config.atual().auto_fotos_livres:
+    if not (config.atual().auto_fotos_livres or r.opcoes.fotos_livres):
         plural = "foto escolhida espera" if len(faltam) == 1 else "fotos escolhidas esperam"
-        r.andamento.corte(corte, FAZENDO, [f"{len(faltam)} {plural} o seu ok para baixar (painel, bloco Imagens)"])
+        r.andamento.corte(corte, FAZENDO, [f"{len(faltam)} {plural} o seu ok para baixar (um botão no painel)"])
         return
     resultado = r.deps.baixar_fotos(r.pasta, corte.numero, r.pessoas())
     r.marcar(corte, MOMENTOS)

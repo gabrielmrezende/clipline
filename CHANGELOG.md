@@ -27,6 +27,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   acesos no ponto da conversa de onde saíram.
 - Tela do corte: o vídeo, os textos com botão de copiar, `Aprovar` e `Refazer` (por escrito ou em um clique). Os blocos de
   antes continuam inteiros em `Edição avançada`, desligada por padrão.
+- **As fotos entram com um toque.** Na tela inicial, `Colocar fotos que combinam com a fala` vale para o pedido que você
+  está fazendo; num episódio com fotos já escolhidas, `Colocar nos cortes` baixa todas e monta de novo. Sempre de licença
+  livre e com crédito. No terminal, `fazer --fotos-livres` só funciona com o `--confirmar` do dono, e `[automatico]
+  fotos_livres` continua valendo como autorização permanente.
+- `Baixar o vídeo` na tela do corte, e o botão de copiar também funciona no celular pela Wi-Fi.
 - Telas principais em português e inglês. Ver `docs/painel.md`.
 
 ### Projeto universal

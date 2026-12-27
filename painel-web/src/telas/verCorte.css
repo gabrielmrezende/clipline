@@ -190,6 +190,16 @@
 .ver-olhar {
   margin: 0 0 1.25rem;
 }
+.ver .fotos-esperando {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  max-width: 62ch;
+  margin: 0 0 1.25rem;
+}
+.ver .fotos-esperando p {
+  margin: 0;
+}
 .ver-olhar h2 {
   margin: 0 0 0.35rem;
 }
@@ -276,6 +286,15 @@
   margin: 0 0 0.75rem;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+.ver-baixar {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 0.5rem;
+  color: var(--azul-texto);
+  font-weight: 620;
+  text-underline-offset: 0.2em;
 }
 .ver-avancada {
   margin-top: 2.5rem;

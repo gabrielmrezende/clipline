@@ -234,6 +234,25 @@ def test_link_de_canal_nao_liberado_pede_a_confirmacao(tela):
     assert app.state.falso.comandos[0] == ["baixar", LINK, "--confirmar"]
 
 
+def test_as_fotos_so_baixam_com_o_clique_do_dono(tela):
+    cliente, cortes, app = tela
+    pasta = _corte(cortes)
+    falso = app.state.falso
+    falso.solto.set()
+    cliente.post(_url("/continuar"), json={"confirmado": True})
+    _esperar(lambda: app.state.producao.itens()[0].estado == "pronto")
+    assert falso.comandos[-1] == ["fazer", str(pasta), "--json"]
+    cliente.post(_url("/continuar"), json={"confirmado": True, "fotos": True})
+    _esperar(lambda: len(falso.comandos) == 2)
+    assert falso.comandos[-1] == ["fazer", str(pasta), "--json", "--fotos-livres", "--confirmar"]
+    _esperar(lambda: app.state.producao.itens()[0].estado == "pronto")
+    # continuar um pedido que já tinha o ok não pergunta outra vez
+    cliente.post(_url("/continuar"), json={"confirmado": True})
+    _esperar(lambda: len(falso.comandos) == 3)
+    assert falso.comandos[-1][-1] == "--confirmar"
+    assert cliente.post(_url("/continuar"), json={"fotos": True}).status_code == 422
+
+
 @pytest.mark.parametrize("alvo", ["--help", "C:/Windows/win.ini", "ftp://a.b/c", "https://a.b/c https://d.e/f"])
 def test_so_aceita_link_ou_video_da_lista(tela, alvo):
     assert tela[0].post("/api/fazer", json={"alvo": alvo, "direito": True}).status_code == 422

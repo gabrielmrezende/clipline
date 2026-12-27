@@ -1,5 +1,6 @@
 import { ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 import { CamposPost, ErroApi, Post, caminhoCorte, enviarJson, pedir } from "../api";
+import { copiarTexto } from "../copiar";
 import { useConfirmar } from "./Confirmacao";
 import { EsqueletoLinhas } from "./Esqueleto";
 
@@ -184,7 +185,7 @@ export function EditorPost({ ep, n, recarregarSinal }: Props) {
 
   async function copiarCredito() {
     try {
-      await navigator.clipboard.writeText(post?.credito ?? "");
+      await copiarTexto(post?.credito ?? "");
       setCopia("Crédito copiado.");
     } catch {
       setCopia("Não consegui copiar. Selecione o texto e copie à mão.");

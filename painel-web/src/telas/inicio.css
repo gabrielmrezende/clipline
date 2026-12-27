@@ -190,6 +190,25 @@
   background: transparent;
   color: #ffffff;
 }
+.pedir-fotos {
+  display: inline-flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 0.75rem;
+  font-weight: 560;
+  cursor: pointer;
+}
+.pedir-fotos input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--momento);
+}
+.pedir-fotos small {
+  font-size: inherit;
+  font-weight: 400;
+}
 .pedir-opcoes option {
   background: #ffffff;
   color: #0f1a2e;
@@ -378,6 +397,17 @@
 .rolo-cabeca p {
   margin: 0;
   color: var(--grafite);
+}
+.fotos-esperando {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin: 0 0 1.1rem;
+}
+.fotos-esperando p {
+  max-width: 62ch;
+  margin: 0;
 }
 .rolo h3 a {
   display: inline-flex;
