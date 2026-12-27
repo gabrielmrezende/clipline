@@ -9,6 +9,12 @@ from esteira.enquadrar import TrechoVoz
 from esteira.vozes import ErroVozes, ler_vozes, separar_vozes
 
 
+@pytest.fixture(autouse=True)
+def _so_pyannote(monkeypatch):
+    """Aqui é o caminho do pyannote, com ou sem o sherpa-onnx instalado (o local tem o test_vozes_locais.py)."""
+    monkeypatch.setattr("esteira.vozes_locais.disponivel", lambda: False)
+
+
 def _ffmpeg_falso(monkeypatch):
     chamadas = []
 
@@ -182,13 +188,28 @@ def test_cli_vozes_ja_existe_com_prefixo(tmp_path, monkeypatch, capsys):
     assert capsys.readouterr().err.startswith("Erro: Vozes já existem")
 
 
-def test_cli_vozes_pessoas_padrao_3(tmp_path, monkeypatch):
+def test_cli_vozes_sem_pessoas_deixa_o_caminho_contar(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "garantir_escrita", lambda caminho: caminho)
     _ffmpeg_falso(monkeypatch)
     registro = []
     monkeypatch.setattr(vozes, "criar_pipeline", _criar_falso(registro))
     assert cli.principal(["vozes", str(tmp_path / "v.mp4"), str(tmp_path)]) == 0
-    assert registro == [("audio.wav", 3)]
+    assert registro == [("audio.wav", None)]
+
+
+@pytest.mark.parametrize("pedidas,usadas", [(None, 3), (2, 2)])
+def test_pyannote_sem_pessoas_continua_com_3(tmp_path, monkeypatch, pedidas, usadas):
+    monkeypatch.setenv("HF_TOKEN", "hf_SENTINELA")
+    recebidas = []
+
+    def pipeline(wav, num_speakers):
+        recebidas.append(num_speakers)
+        return types.SimpleNamespace(itertracks=lambda yield_label: [])
+
+    _modulos_falsos(monkeypatch, pipeline)
+    monkeypatch.setattr(vozes, "_tem_pyannote", lambda: True)
+    vozes.criar_pipeline("auto", avisar=lambda _: None)(tmp_path / "a.wav", pedidas)
+    assert recebidas == [usadas]
 
 
 @pytest.mark.parametrize("valor", ["0", "-2"])

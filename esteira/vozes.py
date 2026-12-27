@@ -1,5 +1,12 @@
+"""Quem fala quando: o comando `vozes`, que grava transcricao/vozes.json.
+
+Dois caminhos com a mesma saída: o pyannote, para quem tem o extra `vozes` e o HF_TOKEN, e o local (vozes_locais.py,
+extra `vozes-locais`), que não pede conta nem GPU e é o padrão quando falta um dos dois."""
+
+import importlib.util
 import json
 import os
+import sys
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -13,6 +20,12 @@ MENSAGEM_SEM_TOKEN = (
     f"HF_TOKEN não definido: crie o token no Hugging Face, aceite os termos de {MODELO} "
     "e defina a variável de ambiente."
 )
+SEM_CAMINHO = (
+    'para separar quem fala sem conta nenhuma, instale o extra vozes-locais: python -m pip install -e ".[vozes-locais]". '
+    f"Ou use o pyannote: {MENSAGEM_SEM_TOKEN}"
+)
+PESSOAS_DO_PYANNOTE = 3  # o pyannote recebe um número fixo; o caminho local conta sozinho quando ninguém diz
+Diarizar = Callable[[Path, int | None], list[tuple[float, float, str]]]
 
 
 class ErroVozes(Exception):
@@ -26,6 +39,10 @@ def _sem_token(texto: str) -> str:
 
 def _erro_da_pipeline(acao: str, erro: Exception) -> ErroVozes:
     return ErroVozes(_sem_token(f"{acao}: {type(erro).__name__}: {erro}"))
+
+
+def _avisar(texto: str) -> None:
+    print(texto, file=sys.stderr, flush=True)  # o stdout é do resultado (`fazer --json`)
 
 
 DISPOSITIVOS = ("auto", "cuda", "cpu")
@@ -43,9 +60,30 @@ def escolher_dispositivo(pedido: str, cuda_disponivel: bool) -> str:
     return "cuda"
 
 
-def criar_pipeline(
-    dispositivo: str = "auto", avisar: Callable[[str], None] = print
-) -> Callable[[Path, int], list[tuple[float, float, str]]]:
+def _tem_pyannote() -> bool:
+    try:
+        return "pyannote.audio" in sys.modules or importlib.util.find_spec("pyannote.audio") is not None
+    except ImportError:  # nem o pacote pyannote existe
+        return False
+
+
+def usa_pyannote(dispositivo: str = "auto") -> bool:
+    """Com o token e o pacote, o pyannote continua sendo o caminho. `cuda` é sempre ele: o local só roda na CPU."""
+    return dispositivo == "cuda" or bool(os.environ.get("HF_TOKEN")) and _tem_pyannote()
+
+
+def criar_pipeline(dispositivo: str = "auto", avisar: Callable[[str], None] = _avisar) -> Diarizar:
+    from esteira import vozes_locais
+
+    if not usa_pyannote(dispositivo):
+        if vozes_locais.disponivel():
+            return vozes_locais.criar_diarizador(avisar)
+        if not os.environ.get("HF_TOKEN"):
+            raise ErroVozes(SEM_CAMINHO)
+    return _criar_pyannote(dispositivo, avisar)
+
+
+def _criar_pyannote(dispositivo: str, avisar: Callable[[str], None]) -> Diarizar:
     token = os.environ.get("HF_TOKEN")
     if not token:
         raise ErroVozes(MENSAGEM_SEM_TOKEN)
@@ -55,7 +93,7 @@ def criar_pipeline(
         from pyannote.audio import Pipeline
     except ImportError as erro:
         raise ErroVozes(
-            'instale o extra vozes: python -m pip install -e ".[vozes]"'
+            'instale o extra vozes: python -m pip install -e ".[vozes]" (ou o vozes-locais, que não pede conta)'
         ) from erro
     alvo = escolher_dispositivo(dispositivo, torch.cuda.is_available())  # antes de baixar o modelo
 
@@ -73,8 +111,8 @@ def criar_pipeline(
     else:
         avisar(AVISO_CPU)
 
-    def diarizar(wav: Path, pessoas: int) -> list[tuple[float, float, str]]:
-        resultado = pipeline(str(wav), num_speakers=pessoas)
+    def diarizar(wav: Path, pessoas: int | None) -> list[tuple[float, float, str]]:
+        resultado = pipeline(str(wav), num_speakers=pessoas or PESSOAS_DO_PYANNOTE)
         return [(turno.start, turno.end, rotulo) for turno, _, rotulo in resultado.itertracks(yield_label=True)]
 
     return diarizar
@@ -85,8 +123,9 @@ def _arquivo(pasta: Path) -> Path:
 
 
 def separar_vozes(
-    video: Path, pasta: Path, pessoas: int, criar=criar_pipeline, forcar: bool = False
+    video: Path, pasta: Path, pessoas: int | None = None, criar=criar_pipeline, forcar: bool = False
 ) -> list[TrechoVoz]:
+    """`pessoas` None: quantas houver (o pyannote, que precisa de um número, usa PESSOAS_DO_PYANNOTE)."""
     arquivo = _arquivo(pasta)
     if arquivo.exists() and not forcar:
         raise FileExistsError(f"Vozes já existem: {arquivo}")

@@ -99,10 +99,25 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## rea-video (JuneYaooo)
+
+- Source: https://github.com/JuneYaooo/rea-video, commit `ca688a7`. Copyright 2026 JuneYaooo, Apache License 2.0
+  (full text in `docs/licencas/rea-video-apache-2.0.txt`).
+- Used in: `esteira/vozes_locais.py` (who speaks when, from `rea_video/speakers.py`).
+- Changes: rewritten in Portuguese; faster grouping and pieces of 1.5 s up to 2 h of speech; wider segmentation step;
+  merge limits that depend on how much audio a voice has, measured on people in the same studio; a given number of
+  people is a maximum, not a forced split; no per-speaker tracks, pitch or names.
+
+## Speaker models / Modelos de voz
+
+Downloaded on first use from the sherpa-onnx releases, never stored in this repository: **pyannote segmentation 3.0**
+(MIT, Copyright 2022 CNRS) and **3D-Speaker CAM++ zh-en** (Apache License 2.0). They run on **sherpa-onnx** (Apache
+License 2.0), the optional extra `vozes-locais`.
+
 ## Tools called, not copied / Ferramentas chamadas, não copiadas
 
-- **rea-video** (Apache-2.0, Copyright 2026 JuneYaooo), https://github.com/JuneYaooo/rea-video, commit `ca688a7`: optional,
-  installed by the owner in its own environment and called from the command line. Its BandIt v2 weights are CC BY-SA 4.0.
+- **rea-video**: also optional as a tool, installed by the owner in its own environment and called from the command line.
+  Its BandIt v2 weights are CC BY-SA 4.0.
 - **Montserrat** (SIL Open Font License 1.1): caption font in `assets/fonts/`.
 
 ## Read for ideas only / Só lidos

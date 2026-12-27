@@ -52,8 +52,7 @@ PASSOS = {
 }
 FAZENDO, ESPERANDO, PRONTO, PARADO, ERRO = "fazendo", "esperando", "pronto", "parado", "erro"
 ERROS_DE_UM_CORTE = (ErroMidia, ErroAgente, ErroBusca, OSError, ValueError, KeyError, TypeError)
-SEM_VOZES = ("Sem separar quem fala: o enquadramento segue o rosto que aparece. Para ligar, instale o extra \"vozes\" e "
-             "configure o HF_TOKEN (clipline doctor explica)")
+SEM_VOZES = "Sem separar quem fala: o enquadramento segue o rosto que aparece"
 
 
 class Parado(Exception):
@@ -66,7 +65,7 @@ class Opcoes:
     numero: int | None = None
     convidado: str = ""
     quantos: int | None = None
-    pessoas: int = 3
+    pessoas: int | None = None  # None: a esteira conta
 
 
 @dataclass
@@ -100,7 +99,7 @@ def _transcrever(video: Path, pasta: Path) -> None:
     transcrever(video, pasta, nomes, modos=escolher_modos("auto"), idioma=config.atual().transcricao_idioma)
 
 
-def _vozes(video: Path, pasta: Path, pessoas: int) -> None:
+def _vozes(video: Path, pasta: Path, pessoas: int | None) -> None:
     from esteira.cli import _gravar_texto_com_falantes
     from esteira.vozes import separar_vozes
 
@@ -204,7 +203,7 @@ class Dependencias:
     baixar: Callable[..., tuple[Path, entrada.Origem]] = entrada.baixar
     criar: Callable[[Path, str, int, str], Path] = _criar
     transcrever: Callable[[Path, Path], None] = _transcrever
-    vozes: Callable[[Path, Path, int], None] = _vozes
+    vozes: Callable[[Path, Path, int | None], None] = _vozes
     planejar: Callable[[Path, set[int]], dict[int, str]] = _planejar
     preparar: Callable[[Path, int], str] = _preparar
     buscar: Callable[[Path, int, list[str]], str] = _buscar

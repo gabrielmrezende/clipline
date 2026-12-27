@@ -27,7 +27,7 @@ O alvo pode ser um link, um arquivo de vídeo ou a pasta de um episódio já com
 - **Um corte com problema não para os outros.** O motivo aparece no fim e em `fazer.json`.
 - **O que você mudou fica como está.** Se você editou a legenda, trocou uma foto, aprovou ou agendou, a esteira não
   mexe mais naquele corte.
-- Sem token do pyannote, o enquadramento segue o rosto que aparece, sem separar as vozes.
+- Sem o extra `vozes-locais` (nem o pyannote), o enquadramento segue o rosto que aparece, sem separar as vozes.
 
 Opções: `--quantos 5`, `--quadro "Meu Podcast"`, `--numero 12`, `--convidado "Nome"`, `--pessoas 2`,
 `--motor claude|codex|sessao`, `--modelo`, `--json`.

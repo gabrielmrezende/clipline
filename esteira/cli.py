@@ -615,7 +615,8 @@ def criar_parser() -> argparse.ArgumentParser:
     c = comandos.add_parser("vozes")
     c.add_argument("video")
     c.add_argument("pasta")
-    c.add_argument("--pessoas", type=_positivo, default=3)
+    c.add_argument("--pessoas", type=_positivo, help="quantas falam no vídeo (sem isso, a esteira conta; com o "
+                   "pyannote, 3)")
     c.add_argument("--forcar", action="store_true")
     c.add_argument("--dispositivo", choices=["auto", "cuda", "cpu"], default="auto",
                    help="auto: GPU NVIDIA se houver, senão CPU (mais lenta)")
@@ -720,7 +721,8 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--numero", type=_positivo, help="número do episódio (padrão: o próximo do quadro)")
     c.add_argument("--convidado", help="quem ou o que dá nome à pasta (padrão: o título do vídeo)")
     c.add_argument("--quantos", type=_positivo, help="quantos cortes (padrão: 8 a 10)")
-    c.add_argument("--pessoas", type=_positivo, default=3, help="quantas pessoas falam no vídeo (padrão: 3)")
+    c.add_argument("--pessoas", type=_positivo, help="quantas falam no vídeo (sem isso, a esteira conta; com o "
+                   "pyannote, 3)")
     c.add_argument("--motor", choices=["claude", "codex", "sessao"],
                    help="quem escolhe os trechos, as imagens e os textos (padrão: o que houver)")
     c.add_argument("--modelo", help="modelo do motor")

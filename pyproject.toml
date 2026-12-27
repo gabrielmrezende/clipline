@@ -28,6 +28,7 @@ clipline = "esteira.cli:principal"
 dev = ["pytest", "pytest-xdist", "httpx", "ruff"]
 painel = ["fastapi>=0.162", "uvicorn>=0.54"]
 vozes = ["torch==2.5.1", "torchaudio==2.5.1", "pyannote.audio>=3.1,<4", "huggingface_hub>=0.30,<1.0"]
+vozes-locais = ["sherpa-onnx>=2.0.4,<3"]  # separa quem fala sem conta nem GPU; os modelos (35 MB) vêm no primeiro uso
 entrada = ["yt-dlp>=2024.1"]  # sem versão máxima: os sites mudam e o yt-dlp precisa estar em dia
 mcp = ["mcp>=2.3,<3"]
 ia = ["anthropic>=2.8,<3"]

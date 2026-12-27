@@ -36,7 +36,9 @@ canal é sobrescrita. Se o `.venv` existente for de outro Python, o script para 
 | `-Canal "Nome"` / `--canal "Nome"` | Nome do canal, repassado ao `esteira init` |
 | `CLIPLINE_PYTHON` (variável) | Caminho de um Python 3.12 ou 3.13 específico |
 
-O `torch` e o `pyannote` do comando `vozes` continuam à parte (extra `vozes`; veja o README).
+Para separar quem fala, o extra `vozes-locais` basta (cerca de 20 MB, sem conta e sem GPU):
+`python -m pip install -e ".[vozes-locais]"`. Os modelos (35 MB) vêm no primeiro uso. O `torch` e o `pyannote` (extra
+`vozes`) continuam à parte, para quem já tem o `HF_TOKEN`.
 
 ## Docker
 
