@@ -19,6 +19,7 @@ O alvo pode ser um link, um arquivo de vídeo ou a pasta de um episódio já com
 | Ajustar cada ponta para a frase inteira e recusar trecho que muda o sentido | esteira |
 | Enquadrar, tirar pausas, legendar, escolher a música | esteira |
 | Escolher os momentos de imagem, as fotos (olhando cada uma) e escrever os textos | Claude ou Codex |
+| Corrigir [nome próprio que a transcrição errou](#nomes-que-a-transcrição-errou), se você ligou | esteira |
 | Conferir limites das redes, crédito da música, formato | esteira |
 | Montar | esteira |
 | [Conferir cada corte](conferencia.md) e consertar o que der, no máximo duas vezes | esteira |
@@ -31,6 +32,24 @@ O alvo pode ser um link, um arquivo de vídeo ou a pasta de um episódio já com
 
 Opções: `--quantos 5`, `--quadro "Meu Podcast"`, `--numero 12`, `--convidado "Nome"`, `--pessoas 2`,
 `--motor claude|codex|sessao`, `--modelo`, `--json`.
+
+## Nomes que a transcrição errou
+
+A transcrição ouve "Kjell Lindgren" e escreve "Chell Lindgren". Com `corrigir_nomes = true` em `[legenda]`, o `fazer`
+troca o nome na legenda, no texto de gancho e nos textos das redes. O Claude ou o Codex só aponta o nome; quem decide é a
+esteira, e ela só troca quando tudo isto é verdade:
+
+- as palavras ouvidas são nome próprio na transcrição, e não número nem negação;
+- a grafia certa soa parecida e não tem mais palavras do que foi dito;
+- outra fonte confirma a grafia: o `glossario.md`, o título ou a descrição do vídeo, ou o título de um artigo da Wikipédia;
+- o nome ouvido não é, ele mesmo, o de outra pessoa.
+
+Nenhuma outra palavra muda, nem os tempos da legenda. O que mudou, onde e quem confirmou fica em `trabalho/nomes.json`,
+no fim do `trabalho/edicoes.md` e nos avisos do corte. O que não passou vai para o `nomes-suspeitos.json`, com o motivo:
+confira e corrija a tela no painel. Sem internet e sem o nome no glossário, nada é trocado. Legenda que você editou não é
+tocada.
+
+Para confirmar, a esteira manda à Wikipédia só os dois nomes, o ouvido e o certo.
 
 ## O que você libera uma vez só
 

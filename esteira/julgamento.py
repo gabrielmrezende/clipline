@@ -6,10 +6,11 @@ formato, o crédito da música e os limites de cada rede não dependem de ningu�
 """
 
 import json
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from esteira import caminhos, config, idiomas
+from esteira import caminhos, config, idiomas, nomes
 from esteira.agente import LIMITE_TRANSCRICAO, _contexto
 from esteira.citacoes import ASPAS_DUPLAS, achar, citacoes_falsas
 from esteira.contrato import LIMITE_DO_GANCHO, conferir_aprovados, conferir_pedidos
@@ -398,11 +399,16 @@ tem {d.duracao:.1f} s). Tipo {tipos}. Em `busca`, use um termo que ache o lugar,
 Wikimedia Commons (inglês costuma render mais). {ia} Cartão de notícia não entra no automático: exige conferir a fonte.
 Se nada na fala pede imagem, devolva a lista vazia: imagem fora do assunto é pior do que nenhuma.
 
+Nomes: se a legenda escreveu errado um nome próprio (pessoa, lugar, empresa), aponte em `nomes`: `ouvido` copiado da
+legenda, `certo` com a grafia certa só desse pedaço e `completo` com o nome inteiro. A esteira confirma a grafia em outra
+fonte antes de trocar e recusa qualquer palavra que não seja nome. Sem saber a grafia certa, use `nomes_suspeitos`.
+
 Textos: siga o guia de textos abaixo. Não escreva o crédito da música nem aviso de IA (a esteira põe). Nada de "<" ou ">".
 A esteira confere palavra por palavra: o que estiver entre aspas precisa estar na legenda, seguido e igual."""
     resposta = """{"momentos": [{"inicio": 12.4, "fim": 15.8, "fala": "trecho dito nesse momento", "tipo": "foto",
    "nome": "rótulo curto", "busca": "National Congress of Brazil building"}],
  "youtube_titulo": "...", "youtube_descricao": "...", "instagram": "...", "tiktok": "...",
+ "nomes": [{"ouvido": "Chell", "certo": "Kjell", "completo": "Kjell Lindgren"}],
  "nomes_suspeitos": ["Massa: conferir 'Felipe Massa'"]}"""
     dados = f"<legenda>\n{d.legenda.strip()}\n</legenda>"
     return Pergunta(f"{d.numero:02d}-corte", _pedido(tarefa, resposta, ("momentos-de-imagem", GUIA_DE_TEXTOS), dados, contexto))
@@ -434,7 +440,8 @@ def montar_textos(dados: dict, credito: str) -> Textos:
     )
 
 
-def conferir_corte(dados: dict, d: DadosDoCorte) -> list[str]:
+def conferir_corte(dados: dict, d: DadosDoCorte, trocas: Iterable[nomes.Par] = ()) -> list[str]:
+    """`trocas`: os nomes que vão sair corrigidos na legenda; a citação vale com a grafia certa."""
     momentos = dados.get("momentos")
     if not isinstance(momentos, list):
         return ['falta a lista "momentos" (pode ser vazia)']
@@ -454,7 +461,18 @@ def conferir_corte(dados: dict, d: DadosDoCorte) -> list[str]:
             problemas.append(f"{nome}: nenhuma linha pode começar com título em Markdown (#)")
     if not textos.youtube_descricao.replace(d.credito, "").strip():
         problemas.append("youtube_descricao vazia")
-    return problemas + problemas_com_a_fala(asdict(textos), fala_da_legenda(d.legenda), credito=d.credito)
+    campos = {campo: nomes.trocar_no_texto(texto, trocas) for campo, texto in asdict(textos).items()}
+    fala = nomes.trocar_no_texto(fala_da_legenda(d.legenda), trocas)
+    return problemas + nomes.problemas_de_formato(dados) + problemas_com_a_fala(campos, fala, credito=d.credito)
+
+
+def com_nomes_certos(dados: dict, trocas: Iterable[nomes.Par]) -> dict:
+    """A resposta com os textos e as falas citadas na mesma grafia da legenda corrigida."""
+    trocas = list(trocas)
+    campos = ("youtube_titulo", "youtube_descricao", "instagram", "tiktok")
+    momentos = [{**m, "fala": nomes.trocar_no_texto(_texto(m.get("fala")), trocas)} for m in dados.get("momentos") or []]
+    return {**dados, "momentos": momentos,
+            **{c: nomes.trocar_no_texto(dados[c], trocas) for c in campos if isinstance(dados.get(c), str)}}
 
 
 def texto_do_post(textos: Textos, musica: Musica | None) -> str:

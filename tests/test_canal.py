@@ -53,7 +53,7 @@ def test_toml_gerado_e_valido_e_tem_o_canal(tmp_path):
     assert (lida.canal, lida.arroba) == ("Meu Canal", "@meucanal")
     assert lida.perfil_tiktok == "https://www.tiktok.com/@meucanal"
     assert (lida.duracao_minima, lida.duracao_maxima, lida.credenciais_prefixo) == (45.0, 90.5, "meu-canal")
-    assert lida.extras == {}
+    assert lida.extras == {} and lida.legenda_corrigir_nomes  # canal novo já nasce com a correção ligada
     pastas = caminhos.resolver(tomllib.loads(texto), {}, tmp_path / "Canal" / "Automacao")
     assert pastas.origem_raiz == "padrão" and pastas.encerramentos == ()
     assert pastas.logo == tmp_path / "Canal" / "3 - Identidade" / "Logos" / "logo.png"

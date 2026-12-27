@@ -334,7 +334,8 @@ Antes de rodar, gravar em `nomes-suspeitos.json`, na pasta do episódio, os
 nomes que podem ter saído errados na legenda, comparando com
 `Contexto/glossario.md`. Formato: `{"4": ["Massa: conferir 'Felipe Massa'"]}`,
 com o número do corte como chave. O `revisao` e o painel mostram esses nomes
-nos alertas. Não editar o `revisao.md` à mão.
+nos alertas. O `fazer` já grava esse arquivo; no que ele fez, só acrescentar o que
+faltou. Não editar o `revisao.md` à mão.
 
 ```bash
 .venv\Scripts\python.exe -m esteira revisao "<pasta do episódio>"

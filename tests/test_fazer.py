@@ -183,6 +183,85 @@ def test_rodar_de_novo_nao_repete_nada(mundo):
     assert mundo.chamadas == feitas and agente.perguntas == []
 
 
+# --- nomes que a transcrição errou ------------------------------------------------------------------------------
+
+
+NOME_TROCADO = {**CORTE, "nomes": [{"ouvido": "Chell Lindgren", "certo": "Kjell Lindgren", "completo": "Kjell Lindgren"}],
+                "youtube_titulo": "Por que Chell Lindgren riu?", "instagram": "“então Kjell Lindgren riu” #nasa"}
+GANCHO_COM_NOME = {"cortes": [_corte("O primeiro?", 2.4, 10.3, gancho="Chell Lindgren riu")]}
+
+
+@pytest.fixture
+def com_nome_errado(mundo):
+    """O primeiro corte fala "então Chell Lindgren riu."; a Wikipédia de mentira só conhece Kjell."""
+    transcrever, mundo.consultas = mundo.deps.transcrever, []
+
+    def com_nome(video, pasta):
+        transcrever(video, pasta)
+        arquivo = pasta / "transcricao" / "palavras.json"
+        palavras = json.loads(arquivo.read_text("utf-8"))
+        for i, texto in enumerate(("então", "Chell", "Lindgren", "riu."), 4):
+            palavras[i]["texto"] = texto
+        arquivo.write_text(json.dumps(palavras), "utf-8")
+
+    def wikipedia(idioma, parametros):
+        mundo.consultas.append(parametros["titles"])
+        return {"query": {"pages": [{"title": "Kjell Lindgren"}, {"title": "Chell Lindgren", "missing": True}]}}
+
+    mundo.deps.transcrever, mundo.deps.wikipedia = com_nome, wikipedia
+    mundo.ajustar(legenda_corrigir_nomes=True)
+    mundo.agente = Agente(cortes=GANCHO_COM_NOME, corte=NOME_TROCADO)
+    return mundo
+
+
+def _falas_da_legenda(destino):
+    dados = json.loads((destino / "trabalho" / "montagem.json").read_text("utf-8"))
+    return [(c["inicio"], c["fim"], c["palavras"]) for c in dados["legenda"]], " ".join(" ".join(c["linhas"]) for c in dados["legenda"])
+
+
+def test_o_nome_confirmado_sai_certo_na_legenda_no_gancho_e_nos_textos(com_nome_errado):
+    r = com_nome_errado.rodar(agente=com_nome_errado.agente)
+    destino = r.pasta / "01-o-primeiro"
+    assert "então Kjell Lindgren riu" in _falas_da_legenda(destino)[1] and "Kjell" in (destino / "trabalho" / "legenda.srt").read_text("utf-8")
+    textos = ler_post(destino / "post.md")
+    assert textos.youtube_titulo == "Por que Kjell Lindgren riu?" and textos.instagram.startswith("“então Kjell Lindgren riu”")
+    assert ler_aprovados(r.pasta)[0].gancho == "Kjell Lindgren riu"
+    assert any("virou “Kjell Lindgren” (confirmado na Wikipédia" in a for a in r.cortes[1]["avisos"])
+    assert autoria.por_que_nao_refazer(destino, 1) is None  # continua sendo trabalho da esteira
+    suspeitos = json.loads((r.pasta / "nomes-suspeitos.json").read_text("utf-8"))
+    assert suspeitos == {"1": ["Massa: conferir 'Felipe Massa'"]}
+
+
+def test_com_a_chave_desligada_a_legenda_e_a_mesma_e_o_nome_vai_para_a_lista(com_nome_errado):
+    com_nome_errado.ajustar(legenda_corrigir_nomes=False)
+    com_nome_errado.agente.trocas["corte"] = {**NOME_TROCADO, "instagram": "Legenda."}
+    r = com_nome_errado.rodar(agente=com_nome_errado.agente)
+    assert "Chell Lindgren riu" in _falas_da_legenda(r.pasta / "01-o-primeiro")[1] and com_nome_errado.consultas == []
+    suspeitos = json.loads((r.pasta / "nomes-suspeitos.json").read_text("utf-8"))["1"]
+    assert suspeitos[0].startswith("Chell Lindgren: conferir 'Kjell Lindgren'") and "corrigir_nomes" in suspeitos[0]
+    assert "Chell Lindgren: conferir 'Kjell Lindgren'" in (r.pasta / "revisao.md").read_text("utf-8")
+
+
+def test_legenda_que_a_pessoa_editou_nao_e_tocada(com_nome_errado):
+    r = com_nome_errado.rodar(agente=Agente(cortes=GANCHO_COM_NOME, corte={"momentos": "?"}))
+    destino = r.pasta / "01-o-primeiro"
+    montagem = destino / "trabalho" / "montagem.json"
+    montagem.write_text(montagem.read_text("utf-8").replace("riu", "gargalhou"), "utf-8")
+    (destino / "corte.mp4").unlink()
+    com_nome_errado.agente.trocas["corte"] = {**NOME_TROCADO, "instagram": "Legenda."}
+    editada = montagem.read_bytes()
+    r = com_nome_errado.rodar(r.pasta, agente=com_nome_errado.agente)
+    assert montagem.read_bytes() == editada and com_nome_errado.consultas == []
+    assert any("você mexeu nela" in a for a in r.cortes[1]["avisos"])
+
+
+def test_agente_que_tenta_mudar_um_verbo_e_recusado_e_o_corte_sai(com_nome_errado):
+    com_nome_errado.agente.trocas["corte"] = {**CORTE, "nomes": [{"ouvido": "riu", "certo": "Rio"}]}
+    r = com_nome_errado.rodar(agente=com_nome_errado.agente)
+    assert r.estado == "pronto" and "Chell Lindgren riu" in _falas_da_legenda(r.pasta / "01-o-primeiro")[1]
+    assert com_nome_errado.consultas == [] and any("não é nome próprio" in a for a in r.cortes[1]["avisos"])
+
+
 def test_sem_autorizacao_a_foto_nao_e_baixada_e_o_corte_sai_assim_mesmo(mundo):
     r = mundo.rodar()
     assert r.estado == "pronto" and "fotos 1" not in mundo.chamadas

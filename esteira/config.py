@@ -41,6 +41,7 @@ class Config:
     legenda_estilo: str = "fixa"
     legenda_cor_destaque: str = "&H0000E5FF"  # ASS, &HAABBGGRR: amarelo
     legenda_altura: int = 1530  # onde a legenda começa, em pixels do topo (de 1920)
+    legenda_corrigir_nomes: bool = False  # troca o nome próprio que a transcrição errou, se outra fonte confirmar
     # Áudio: normalizar a voz para o mesmo volume percebido em todos os cortes
     normalizar_voz: bool = False
     voz_lufs: float = -14.0
@@ -78,7 +79,7 @@ SECOES = {
     ("canal", "cor"): "cor",
     ("duracao", "minima"): "duracao_minima", ("duracao", "maxima"): "duracao_maxima",
     ("legenda", "estilo"): "legenda_estilo", ("legenda", "cor_destaque"): "legenda_cor_destaque",
-    ("legenda", "altura"): "legenda_altura",
+    ("legenda", "altura"): "legenda_altura", ("legenda", "corrigir_nomes"): "legenda_corrigir_nomes",
     ("voz", "normalizar"): "normalizar_voz", ("voz", "lufs"): "voz_lufs",
     ("youtube", "categoria"): "youtube_categoria", ("youtube", "limite_shorts"): "limite_shorts",
     ("credenciais", "prefixo"): "credenciais_prefixo",

@@ -83,6 +83,7 @@ encerramentos, em ordem de nome, e a logo de `Logos/` entra em `logo`.
 | `estilo` | texto | `"fixa"` | `"fixa"` (bloco branco) ou `"palavra"` (a palavra falada acende na cor de destaque) |
 | `cor_destaque` | texto | `"&H0000E5FF"` | Cor ASS no formato `&HAABBGGRR`. O padrão é amarelo |
 | `altura` | inteiro | `1530` | Onde a legenda começa, em pixels do topo (a tela tem 1920; duas linhas ocupam 180). Os aplicativos cobrem a partir de uns 1500: ver [`conferencia.md`](conferencia.md) |
+| `corrigir_nomes` | sim/não | `false` | `true`: no `fazer`, o nome próprio que a transcrição errou sai certo na legenda, depois de confirmado em outra fonte. O `clipline init` já cria canal novo com `true`. Ver [`automatico.md`](automatico.md#nomes-que-a-transcrição-errou) |
 
 ### `[voz]`
 

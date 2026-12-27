@@ -18,6 +18,7 @@ INFO = {
     "webpage_url": "https://www.youtube.com/watch?v=abc123",
     "extractor_key": "Youtube",
     "duration": 3725,
+    "description": "Com Kjell Lindgren.\nCapítulos no site.",
 }
 
 
@@ -81,6 +82,7 @@ def test_baixar_grava_video_e_origem_ao_lado(tmp_path):
         "url": INFO["webpage_url"], "titulo": INFO["title"], "canal": "Canal de Exemplo", "data": "2026-11-01",
         "licenca": INFO["license"], "site": "Youtube", "id": "abc123", "duracao": 3725.0,
         "baixado_em": "2026-11-15T10:30:00", "canal_id": "", "visualizacoes": None,
+        "descricao": "Com Kjell Lindgren. Capítulos no site.",
     }
     opcoes = chamadas[-1].opcoes
     assert chamadas[-1].download is True and chamadas[-1].url == INFO["webpage_url"]
