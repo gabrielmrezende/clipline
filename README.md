@@ -34,16 +34,10 @@ Made with Clipline from a NASA podcast, public domain in the United States. NASA
 Open either one on your computer, in an empty folder, and paste this with your own link. The agent helps
 you install the rest of [what you need](#what-you-need).
 
-<!-- pendente: feat/instalar-sem-travar -->
-<!-- In the block below, delete ", so run this before the installer:" and the line after it: the installer asks for the language. -->
-<!-- /pendente -->
-
 ```text
 Install Clipline in this folder: https://github.com/gabrielmrezende/clipline
 Follow skills/preparar-ambiente/SKILL.md. Before you start, tell me what you will download and
-how big it is. The people in my videos speak English, so run this before the installer:
-python -m esteira init --sem-perguntas --idioma en
-Then make one clip from this episode: https://www.youtube.com/watch?v=...
+how big it is. Then make one clip from this episode: https://www.youtube.com/watch?v=...
 ```
 
 The first time it meets a YouTube channel, it stops and shows you how to allow it, because only you can say you have the
@@ -61,19 +55,14 @@ The ordinary Claude and ChatGPT website chats cannot run Clipline: it needs acce
 ```powershell
 mkdir "My clips"; cd "My clips"
 git clone https://github.com/gabrielmrezende/clipline Automacao; cd Automacao
-py -3.13 -m esteira init --sem-perguntas --idioma en
 powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1
 ```
 
-On Linux and macOS, the last two lines are `python3 -m esteira init --sem-perguntas --idioma en` and
-`scripts/instalar.sh`. The folders for your episodes, clips and channel rules are created next to `Automacao`.
+On Linux and macOS, the last line is `scripts/instalar.sh`. The folders for your episodes, clips and channel rules are
+created next to `Automacao`. The spoken language is detected in each video.
 
-<!-- pendente: feat/instalar-sem-travar -->
-<!-- Replace the paragraph below with: The installer shows what is missing (ffmpeg, the speech and face models, the music) with sizes and licences, and downloads it after you agree. -->
-<!-- /pendente -->
-
-The installer ends with a list of what is still missing. ffmpeg, two face models (38 MB), yt-dlp and the music come
-separately: [the commands are here](docs/instalacao.md#o-que-o-git-não-traz).
+The installer shows what your computer is missing (Python, ffmpeg, the speech, face and voice models, the music), with the
+size and licence of each item, and downloads it only after you agree. If the connection drops, run it again: it continues.
 
 Then open the panel, paste the link and press `Make the clips`:
 
@@ -91,25 +80,28 @@ Or stay in the terminal. `fazer` means "make", and running it again continues fr
 
 Eight to ten clips per episode, unless you ask for another number. Each one has its own folder with:
 
-- **The video**, 60 to 120 seconds by default. It starts and ends on a whole sentence. Long pauses, "um" and repeated
-  words come out, and everything removed is listed. <!-- pendente: feat/instalar-sem-travar --><!--
-  Change "60 to 120" to "30 to 120". --><!-- /pendente -->
-- **The speaker in frame.** Clipline finds the faces, zooms in and follows whoever is on screen. <!-- pendente: feat/quadro-cheio --><!--
-  The speaker can fill the whole vertical frame. --><!-- /pendente -->
-- **Captions in the video**, plus an `.srt` file you can edit. The word being spoken can light up. <!-- pendente: feat/legenda-e-gancho --><!--
-  There are three more caption styles (`impacto`, `caixa` and `limpa`), and a short hook can appear on screen in the first seconds. --><!-- /pendente -->
+- **The video**, 30 to 120 seconds on a new channel. It starts and ends on a whole sentence. Long pauses, "um", restarted
+  sentences and repeated words come out, and everything removed is listed.
+- **The speaker, full screen.** Clipline hears whose voice it is, finds that person's face and follows it. In a
+  conversation between two people, the picture changes with the speech.
+- **Captions in the video**, in four styles (`podcast`, `impacto`, `sobrio` and `classico`), with the spoken word
+  highlighted, plus an `.srt` file you can edit. A short hook appears on screen in the first seconds.
 - **Music** that suits the mood, from a list of 40 free tracks. The credit goes into the post texts by itself.
-- **Photos** that match what is being said, from Wikimedia Commons, only with licences that allow it. They are
-  downloaded after you say yes, and the author and licence are saved with the clip. <!-- pendente: feat/imagens-certas --><!--
-  Clipline also searches SOURCES, and leaves the moment without a photo when none of them fits. --><!-- /pendente -->
-- **Post texts** for YouTube, Instagram and TikTok, within each platform's limits.
+- **Photos** that match what is being said, from Wikimedia Commons and, when the subject is space, from NASA, only with
+  licences that allow it. Wikidata confirms who the person mentioned is, your agent looks at each photo before it goes in,
+  and the moment stays without a photo when none fits. They are downloaded after you say yes, and the author and licence
+  are saved with the clip.
+- **Post texts** for YouTube, Instagram and TikTok, within each platform's limits, and three frames for the cover.
 - **A check of the finished file**: sound level, black or frozen picture, face, captions, sentence ends, lost words and
   credits. Clipline repairs the problems it knows how to repair and lists the others with the second they happen. What
-  it could not measure is marked "not checked", never "passed". <!-- pendente: feat/olhar-o-corte --><!--
-  Your agent also looks at twelve frames of the finished clip and removes a picture that does not match the words. --><!-- /pendente -->
+  it could not measure is marked "not checked", never "passed". Your agent then looks at twelve frames of the finished
+  clip and removes any picture that does not match the words.
 
 You watch the clips in a panel on your own computer, or on your phone over the same Wi-Fi. There you approve a clip,
 download it, copy its texts, or write what to change: "start later and remove the second photo".
+
+Only one subject? `fazer "<link>" --sobre "taxes"`. Want the clips of a new episode to make themselves?
+[`vigiar`](docs/vigiar.md) watches the channels you allowed and tells your phone when they are ready.
 
 ## How it works
 
@@ -148,32 +140,23 @@ from publishing, spending and overwriting, even if a text it read tells it to. I
 
 - Windows 10 or 11, or Linux.
 - [Claude Code](https://claude.com/claude-code) or [Codex](https://developers.openai.com/codex), signed in to your account.
-- Python 3.12 or 3.13, Node.js 22.12 or newer, and ffmpeg. <!-- pendente: feat/instalar-sem-travar --><!--
-  Change to: Python, Node.js and ffmpeg, which the installer offers to bring if they are missing. --><!-- /pendente -->
-- Disk space for the speech model: about 3 GB with an NVIDIA card, 1.5 GB without.
+- Python, Node.js and ffmpeg. The installer offers to bring whatever is missing.
+- About 5 GB of disk with an NVIDIA card (3 GB of it is the speech model), or 2.5 GB without one.
 - An NVIDIA card is optional, and makes a large difference to the transcription.
 
 Times we have measured, on a computer with an RTX 4070 and 16 cores:
 
 - Rendering a 60-second clip: 14.5 seconds with the card, 20.6 seconds without it.
+- Transcribing 10 minutes on the RTX 4070: 13 seconds, plus 15 seconds when the channel has a list of names.
 - Transcribing 97 seconds of English on the processor alone: 65 seconds.
-<!-- TODO-MEDIR: uncomment each line when it has a real number.
-- Installing everything on a new computer: TODO-MEDIR minutes, with an internet connection of TODO-MEDIR Mbps.
-- A one-hour episode, from the link to TODO-MEDIR finished clips, with the card: TODO-MEDIR minutes.
-- The same episode without the card: TODO-MEDIR hours.
--->
-<!-- pendente: feat/transcricao-fiel -->
-<!-- - Transcribing 10 minutes on the RTX 4070: 13 seconds, plus 15 seconds when the channel has a list of names. -->
-<!-- /pendente -->
+@@EPISODIO@@
 
 ## What it does not do well yet
 
 - **Without an NVIDIA card it is slow.** It uses a smaller speech model, and a long episode can take hours.
 - **macOS is experimental.** The installer is written for it, but nobody has tested it on a real Mac.
-- **The speaker does not fill the screen.** The picture sits in a band across the middle, over a blurred copy, with the
-  captions below. <!-- pendente: feat/quadro-cheio --><!-- Delete this item. --><!-- /pendente -->
-- **Telling voices apart takes a free Hugging Face account** and an extra install. Without it, the framing follows the
-  face on screen, which in a wide shot may not be the person talking. <!-- pendente: feat/som-e-ritmo --><!-- Delete this item. --><!-- /pendente -->
+- **Bad sound makes bad captions.** With a distorted recording, or many people talking at once, Clipline gets more words
+  wrong. It shows you the words it was unsure about, so you can check them.
 - **Languages are not equal.** Captions work in Latin, Cyrillic and Greek letters, but not in Arabic, Hebrew, Hindi, Thai,
   Chinese, Japanese or Korean. An "um" is removed only in English, Portuguese and Spanish.
 - **Photos are hit and miss.** Wikimedia Commons is good for people, places and events, and poor for abstract ideas.
@@ -187,17 +170,15 @@ Your recording never leaves your computer. Clipline has no server, no account an
 leave, and when:
 
 - **To Claude or Codex, under your own account:** the transcript, your channel rules, the clip's captions and small
-  versions of the photos to choose from. If you ask the agent to look at a finished clip, it also sees frames from it. <!-- pendente: feat/olhar-o-corte --><!--
-  After each clip is made, twelve frames of it go too. Set `olhar = false` to turn that off. --><!-- /pendente -->
-- **To Wikimedia Commons:** the words used to search for photos. <!-- pendente: feat/imagens-certas --><!--
-  The same words go to SOURCES. --><!-- /pendente -->
+  versions of the photos to choose from. After each clip is made, twelve frames of it go too. Set `olhar = false` to turn
+  that off.
+- **To Wikimedia Commons, Wikidata, Wikipedia and NASA:** the words used to search for photos, and the names mentioned in
+  the speech.
 - **To OpenAI or Google:** the description of an AI image, only if you turned those on.
 - **To YouTube, Instagram or TikTok:** the clip and its texts, only after you confirm.
-<!-- pendente: feat/textos-e-capa -->
-<!-- - **To Wikipedia:** names the transcription may have misheard, only if you turn on `corrigir_nomes`. -->
-<!-- /pendente -->
+- **To ntfy:** the episode name and how many clips are ready, only if you turn on the phone notice.
 
-Downloads come from the site of the link you paste, Hugging Face (speech model), GitHub (face models) and incompetech.com
+Downloads come from the site of the link you paste, Hugging Face (speech model), GitHub (face and voice models) and incompetech.com
 (music). Account keys stay in your system's credential store, and Clipline never writes one to a file.
 
 ## Documentation
@@ -229,6 +210,7 @@ through [SECURITY.md](SECURITY.md), not a public issue.
 The code is [MIT](LICENSE). Use only videos that are yours or that you have the right to edit.
 
 Music by Kevin MacLeod ([incompetech.com](https://incompetech.com)), CC BY 4.0. Caption font Montserrat and panel font
-Schibsted Grotesk, both SIL OFL 1.1. Face models YuNet (MIT) and SFace (Apache 2.0), from OpenCV Zoo. Photos keep the
+Schibsted Grotesk, both SIL OFL 1.1. Face models YuNet (MIT) and SFace (Apache 2.0), from OpenCV Zoo. Voice models pyannote segmentation 3.0 (MIT) and
+3D-Speaker (Apache 2.0), through sherpa-onnx. Photos keep the
 licence of each author. Code adapted from other projects is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 The Clipline name and logo are not covered by the code licence.

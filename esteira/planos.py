@@ -97,6 +97,8 @@ def _par(valor: float) -> int:
 def recorte(plano: Plano, largura: int, altura: int, proporcao: float = PROPORCAO_FAIXA) -> tuple[int, int, int, int]:
     h = min(_par(altura / plano.zoom), altura)
     w = min(_par(h * proporcao), largura)
+    if w == largura:  # fonte quadrada ou em pé: a altura desce, senão a imagem sairia achatada
+        h = min(_par(w / proporcao), h)
     x = min(max(round(largura * plano.x - w / 2), 0), largura - w)
     y = min(max(round(altura * plano.y - h / 2), 0), altura - h)
     return w, h, x, y

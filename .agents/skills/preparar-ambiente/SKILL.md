@@ -44,7 +44,7 @@ origem, tamanho e licença. Sem terminal ele não baixa: mostre a lista, peça o
 | Painel sem build | Rode o instalador de novo. Sem Node.js 22.12, use o zip de uma versão, que já traz o painel |
 | Placa NVIDIA não reconhecida | Tudo funciona no processador, só mais devagar. Não pare por isso |
 | Pouco disco ou internet curta | `esteira preparar --essencial` deixa de fora as músicas e as bibliotecas da placa |
-| Token do pyannote | Opcional, separa quem fala. A pessoa cria a conta e põe em `HF_TOKEN`; você nunca vê o valor |
+| Quem fala (vozes) | O `esteira preparar` traz o que precisa, sem conta nem token. Quem já usa o pyannote continua com o `HF_TOKEN` dele, e você nunca vê o valor |
 | Travas do agente diferentes | Só a pessoa atualiza: mostre o comando de `travas/LEIA.md` |
 
 ## Limites

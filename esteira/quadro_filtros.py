@@ -159,11 +159,11 @@ def _faixa_estreita(entrada: str, saida: str, plano: Plano, fonte: Fonte, de: fl
     )
 
 
-def so_no_quadro(plano: Plano, largura: int, altura: int, acha_quem_fala: bool) -> bool:
-    """O plano é das disposições daqui. Com quem fala achado sozinho, também a faixa de uma fonte estreita demais para
-    ela (quadrada ou em pé), que a conta de sempre achata; sem isso, o corte sai como sempre saiu."""
+def so_no_quadro(plano: Plano, largura: int, altura: int) -> bool:
+    """O plano é das disposições daqui, ou é a faixa de uma fonte estreita demais para ela (quadrada ou em pé), que a
+    conta de sempre achataria."""
     nome = disposicao(plano)
-    return nome not in (FAIXA, DIVIDIDA) or acha_quem_fala and nome == FAIXA and largura / altura < PROPORCAO_FAIXA
+    return nome not in (FAIXA, DIVIDIDA) or nome == FAIXA and largura / altura < PROPORCAO_FAIXA
 
 
 def filtro_do_quadro(

@@ -21,7 +21,7 @@ description: Picks the strongest self-contained moments of a transcribed episode
   termine em fronteira de frase. Leia 30 s antes e depois: o corte não pode mudar o sentido da fala.
 - Copie a abertura e o encerramento da transcrição, palavra por palavra: no automático, é por essas duas frases que a
   esteira acha o ponto exato do corte. Não comece nem termine num "certo" ou "é" solto de quem está ouvindo.
-- Duração dentro dos limites de `clipline.toml` (padrão: 60 a 120 s).
+- Duração dentro dos limites de `[duracao]` no `clipline.toml` (canal novo: 30 a 120 s). A tarefa diz os números.
 - Comece na frase que prende, não na introdução dela. Os tipos de abertura e o teste das três primeiras palavras estão na
   skill `gancho-e-ritmo`, em `references/ganchos.md`.
 - `clima`: um dos climas da configuração (padrão: `leve`, `tenso`, `inspirador`, `reflexivo`).

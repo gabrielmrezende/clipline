@@ -131,3 +131,16 @@ def test_quadrado_na_faixa_nao_deforma(tmp_path):
     x0, y0, x1, y1 = caixa_da_cor(pixels, VERDE)
     assert (x1 - x0) / (y1 - y0) == pytest.approx(1, abs=0.02)
     conferir(pixels, VERDE, Rosto("a", 0.5, 0.5, 0.3, 0.3), Plano(0, 1), fonte)
+
+
+@pytest.mark.parametrize("largura,altura", [(1080, 1080), (1080, 1920), (1440, 1080)])
+@pytest.mark.parametrize("plano", [Plano(0, 1), Plano(0, 1, divisao=[{"x": 0.5, "y": 0.5, "zoom": 1.0}, {"x": 0.5, "y": 0.5, "zoom": 1.0}])])
+def test_canal_antigo_nao_achata_fonte_estreita(tmp_path, monkeypatch, largura, altura, plano):
+    """Sem nenhuma chave nova no clipline.toml: a faixa de sempre e a tela dividida de sempre."""
+    monkeypatch.setattr(config, "atual", config.Config)
+    fonte = Fonte(largura, altura)
+    lado = 0.2 * largura
+    quadro = imagem(fonte, [((0.5, 0.5, lado / largura, lado / altura), VERDE)])
+    pixels = montar(tmp_path, quadro, plano, fonte)
+    x0, y0, x1, y1 = caixa_da_cor(pixels[:960] if plano.divisao else pixels, VERDE)
+    assert (x1 - x0) / (y1 - y0) == pytest.approx(1, abs=0.03)

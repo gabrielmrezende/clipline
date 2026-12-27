@@ -59,15 +59,10 @@ powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1
 ```
 
 No Linux e no macOS, a última linha é `scripts/instalar.sh`. As pastas dos episódios, dos cortes e das regras do canal
-nascem ao lado de `Automacao`. Se nos seus vídeos se fala outro idioma, rode antes do instalador
-`py -3.13 -m esteira init --sem-perguntas --idioma es`, com o código do idioma.
+nascem ao lado de `Automacao`. O idioma da fala é descoberto em cada vídeo.
 
-<!-- pendente: feat/instalar-sem-travar -->
-<!-- Trocar o parágrafo abaixo por: O instalador mostra o que falta (ffmpeg, modelos de fala e de rosto, músicas), com tamanho e licença, e baixa depois do seu sim. E trocar o "rode antes do instalador" de cima por: use a opção -Idioma do instalador. -->
-<!-- /pendente -->
-
-O instalador termina com a lista do que ainda falta. O ffmpeg, dois modelos de rosto (38 MB), o yt-dlp e as músicas vêm à
-parte: [os comandos estão aqui](docs/instalacao.md#o-que-o-git-não-traz).
+O instalador mostra o que falta no seu computador (Python, ffmpeg, modelos de fala, de rosto e de voz, músicas), com o
+tamanho e a licença de cada coisa, e só baixa depois do seu sim. Se a internet cair, rode de novo: ele continua.
 
 Depois abra o painel, cole o link e clique em `Fazer os cortes`:
 
@@ -85,25 +80,27 @@ Ou siga pelo terminal. Rodar de novo continua de onde parou:
 
 De oito a dez cortes por episódio, se você não pedir outro número. Cada um tem a própria pasta, com:
 
-- **O vídeo**, de 60 a 120 segundos por padrão. Começa e termina em frase inteira. Pausas longas, "hum" e palavras
-  repetidas saem, e tudo o que saiu fica numa lista. <!-- pendente: feat/instalar-sem-travar --><!--
-  Trocar "60 a 120" por "30 a 120". --><!-- /pendente -->
-- **Quem fala no quadro.** O Clipline acha os rostos, aproxima e segue quem está na tela. <!-- pendente: feat/quadro-cheio --><!--
-  Quem fala pode ocupar a tela inteira. --><!-- /pendente -->
-- **Legenda no vídeo**, e uma cópia `.srt` que você pode editar. A palavra falada pode acender. <!-- pendente: feat/legenda-e-gancho --><!--
-  Há mais três estilos de legenda (`impacto`, `caixa` e `limpa`), e um gancho curto pode aparecer na tela nos primeiros segundos. --><!-- /pendente -->
+- **O vídeo**, de 30 a 120 segundos num canal novo. Começa e termina em frase inteira. Pausas longas, "hum", frases
+  recomeçadas e palavras repetidas saem, e tudo o que saiu fica numa lista.
+- **Quem fala, na tela inteira.** O Clipline ouve de quem é a voz, acha o rosto dessa pessoa e a segue. Numa conversa de
+  dois, o quadro troca junto com a fala.
+- **Legenda no vídeo**, em quatro estilos (`podcast`, `impacto`, `sobrio` e `classico`), com a palavra falada em destaque, e
+  uma cópia `.srt` que você pode editar. Um gancho curto aparece na tela nos primeiros segundos.
 - **Música** no clima do trecho, de uma lista de 40 faixas livres. O crédito entra sozinho nos textos do post.
-- **Fotos** que combinam com a fala, do Wikimedia Commons, só com licença que permite. Elas são baixadas depois do seu
-  sim, e o autor e a licença ficam guardados com o corte. <!-- pendente: feat/imagens-certas --><!--
-  O Clipline também procura em FONTES, e deixa o momento sem foto quando nenhuma serve. --><!-- /pendente -->
-- **Textos do post** para YouTube, Instagram e TikTok, dentro do limite de cada rede.
+- **Fotos** que combinam com a fala, do Wikimedia Commons e, quando o assunto é espaço, da NASA, só com licença que permite.
+  A Wikidata confirma quem é a pessoa citada, o seu agente olha cada foto antes de ela entrar, e o momento fica sem foto
+  quando nenhuma serve. O download acontece depois do seu sim, e o autor e a licença ficam guardados com o corte.
+- **Textos do post** para YouTube, Instagram e TikTok, dentro do limite de cada rede, e três quadros para a capa.
 - **Uma conferência do arquivo pronto**: volume, tela preta ou parada, rosto, legenda, fim das frases, palavras perdidas e
   créditos. O Clipline conserta o que sabe consertar e lista o resto, com o segundo em que acontece. O que não deu para
-  medir sai como "não conferido", nunca como aprovado. <!-- pendente: feat/olhar-o-corte --><!--
-  O seu agente também olha doze quadros do corte pronto e tira a imagem que não combina com a fala. --><!-- /pendente -->
+  medir sai como "não conferido", nunca como aprovado. Depois, o seu agente olha doze quadros do corte pronto e tira a
+  imagem que não combina com a fala.
 
 Você assiste aos cortes num painel no seu computador, ou no celular pela mesma Wi-Fi. Ali você aprova, baixa, copia os
 textos ou escreve o que mudar: "começa mais tarde e tira a segunda foto".
+
+Quer só um assunto? `fazer "<link>" --sobre "impostos"`. Quer que os cortes de um episódio novo se façam sozinhos? O
+[`vigiar`](docs/vigiar.md) olha os canais que você liberou e avisa no celular quando eles ficam prontos.
 
 ## Como funciona
 
@@ -142,32 +139,23 @@ uma vez com `/hooks`. O plugin sozinho traz as skills, não a trava.
 
 - Windows 10 ou 11, ou Linux.
 - [Claude Code](https://claude.com/claude-code) ou [Codex](https://developers.openai.com/codex), com a sua conta.
-- Python 3.12 ou 3.13, Node.js 22.12 ou mais novo e ffmpeg. <!-- pendente: feat/instalar-sem-travar --><!--
-  Trocar por: Python, Node.js e ffmpeg, que o instalador se oferece para trazer se faltarem. --><!-- /pendente -->
-- Espaço em disco para o modelo de fala: cerca de 3 GB com placa NVIDIA, 1,5 GB sem.
+- Python, Node.js e ffmpeg. O instalador se oferece para trazer o que faltar.
+- Cerca de 5 GB de disco com placa NVIDIA (3 GB são o modelo de fala), ou 2,5 GB sem ela.
 - Placa NVIDIA é opcional, e faz muita diferença na transcrição.
 
 Tempos que medimos, num computador com RTX 4070 e 16 núcleos:
 
 - Montar um corte de 60 segundos: 14,5 segundos com a placa, 20,6 segundos sem ela.
+- Transcrever 10 minutos na RTX 4070: 13 segundos, mais 15 segundos quando o canal tem uma lista de nomes.
 - Transcrever 97 segundos em inglês só com o processador: 65 segundos.
-<!-- TODO-MEDIR: tirar do comentário cada linha que ganhar um número de verdade.
-- Instalar tudo num computador novo: TODO-MEDIR minutos, com internet de TODO-MEDIR Mbps.
-- Um episódio de uma hora, do link a TODO-MEDIR cortes prontos, com a placa: TODO-MEDIR minutos.
-- O mesmo episódio sem a placa: TODO-MEDIR horas.
--->
-<!-- pendente: feat/transcricao-fiel -->
-<!-- - Transcrever 10 minutos na RTX 4070: 13 segundos, mais 15 segundos quando o canal tem uma lista de nomes. -->
-<!-- /pendente -->
+@@EPISODIO@@
 
 ## O que ele ainda não faz bem
 
 - **Sem placa NVIDIA é lento.** Ele usa um modelo de fala menor, e um episódio longo pode levar horas.
 - **O macOS é experimental.** O instalador foi escrito para ele, mas ninguém testou num Mac de verdade.
-- **Quem fala não ocupa a tela toda.** A imagem fica numa faixa no meio, sobre uma cópia desfocada, com a legenda
-  embaixo. <!-- pendente: feat/quadro-cheio --><!-- Apagar este item. --><!-- /pendente -->
-- **Separar as vozes pede uma conta gratuita no Hugging Face** e uma instalação a mais. Sem isso, o quadro segue o rosto
-  que aparece, e num plano aberto ele pode não ser o de quem está falando. <!-- pendente: feat/som-e-ritmo --><!-- Apagar este item. --><!-- /pendente -->
+- **Som ruim vira legenda ruim.** Com a gravação estourada ou muita gente falando junta, o Clipline erra mais palavras. Ele
+  mostra as que ouviu com dúvida, para você conferir.
 - **Os idiomas não são iguais.** A legenda funciona em letras latinas, cirílicas e gregas, mas não em árabe, hebraico,
   hindi, tailandês, chinês, japonês nem coreano. O "hum" só sai em português, inglês e espanhol.
 - **As fotos nem sempre acertam.** O Wikimedia Commons é bom para pessoas, lugares e acontecimentos, e fraco para ideias
@@ -182,17 +170,13 @@ A sua gravação nunca sai do computador. O Clipline não tem servidor, nem cont
 quando:
 
 - **Para o Claude ou o Codex, na sua própria conta:** a transcrição, as regras do canal, a legenda do corte e versões
-  pequenas das fotos, para escolher. Se você pedir ao agente que olhe um corte pronto, ele também vê quadros dele. <!-- pendente: feat/olhar-o-corte --><!--
-  Depois de cada corte pronto, vão também doze quadros dele. Para desligar, `olhar = false`. --><!-- /pendente -->
-- **Para o Wikimedia Commons:** as palavras da busca de fotos. <!-- pendente: feat/imagens-certas --><!--
-  As mesmas palavras vão para FONTES. --><!-- /pendente -->
+  pequenas das fotos, para escolher. Depois de cada corte pronto, vão também doze quadros dele. Para desligar, `olhar = false`.
+- **Para o Wikimedia Commons, a Wikidata, a Wikipédia e a NASA:** as palavras da busca de fotos e os nomes citados na fala.
 - **Para a OpenAI ou o Google:** a descrição de uma imagem de IA, só se você ligou isso.
 - **Para o YouTube, o Instagram ou o TikTok:** o corte e os textos, só depois de você confirmar.
-<!-- pendente: feat/textos-e-capa -->
-<!-- - **Para a Wikipédia:** nomes que a transcrição pode ter ouvido errado, só se você ligar o `corrigir_nomes`. -->
-<!-- /pendente -->
+- **Para o ntfy:** o nome do episódio e quantos cortes ficaram prontos, só se você ligar o aviso no celular.
 
-Os downloads vêm do site do link que você cola, do Hugging Face (modelo de fala), do GitHub (modelos de rosto) e do
+Os downloads vêm do site do link que você cola, do Hugging Face (modelo de fala), do GitHub (modelos de rosto e de voz) e do
 incompetech.com (músicas). As chaves das contas ficam no cofre de credenciais do sistema, e o Clipline nunca grava uma
 delas em arquivo.
 
@@ -224,5 +208,6 @@ O código é [MIT](LICENSE). Use só vídeos seus ou que você tem o direito de 
 
 Músicas de Kevin MacLeod ([incompetech.com](https://incompetech.com)), CC BY 4.0. Fonte da legenda, Montserrat, e do
 painel, Schibsted Grotesk, as duas com SIL OFL 1.1. Modelos de rosto YuNet (MIT) e SFace (Apache 2.0), do OpenCV Zoo. Cada
-foto segue a licença do autor. O código adaptado de outros projetos está em
+foto segue a licença do autor. Modelos de voz: pyannote segmentation 3.0 (MIT) e 3D-Speaker (Apache 2.0), pelo
+sherpa-onnx. O código adaptado de outros projetos está em
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). O nome e a marca Clipline não fazem parte da licença do código.

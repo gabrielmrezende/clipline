@@ -66,9 +66,8 @@ def filtro_dividido(
 
 
 def _filtro_do_plano(entrada: str, saida: str, plano: Plano, largura: int, altura: int, de: float, ate: float) -> str:
-    ajustes = config.atual()
-    if so_no_quadro(plano, largura, altura, ajustes.acha_quem_fala):
-        return filtro_do_quadro(entrada, saida, plano, largura, altura, de, ate, resolver(ajustes).altura)
+    if so_no_quadro(plano, largura, altura):
+        return filtro_do_quadro(entrada, saida, plano, largura, altura, de, ate, resolver(config.atual()).altura)
     if plano.divisao:
         cima, baixo = (recorte_no_tempo(p, largura, altura, de, ate, PROPORCAO_PAINEL) for p in paineis(plano))
         return filtro_dividido(entrada, saida, cima, baixo)
