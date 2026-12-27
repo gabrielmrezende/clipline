@@ -25,15 +25,18 @@ from esteira.caminhos import FONTES
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.dividida import intervalos_na_saida
 from esteira.legenda import _chave, ocultar_durante
+from esteira.leitura import QuemOnde, falas_do_corte, tamanho_do_video
 from esteira.midia import ErroMidia, executar_ffmpeg, saida_ffmpeg, sondar
 from esteira.modelos import Corte, Cue, Palavra
-from esteira.planos import dividir_em_segmentos
+from esteira.na_tela import janelas, onde_aparece
+from esteira.planos import Plano, dividir_em_segmentos
+from esteira.quadro import Fonte
 from esteira.receita import VOLUME_MINIMO, Receita, duracao_principal, ler_receita
 from esteira.transcrever import ler_palavras
 
 ARQUIVO = "conferencia.json"
 FOLHA = "conferencia.jpg"
-VERSAO = 1
+VERSAO = 2
 OK, AVISO, FALHA, PULADO = "ok", "aviso", "falha", "pulado"
 
 LARGURA, ALTURA, FPS = 1080, 1920, 30
@@ -44,6 +47,10 @@ FAIXA_DINAMICA = 10.0  # LU
 PRETO_MINIMO = 0.4
 PARADO_AVISO, PARADO_FALHA = 3.0, 10.0
 PRESENCA_DO_ROSTO = 0.5
+QUEM_FALA_NA_TELA = 0.9  # fração do tempo de fala com a pessoa que fala na tela
+CALADO_MAXIMO = 1.5  # s seguidos mostrando só quem ouve, com quem fala disponível na imagem do episódio
+ROSTO_VISIVEL = 0.8  # fração do rosto que precisa aparecer para contar
+PASSO_DE_QUEM_FALA = 0.25
 ROSTO_NA_BORDA = 0.2  # fração dos quadros com rosto em que ele encosta na borda
 COBERTURA_DO_ROSTO = 0.03
 MARGEM_LATERAL = 40
@@ -242,6 +249,69 @@ def julgar_rostos(rostos: dict[float, list[Caixa]], tempos: list[float], coberto
         return [Item("rosto", FALHA, f"o rosto sai pela borda em {len(cortados) / len(com_rosto):.0%} do vídeo",
                      "ajuste o enquadramento no painel, em edição avançada", cortados[0])]
     return [Item("rosto", OK, f"rosto inteiro na tela em {presenca:.0%} do vídeo")]
+
+
+@dataclass
+class Instante:
+    """Um momento do corte: quem fala e se essa pessoa aparece na tela."""
+
+    tempo: float  # do corte
+    plano: Plano
+    pessoa: str | None  # None: ninguém com certeza
+    na_fonte: bool = False  # a câmera do episódio mostra a pessoa nesse momento
+    na_tela: bool = False
+
+
+def acompanhar_quem_fala(quem: QuemOnde, segmentos: list[tuple[float, float, Plano]], fonte: Fonte, topo: int) -> list[Instante]:
+    """Um `Instante` a cada PASSO_DE_QUEM_FALA do corte pronto."""
+    instantes, inicio_na_saida = [], 0.0
+    for de, ate, plano in segmentos:
+        for i in range(max(1, int((ate - de) / PASSO_DE_QUEM_FALA))):
+            tempo = de + (i + 0.5) * PASSO_DE_QUEM_FALA
+            if tempo >= ate:
+                break
+            instante = Instante(inicio_na_saida + tempo - de, plano, quem.falando(tempo))
+            lugar = quem.lugar(instante.pessoa, tempo) if instante.pessoa else None
+            if lugar is not None:
+                visto = onde_aparece(lugar, janelas(plano, tempo, fonte, topo))
+                instante.na_fonte, instante.na_tela = True, visto is not None and visto.fracao >= ROSTO_VISIVEL
+            instantes.append(instante)
+        inicio_na_saida += ate - de
+    return instantes
+
+
+def _seguidos(instantes: list[Instante], maximo: float) -> list[tuple[float, float]]:
+    """Os trechos em que quem fala ficou fora da tela por mais de `maximo` segundos."""
+    trechos: list[list[float]] = []
+    aberto = False
+    for i in instantes:
+        fora = i.na_fonte and not i.na_tela
+        if fora and aberto:
+            trechos[-1][1] = i.tempo + PASSO_DE_QUEM_FALA / 2
+        elif fora:
+            trechos.append([i.tempo - PASSO_DE_QUEM_FALA / 2, i.tempo + PASSO_DE_QUEM_FALA / 2])
+        aberto = fora
+    return [(max(0.0, a), b) for a, b in trechos if b - a > maximo]
+
+
+def julgar_quem_fala(instantes: list[Instante], cobertos: list[tuple[float, float]], consertavel: bool) -> list[Item]:
+    """`consertavel`: a esteira pode trocar o enquadramento sozinha (`achar_quem_fala` ligado)."""
+    conserto = ("ajuste o enquadramento no painel, em edição avançada" if consertavel else
+                "ligue [enquadramento] achar_quem_fala = true no clipline.toml e refaça os planos deste corte")
+    olhados = [i for i in instantes if not _dentro(i.tempo, cobertos)]
+    sabidos = [i for i in olhados if i.pessoa]
+    if not sabidos:
+        return [Item("quem-fala", AVISO, "não dá para saber quem fala neste corte", "veja se a pessoa certa aparece")]
+    possiveis = [i for i in sabidos if i.na_fonte]
+    if not possiveis:
+        return [Item("quem-fala", OK, "quem fala não aparece na imagem do episódio")]
+    parte = sum(i.na_tela for i in possiveis) / len(possiveis)
+    longos = _seguidos(olhados, CALADO_MAXIMO)
+    if parte < QUEM_FALA_NA_TELA or longos:
+        onde = f": {_trechos(longos)}" if longos else ""
+        return [Item("quem-fala", FALHA, f"quem fala está na tela em só {parte:.0%} da fala{onde}", conserto,
+                     longos[0][0] if longos else None, "quadro" if consertavel else "")]
+    return [Item("quem-fala", OK, f"quem fala está na tela em {parte:.0%} da fala")]
 
 
 @lru_cache(maxsize=1)
@@ -486,10 +556,12 @@ def _registro(destino: Path) -> list[dict]:
 
 def conferir_corte(
     pasta: Path, numero: int, rostos: Callable[[Path, float], list | None] | None = _rostos,
-    ouvir: Callable[[Path, float], list[str] | None] | None = _ouvir, agora: Callable[[], datetime] = datetime.now,
+    ouvir: Callable[[Path, float], list[str] | None] | None = _ouvir,
+    quem_fala: Callable[[Path, Corte], QuemOnde | None] | None = falas_do_corte, agora: Callable[[], datetime] = datetime.now,
     folha: bool = True,
 ) -> Relatorio:
-    """Confere o corte.mp4 e grava trabalho/conferencia.json (e a folha de quadros). `rostos` ou `ouvir` None: pula."""
+    """Confere o corte.mp4 e grava trabalho/conferencia.json (e a folha de quadros). `rostos`, `ouvir` ou
+    `quem_fala` None: pula."""
     pasta = Path(pasta)
     corte = next((c for c in ler_aprovados(pasta) if c.numero == numero), None)
     if corte is None:
@@ -519,6 +591,17 @@ def conferir_corte(
         caixas.update(caixas_dos_rostos(deteccoes))
         return julgar_rostos(caixas, [round(i * 0.5, 2) for i in range(int(duracao * 2))], cobertos)
 
+    def de_quem_fala() -> list[Item]:
+        quem = quem_fala(pasta, corte) if quem_fala else None
+        if quem is None:
+            return [Item("quem-fala", PULADO, "se quem fala está na tela: " + ("faltam os modelos de rosto (clipline doctor)" if quem_fala else "não foi pedido"))]
+        episodio = Path(json.loads((pasta / "episodio.json").read_text("utf-8"))["video"])
+        segmentos = dividir_em_segmentos(receita.faixas, receita.planos)
+        instantes = acompanhar_quem_fala(quem, segmentos, Fonte(*tamanho_do_video(episodio)), ajustes.legenda_altura)
+        relatorio.medidas["quem_fala"] = [
+            [round(i.tempo, 2), i.plano.inicio, i.pessoa, i.na_tela] for i in instantes if i.na_fonte and not i.na_tela]
+        return julgar_quem_fala(instantes, cobertos, ajustes.acha_quem_fala)
+
     def das_palavras() -> list[Item]:
         ouvidas = ouvir(video, duracao) if ouvir else None
         if ouvidas is None:
@@ -534,6 +617,7 @@ def conferir_corte(
     _isolado(itens, "som", do_som)
     _isolado(itens, "imagem", lambda: julgar_imagem(medir_imagem(video, duracao)))
     _isolado(itens, "rosto", dos_rostos)
+    _isolado(itens, "quem-fala", de_quem_fala)
     _isolado(itens, "legenda", lambda: julgar_legenda(visiveis, divididos, caixas, ajustes.legenda_altura))
     _isolado(itens, "pontas", lambda: julgar_pontas(ler_palavras(pasta), corte))
     _isolado(itens, "palavras", das_palavras)

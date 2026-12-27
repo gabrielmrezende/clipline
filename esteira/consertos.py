@@ -4,6 +4,7 @@
     voz       nivela a voz deste corte no volume alvo
     volume    abaixa a música que cobre a fala
     trecho    encaixa o começo e o fim na frase inteira
+    quadro    nos planos em que quem fala ficou fora da tela, volta à faixa, em cima dessa pessoa
 
 O que sobra aparece nos avisos do corte, com o que a pessoa pode pedir em Refazer.
 """
@@ -13,8 +14,11 @@ from dataclasses import replace
 from esteira import autoria, config
 from esteira.conferencia import FALHA, Relatorio, ler_relatorio
 from esteira.cortar import CORTE_MP4, TRABALHO
+from esteira.enquadrar import Rosto, enquadrar_rosto
+from esteira.leitura import QuemOnde, ler_falas
 from esteira.midia import ErroMidia
 from esteira.modelos import Corte
+from esteira.planos import Plano, gravar_planos, ler_planos
 from esteira.receita import VOLUME_MINIMO, gravar_receita, ler_receita
 
 RODADAS = 2
@@ -24,6 +28,36 @@ PASSO_DO_VOLUME = 4.0
 def proxima_acao(relatorio: Relatorio, feitas: list[str]) -> str:
     """A ação da primeira falha que ainda não foi tentada. Um aviso não vale uma montagem nova."""
     return next((i.acao for i in relatorio.de(FALHA) if i.acao and i.acao not in feitas), "")
+
+
+def consertar_quadros(planos: list[Plano], ruins: dict[float, str], quem: QuemOnde) -> list[Plano]:
+    """`ruins`: {começo do plano: quem falava fora da tela}. Cada um volta à faixa, centrado nessa pessoa."""
+    prontos = []
+    for plano in planos:
+        pessoa = ruins.get(plano.inicio)
+        vistos = [p for p in quem.lugares.get(pessoa, []) if plano.inicio <= p[0] < plano.fim]
+        if vistos:
+            x, y, largura, altura = (sum(v) / len(vistos) for v in list(zip(*vistos))[1:])
+            plano = replace(enquadrar_rosto(Rosto(pessoa, x, y, largura, altura)), inicio=plano.inicio, fim=plano.fim)
+        prontos.append(plano)
+    return prontos
+
+
+def _refazer_quadros(r, corte: Corte, relatorio: Relatorio) -> None:
+    destino = r.destino(corte)
+    trabalho = destino / TRABALHO
+    quem = ler_falas(destino, corte)
+    if quem is None:
+        raise ValueError("falta o falas.json: rode planos --forcar")
+    if not autoria.e_nosso(destino, f"{TRABALHO}/enquadramento.json"):
+        raise ValueError("o enquadramento foi mudado por você, e a esteira não mexe nele")
+    vezes: dict[float, list[str]] = {}
+    for _, inicio, pessoa, _ in relatorio.medidas.get("quem_fala", []):
+        vezes.setdefault(inicio, []).append(pessoa)
+    ruins = {inicio: max(set(pessoas), key=pessoas.count) for inicio, pessoas in vezes.items()}
+    planos = consertar_quadros(ler_planos(trabalho), ruins, quem)
+    gravar_planos(trabalho, planos)
+    gravar_receita(trabalho, replace(ler_receita(trabalho), planos=planos))
 
 
 def _consertar(r, corte: Corte, acao: str, relatorio: Relatorio) -> None:
@@ -39,6 +73,9 @@ def _consertar(r, corte: Corte, acao: str, relatorio: Relatorio) -> None:
     if acao == "trecho":
         _aplicar(r, corte, Ajuste(inicio=corte.inicio, fim=corte.fim), r.deps.pasta_musicas, lambda _: None)
         return
+    if acao == "quadro":
+        _refazer_quadros(r, corte, relatorio)
+        receita = ler_receita(trabalho)
     if acao == "voz" or any(i.acao == "voz" for i in relatorio.itens):  # já que vai montar, nivela a voz junto
         gravar_receita(trabalho, replace(receita, lufs=config.atual().voz_lufs))
     _exigir_montagem(r.deps.remontar(r.pasta, corte.numero))
