@@ -31,6 +31,7 @@ from esteira.painel.rotas_fazer import preparar_estado
 from esteira.painel.rotas_fazer import roteador as roteador_fazer
 from esteira.painel.rotas_imagens import roteador as roteador_imagens
 from esteira.painel.rotas_musica import roteador as roteador_musica
+from esteira.painel.rotas_programar import roteador as roteador_programar
 from esteira.painel.rotas_publicar import roteador as roteador_publicar
 from esteira.painel.rotas_tarefas import avisar_ao_fechar, fechar_eventos
 from esteira.painel.rotas_tarefas import roteador as roteador_tarefas
@@ -158,6 +159,7 @@ def criar_app(
     app.include_router(roteador_musica)
     app.include_router(roteador_imagens)
     app.include_router(roteador_publicar)
+    app.include_router(roteador_programar)
     app.include_router(roteador_tarefas)
     app.include_router(roteador_editor)
     app.include_router(roteador_revisao)

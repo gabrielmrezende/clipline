@@ -2,11 +2,14 @@
 
 import json
 import threading
+import time
 from pathlib import Path
 
 from esteira import entrada
 from esteira.fazer import PASSOS, PRONTO, Dependencias
 from esteira.painel.producao import Dizer, Producao
+from esteira.publicar.config import PADRAO
+from esteira.publicar.http import Resultado
 
 PAUSA = 0.4  # segundos em cada passo: o bastante para a tela mostrar o andamento
 
@@ -27,6 +30,28 @@ def _consultar(link: str) -> tuple[entrada.Origem, Path]:
     origem = entrada.Origem(link, "Conversa de teste", "Canal de Teste", "2026-01-01", "", "Youtube", "teste", 3600.0,
                             canal_id="UCteste")
     return origem, Path("teste.mp4")
+
+
+class RedeFalsa:
+    """Diz que recebeu o vídeo, sem falar com rede nenhuma."""
+
+    def __init__(self, estado: str) -> None:
+        self.estado = estado
+
+    def publicar(self, video, textos, data, modo, **extras) -> Resultado:
+        time.sleep(PAUSA)
+        return Resultado(self.estado, "", "teste")
+
+
+def publicacao(cortes: Path) -> dict:
+    """Contas, redes e trava de mentira. Sem isto, um clique no painel de teste chegaria às contas de verdade."""
+    return {
+        "contas_publicar": lambda: ["youtube", "instagram", "tiktok"],
+        "redes_publicar": lambda: {"youtube": RedeFalsa("privado"), "instagram": RedeFalsa("publicado"),
+                                   "tiktok": RedeFalsa("rascunho")},
+        "modos_publicar": lambda: dict(PADRAO),
+        "trava_publicar": Path(cortes) / "publicar.trava",
+    }
 
 
 def opcoes(cortes: Path, montar) -> dict:

@@ -8,7 +8,7 @@ from esteira.cortar import TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.fluxo_imagens import ler_creditos, ler_ia
 from esteira.midia import ErroMidia, sondar
 from esteira.publicar.envio import assinatura, enviar
-from esteira.publicar.fila import Item, gravar_fila, ler_fila
+from esteira.publicar.fila import INATIVOS, Item, gravar_fila, ler_fila
 from esteira.publicar.post import (
     ErroPost,
     ExtrasYouTube,
@@ -24,7 +24,6 @@ from esteira.revisao import video_final_desatualizado
 from esteira.wikimedia import aviso_compartilha_igual
 
 REDES = ("youtube", "instagram", "tiktok")
-INATIVOS = ("cancelado", "erro")
 LIMITE_SHORTS = 180
 VIDEO_FINAL_DESATUALIZADO = "vídeo final mais antigo que o corte.mp4: aprove de novo no painel ou refaça no CapCut"
 DIAS = ("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo")

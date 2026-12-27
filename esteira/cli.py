@@ -363,12 +363,13 @@ def _painel(args, servir=None, cofre=None) -> int:
         ip = _ip_local()
         hosts.append(ip)
     cortes = Path(args.cortes).resolve() if args.cortes else CORTES
-    extra = {}
+    extra, publicacao = {}, {}
     if os.environ.get("ESTEIRA_PAINEL_MONTAGEM_FALSA") == "1":  # só para os testes de ponta a ponta
         from esteira.painel import falso as fazer_falso
 
         extra["montar"] = _montagem_falsa
         extra["fazer"] = fazer_falso.opcoes(cortes, _montagem_falsa)
+        publicacao = fazer_falso.publicacao(cortes)
     if os.environ.get("ESTEIRA_PAINEL_PASTA_MUSICAS"):  # só para os testes de ponta a ponta
         extra["pasta_musicas"] = Path(os.environ["ESTEIRA_PAINEL_PASTA_MUSICAS"]).resolve()
     if os.environ.get("ESTEIRA_PAINEL_IMAGEM_FALSA") == "1":  # só para os testes de ponta a ponta
@@ -379,6 +380,8 @@ def _painel(args, servir=None, cofre=None) -> int:
     app = criar_app(
         cortes, rede=args.rede, cofre=cofre if args.rede else None, estatico=ESTATICO, hosts=hosts, **extra
     )
+    for nome, valor in publicacao.items():
+        setattr(app.state, nome, valor)
     if args.rede:
         print(f"Painel na rede: http://{ip}:{args.porta}")
         print("Use só na Wi-Fi de casa. Não use em rede pública.")

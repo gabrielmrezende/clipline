@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from esteira import ajustes, caminhos, conferencia, config, entrada, motor
 from esteira.agente import ErroAgente
-from esteira.aprovacao import DO_DONO, estado_aprovacao
+from esteira.aprovacao import esta_aprovado
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.fazer import ARQUIVO as ANDAMENTO
 from esteira.fazer import FAZENDO, IDADE_DA_TRAVA, PASSOS, TRAVA, Dependencias, e_link, fotos_esperando, ler_andamento
@@ -30,7 +30,8 @@ from esteira.painel.leitura import NaoEncontrado, resolver_episodio
 from esteira.painel.producao import INTERROMPIDO, JaPedido, Producao
 from esteira.painel.rotas import _pasta_do_corte
 from esteira.painel.troca_musica import Resultado
-from esteira.publicar.fila import travada
+from esteira.publicar.fila import ler_fila, travada
+from esteira.publicar.lote import falta_agendar, redes_ativas
 from esteira.receita import VOLUME_MINIMO, ler_receita
 
 roteador = APIRouter(prefix="/api")
@@ -58,9 +59,7 @@ def _estado_do_corte(pasta: Path, corte: Corte, andamento: dict, montando: bool,
     if not (destino / CORTE_MP4).is_file():
         contado = (andamento.get("cortes") or {}).get(str(corte.numero)) or {}
         return "erro" if contado.get("estado") == "erro" or not vivo else "fazendo"
-    aprovacao = estado_aprovacao(destino)
-    do_dono = aprovacao.estado == "bloqueado" and (aprovacao.motivo or "").startswith(DO_DONO.split("{")[0])
-    return "aprovado" if aprovacao.estado == "aprovado" or do_dono else "para ver"
+    return "aprovado" if esta_aprovado(destino) else "para ver"
 
 
 def _andamento(pasta: Path) -> tuple[dict, bool]:
@@ -105,6 +104,19 @@ def _fotos_esperando(pasta: Path) -> int:
         return 0  # um pedidos.json ilegível aparece na edição avançada, com o motivo
 
 
+def _programacao(pasta: Path, itens: list[dict]) -> dict:
+    """Quantos cortes aprovados esperam uma data e quantos já têm algo na fila de publicação."""
+    try:
+        fila = ler_fila(pasta)
+    except (OSError, ValueError, KeyError, TypeError):
+        fila = []  # um postagens.json ilegível aparece na tela de programar, com o motivo
+    do_corte = {i["numero"]: [f for f in fila if f.numero == i["numero"]] for i in itens}
+    return {
+        "para_programar": sum(1 for i in itens if i["estado"] == "aprovado" and falta_agendar(do_corte[i["numero"]])),
+        "programados": sum(1 for na_fila in do_corte.values() if redes_ativas(na_fila)),
+    }
+
+
 def resumo_da_tela(pasta: Path, montando: Callable[[str, int], bool]) -> dict:
     andamento, vivo = _andamento(pasta)
     try:
@@ -122,7 +134,7 @@ def resumo_da_tela(pasta: Path, montando: Callable[[str, int], bool]) -> dict:
             "nota": None, "porque": "", **opinioes.get(c.numero, {}),
         })
     return {
-        "nome": pasta.name, "duracao": _duracao(pasta), "cortes": itens, "aviso": aviso,
+        "nome": pasta.name, "duracao": _duracao(pasta), "cortes": itens, "aviso": aviso, **_programacao(pasta, itens),
         "fotos_esperando": 0 if vivo or aviso or not cortes else _fotos_esperando(pasta),
         "modificado": max((a.stat().st_mtime for a in (pasta / ANDAMENTO, pasta / "aprovados.json", pasta / "episodio.json")
                            if a.is_file()), default=0.0),

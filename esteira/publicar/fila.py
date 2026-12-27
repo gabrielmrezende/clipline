@@ -10,6 +10,7 @@ from pathlib import Path
 from esteira.caminhos import garantir_escrita
 
 ARQUIVO = "postagens.json"
+INATIVOS = ("cancelado", "erro")  # não ocupam o dia nem impedem agendar de novo
 
 
 @dataclass
@@ -125,6 +126,14 @@ def _abandonada(caminho: Path, idade_maxima: float, vivo) -> bool:
 def travada(caminho: Path, idade_maxima: float = 7200, vivo=processo_vivo) -> bool:
     """Há um processo vivo segurando esta trava agora? Só olha: não apaga nada."""
     return Path(caminho).exists() and not _abandonada(Path(caminho), idade_maxima, vivo)
+
+
+def renovar(caminho: Path) -> None:
+    """Recomeça a contar a idade da trava: um lote longo não pode passar por abandonado no meio."""
+    try:
+        os.utime(caminho)
+    except OSError:
+        pass
 
 
 @contextmanager

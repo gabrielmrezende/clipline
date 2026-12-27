@@ -10,11 +10,11 @@ Legenda: troca o texto das telas no montagem.json; o dono monta o corte de novo 
 import hashlib
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, BeforeValidator
 
 from esteira import config
 from esteira.caminhos import garantir_escrita
@@ -37,6 +37,15 @@ MAX_CARACTERES_LINHA = 40
 MAX_LINHAS = 2
 
 
+def _so_true(valor):
+    if valor is not True:  # para o Literal, 1 também é igual a True
+        raise ValueError("confirme com true")
+    return valor
+
+
+Sim = Annotated[Literal[True], BeforeValidator(_so_true)]
+
+
 class PedidoResumo(BaseModel):
     data: str
     redes: list[str]
@@ -44,12 +53,12 @@ class PedidoResumo(BaseModel):
 
 class ConfirmarPublicacao(PedidoResumo):
     marca: str
-    confirmado: Literal[True]
+    confirmado: Sim
 
 
 class Cancelar(BaseModel):
     redes: list[str]
-    confirmado: Literal[True]
+    confirmado: Sim
 
 
 def _marca(texto: str) -> str:
