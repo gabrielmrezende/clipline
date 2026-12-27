@@ -120,7 +120,8 @@ class ProcuraConferida:
         pedido = " ".join([*m.buscas, m.o_que]) if not m.quem else " ".join([m.contexto, *m.buscas])
         ordenadas = triagem.ordenar(listas, pedido, self._epoca(m, achado.identidade))
         if not ordenadas:
-            achado.motivo = achado.motivo or "nenhuma foto livre encontrada"
+            achado.motivo = achado.motivo or (self._sem_foto_de(achado.identidade) if m.quem and achado.identidade
+                                              else "nenhuma foto livre encontrada")
             return achado
         baixadas = baixar_miniaturas(ordenadas[:triagem.POR_BAIXAR], self._servicos.baixar, pasta, prefixo)
         achado.ocupados += baixadas.ocupados
@@ -131,9 +132,13 @@ class ProcuraConferida:
         boas = boas[:triagem.NA_FOLHA]
         achado.candidatas, achado.miniaturas = [c for c, _ in boas], [mini for _, mini in boas]
         if not achado.candidatas and not achado.ocupados:
-            achado.motivo = (f"nenhuma foto livre mostra só {achado.identidade.nome}" if m.quem and achado.identidade
+            achado.motivo = (self._sem_foto_de(achado.identidade) if m.quem and achado.identidade
                              else "as fotos encontradas não serviam (logotipo, mapa, documento ou repetida)")
         return achado
+
+    @staticmethod
+    def _sem_foto_de(quem: Identidade) -> str:
+        return f"nenhuma foto livre, grande o bastante e com a fonte confirmando, mostra só {quem.nome}"
 
     def _tentar(self, achado: Achado, buscar: Callable[[], list[Candidata]]) -> list[Candidata]:
         try:
