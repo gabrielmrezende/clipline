@@ -3,6 +3,8 @@
 import dataclasses
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 
 import pytest
 
@@ -13,6 +15,7 @@ from esteira.fluxo_imagens import buscar_episodio, resumir_episodio, sugerir_epi
 from esteira.fluxo_planos import planejar_episodio
 from esteira.imagens_no_video import imagens_do_corte
 from esteira.midia import sondar
+from esteira.modelos import Corte
 from esteira.montar import montar_episodio
 from esteira.motor import Motor
 from esteira.publicar.post import conferir_textos, ler_post
@@ -222,6 +225,22 @@ def test_um_corte_com_erro_nao_para_os_outros(mundo):
     assert r.cortes[2]["estado"] == "pronto"
     mundo.deps.montar = montar  # espaço liberado: só o que faltou é feito
     assert mundo.rodar().cortes[1]["estado"] == "pronto"
+
+
+def test_cortes_que_avisam_ao_mesmo_tempo_nao_se_atropelam(tmp_path):
+    """Dois cortes gravando o fazer.json juntos: um apagava o .tmp do outro, e o corte ficava sem imagens e textos."""
+    andamento = fazer.Andamento(lambda _: None, datetime.now)
+    andamento.abrir(tmp_path)
+    cortes = [Corte(n, 0.0, 30.0, f"Corte {n}", "leve", False) for n in range(1, 5)]
+
+    def avisar(corte):
+        for i in range(25):
+            andamento.corte(corte, "fazendo", [f"aviso {i}"])
+
+    with ThreadPoolExecutor(4) as grupo:
+        list(grupo.map(avisar, cortes))  # list() levanta o erro de qualquer um deles
+    gravado = fazer.ler_andamento(tmp_path)["cortes"]
+    assert [len(gravado[str(c.numero)]["avisos"]) for c in cortes] == [25] * 4
 
 
 def test_wikimedia_fora_do_ar_nao_impede_o_corte(mundo):

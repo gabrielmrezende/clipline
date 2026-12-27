@@ -11,6 +11,7 @@ outros. O andamento fica em `<episódio>/fazer.json`, que o painel e o `status` 
 import json
 import os
 import re
+import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -233,6 +234,7 @@ class Andamento:
 
     def __init__(self, avisar: Callable[[str], None], agora: Callable[[], datetime]) -> None:
         self._avisar, self._agora = avisar, agora
+        self._vez = threading.RLock()  # vários cortes avisam ao mesmo tempo, e o arquivo é um só
         self.pasta: Path | None = None
         self.dados: dict = {"versao": 1, "passo": "", "estado": FAZENDO, "mensagem": "", "opcoes": {}, "avisos": [], "cortes": {}}
 
@@ -250,16 +252,18 @@ class Andamento:
         self.gravar()
 
     def aviso(self, texto: str) -> None:
-        if texto not in self.dados["avisos"]:
-            self.dados["avisos"].append(texto)
-            self._avisar(f"Aviso: {texto}")
-            self.gravar()
+        with self._vez:
+            if texto not in self.dados["avisos"]:
+                self.dados["avisos"].append(texto)
+                self._avisar(f"Aviso: {texto}")
+                self.gravar()
 
     def corte(self, corte: Corte, estado: str, avisos: list[str] | None = None) -> None:
-        atual = self.dados["cortes"].setdefault(str(corte.numero), {"titulo": corte.titulo, "estado": estado, "avisos": []})
-        atual.update(titulo=corte.titulo, estado=estado)
-        atual["avisos"] += [a for a in avisos or [] if a not in atual["avisos"]]
-        self.gravar()
+        with self._vez:
+            atual = self.dados["cortes"].setdefault(str(corte.numero), {"titulo": corte.titulo, "estado": estado, "avisos": []})
+            atual.update(titulo=corte.titulo, estado=estado)
+            atual["avisos"] += [a for a in avisos or [] if a not in atual["avisos"]]
+            self.gravar()
 
     def conferencia(self, corte: Corte, passou: bool) -> None:
         self.dados["cortes"][str(corte.numero)]["conferencia"] = "passou" if passou else "não passou"
@@ -272,13 +276,14 @@ class Andamento:
     def gravar(self) -> None:
         if self.pasta is None:
             return
-        self.dados["atualizado"] = self._agora().isoformat(timespec="seconds")
-        texto = json.dumps(self.dados, ensure_ascii=False, indent=2) + "\n"
-        destino = caminhos.garantir_escrita(self.pasta / ARQUIVO, base_extra=self.pasta)
-        try:
-            caminhos.gravar_atomico(destino, texto, newline="\n")
-        except PermissionError:
-            pass  # é só o andamento: um arquivo aberto noutro programa não pode parar o trabalho
+        with self._vez:
+            self.dados["atualizado"] = self._agora().isoformat(timespec="seconds")
+            texto = json.dumps(self.dados, ensure_ascii=False, indent=2) + "\n"
+            destino = caminhos.garantir_escrita(self.pasta / ARQUIVO, base_extra=self.pasta)
+            try:
+                caminhos.gravar_atomico(destino, texto, newline="\n")
+            except PermissionError:
+                pass  # é só o andamento: um arquivo aberto noutro programa não pode parar o trabalho
 
 
 def ler_andamento(pasta: Path) -> dict | None:
