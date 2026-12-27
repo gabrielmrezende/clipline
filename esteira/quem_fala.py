@@ -50,6 +50,12 @@ BOCA_DECIDIDA = 0.3
 CONCORDANCIA_MINIMA = 0.7  # medido: 0,75 a 1,0 com as vozes certas; 0,5 a 0,6, no comum, com elas embaralhadas
 GANHO_MINIMO = 0.5  # quem fala quase o tempo todo "combina" com qualquer voz; 0 é o acaso e 1, o acordo perfeito
 QUASE_SO_ELA = 0.95
+CONTRARIO_LONGO = 3.0  # s seguidos com a boca de outra pessoa mexendo e a desta parada: a voz não é só dela
+CONCORDANCIA_DE_QUEM_FALA_SOZINHO = 0.8
+TEMPO_PARA_LIGAR = 8.0  # s de fala com certeza, na ligação pela maioria das vezes
+MAIORIA = 0.8
+MESMA_VOZ = 10.0  # s sem certeza entre duas falas da mesma pessoa, com a mesma voz soando o tempo todo
+SEM_VOZES = 3.0  # o mesmo, quando não há vozes separadas para confirmar
 VOZ_OUVIDA = 10  # passos com a boca decidida; voz que soou menos que isso não diz se a separação é boa
 VEZ_CURTA = 2.5  # s; vezes de falar mais curtas que isso, coladas, são troca rápida, risada ou fala por cima
 
@@ -249,9 +255,11 @@ class Acordo:
 
     evidencia: float = 0.0  # a soma, só nos passos em que a pessoa aparece
     vitorias: int = 0  # passos em que a boca dela foi a que mais mexeu, entre as visíveis
+    contrario: float = 0.0  # s: o trecho mais longo em que a voz soa, outra boca mexe e a dela não
 
     def __add__(self, outro: "Acordo") -> "Acordo":
-        return Acordo(self.evidencia + outro.evidencia, self.vitorias + outro.vitorias)
+        return Acordo(
+            self.evidencia + outro.evidencia, self.vitorias + outro.vitorias, max(self.contrario, outro.contrario))
 
 
 def ligar_pela_boca(
@@ -260,6 +268,7 @@ def ligar_pela_boca(
     """{(voz, pessoa): acordo}. Vale em qualquer plano, com um rosto ou com vários."""
     passos = _passos(inicio, fim)
     acordos: dict[tuple[str, str], Acordo] = {}
+    contra: dict[tuple[str, str], int] = {}
     for bocas, (a, b) in zip(_bocas_por_passo(movimentos, passos), passos):
         voz = _voz_do_passo(vozes, a, b)
         if voz is None or not bocas:
@@ -267,7 +276,10 @@ def ligar_pela_boca(
         maior = max(bocas, key=bocas.get)
         for pessoa, valor in bocas.items():
             venceu = pessoa == maior and valor >= BOCA_DECIDIDA
-            acordos[voz, pessoa] = acordos.get((voz, pessoa), Acordo()) + Acordo(valor, int(venceu))
+            perdeu = valor < 0 and bocas[maior] >= BOCA_DECIDIDA
+            contra[voz, pessoa] = contra.get((voz, pessoa), 0) + 1 if perdeu else 0
+            acordos[voz, pessoa] = acordos.get((voz, pessoa), Acordo()) + Acordo(
+                valor, int(venceu), contra[voz, pessoa] * PASSO)
     return acordos
 
 
@@ -275,7 +287,9 @@ def escolher_ligacao(acordos: dict[tuple[str, str], Acordo], conhecidas: dict[st
     """{voz: pessoa}. `conhecidas` (correções do dono em pessoas.json) não mudam; cada pessoa fica com uma voz só.
 
     Uma voz só é ligada com evidência bastante e se a boca que mais mexe enquanto ela soa é quase sempre a da mesma
-    pessoa, bem mais do que essa pessoa já fala no total. Vozes separadas errado não passam nisso, e aí vale só a boca."""
+    pessoa, bem mais do que essa pessoa já fala no total. Quem fala quase o episódio inteiro nunca passa nessa última
+    conta: para ela, vale não haver nenhum trecho seguido em que outra boca mexe e a dela não. Vozes separadas errado não
+    passam em nada disso, e aí vale só a boca."""
     ligacao = dict(conhecidas)
     todas = max(1, sum(a.vitorias for a in acordos.values()))
     for (voz, pessoa), acordo in sorted(acordos.items(), key=lambda i: -i[1].evidencia):
@@ -284,7 +298,8 @@ def escolher_ligacao(acordos: dict[tuple[str, str], Acordo], conhecidas: dict[st
             continue
         parte = acordo.vitorias / max(1, decididos)
         no_total = sum(a.vitorias for (_, p), a in acordos.items() if p == pessoa) / todas
-        acima_do_acaso = no_total >= QUASE_SO_ELA or (parte - no_total) / (1 - no_total) >= GANHO_MINIMO
+        sem_contrario = parte >= CONCORDANCIA_DE_QUEM_FALA_SOZINHO and acordo.contrario < CONTRARIO_LONGO
+        acima_do_acaso = no_total >= QUASE_SO_ELA or (parte - no_total) / (1 - no_total) >= GANHO_MINIMO or sem_contrario
         if parte >= CONCORDANCIA_MINIMA and acima_do_acaso:
             ligacao[voz] = pessoa
     return ligacao if _vozes_confiaveis(acordos, ligacao) else dict(conhecidas)
@@ -359,6 +374,55 @@ def decidir(
         else:
             falas.append(Fala(a, b, pessoa, certeza))
     return falas
+
+
+def ligar_pela_maioria(cortes: list[list[Fala]], vozes: list[TrechoVoz], ligacao: dict[str, str]) -> dict[str, str]:
+    """As ligações que faltam, pelo que se decidiu passo a passo. De máscara ou de longe, a boca não junta evidência para
+    ligar a voz, mas o pouco que ela diz aponta quase sempre para a mesma pessoa. Só vale se ninguém mais teve uma fala
+    longa com essa voz: aí a separação juntou duas pessoas numa voz só."""
+    tempos: dict[str, dict[str, float]] = {}
+    maiores: dict[tuple[str, str], float] = {}
+    for falas in cortes:
+        for fala in falas:
+            for v in vozes:
+                dentro = min(fala.fim, v.fim) - max(fala.inicio, v.inicio)
+                if fala.pessoa is None or dentro <= 0 or v.voz in ligacao:
+                    continue
+                dela = tempos.setdefault(v.voz, {})
+                dela[fala.pessoa] = dela.get(fala.pessoa, 0.0) + dentro
+                par = v.voz, fala.pessoa
+                maiores[par] = max(maiores.get(par, 0.0), dentro)
+    novas = dict(ligacao)
+    for voz, dela in sorted(tempos.items(), key=lambda i: -max(i[1].values())):
+        pessoa = max(dela, key=dela.get)
+        outras = max((t for (v, p), t in maiores.items() if v == voz and p != pessoa), default=0.0)
+        certo = dela[pessoa] >= max(TEMPO_PARA_LIGAR, MAIORIA * sum(dela.values()))
+        if certo and outras < CONTRARIO_LONGO and pessoa not in novas.values():
+            novas[voz] = pessoa
+    return novas
+
+
+def continuar_com_a_mesma_voz(falas: list[Fala], vozes: list[TrechoVoz]) -> list[Fala]:
+    """O trecho sem certeza no meio da fala de alguém continua sendo dessa pessoa enquanto a voz é a mesma: a tela não
+    muda de jeito porque a boca sumiu atrás da mão."""
+    prontas: list[Fala] = []
+    for i, fala in enumerate(falas):
+        antes, depois = prontas[-1] if prontas else None, falas[i + 1] if i + 1 < len(falas) else None
+        no_meio = fala.pessoa is None and antes is not None and depois is not None and antes.pessoa == depois.pessoa
+        if no_meio and antes.pessoa is not None:
+            soam = {v.voz for v in vozes if min(v.fim, fala.fim) - max(v.inicio, fala.inicio) >= PASSO}
+            em_volta = {v.voz for v in vozes if v.inicio < depois.fim and antes.inicio < v.fim
+                        and min(v.fim, depois.fim) - max(v.inicio, antes.inicio) >= PASSO}
+            limite = SEM_VOZES if not vozes else MESMA_VOZ if len(soam) <= 1 and len(em_volta) == 1 else 0.0
+            if fala.fim - fala.inicio <= limite:
+                fala = Fala(fala.inicio, fala.fim, antes.pessoa, fala.certeza)
+        if prontas and prontas[-1].pessoa == fala.pessoa and prontas[-1].fim == fala.inicio:
+            ultima = prontas[-1]
+            peso = (fala.fim - fala.inicio) / (fala.fim - ultima.inicio)
+            prontas[-1] = Fala(ultima.inicio, fala.fim, fala.pessoa, ultima.certeza * (1 - peso) + fala.certeza * peso)
+        else:
+            prontas.append(fala)
+    return prontas
 
 
 def juntar_trocas_rapidas(falas: list[Fala]) -> list[Fala]:

@@ -29,6 +29,7 @@ from esteira.vozes import ErroVozes, ler_vozes
 ROSTOS = "rostos.json"
 FALAS = "falas.json"
 TAMANHO_PADRAO = (1920, 1080)
+FIGURANTES = ((0.45, 0.3), (0.7, 0.08))  # (rosto menor que isso em relação ao maior do quadro, visto em menos que isso do corte)
 PERTO = 1.0  # s; a pessoa vista há mais tempo que isso não vale como lugar dela agora
 
 
@@ -45,8 +46,22 @@ class Leitura:
         return [pessoas[c[0]] for c in self.caminhos]
 
     def movimentos(self, pessoas: list[str]) -> list[Movimento]:
-        donos = self.pessoas_por_trilha(pessoas)
-        return [Movimento(t, donos[int(n)], v) for t, n, v in self.bocas]
+        donos, fora = self.pessoas_por_trilha(pessoas), self.de_passagem(pessoas)
+        return [Movimento(t, donos[int(n)], v) for t, n, v in self.bocas if donos[int(n)] not in fora]
+
+    def de_passagem(self, pessoas: list[str]) -> set[str]:
+        """Quem só passa pequeno no fundo enquanto outra pessoa está perto da câmera. A boca de um rosto pequeno treme
+        com a compressão, e a esteira daria a fala a quem atravessou a cena."""
+        maiores: dict[float, float] = {}
+        for d, p in zip(self.deteccoes, pessoas):
+            if p:
+                maiores[d.tempo] = max(maiores.get(d.tempo, 0.0), d.altura)
+        tamanhos: dict[str, list[float]] = {}
+        for d, p in zip(self.deteccoes, pessoas):
+            if p:
+                tamanhos.setdefault(p, []).append(d.altura / maiores[d.tempo])
+        return {p for p, vistos in tamanhos.items()
+                if any(max(vistos) < pequeno and len(vistos) < parte * len(maiores) for pequeno, parte in FIGURANTES)}
 
 
 def tamanho_do_video(video: Path) -> tuple[int, int]:
@@ -120,12 +135,18 @@ def achar_falas(
         for par, acordo in quem_fala.ligar_pela_boca(mexidas, vozes, leitura.corte.inicio, leitura.corte.fim).items():
             acordos[par] = acordos.get(par, quem_fala.Acordo()) + acordo
     ligacao = quem_fala.escolher_ligacao(acordos, conhecidas)
-    falas = {
-        leitura.corte.numero: quem_fala.decidir(
-            mexidas, leitura.silencios, vozes, ligacao, leitura.corte.inicio, leitura.corte.fim)
-        for leitura, mexidas in zip(leituras, movimentos)
-    }
-    return ligacao, falas
+
+    def decidir() -> list[list[Fala]]:
+        return [quem_fala.decidir(mexidas, leitura.silencios, vozes, ligacao, leitura.corte.inicio, leitura.corte.fim)
+                for leitura, mexidas in zip(leituras, movimentos)]
+
+    decididas = decidir()
+    completa = quem_fala.ligar_pela_maioria(decididas, vozes, ligacao)
+    if completa != ligacao:
+        ligacao = completa
+        decididas = decidir()
+    return ligacao, {leitura.corte.numero: quem_fala.continuar_com_a_mesma_voz(falas, vozes)
+                     for leitura, falas in zip(leituras, decididas)}
 
 
 def gravar_falas(destino: Path, leitura: Leitura, pessoas: list[str], falas: list[Fala]) -> None:
