@@ -28,7 +28,7 @@ from esteira.nitidez import olhar_cena
 from esteira.pessoas import folha_pessoas, gravar_pessoas, ler_pessoas, ligar
 from esteira.planos import Plano, gerar_folha, gravar_planos, ler_planos, limites_de_cena
 from esteira.quadro import (
-    DIVIDIDA, FAIXA, INTEIRO, UM_QUADRO, Fonte, caixa_na_folha, disposicao, montar_quadros, mostrar_todos,
+    DIVIDIDA, FAIXA, INTEIRO, UM_QUADRO, Fonte, alternar_zoom, caixa_na_folha, disposicao, montar_quadros, mostrar_todos,
     plano_em_pe, seguir_na_faixa,
 )
 from esteira.quem_fala import NAO_SEI, Fala, como_vozes, juntar_trocas_rapidas
@@ -200,6 +200,14 @@ def enquadramento_dinamico(
     return planos
 
 
+def _fins_de_frase(palavras: list[Palavra]) -> list[float]:
+    """O meio do silêncio depois de cada frase."""
+    return [
+        (p.fim + max(p.fim, seguinte.inicio)) / 2 for p, seguinte in zip(palavras, palavras[1:])
+        if p.texto.rstrip("\"'”’)»").endswith((".", "?", "!", "…"))
+    ]
+
+
 def _vozes_nos_cortes(vozes: list[TrechoVoz], cortes: list[Corte]) -> list[TrechoVoz]:
     """Trechos de voz recortados aos intervalos dos cortes (a fala fora deles não conta)."""
     recortados = []
@@ -355,6 +363,8 @@ def planejar_episodio(
                     planos = enquadramento_dinamico(
                         planos, cenas, trechos, pessoas, amostras_por_corte[corte.numero], fonte, ajustes, video
                     )
+                if cheio:
+                    planos = alternar_zoom(planos, amostras_por_corte[corte.numero], _fins_de_frase(palavras), fonte, resolver(ajustes).altura)
                 if pela_boca and fonte.em_pe:
                     planos = [plano_em_pe(corte.inicio, corte.fim)]
                 elif pela_boca and not cheio:

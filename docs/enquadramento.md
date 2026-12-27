@@ -1,37 +1,101 @@
-# Enquadramento suave e tela dividida
-
-Dois recursos de enquadramento, **desligados por padrão**. Sem a seção `[enquadramento]` no `clipline.toml`, o
-`planos` grava o mesmo `enquadramento.json` de sempre e o `montar` gera o mesmo `corte.mp4`.
+# Enquadramento: quadro cheio, quem fala, imagem dividida, suave e tela dividida
 
 | Recurso | O que faz | Chave |
 |---|---|---|
-| Acompanhamento suave | Dentro de um plano, o centro do recorte segue o rosto de quem fala, sem tremer | `suave` |
-| Tela dividida | Diálogo rápido entre duas pessoas da mesma cena sai empilhado: uma em cima, a outra embaixo | `tela_dividida` |
+| Quadro cheio | A pessoa ocupa a tela inteira, e cada plano ganha a disposição que combina com ele | `quadro = "cheio"` |
+| Quem fala | Acha quem está falando pela boca e pela voz, e mostra essa pessoa | `achar_quem_fala = true` |
+| Imagem dividida | A foto fica em cima e quem fala continua embaixo | `[imagens] disposicao = "dividida"` |
+| Acompanhamento suave | Na faixa, o centro do recorte segue o rosto de quem fala, sem tremer | `suave = true` |
+| Tela dividida | Na faixa, diálogo rápido entre duas pessoas da mesma cena sai empilhado | `tela_dividida = true` |
 
-O código está em `esteira/acompanhar.py` e `esteira/dividida.py` (lógica pura, sem ffmpeg nem modelos), em
-`esteira/planos.py` (recorte que muda no tempo e marcas da folha) e em `esteira/render.py` (filtros do ffmpeg).
+Sem as chaves no `clipline.toml`, tudo fica **desligado**: o `planos` grava o mesmo `enquadramento.json` de sempre e o
+`montar` gera a mesma imagem. O `clipline.toml` que o `init` cria para um canal novo já vem com o quadro cheio e a imagem
+dividida.
 
 ## Como ligar
 
-No `clipline.toml` (modelo em `clipline.exemplo.toml`):
-
 ```toml
 [enquadramento]
-suave = true
-tela_dividida = true
+quadro = "cheio"           # "faixa" é a de sempre: uma faixa no meio, sobre o desfoque
+achar_quem_fala = true     # para quem fica na "faixa"; no "cheio", vale sempre
+
+[imagens]
+disposicao = "dividida"    # "cheia" é a de sempre: a foto cobre a tela
 ```
 
-Os dois são independentes. Valem no próximo `planos`, que é onde o enquadramento é decidido; o `montar` só segue o
-que está no `enquadramento.json`.
+O enquadramento é decidido no `planos`; o `montar` só segue o que está no `enquadramento.json`. Já a
+disposição da imagem é decidida no `montar`.
 
-- **Episódio novo:** rodar `planos` normalmente.
+- **Episódio novo:** rode `planos` normalmente.
 - **Episódio já enquadrado:** o `planos` não sobrescreve `enquadramento.json` existente. Para aplicar, o dono roda
   `planos --forcar` (refaz a detecção de rostos e o enquadramento, preserva a ligação e os nomes de `pessoas.json`) e
   depois `montar --forcar`. Não é preciso rodar `preparar` de novo. Como todo `--forcar`, quem decide é o dono.
 
+## Quadro cheio
+
+Cada plano ganha uma destas disposições, gravada em `divisao[0].quadro` no `enquadramento.json`:
+
+| Disposição | Quando | Como fica |
+|---|---|---|
+| `cheio` | uma pessoa falando | recorte 9:16, olhos a um terço do topo, queixo sempre acima da legenda |
+| `medio` | a fonte não tem definição para o cheio, ou o rosto está baixo ou perto demais | recorte 4:5, com as bordas dissolvidas no desfoque |
+| `dupla` | duas pessoas conversando na mesma cena, ou não se sabe qual das duas fala | uma em cima da outra, com a legenda na emenda |
+| `inteiro` | grupo, slide, tela, desenho, cena sem rosto | a imagem sem cortar ninguém nem o texto; slide e desenho ganham fundo liso |
+
+- **Definição.** O `planos` mede a largura das bordas do rosto na fonte e calcula quanto cada contorno vai ocupar na tela.
+  Até 11 pixels, o rosto passa por nítido. Num estúdio em 720p, deu de 6 a 8; a mesma imagem em 240p deu 12, já borrada a
+  olho nu. Passou do limite, o plano usa a disposição que amplia menos.
+- **Movimento.** O recorte fica parado enquanto a pessoa cabe nele. Quando ela muda de lugar, ele anda uma vez, devagar,
+  e para de novo.
+- **Câmera parada.** Uma pessoa sozinha no mesmo plano por mais de 8 s ganha um corte seco de zoom de 12% no fim de uma
+  frase, e volta ao normal no fim de outra, pelo menos 5 s depois. Os olhos ficam na mesma altura. Se a fonte não tem
+  definição ou o rosto encostaria na borda ou na legenda, o plano continua como estava.
+- **Vídeo que já é vertical** (9:16, 3:4, 4:5) entra inteiro, sem outro recorte.
+
+`suave` e `tela_dividida` não mudam nada no quadro cheio: ele já acompanha o rosto e já empilha duas pessoas, do jeito dele.
+
+## Quem fala
+
+Com `achar_quem_fala = true` (ou no quadro cheio), o `planos` não depende da separação de vozes para saber quem mostrar:
+
+1. Acha os rostos num quadro maior e segue cada um pela posição. A mesma pessoa no close e no plano aberto conta como uma
+   só. Os rostos só são comparados dentro do episódio: a esteira nunca diz o nome de ninguém.
+2. Mede o movimento da boca de cada rosto e compara com os momentos de fala e de silêncio.
+3. Se existe `transcricao/vozes.json`, liga cada voz à boca que se mexe junto com ela. Uma separação de vozes ruim, em que
+   a maior parte das vozes não combina com boca nenhuma, é deixada de lado.
+4. Sem certeza, ou numa troca rápida de falas, a tela mostra todos. O `planos` avisa em `alertas-planos.json`.
+
+Medido contra rótulos feitos à mão, em 157 s de um programa em português e 312 s de um podcast em inglês com três pessoas:
+
+| Quem fala na tela, do tempo de fala | Antes | Com `vozes.json` | Sem `vozes.json` |
+|---|---|---|---|
+| Podcast em inglês | 81,8% | 98,8% | 98,9% |
+| O pior corte dele | 47,7% | 98,5% | 98,5% |
+| Programa em português | 90,8% | 96,3% | 96,3% |
+
+O maior trecho só com alguém calado caiu de 22,7 s para 1,0 s. As regras foram acertadas olhando estes mesmos trechos, então
+em outro programa o número pode ser menor. Nos 3,7% que faltam no programa em português, a câmera do episódio não mostrava
+quem falava.
+
+A primeira vez demora mais que antes, porque os rostos são procurados num quadro maior e a boca é medida: de 50 a 60 s por
+corte de cerca de um minuto, com o computador ocupado. O resultado fica em `trabalho/rostos.json` e `trabalho/falas.json`.
+
+## Imagem dividida
+
+Com `disposicao = "dividida"`, a imagem ocupa a parte de cima (de 0 a 884 px) e quem fala fica embaixo, seguido do mesmo
+jeito. A legenda vai para a emenda e continua aparecendo.
+
+- Foto que perde até 35% no corte cobre a parte de cima, com os rostos dela sempre inteiros.
+- Foto larga demais ou em pé demais entra inteira, sobre ela mesma desfocada.
+- Cartão de notícia mostra a manchete e a fonte inteiras.
+- A imagem aproxima ou afasta 6%, devagar, do começo ao fim.
+
+A chave é lida a cada `montar`. Se você mudar a chave, os cortes já montados que têm imagem aparecem como desatualizados, e a
+próxima montagem usa a disposição nova.
+
 ## Acompanhamento suave
 
-Hoje cada plano tem um centro e um zoom fixos. Com `suave = true`, o `planos` olha as detecções do rosto enquadrado
+Na faixa, cada plano tem um centro e um zoom fixos. Com `suave = true`, o `planos` olha as detecções do rosto enquadrado
 ao longo do plano (as mesmas que ele já faz, uma a cada 0,5 s, guardadas em `trabalho/rostos.json`) e calcula o
 trajeto do centro do recorte:
 
@@ -107,6 +171,8 @@ são o enquadramento de grupo, só para referência.
 - **DIVIDIDA**: o retângulo ciano é a metade de cima; o magenta, a de baixo. O rótulo traz os dois nomes
   (`3 Ana + P2 · ...`). **DIVIDIDA SUAVE** quando as metades também acompanham o rosto.
 
+- **CHEIO**, **MEDIO** e **INTEIRO**: o retângulo é o que aparece na tela. **(segue)** quando o recorte acompanha o rosto.
+
 Depois do `montar`, ver o `corte.mp4` nos trechos marcados: a legenda na emenda não pode cobrir rosto, e o recorte
 suave não pode cortar a cabeça de quem se mexe.
 
@@ -118,7 +184,9 @@ No `trabalho/enquadramento.json` (depois, `montar --forcar`; não precisa de `pr
 - Tela dividida que não devia estar ali: apague a `divisao`. O plano vira o enquadramento de grupo (`zoom` 1,0 no
   centro) ou o que você puser em `x`, `y` e `zoom`.
 - Metade mal enquadrada: ajuste `x`, `y` e `zoom` dela. Com `trajeto` na metade, apague-o ou o trajeto manda.
-- `divisao` precisa ter exatamente duas metades; senão o `montar` para aquele corte com um erro que diz isso.
+- Quadro cheio que não ficou bom: apague a `divisao`, e o plano volta à faixa, com o `x`, o `y` e o `zoom` dele. Para mostrar a
+  imagem inteira, use `"divisao": [{"quadro": "inteiro"}]`.
+- Tela dividida e `dupla` precisam ter exatamente duas metades; senão o `montar` para aquele corte com um erro que diz isso.
 
 ## Custo de render
 
@@ -141,6 +209,12 @@ redimensionados para 1080x960.
 
 ## Limites
 
+- Chamada de vídeo gravada com cada pessoa num quadrinho: o recorte de uma pessoa pode mostrar um pedaço da moldura ou do
+  quadrinho vizinho.
+- A conferência confere quem fala com os mesmos rostos e a mesma medida de boca que o `planos` usou. Se eles erraram os
+  dois do mesmo jeito, ela não acusa.
+- Boca tapada (microfone na frente, rosto de lado) por vários segundos conta como "não dá para saber".
+- Sem as chaves daqui, um vídeo que já é vertical ou quadrado continua saindo achatado na faixa, como sempre saiu.
 - O zoom não muda dentro de um plano; só o centro anda.
 - O acompanhamento usa as detecções a cada 0,5 s; movimento muito rápido (levantar de repente) chega com um pouco de
   atraso, pela mola e pelo limite de velocidade.

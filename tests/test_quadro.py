@@ -230,3 +230,45 @@ def test_sem_a_chave_nem_o_video_em_pe_muda(monkeypatch):
 def test_quadro_desconhecido_no_enquadramento_e_erro_claro():
     with pytest.raises(ValueError, match="quadro 'torto' não existe"):
         disposicao(Plano(0, 1, divisao=[{"quadro": "torto"}]))
+
+
+# --- a câmera parada ---
+
+
+def _parada(fim=30.0, trajeto=None, borda=2.0, rosto=(0.5, 0.35, 0.12, 0.29)):
+    painel = {"quadro": quadro.CHEIO, "pessoa": "P1", "rosto": list(rosto), "borda": borda}
+    return Plano(0.0, fim, 0.5, 0.495, 1.03, trajeto, [painel])
+
+
+def _alternar(plano, fins, rosto=(0.5, 0.35, 0.29)):
+    vistos = {"P1": [Amostra(i * 0.5, *rosto) for i in range(int(plano.fim * 2))]}
+    return quadro.alternar_zoom([plano], vistos, fins, HD, LEGENDA)
+
+
+def test_camera_parada_alterna_o_zoom_nos_fins_de_frase():
+    novos = _alternar(_parada(), [2.0, 6.0, 9.0, 14.0, 28.5])
+    assert [(p.inicio, p.fim) for p in novos] == [(0.0, 6.0), (6.0, 14.0), (14.0, 30.0)]
+    assert [p.zoom for p in novos] == [1.03, pytest.approx(1.03 * 1.12, abs=1e-3), 1.03]
+
+    def olhos_na_tela(p):
+        return (0.35 - 0.029 - p.y) * p.zoom + 0.5
+
+    assert olhos_na_tela(novos[1]) == pytest.approx(olhos_na_tela(novos[0]), abs=0.002)  # o rosto cresce sem pular
+
+
+def test_camera_parada_sem_alternar():
+    assert len(_alternar(_parada(fim=8.0), [4.0])) == 1  # plano curto
+    assert len(_alternar(_parada(), [])) == 1  # sem fim de frase
+    assert _alternar(_parada(borda=4.0), [6.0, 14.0]) == [_parada(borda=4.0)]  # a fonte não tem definição
+    na_borda = _alternar(_parada(), [6.0, 14.0], rosto=(0.59, 0.35, 0.29))
+    assert na_borda == [_parada()]  # mais perto, o rosto encostaria na borda
+    outra = Plano(0.0, 30.0, 0.5, 0.5, 1.0)
+    assert _alternar(outra, [6.0, 14.0]) == [outra]  # só no quadro cheio
+
+
+def test_camera_parada_com_o_recorte_andando():
+    andando = _parada(trajeto=[[0.0, 0.48, 0.495], [10.0, 0.48, 0.495], [11.0, 0.52, 0.495], [30.0, 0.52, 0.495]])
+    novos = _alternar(andando, [6.0, 14.0])
+    assert [p.zoom > 1.1 for p in novos] == [False, True, False]
+    assert [t for t, _, _ in novos[1].trajeto] == [t for t, _, _ in andando.trajeto]
+    assert novos[1].trajeto[0][1] == pytest.approx(0.48) and novos[1].trajeto[0][2] != 0.495
