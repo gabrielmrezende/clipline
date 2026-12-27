@@ -29,6 +29,10 @@ const pt = {
     lembrar: "Para não ouvir esta pergunta de novo, ponha o canal no clipline.toml:",
     outraPasta: "Este painel está mostrando outra pasta de cortes. Para fazer cortes novos, abra o painel sem --cortes.",
   },
+  paraVer: {
+    conta: (n: number) => (n === 1 ? "1 corte espera você" : `${n} cortes esperam você`),
+    assistir: "Assistir",
+  },
   fazendo: {
     titulo: "Fazendo agora",
     fila: "Na fila",
@@ -75,8 +79,8 @@ const pt = {
     denovo: "Aprovar de novo",
     mudou: "O corte mudou depois que você aprovou.",
     imagens: "As imagens mudaram desde a última montagem. Refaça antes de aprovar.",
-    proximo: "Ver o próximo:",
-    acabou: "Você viu todos os cortes deste episódio.",
+    proximo: "Ver o próximo",
+    acabou: "Nenhum outro corte deste episódio espera por você.",
     naoPublica: "Aprovar guarda este vídeo como o final. Publicar é outro passo.",
     refazer: "Refazer",
     fechar: "Fechar",
@@ -91,6 +95,8 @@ const pt = {
     semVideo: "Este corte ainda não tem vídeo.",
     olhar: "Vale olhar antes de aprovar",
     irPara: (t: string) => `Ir para ${t}`,
+    porque: "Por que este trecho",
+    nota: (n: string) => `Nota ${n} de 10, dada pelo agente que escolheu`,
     textos: "Textos do post",
     copiar: "Copiar",
     copiado: "Copiado",
@@ -135,6 +141,10 @@ const en: Textos = {
     naoMeu: "Cancel",
     lembrar: "To skip this question next time, add the channel to clipline.toml:",
     outraPasta: "This panel is showing another clips folder. To make new clips, open the panel without --cortes.",
+  },
+  paraVer: {
+    conta: (n) => (n === 1 ? "1 clip is waiting for you" : `${n} clips are waiting for you`),
+    assistir: "Watch",
   },
   fazendo: {
     titulo: "Working on it",
@@ -182,8 +192,8 @@ const en: Textos = {
     denovo: "Approve again",
     mudou: "This clip changed after you approved it.",
     imagens: "The images changed since the last render. Redo the clip before approving.",
-    proximo: "Watch the next one:",
-    acabou: "You have seen every clip in this episode.",
+    proximo: "Watch the next one",
+    acabou: "No other clip in this episode is waiting for you.",
     naoPublica: "Approving saves this video as the final one. Publishing is a separate step.",
     refazer: "Redo",
     fechar: "Close",
@@ -198,6 +208,8 @@ const en: Textos = {
     semVideo: "This clip has no video yet.",
     olhar: "Worth a look before you approve",
     irPara: (t) => `Go to ${t}`,
+    porque: "Why this moment",
+    nota: (n) => `Scored ${n} out of 10 by the agent that picked it`,
     textos: "Post texts",
     copiar: "Copy",
     copiado: "Copied",
@@ -229,6 +241,8 @@ export function lerIdioma(): Idioma {
   }
   return (navigator.language || "pt").toLowerCase().startsWith("pt") ? "pt" : "en";
 }
+
+export const numero = (n: number) => n.toLocaleString(lerIdioma() === "pt" ? "pt-BR" : "en", { maximumFractionDigits: 1 });
 
 export function gravarIdioma(idioma: Idioma) {
   try {

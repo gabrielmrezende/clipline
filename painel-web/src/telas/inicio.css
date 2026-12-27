@@ -28,6 +28,94 @@
   padding-top: clamp(2.5rem, 6vw, 5rem);
   padding-bottom: clamp(1.75rem, 4vw, 3.25rem);
 }
+/* O próximo corte para ver: as capas empilhadas ao lado do campo; no celular, uma linha embaixo dele. */
+.para-ver {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.5rem;
+  color: #ffffff;
+  text-decoration: none;
+}
+.para-ver-pilha {
+  position: relative;
+  flex: none;
+  width: 4.5rem;
+}
+.para-ver .capa-quadro {
+  z-index: 2;
+  margin: 0;
+}
+.para-ver-pilha > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  object-fit: cover;
+  transition: transform 0.24s var(--ease-out);
+}
+.para-ver-pilha > img[data-atras="1"] {
+  z-index: 1;
+  transform: translateX(9%) rotate(5deg);
+}
+.para-ver-pilha > img[data-atras="2"] {
+  transform: translateX(17%) rotate(10deg);
+}
+.para-ver-texto {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+  margin-left: 0.75rem;
+}
+.para-ver-conta {
+  font-weight: 560;
+}
+.para-ver-titulo {
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.para-ver-acao {
+  color: var(--momento);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.para-ver .capa-tempo {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .para-ver:hover .para-ver-pilha > img[data-atras="1"] {
+    transform: translateX(16%) rotate(8deg);
+  }
+  .para-ver:hover .para-ver-pilha > img[data-atras="2"] {
+    transform: translateX(30%) rotate(15deg);
+  }
+}
+@media (min-width: 960px) {
+  .pedir-dentro:has(.para-ver) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 13.5rem;
+    align-items: end;
+    gap: 5.5rem;
+  }
+  .para-ver {
+    display: grid;
+    gap: 1rem;
+    margin: 0 0 0.25rem;
+  }
+  .para-ver-pilha {
+    width: 100%;
+  }
+  .para-ver-texto {
+    margin: 0;
+  }
+  .para-ver .capa-tempo {
+    display: block;
+  }
+}
 .pedir h1 {
   max-width: 14ch;
   margin: 0;

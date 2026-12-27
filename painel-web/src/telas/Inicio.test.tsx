@@ -167,6 +167,27 @@ describe("Tela inicial", () => {
     expect(document.querySelectorAll(".fita-corte[data-aceso]")).toHaveLength(1);
   });
 
+  it("o próximo corte para ver fica no topo, com a conta dos que esperam", async () => {
+    inicio = dados({ episodios: [episodio({ cortes: [corte(1, "aprovado"), corte(2, "para ver"), corte(3, "para ver"), corte(4, "para ver", { video: null })] })] });
+    await abrir();
+    const atalho = screen.getByRole("link", { name: /2 cortes esperam você/ });
+    expect(atalho.getAttribute("href")).toBe("/episodios/Conversa%2001%20-%20Ana/cortes/2");
+    expect(atalho.textContent).toContain("Título 2");
+  });
+
+  it("parar o mouse na capa toca o corte sem som; sair para", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    inicio = dados({ episodios: [episodio()] });
+    await abrir();
+    const capa = screen.getByRole("link", { name: /1\. Título 1/ });
+    fireEvent.pointerEnter(capa, { pointerType: "mouse" });
+    expect(capa.querySelector("video")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(400));
+    expect(capa.querySelector("video")!.muted).toBe(true);
+    fireEvent.pointerLeave(capa);
+    expect(capa.querySelector("video")).toBeNull();
+  });
+
   it("em inglês quando o navegador ou a pessoa pede", async () => {
     window.localStorage.setItem("clipline.idioma", "en");
     inicio = dados({ episodios: [episodio()] });

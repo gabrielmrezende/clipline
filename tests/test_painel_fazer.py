@@ -280,6 +280,18 @@ def test_inicio_mostra_cada_corte_com_uma_palavra(tela):
     assert cliente.get("/api/inicio").json()["episodios"][0]["cortes"][0]["estado"] == "aprovado"
 
 
+def test_nota_e_motivo_vem_do_candidatos_md(tela):
+    cliente, cortes, _ = tela
+    pasta = _corte(cortes)
+    corte = lambda n: cliente.get("/api/inicio").json()["episodios"][0]["cortes"][n - 1]  # noqa: E731
+    assert corte(1)["nota"] is None and corte(1)["porque"] == ""  # escolhido à mão: nada inventado
+    (pasta / "candidatos.md").write_text(
+        "## 1. Um\nTempo: 00:00:10 a 00:00:20 (0min10)\nNota: gancho 8 · autonomia 9 · clareza 7 · risco de contexto 9 · interesse 8.5\n"
+        "Por que funciona: ela conta o que perdeu: a loja\n\n## 2. Dois\nPor que funciona: não informado\n\n## Sem número\nDescartado: x\n", "utf-8")
+    assert (corte(1)["nota"], corte(1)["porque"]) == (8.3, "ela conta o que perdeu: a loja")
+    assert (corte(2)["nota"], corte(2)["porque"]) == (None, "")
+
+
 def test_video_do_dono_conta_como_aprovado(tela):
     cliente, cortes, _ = tela
     destino = pasta_do_corte(_corte(cortes), Corte(1, "Um", 10, 20, "tenso"))

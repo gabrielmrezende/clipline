@@ -552,6 +552,9 @@ export interface CorteDaFita {
   estado: EstadoDoCorte;
   /** Muda quando o corte.mp4 é refeito; null sem vídeo. */
   video: string | null;
+  /** De 0 a 10, a média das notas que o agente deu ao escolher o trecho; null num corte escolhido à mão. */
+  nota: number | null;
+  porque: string;
 }
 
 export type EstadoDoFazer = "na fila" | "fazendo" | "parando" | "esperando" | "pronto" | "parado" | "erro" | "interrompido";

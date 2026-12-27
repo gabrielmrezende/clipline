@@ -17,6 +17,13 @@
   overflow: hidden;
   border-radius: 12px;
   background: #16213d;
+  view-transition-name: quadro-do-corte;
+}
+.ver-quadro > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .ver-quadro video {
   display: block;
@@ -47,6 +54,13 @@
 .ver-folha {
   min-width: 0;
   padding: 0.75rem 1.25rem 4rem;
+}
+.ver-folha .fita {
+  --fita: #dfe6f5;
+  --espera: #d99a00;
+  --aprovado: #0750d8;
+  --falhou: #c4392b;
+  margin: 0.25rem 0 0.75rem;
 }
 .ver-folha h1 {
   margin: 0.25rem 0 1.25rem;
@@ -128,9 +142,42 @@
 .ver-seguir a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  gap: 0.9rem;
+  color: inherit;
   font-size: 1.0625rem;
   font-weight: 620;
+  line-height: 1.3;
+  text-decoration: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s var(--ease-out);
+}
+@starting-style {
+  .ver-seguir a {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.ver-seguir-capa {
+  display: block;
+  flex: none;
+  width: 3.5rem;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #16213d;
+}
+.ver-seguir-capa img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ver-seguir-rotulo {
+  display: block;
+  color: var(--azul-texto);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
 }
 .ver-feito {
   margin: 0 0 1.25rem;
@@ -197,8 +244,18 @@
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+.ver-porque {
+  max-width: 60ch;
+  margin-top: 2.25rem;
+}
+.ver-porque h2 {
+  margin: 0 0 0.25rem;
+}
+.ver-porque p {
+  margin: 0;
+}
 .ver-textos {
-  margin-top: 2.5rem;
+  margin-top: 2.25rem;
 }
 .ver-textos-cabeca {
   display: flex;
@@ -259,4 +316,34 @@
     padding: 0;
     border: 0;
   }
+}
+/* A capa vira o vídeo: o quadro desliza e cresce até o lugar dele; o resto da página só troca. */
+::view-transition-group(quadro-do-corte) {
+  animation-duration: 0.36s;
+  animation-timing-function: var(--ease-drawer);
+}
+::view-transition-old(quadro-do-corte),
+::view-transition-new(quadro-do-corte) {
+  height: 100%;
+  object-fit: cover;
+  overflow: clip;
+  border-radius: 12px;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.18s;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) .ver-folha .fita {
+    --fita: #1d2a49;
+    --espera: #ffc53d;
+    --aprovado: #6ea2ff;
+    --falhou: #ff8f80;
+  }
+}
+:root[data-tema="escuro"] .ver-folha .fita {
+  --fita: #1d2a49;
+  --espera: #ffc53d;
+  --aprovado: #6ea2ff;
+  --falhou: #ff8f80;
 }

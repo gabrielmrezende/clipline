@@ -10,7 +10,7 @@
   height: 2.75rem;
   overflow: hidden;
   border-radius: 6px;
-  background-color: var(--fita);
+  background-color: var(--fita, #0a1226);
   /* Marcas de cinco em cinco por cento: dão a medida sem parecer um gráfico. */
   background-image: linear-gradient(90deg, rgba(223, 230, 245, 0.2) 1px, transparent 1px);
   background-size: 5% 0.5rem;
@@ -33,6 +33,22 @@
 }
 .fita-corte[data-estado="fazendo"] {
   background: repeating-linear-gradient(-45deg, var(--espera) 0 4px, transparent 4px 8px);
+}
+/* Na estreia, a fita acende como uma leitura: cada corte no tempo dele, em menos de meio segundo no total. */
+[data-estreia] .rolo .fita-corte {
+  animation: acender 0.26s var(--ease-out) both;
+  animation-delay: calc(var(--em, 0) * 320ms);
+}
+@keyframes acender {
+  from {
+    opacity: 0;
+    transform: scaleY(0.4);
+  }
+}
+.fita.fina .fita-pista {
+  height: 0.75rem;
+  border-radius: 4px;
+  background-image: none;
 }
 .fita-pista:has([data-aceso]) .fita-corte:not([data-aceso]) {
   opacity: 0.35;
@@ -66,6 +82,15 @@
   color: inherit;
   text-decoration: none;
 }
+.capa-quadro,
+.ver-seguir-capa {
+  transition: transform 0.16s var(--ease-out);
+}
+.capa:active .capa-quadro,
+.para-ver:active .capa-quadro,
+.ver-seguir a:active .ver-seguir-capa {
+  transform: scale(0.97);
+}
 .capa-quadro {
   position: relative;
   display: block;
@@ -75,11 +100,22 @@
   border-radius: 10px;
   background: #16213d;
 }
-.capa-quadro img {
+.capa-quadro img,
+.capa-quadro video {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+/* A prévia só aparece quando já está tocando: a capa nunca pisca preto. */
+.capa-quadro video {
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+.capa-quadro video[data-pronto] {
+  opacity: 1;
 }
 .capa-numero {
   position: absolute;
@@ -115,9 +151,15 @@
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-.capa-estado {
+.capa-pe {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
   color: var(--grafite);
   font-size: 0.8125rem;
+}
+.capa-nota {
+  font-weight: 650;
 }
 .capa[data-estado="para ver"] .capa-estado {
   color: var(--alerta);
@@ -131,7 +173,11 @@
   color: var(--azul-texto);
 }
 @media (prefers-reduced-motion: reduce) {
-  .fita-corte {
+  .fita-corte,
+  .capa-quadro {
     transition: none;
+  }
+  [data-estreia] .rolo .fita-corte {
+    animation: none;
   }
 }

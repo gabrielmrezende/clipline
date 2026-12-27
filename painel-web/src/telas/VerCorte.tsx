@@ -1,17 +1,16 @@
 import "./verCorte.css";
 import { FormEvent, ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
-  Bloco,
   Conferencia,
   CorteDetalhe,
-  EpisodioDetalhe,
+  EpisodioDaTela,
   Pedido,
   Post,
   aprovarCorte,
   caminhoCorte,
-  caminhoEpisodio,
   lerConferencia,
+  lerInicio,
   listarTarefas,
   pedir,
   refazerCorte,
@@ -20,8 +19,11 @@ import {
 } from "../api";
 import { gravarAvancado, lerAvancado } from "../avancado";
 import { EditorPost } from "../componentes/EditorPost";
-import { EsqueletoCorte } from "../componentes/Esqueleto";
-import { textos } from "../textos";
+import { EsqueletoLinhas } from "../componentes/Esqueleto";
+import { Fita } from "../componentes/Fita";
+import { esperando } from "../componentes/ParaVer";
+import { numero, textos } from "../textos";
+import { abrirCorte, lerPrevia } from "../transicao";
 import { useAcompanharPedido } from "../useTarefas";
 import { Corte } from "./Corte";
 import { frase } from "./Inicio";
@@ -148,7 +150,7 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
   const t = textos().corte;
   const id = useId();
   const [dados, setDados] = useState<CorteDetalhe | null>(null);
-  const [irmaos, setIrmaos] = useState<Bloco[]>([]);
+  const [episodio, setEpisodio] = useState<EpisodioDaTela | null>(null);
   const [conferencia, setConferencia] = useState<Conferencia | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [versao, setVersao] = useState(() => String(Date.now()));
@@ -160,17 +162,19 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
   const [enviando, setEnviando] = useState(false);
   const [acabouDeAprovar, setAcabouDeAprovar] = useState(false);
   const [erroAcao, setErroAcao] = useState<string | null>(null);
+  const previa = lerPrevia(useLocation().state);
+  const navegar = useNavigate();
   const video = useRef<HTMLVideoElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
 
   const ler = useCallback(async () => {
     try {
-      const [corte, episodio] = await Promise.all([
+      const [corte, inicio] = await Promise.all([
         pedir<CorteDetalhe>(caminhoCorte(ep, n)),
-        pedir<EpisodioDetalhe>(caminhoEpisodio(ep)),
+        lerInicio().catch(() => null), // sem o episódio, a tela só perde a fita e os vizinhos
       ]);
       setDados(corte);
-      setIrmaos(episodio.cortes);
+      setEpisodio(inicio?.episodios.find((e) => e.nome === ep) ?? null);
       setErro(null);
     } catch (x) {
       setErro(frase(x));
@@ -224,11 +228,29 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
       </main>
     );
   }
-  if (!dados) return <EsqueletoCorte voltar={voltar} />;
+  if (!dados) {
+    // Já com a capa e o título que a pessoa tocou: nada pula de lugar quando os dados chegam.
+    return (
+      <main className="ver" aria-busy="true">
+        <div className="ver-palco">
+          <div className="ver-quadro">{previa?.capa ? <img src={previa.capa} alt="" /> : null}</div>
+        </div>
+        <div className="ver-folha">
+          <div className="ver-onde">{voltar}</div>
+          {previa ? <h1>{previa.titulo}</h1> : null}
+          <EsqueletoLinhas rotulo="Carregando o corte…" linhas={5} />
+        </div>
+      </main>
+    );
+  }
 
   const { bloco, aprovacao } = dados;
+  const irmaos = episodio?.cortes ?? [];
   const posicao = irmaos.findIndex((c) => c.numero === bloco.numero);
   const [anterior, seguinte] = [irmaos[posicao - 1], irmaos[posicao + 1]];
+  // Depois de aprovar: o próximo que ainda espera, mesmo que esteja antes deste na fita.
+  const fila = (episodio ? esperando([episodio]) : []).map((e) => e.corte).filter((c) => c.numero !== bloco.numero);
+  const proximo = fila.find((c) => c.numero > bloco.numero) ?? fila[0];
   const refazendo = pedido !== null;
   const temVideo = !(bloco.erro && bloco.video_final.length === 0);
   const meuVideo = bloco.video_final.find((v) => v !== "corte-aprovado.mp4");
@@ -300,7 +322,7 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
         key={versao}
         ref={video}
         src={meuVideo ? `${base}/video-final/${encodeURIComponent(meuVideo)}` : `${base}/video?v=${versao}`}
-        poster={urlDaCapa(ep, n, versao)}
+        poster={previa?.capa ?? urlDaCapa(ep, n, versao)}
         controls
         playsInline
         preload="metadata"
@@ -333,6 +355,9 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
             </span>
           ) : null}
         </nav>
+        {episodio && posicao >= 0 ? (
+          <Fita duracao={episodio.duracao} cortes={irmaos} aceso={bloco.numero} fina />
+        ) : null}
         <h1>{bloco.titulo}</h1>
 
         {final && !refazendo ? (
@@ -388,9 +413,22 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
         </div>
         {acabouDeAprovar && aprovado ? (
           <p className="ver-seguir" role="status">
-            {seguinte ? (
-              <Link to={endereco(seguinte.numero)}>
-                {t.proximo} {seguinte.titulo}
+            {proximo ? (
+              <Link
+                to={endereco(proximo.numero)}
+                onClick={(e) =>
+                  abrirCorte(e, navegar, endereco(proximo.numero), {
+                    capa: urlDaCapa(ep, proximo.numero, proximo.video!),
+                    titulo: proximo.titulo,
+                  })
+                }
+              >
+                <span className="ver-seguir-capa" data-quadro>
+                  <img src={urlDaCapa(ep, proximo.numero, proximo.video!)} alt="" />
+                </span>
+                <span>
+                  <span className="ver-seguir-rotulo">{t.proximo}</span> {proximo.titulo}
+                </span>
               </Link>
             ) : (
               t.acabou
@@ -431,6 +469,14 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
               ))}
             </div>
           </form>
+        ) : null}
+
+        {irmaos[posicao]?.porque ? (
+          <section className="ver-porque" aria-labelledby={`${id}-porque`}>
+            <h2 id={`${id}-porque`}>{t.porque}</h2>
+            <p>{irmaos[posicao].porque}</p>
+            {irmaos[posicao].nota != null ? <p className="ver-suave">{t.nota(numero(irmaos[posicao].nota!))}</p> : null}
+          </section>
         ) : null}
 
         <TextosDoPost ep={ep} n={n} sinal={sinal} />

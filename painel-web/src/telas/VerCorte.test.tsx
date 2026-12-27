@@ -15,6 +15,12 @@ const pedido = (extra: object = {}) => ({
   criado: 1, terminado: null, tipo: "refazer", cortes: [2], progresso: "Trocando a música", ...extra,
 });
 
+const naFita = (numero: number, titulo: string, estado: string) => ({ numero, titulo, estado, inicio: numero * 60, fim: numero * 60 + 60, data: "", video: "1" });
+const EPISODIO = {
+  nome: "Ep 1", duracao: 600, aviso: null, andamento: null,
+  cortes: [naFita(1, "Um", "para ver"), naFita(2, "Por que ela mudou", "para ver"), naFita(3, "Três", "aprovado"), naFita(4, "Quatro", "para ver")],
+};
+
 let detalhe: Record<string, unknown>;
 let conferencia: object;
 let tarefas: object[];
@@ -42,7 +48,7 @@ beforeEach(() => {
       if (url === `${BASE}/conferencia`) return json(conferencia);
       if (url === `${BASE}/post`) return json({ campos, somente_leitura: {}, credito: null, redes: ["youtube", "tiktok"], versao: "v", avisos: [], erro: null });
       if (url === BASE) return json(detalhe);
-      if (url === "/api/episodios/Ep%201") return json({ resumo: {}, cortes: [bloco({ numero: 1, titulo: "Um" }), bloco(), bloco({ numero: 3, titulo: "Três" })] });
+      if (url === "/api/inicio") return json({ passos: [], pedidos: [], pode_fazer: true, videos: [], episodios: [EPISODIO] });
       if (url === "/api/tarefas") return json(tarefas);
       if (url === "/api/tarefas/t1") return json(tarefa);
       return json({ detail: `sem resposta para ${url}` }, 404);
@@ -72,19 +78,34 @@ describe("Tela do corte", () => {
   it("vídeo, posição e só duas decisões; nada da edição avançada", async () => {
     await abrir();
     expect(document.querySelector("video")!.getAttribute("src")).toContain(`${BASE}/video?v=`);
-    expect(screen.getByText("Corte 2 de 3")).toBeTruthy();
+    expect(screen.getByText("Corte 2 de 4")).toBeTruthy();
+    expect(document.querySelectorAll(".fita-corte[data-aceso]")).toHaveLength(1); // a fita diz onde este corte está
     expect(screen.getByRole("link", { name: "Próximo corte: Três" }).getAttribute("href")).toBe("/episodios/Ep%201/cortes/3");
     expect(screen.getByRole("button", { name: "Aprovar" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Refazer" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Trecho" })).toBeNull();
   });
 
-  it("aprovar num clique e seguir para o próximo", async () => {
+  it("aprovar num clique e seguir para o próximo que ainda espera", async () => {
     await abrir();
     fireEvent.click(screen.getByRole("button", { name: "Aprovar" }));
-    expect((await screen.findByRole("link", { name: "Ver o próximo: Três" })).getAttribute("href")).toBe("/episodios/Ep%201/cortes/3");
+    expect((await screen.findByRole("link", { name: "Ver o próximo Quatro" })).getAttribute("href")).toBe("/episodios/Ep%201/cortes/4");
     expect(chamadas).toEqual([{ url: `${BASE}/aprovar`, corpo: { confirmado: true } }]);
     expect(screen.queryByRole("button", { name: "Aprovar" })).toBeNull();
+  });
+
+  it("enquanto carrega, já mostra a capa e o título que a pessoa tocou", async () => {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/episodios/Ep%201/cortes/2", state: { capa: "/capa.jpg", titulo: "Por que ela mudou" } }]}>
+        <Routes>
+          <Route path="/episodios/:ep/cortes/:n" element={<VerCorte />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "Por que ela mudou" })).toBeTruthy();
+    expect(document.querySelector(".ver-quadro img")!.getAttribute("src")).toBe("/capa.jpg");
+    await screen.findByRole("button", { name: "Aprovar" });
+    expect(document.querySelector("video")!.getAttribute("poster")).toBe("/capa.jpg");
   });
 
   it("não aprova com as imagens desatualizadas", async () => {

@@ -5,6 +5,7 @@ baixado depois que ele confirma, na tela, que tem direito de usar (`direito`).
 """
 
 import json
+import re
 import threading
 from collections.abc import Callable
 from dataclasses import asdict
@@ -70,6 +71,26 @@ def _andamento(pasta: Path) -> tuple[dict, bool]:
     return dados, vivo
 
 
+def _opinioes(pasta: Path) -> dict[int, dict]:
+    """A nota (média das notas do agente, de 0 a 10) e o motivo de cada corte, lidos do candidatos.md."""
+    try:
+        texto = (pasta / "candidatos.md").read_text("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return {}
+    opinioes = {}
+    for bloco in re.split(r"^## ", texto, flags=re.M)[1:]:
+        if not (numero := re.match(r"(\d+)\. ", bloco)):
+            continue
+        linhas = dict(linha.split(": ", 1) for linha in bloco.splitlines()[1:] if ": " in linha)
+        notas = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", linhas.get("Nota", ""))]
+        porque = linhas.get("Por que funciona", "").strip()
+        opinioes[int(numero[1])] = {
+            "nota": round(sum(notas) / len(notas), 1) if notas and max(notas) <= 10 else None,
+            "porque": "" if porque == "não informado" else porque[:300],
+        }
+    return opinioes
+
+
 def _duracao(pasta: Path) -> float:
     try:
         return float(json.loads((pasta / "episodio.json").read_text("utf-8"))["duracao"])
@@ -84,13 +105,14 @@ def resumo_da_tela(pasta: Path, montando: Callable[[str, int], bool]) -> dict:
         aviso = None
     except (OSError, ValueError, KeyError, TypeError) as erro:
         cortes, aviso = [], f"episódio ilegível: {erro}"
-    itens = []
+    itens, opinioes = [], _opinioes(pasta)
     for c in cortes:
         video = pasta_do_corte(pasta, c) / CORTE_MP4
         itens.append({
             "numero": c.numero, "titulo": c.titulo, "inicio": c.inicio, "fim": c.fim, "data": c.data or "",
             "estado": _estado_do_corte(pasta, c, andamento, montando(pasta.name, c.numero), vivo),
             "video": str(video.stat().st_mtime_ns) if video.is_file() else None,  # muda quando o corte é refeito
+            "nota": None, "porque": "", **opinioes.get(c.numero, {}),
         })
     return {
         "nome": pasta.name, "duracao": _duracao(pasta), "cortes": itens, "aviso": aviso,

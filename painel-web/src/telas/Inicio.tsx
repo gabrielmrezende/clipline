@@ -17,6 +17,7 @@ import {
 import { Capa } from "../componentes/Capa";
 import { EsqueletoEpisodios } from "../componentes/Esqueleto";
 import { Fita } from "../componentes/Fita";
+import { ParaVer, esperando } from "../componentes/ParaVer";
 import { textos } from "../textos";
 
 const ANDANDO = ["na fila", "fazendo", "parando"];
@@ -112,6 +113,7 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
   return (
     <section className="pedir" aria-labelledby={`${id}-titulo`}>
       <div className="pedir-dentro">
+        <div className="pedir-principal">
         <h1 id={`${id}-titulo`}>{t.titulo}</h1>
         <p className="pedir-sub">{t.sub}</p>
         {dados && !dados.pode_fazer ? (
@@ -199,6 +201,8 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
         <p role="alert" className="pedir-erro">
           {erro}
         </p>
+        </div>
+        {dados ? <ParaVer fila={esperando(dados.episodios)} /> : null}
       </div>
     </section>
   );
@@ -372,14 +376,26 @@ const EXEMPLO = [
   [2660, 2720],
   [3480, 3590],
   [4700, 4770],
-].map(([inicio, fim], i) => ({ numero: i + 1, titulo: "", inicio, fim, data: "", estado: "para ver" as const, video: null }));
+].map(([inicio, fim], i) => ({ numero: i + 1, titulo: "", inicio, fim, data: "", estado: "para ver" as const, video: null, nota: null, porque: "" }));
+
+// A fita acende os cortes, da esquerda para a direita, só na primeira vez que o painel abre: é uma apresentação, não um
+// efeito de toda visita.
+let jaAcendeu = false;
 
 export function Inicio() {
   const { dados, erro, ler } = useInicio();
+  const [estreia] = useState(!jaAcendeu);
   const t = textos();
+  const carregou = dados !== null;
+  useEffect(() => {
+    if (!carregou) return;
+    jaAcendeu = true;
+    // O pedaço da tela do corte já vem no cache: a capa vira o vídeo sem esperar a rede.
+    void import("./VerCorte").catch(() => {});
+  }, [carregou]);
   const andando = dados ? trabalhos(dados) : [];
   return (
-    <main className="inicio">
+    <main className="inicio" data-estreia={estreia || undefined}>
       <Pedir dados={dados} aoPedir={ler} />
       <div className="inicio-corpo">
         {erro ? (
