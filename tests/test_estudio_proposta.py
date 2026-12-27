@@ -187,3 +187,31 @@ def test_a_legenda_escrita_a_mao_e_texto_da_pessoa(projeto):
     nova = proposta.mudar(projeto, Mudanca("mudar", tela.id, campos={"texto": "outra coisa"}))
     item = nova.achar(tela.id)[1]
     assert isinstance(item, Texto) and item.quem == "pessoa" and [p.texto for p in item.palavras] == ["outra", "coisa"]
+
+
+def test_outro_video_a_partir_deste_com_os_arquivos_ou_com_o_video_pronto(projeto, gravacao, monkeypatch):
+    produto = replace(registro.achar("fala-com-legenda"), id="outra", entradas=(
+        registro.Entrada("cena", ("video", "imagem"), 1, 3, {"pt": "Cena", "en": "Scene"}, {}),))
+    de_verdade = registro.achar
+    monkeypatch.setattr(registro, "achar", lambda nome, *a: produto if nome == "outra" else de_verdade(nome, *a))
+    novo, sobraram = projetos.aproveitar(projeto, "outra", preset="cinema")
+    assert (novo.skill, novo.preset, novo.formato, sobraram) == ("outra", "cinema", projeto.formato, [])
+    assert [(m.papel, m.nome) for m in novo.materiais] == [("cena", projeto.materiais[0].nome)]
+    assert projetos.ler(projeto.pasta) == projeto
+    with pytest.raises(projetos.ErroProjeto, match="ainda não foi exportado"):
+        projetos.aproveitar(projeto, "outra", "video")
+    proposta.propor(projeto)  # a proposta desta Skill escreve a fala na tela
+    (projeto.pasta / projetos.FINAL).write_bytes(gravacao.read_bytes())
+    pronto, _ = projetos.aproveitar(projeto, "outra", "video")
+    assert pronto.ajustes == {"legenda": "nenhuma"} and pronto.materiais[0].nome == f"{projeto.nome}.mp4"
+
+
+def test_aproveitar_o_que_nao_serve_nao_deixa_projeto_pela_metade(projeto, monkeypatch):
+    so_texto = replace(registro.achar("fala-com-legenda"), id="outra", entradas=(
+        registro.Entrada("roteiro", ("texto",), 1, 1, {"pt": "Roteiro", "en": "Script"}, {}),))
+    de_verdade = registro.achar
+    monkeypatch.setattr(registro, "achar", lambda nome, *a: so_texto if nome == "outra" else de_verdade(nome, *a))
+    antes = sorted(p.name for p in projeto.pasta.parent.iterdir())
+    with pytest.raises(projetos.ErroProjeto, match="nenhum arquivo"):
+        projetos.aproveitar(projeto, "outra")
+    assert sorted(p.name for p in projeto.pasta.parent.iterdir()) == antes

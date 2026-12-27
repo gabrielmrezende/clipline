@@ -208,6 +208,55 @@ def criar(
     return projeto
 
 
+def aproveitar(de: Projeto, skill: str, usar: str = "material", nome: str = "", **campos) -> tuple[Projeto, list[str]]:
+    """Outro vídeo a partir deste, noutra Skill: com os mesmos arquivos ("material") ou com o vídeo pronto como arquivo
+    ("video"). O de antes não muda. Devolve também os nomes do que não tem lugar na Skill nova."""
+    if usar not in ("material", "video"):
+        raise ErroProjeto('use "material" (os mesmos arquivos) ou "video" (o vídeo pronto)')
+    escolhida = registro.achar(skill)
+    onde, nome = campos.pop("onde", None) or de.pasta.parent, nome.strip() or f"{de.nome} ({escolhida.nome['pt']})"
+    campos.setdefault("idioma", de.idioma)
+    if de.formato in escolhida.formatos:
+        campos.setdefault("formato", de.formato)
+    if usar == "video":
+        pronto = de.pasta / FINAL
+        if not pronto.is_file():
+            raise ErroProjeto(f"o vídeo {de.nome} ainda não foi exportado")
+        ajustes = dict(campos.pop("ajustes", None) or {})
+        # O vídeo pronto já tem a fala escrita na tela: outra legenda ficaria por cima.
+        escrita = next((p for p in escolhida.parametros if p.id == "legenda" and "nenhuma" in {i for i, _ in p.opcoes}), None)
+        if escrita and _tem_legenda(de):
+            ajustes.setdefault("legenda", "nenhuma")
+        novo = criar(skill, nome, onde=onde, ajustes=ajustes, **campos)
+        try:
+            return adicionar(novo, pronto, nome=f"{de.nome}.mp4"), []
+        except ErroProjeto:
+            shutil.rmtree(novo.pasta, ignore_errors=True)
+            raise
+    if not de.materiais:
+        raise ErroProjeto(f"o vídeo {de.nome} não tem arquivos para aproveitar")
+    novo, sobraram = criar(skill, nome, onde=onde, **campos), []
+    for m in de.materiais:
+        igual = next((e for e in escolhida.entradas if e.papel == m.papel and m.tipo in e.tipos), None)
+        livre = igual is not None and len(novo.do_papel(m.papel)) < igual.maximo
+        try:
+            novo = adicionar(novo, de.pasta / m.arquivo, m.papel if livre else "", m.nome)
+        except ErroProjeto:
+            sobraram.append(m.nome)
+    if not novo.materiais:
+        shutil.rmtree(novo.pasta, ignore_errors=True)
+        raise ErroProjeto(f"nenhum arquivo de {de.nome} serve em {escolhida.nome['pt']}")
+    return novo, sobraram
+
+
+def _tem_legenda(projeto: Projeto) -> bool:
+    try:
+        trilhas = json.loads((projeto.pasta / PROPOSTA).read_text("utf-8")).get("trilhas", [])
+    except (OSError, ValueError, AttributeError):
+        return False
+    return any(t.get("papel") == "legenda" and t.get("itens") for t in trilhas)
+
+
 def com(projeto: Projeto, **campos) -> Projeto:
     """Este projeto com outro preset, formato, pedido ou ajuste, sem gravar. O que não vale é recusado."""
     aceitos = {"nome", "preset", "formato", "idioma", "pedido", "ajustes", "tentativa"}

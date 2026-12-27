@@ -161,6 +161,15 @@ def test_sem_o_material_o_trabalho_nem_comeca(painel):
     assert resposta.status_code == 422 and "Vídeo com fala" in resposta.json()["detail"]
 
 
+def test_outro_video_com_os_mesmos_arquivos(painel, video):
+    cliente = painel()
+    id = _com_video(cliente, video)
+    novo = cliente.post(f"/api/estudio/projetos/{id}/aproveitar", json={"skill": "fala-com-legenda", "nome": "Outro", "preset": "cinema"})
+    assert novo.status_code == 201 and novo.json()["preset"] == "cinema" and novo.json()["materiais"][0]["nome"] == "gravação.mp4"
+    assert cliente.post(f"/api/estudio/projetos/{id}/aproveitar", json={"skill": "fala-com-legenda", "usar": "video"}).status_code == 422
+    assert len(cliente.get("/api/estudio/projetos").json()) == 2
+
+
 def test_apagar_leva_para_a_lixeira_e_da_para_voltar(painel, video):
     cliente = painel()
     id = _com_video(cliente, video)

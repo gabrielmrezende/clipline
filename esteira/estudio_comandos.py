@@ -119,9 +119,14 @@ def _projeto(args):
         p = projetos.ler(caminho) if (caminho / projetos.ARQUIVO).is_file() else projetos.achar(args.projeto)
         campos = {nome: valor for nome, valor in (("preset", args.preset), ("formato", args.formato), ("pedido", args.pedido),
                                                   ("idioma", args.idioma)) if valor is not None}
-        if ajustes:
+        if args.em:  # preset, formato e ajustes são os da Skill nova
+            p, sobraram = projetos.aproveitar(p, args.em, args.usar, args.nome or "", **campos, ajustes=ajustes)
+            if sobraram:
+                print(f"  sem lugar nesta Skill: {', '.join(sobraram)}", file=sys.stderr)
+            campos = {}
+        elif ajustes:
             campos["ajustes"] = {**p.ajustes, **ajustes}
-        if args.outra:
+        if args.outra and not args.em:
             campos["tentativa"] = p.tentativa + 1
         p = projetos.mudar(p, **campos) if campos else p
         for arquivo in ([args.skill] if args.skill else []) + args.arquivos:
@@ -241,6 +246,9 @@ def registrar(comandos) -> None:
     c.add_argument("skill", nargs="?", help="o tipo de vídeo (clipline skills mostra todos)")
     c.add_argument("arquivos", nargs="*", help="vídeos, fotos, sons ou textos")
     c.add_argument("--projeto", help="continua um vídeo já começado: o nome dele ou a pasta")
+    c.add_argument("--em", metavar="SKILL", help="com --projeto: faz outro vídeo, nesta Skill, a partir daquele")
+    c.add_argument("--usar", choices=["material", "video"], default="material",
+                   help="com --em: os mesmos arquivos (padrão) ou o vídeo pronto como arquivo")
     c.add_argument("--nome", help="nome do vídeo (padrão: o do primeiro arquivo)")
     c.add_argument("--papel", action="append", metavar="PAPEL=ARQUIVO", help="diz para que serve um arquivo: --papel produto=foto.png")
     c.add_argument("--texto", action="append", metavar="PAPEL=TEXTO", help='um texto digitado: --texto roteiro="..."')

@@ -58,6 +58,7 @@ esteira criar --projeto "<nome>" --ajuste duracao_maxima=20 --previa        # mu
 esteira criar --projeto "<nome>" --pedido "deixa só a parte do preço" --previa --motor sessao
 esteira criar --projeto "<nome>" --desfazer 1 --previa
 esteira criar --projeto "<nome>" --versoes 3                                # três estilos, para comparar
+esteira criar --projeto "<nome>" --em <outra skill> --previa                # outro vídeo, com os mesmos arquivos
 ```
 
 `faz` pode ser `mudar`, `tirar`, `dividir`, `por`, `tirar_trecho` (`de` e `ate`, em quadros) ou `video`. O que a pessoa já

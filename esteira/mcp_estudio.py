@@ -67,15 +67,27 @@ class Estudio:
         formato: Annotated[str, Field(description="9:16, 1:1, 16:9 ou 4:5.")] = "",
         ajustes: Ajustes = None,
         pedido: Annotated[str, Field(description="O que a pessoa pediu, nas palavras dela.")] = "",
+        a_partir_de: Annotated[str, Field(description="Outro vídeo do Estúdio: este começa com o que ele tem. O outro não muda.")] = "",
+        usar: Annotated[str, Field(description='Com a_partir_de: "material" (os mesmos arquivos) ou "video" (o vídeo pronto dele).')] = "material",
     ) -> dict:
         """Começa um vídeo novo com os arquivos da pessoa: mede o material, faz a proposta e monta uma prévia. Costuma parar
         com uma pergunta para você (veja andamento). Os arquivos dela não são alterados."""
         from esteira.estudio import registro
 
         try:
-            argumentos = ["criar", registro.achar(skill.strip()).id]
+            escolhida = registro.achar(skill.strip())
         except registro.ErroSkill as erro:
             raise ErroFerramenta(f"{erro}. Veja tipos_de_video") from None
+        if escolhida.porta:
+            raise ErroFerramenta("este tipo de vídeo sai do vídeo longo: use a ferramenta fazer")
+        if a_partir_de:
+            if usar not in ("material", "video"):
+                raise ErroFerramenta('usar é "material" ou "video"')
+            if arquivos:
+                raise ErroFerramenta("com a_partir_de, mande os arquivos a mais em papeis")
+            argumentos = ["criar", f"--projeto={self._do_estudio(a_partir_de).id}", f"--em={escolhida.id}", f"--usar={usar}"]
+        else:
+            argumentos = ["criar", escolhida.id]
         for caminho in arquivos or []:
             argumentos.append(self._arquivo(caminho))
         argumentos += [f"--papel={papel}={self._arquivo(caminho)}" for papel, caminho in (papeis or {}).items()]
