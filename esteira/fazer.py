@@ -148,6 +148,12 @@ def _planejar(pasta: Path, numeros: set[int]) -> dict[int, str]:
     return planejar_episodio(pasta, numeros, sem_vozes=True)
 
 
+def _duvida_de_voz(pasta: Path):
+    from esteira.quem_e_quem import procurar
+
+    return procurar(pasta)
+
+
 def _preparar(pasta: Path, numero: int) -> str:
     from esteira.cortar import preparar_episodio
 
@@ -275,6 +281,7 @@ class Dependencias:
     criar: Callable[[Path, str, int, str], Path] = _criar
     transcrever: Callable[[Path, Path, Callable[[float], None]], None] = _transcrever
     vozes: Callable[[Path, Path, int | None], None] = _vozes
+    duvida_de_voz: Callable[[Path], object] = _duvida_de_voz
     planejar: Callable[[Path, set[int]], dict[int, str]] = _planejar
     preparar: Callable[[Path, int], str] = _preparar
     buscar: Callable[[Path, int, list[str]], str] = _buscar
@@ -543,6 +550,17 @@ def _escolher_cortes(r: Rodada) -> None:
         r.andamento.aviso(assunto.frase_do_que_faltou(faltou))
 
 
+def _perguntar_quem_fala(r: Rodada) -> None:
+    """Uma vez por episódio, e só se a boca não decidiu. Sem resposta, vale o que a medida achou."""
+    from esteira import quem_e_quem
+
+    try:
+        for frase in quem_e_quem.resolver(r, r.deps.duvida_de_voz):
+            r.andamento.dizer(frase)
+    except ERROS_DE_UM_CORTE as erro:
+        r.andamento.aviso(f"Não deu para saber de quem é cada voz: {erro}. Confira se quem fala está na tela.")
+
+
 def _preparar_cortes(r: Rodada, cortes: list[Corte]) -> list[Corte]:
     """Enquadramento e receita de cada corte que ainda não tem; devolve os que podem seguir."""
     faltam = [c for c in cortes if not (r.destino(c) / MONTAGEM).is_file()]
@@ -550,6 +568,7 @@ def _preparar_cortes(r: Rodada, cortes: list[Corte]) -> list[Corte]:
         r.andamento.passo("preparar")
     sem_planos = [c for c in faltam if not (r.destino(c) / ENQUADRAMENTO).is_file()]
     if sem_planos:
+        _perguntar_quem_fala(r)
         planos = r.deps.planejar(r.pasta, {c.numero for c in sem_planos})
         if planos.get(0, "").startswith("erro"):
             r.andamento.aviso(f"Enquadramento automático falhou, os cortes ficam no centro: {planos[0]}")

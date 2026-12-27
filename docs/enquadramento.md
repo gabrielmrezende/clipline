@@ -39,18 +39,29 @@ Cada plano ganha uma destas disposições, gravada em `divisao[0].quadro` no `en
 |---|---|---|
 | `cheio` | uma pessoa falando | recorte 9:16, olhos a um terço do topo, queixo sempre acima da legenda |
 | `medio` | a fonte não tem definição para o cheio, ou o rosto está baixo ou perto demais | recorte 4:5, com as bordas dissolvidas no desfoque |
-| `dupla` | duas pessoas conversando na mesma cena, ou não se sabe qual das duas fala | uma em cima da outra, com a legenda na emenda |
+| `dupla` | duas pessoas conversando na mesma cena, ou não se sabe qual das duas fala | uma em cima da outra, com a legenda na emenda; quem mais fala fica embaixo, na metade maior |
+| `conteudo` | slide ou tela gravada com a câmera de quem fala num canto | o slide em cima e a pessoa embaixo, cada um do tamanho da metade dele |
 | `inteiro` | grupo, slide, tela, desenho, cena sem rosto | a imagem sem cortar ninguém nem o texto; slide e desenho ganham fundo liso |
+| `cartao` | o corte inteiro é uma imagem parada (a capa de um programa em áudio) | a imagem toda num cartão, com movimento lento e a onda da voz embaixo |
 
+- **Pelo corte, não por cena.** A mesma pessoa falando fica do mesmo jeito no corte inteiro. A tela só muda quando muda a voz
+  ou o que está sendo mostrado. Um instante sem saber quem fala, no meio da fala de alguém, não troca nada.
+- **Tarjas.** As laterais lisas de um vídeo em pé postado deitado, e as faixas pretas de cima e de baixo, saem antes de tudo.
+  Só conta a tarja de uma cor só, com borda reta e presente em todos os momentos olhados da cena: um palco escuro não é tarja.
+- **Chamada dividida.** Cada pessoa é recortada dentro da janela dela, sem um pedaço da vizinha nem da moldura.
 - **Definição.** O `planos` mede a largura das bordas do rosto na fonte e calcula quanto cada contorno vai ocupar na tela.
   Até 11 pixels, o rosto passa por nítido. Num estúdio em 720p, deu de 6 a 8; a mesma imagem em 240p deu 12, já borrada a
   olho nu. Passou do limite, o plano usa a disposição que amplia menos.
 - **Movimento.** O recorte fica parado enquanto a pessoa cabe nele. Quando ela muda de lugar, ele anda uma vez, devagar,
   e para de novo.
 - **Câmera parada.** Uma pessoa sozinha no mesmo plano por mais de 8 s ganha um corte seco de zoom de 12% no fim de uma
-  frase, e volta ao normal no fim de outra, pelo menos 5 s depois. Os olhos ficam na mesma altura. Se a fonte não tem
-  definição ou o rosto encostaria na borda ou na legenda, o plano continua como estava.
-- **Vídeo que já é vertical** (9:16, 3:4, 4:5) entra inteiro, sem outro recorte.
+  frase, e volta ao normal no fim de outra, de 5 a 9 s depois. Sem ponto final por perto, vale a maior pausa da fala. Os olhos
+  ficam na mesma altura. Se a fonte não tem definição para aproximar, ele afasta; se nada disso dá, porque o rosto já enche o
+  quadro, a imagem aproxima e afasta 5%, bem devagar.
+- **Vídeo que já é vertical** (9:16, 3:4, 4:5) entra inteiro e, com a câmera parada, alterna com uma aproximação em quem fala.
+  Quem ouve aparece inteiro ou não aparece. Vídeo deitado com faixas pretas dentro de um em pé é tratado como deitado.
+- **Só áudio, sem capa.** O título do corte fica grande no meio da tela, com a onda da voz embaixo. O `fazer` avisa no começo
+  que faltou a capa.
 
 `suave` e `tela_dividida` não mudam nada no quadro cheio: ele já acompanha o rosto e já empilha duas pessoas, do jeito dele.
 
@@ -63,7 +74,11 @@ Com `achar_quem_fala = true` (ou no quadro cheio), o `planos` não depende da se
 2. Mede o movimento da boca de cada rosto e compara com os momentos de fala e de silêncio.
 3. Se existe `transcricao/vozes.json`, liga cada voz à boca que se mexe junto com ela. Uma separação de vozes ruim, em que
    a maior parte das vozes não combina com boca nenhuma, é deixada de lado.
-4. Sem certeza, ou numa troca rápida de falas, a tela mostra todos. O `planos` avisa em `alertas-planos.json`.
+4. Se uma voz que fala bastante continua sem pessoa (máscara, rosto longe, microfone na frente da boca), o `fazer` pergunta
+   ao agente **uma vez por episódio** de quem ela é, com a folha dos rostos e três quadros de cada momento
+   (`transcricao/pessoas.jpg` e `transcricao/quem-fala.jpg`). "Não dá para saber" é uma resposta boa. O que ele responde entra
+   na `ligacao` do `pessoas.json`, onde você pode corrigir; o que você já corrigiu não muda.
+5. Sem certeza, ou numa troca rápida de falas, a tela mostra todos. O `planos` avisa em `alertas-planos.json`.
 
 Medido contra rótulos feitos à mão, em 157 s de um programa em português e 312 s de um podcast em inglês com três pessoas:
 
@@ -171,7 +186,7 @@ são o enquadramento de grupo, só para referência.
 - **DIVIDIDA**: o retângulo ciano é a metade de cima; o magenta, a de baixo. O rótulo traz os dois nomes
   (`3 Ana + P2 · ...`). **DIVIDIDA SUAVE** quando as metades também acompanham o rosto.
 
-- **CHEIO**, **MEDIO** e **INTEIRO**: o retângulo é o que aparece na tela. **(segue)** quando o recorte acompanha o rosto.
+- **CHEIO**, **MEDIO**, **INTEIRO**, **CONTEUDO** e **CARTAO**: o retângulo é o que aparece na tela. **(segue)** quando o recorte acompanha o rosto.
 
 Depois do `montar`, ver o `corte.mp4` nos trechos marcados: a legenda na emenda não pode cobrir rosto, e o recorte
 suave não pode cortar a cabeça de quem se mexe.
@@ -209,13 +224,15 @@ redimensionados para 1080x960.
 
 ## Limites
 
-- Chamada de vídeo gravada com cada pessoa num quadrinho: o recorte de uma pessoa pode mostrar um pedaço da moldura ou do
-  quadrinho vizinho.
+- Chamada de vídeo: a janela de cada pessoa é achada pela divisa reta entre os vídeos. Uma janela sem borda nenhuma, sobre um
+  fundo da mesma cor dela, pode não ser achada; aí o recorte é o de uma câmera comum.
+- Numa gravação de tela, o slide aparece inteiro. A esteira não lê o texto dele, então não aproxima da linha que está sendo
+  falada.
 - A conferência confere quem fala com os mesmos rostos e a mesma medida de boca que o `planos` usou. Se eles erraram os
   dois do mesmo jeito, ela não acusa.
 - Boca tapada (microfone na frente, rosto de lado) por vários segundos conta como "não dá para saber".
 - Sem as chaves daqui, um vídeo que já é vertical ou quadrado continua saindo achatado na faixa, como sempre saiu.
-- O zoom não muda dentro de um plano; só o centro anda.
+- O zoom não muda dentro de um plano; só o centro anda. A exceção é o movimento lento da imagem parada (`"lento": true`).
 - O acompanhamento usa as detecções a cada 0,5 s; movimento muito rápido (levantar de repente) chega com um pouco de
   atraso, pela mola e pelo limite de velocidade.
 - A tela dividida depende da ligação voz → pessoa, que o `planos` tira dos closes (cenas com um rosto só) de todos os
