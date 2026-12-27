@@ -476,6 +476,9 @@ flowchart LR
   os planos: cada pedaço tem um intervalo e um enquadramento. Cada um vira
   `trim` + `atrim`, e depois tudo é unido com `concat`. É assim que as pausas
   somem e o zoom troca em corte seco.
+- **Sem deriva nas emendas.** Os quadros de cada pedaço são contados no acumulado (30 por segundo, constantes) e o
+  som tem o mesmo tamanho exato. Com 45 emendas, som e imagem ficam a no máximo 1 quadro da legenda (antes, 0,32 s
+  numa fonte de 25 quadros). Onde o tempo pula, o som desce e sobe em 8 ms, para não estalar.
 - **Layout 9:16 (`filtro_9x16`).** O recorte do plano (`planos.recorte`) tem
   a proporção da faixa (1080:1036) e altura `altura do vídeo / zoom`, sem
   nunca sair da imagem. Ele é usado duas vezes: ampliado para 1080x1920 com

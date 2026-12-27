@@ -23,7 +23,12 @@ ENCODERS = [
     ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "19", "-b:v", "0"],
     ["-c:v", "libx264", "-preset", "medium", "-crf", "18"],
 ]
-SAIDA_COMUM = ["-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2"]
+QUADROS = 30  # por segundo, constantes no corte inteiro
+TAXA_DO_SOM = 44100
+SOM_COMUM = ["-c:a", "aac", "-b:a", "192k", "-ar", str(TAXA_DO_SOM), "-ac", "2"]
+SAIDA_COMUM = ["-r", str(QUADROS), "-pix_fmt", "yuv420p", *SOM_COMUM]
+FADE_EMENDA = 0.008  # onde o tempo pula, o som desce e sobe em 8 ms: sem isso, estala
+FOLGA_DO_TRECHO = 0.1  # quadros e som a mais de cada lado, para sobrar o que aparar
 ALTURA_PAINEL = 960  # cada metade da tela dividida (1080x960)
 LIMITE_DO_FILTRO = 20000  # caracteres; filtro com trajetos acima disso vai num arquivo (a linha de comando do Windows
 # aceita 32767)
@@ -72,21 +77,65 @@ def opcao_filtro_em_arquivo(versao: str) -> str:
     return "-/filter_complex"
 
 
-def _filtro_segmentos(
-    segmentos: list[tuple[float, float, Plano]], largura: int, altura: int, deslocamento: float
-) -> tuple[list[str], str]:
+def quadros_dos_segmentos(segmentos: Sequence[tuple[float, float, Plano | None]]) -> list[int]:
+    """Quantos quadros cada segmento ocupa, contados no acumulado: o arredondamento de um não se soma ao do outro, e
+    imagem e som ficam a no máximo meio quadro do tempo exato, que é o da legenda."""
+    quadros, usados, tempo = [], 0, 0.0
+    for de, ate, _ in segmentos:
+        tempo += ate - de
+        quadros.append(round(tempo * QUADROS) - usados)
+        usados += quadros[-1]
+    return quadros
+
+
+def _falas_seguidas(segmentos: Sequence[tuple[float, float, Plano | None]]) -> list[tuple[float, float, int]]:
+    """(de, ate, quadros) de cada trecho sem pulo no tempo. Trocar de enquadramento no meio da fala não corta o som."""
+    falas: list[tuple[float, float, int]] = []
+    for (de, ate, _), n in zip(segmentos, quadros_dos_segmentos(segmentos)):
+        if falas and abs(de - falas[-1][1]) < 0.001:
+            falas[-1] = (falas[-1][0], ate, falas[-1][2] + n)
+        else:
+            falas.append((de, ate, n))
+    return [fala for fala in falas if fala[2] > 0]
+
+
+def _filtro_das_falas(
+    segmentos: Sequence[tuple[float, float, Plano | None]], deslocamento: float, saida: str
+) -> list[str]:
+    """O som dos segmentos emendado em [saida], com o tamanho exato dos quadros e sem estalo onde o tempo pula."""
     partes: list[str] = []
     rotulos = ""
-    for i, (de, ate, plano) in enumerate(segmentos):
-        a, b = de - deslocamento, ate - deslocamento
-        partes.append(f"[0:v]trim=start={a:.3f}:end={b:.3f},setpts=PTS-STARTPTS[t{i}]")
-        partes.append(_filtro_do_plano(f"t{i}", f"v{i}", plano, largura, altura, de, ate))
+    for i, (de, ate, n) in enumerate(_falas_seguidas(segmentos)):
+        amostras = n * TAXA_DO_SOM // QUADROS
         partes.append(
-            f"[0:a]atrim=start={a:.3f}:end={b:.3f},asetpts=PTS-STARTPTS,"
-            f"aresample=44100,aformat=channel_layouts=stereo[a{i}]"
+            f"[0:a]atrim=start={de - deslocamento:.3f}:end={ate - deslocamento + FOLGA_DO_TRECHO:.3f},"
+            f"asetpts=PTS-STARTPTS,aresample={TAXA_DO_SOM},aformat=channel_layouts=stereo,"
+            f"apad=whole_len={amostras},atrim=end_sample={amostras},afade=t=in:d={FADE_EMENDA},"
+            f"afade=t=out:st={amostras / TAXA_DO_SOM - FADE_EMENDA:.6f}:d={FADE_EMENDA}[a{i}]"
         )
-        rotulos += f"[v{i}][a{i}]"
-    return partes, rotulos
+        rotulos += f"[a{i}]"
+    partes.append(f"{rotulos}concat=n={len(partes)}:v=0:a=1[{saida}]")
+    return partes
+
+
+def _filtro_segmentos(
+    segmentos: list[tuple[float, float, Plano]], largura: int, altura: int, deslocamento: float
+) -> list[str]:
+    """Os segmentos emendados: a imagem em [vprin] e o som em [abruto], os dois com a mesma conta de quadros."""
+    partes: list[str] = []
+    imagens = ""
+    for i, ((de, ate, plano), n) in enumerate(zip(segmentos, quadros_dos_segmentos(segmentos))):
+        if n == 0:  # menos de meio quadro
+            continue
+        a, b = de - deslocamento, ate - deslocamento
+        partes.append(
+            f"[0:v]trim=start={max(0.0, a - FOLGA_DO_TRECHO):.3f}:end={b + FOLGA_DO_TRECHO:.3f},setpts=PTS-{a:.3f}/TB,"
+            f"fps={QUADROS}:start_time=0,tpad=stop_mode=clone:stop={n},trim=end_frame={n}[t{i}]"
+        )
+        partes.append(_filtro_do_plano(f"t{i}", f"v{i}", plano, largura, altura, de, ate))
+        imagens += f"[v{i}]"
+    partes.append(f"{imagens}concat=n={imagens.count('[')}:v=1:a=0[vprin]")
+    return partes + _filtro_das_falas(segmentos, deslocamento, "abruto")
 
 
 def filtro_voz_normalizada(entrada: str, saida: str, lufs: float) -> str:
@@ -191,14 +240,13 @@ def renderizar_final(
     entradas = [
         ["-ss", f"{deslocamento:.3f}", "-t", f"{faixas[-1][1] - deslocamento + FOLGA_BUSCA:.3f}", "-i", str(video)]
     ]
-    partes, rotulos = _filtro_segmentos(segmentos, origem.largura, origem.altura, deslocamento)
+    partes = _filtro_segmentos(segmentos, origem.largura, origem.altura, deslocamento)
     ajustes = config.atual()
     lufs = receita.lufs if receita.lufs is not None else ajustes.voz_lufs if ajustes.normalizar_voz else None
     if lufs is not None:
-        partes.append(f"{rotulos}concat=n={len(segmentos)}:v=1:a=1[vprin][abruto]")
         partes.append(filtro_voz_normalizada("abruto", "aprin", lufs))
     else:
-        partes.append(f"{rotulos}concat=n={len(segmentos)}:v=1:a=1[vprin][aprin]")
+        partes.append("[abruto]anull[aprin]")
 
     partes.append("[vprin]ass=.legenda_tmp/legenda.ass:fontsdir=.legenda_tmp[vass]")
     rotulo_video = "vass"
@@ -330,15 +378,7 @@ def gerar_previa(
     ponto_da_musica = inicio_no_corte % duracao_musica if duracao_musica else inicio_no_corte
     duracao_real = sum(ate - de for de, ate in trechos)
     deslocamento = max(0.0, trechos[0][0] - FOLGA_BUSCA)
-    partes: list[str] = []
-    rotulos = ""
-    for i, (de, ate) in enumerate(trechos):
-        partes.append(
-            f"[0:a]atrim=start={de - deslocamento:.3f}:end={ate - deslocamento:.3f},"
-            f"asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=stereo[a{i}]"
-        )
-        rotulos += f"[a{i}]"
-    partes.append(f"{rotulos}concat=n={len(trechos)}:v=0:a=1[aprin]")
+    partes = _filtro_das_falas([(de, ate, None) for de, ate in trechos], deslocamento, "aprin")
     partes += _filtro_musica(1, musica, duracao_real)
     args = [
         "-y",
@@ -346,8 +386,7 @@ def gerar_previa(
         "-i", str(Path(video).resolve()),
         "-stream_loop", "-1", "-ss", f"{ponto_da_musica:.3f}", "-i", str(Path(musica.arquivo).resolve()),
         "-filter_complex", ";".join(partes), "-map", "[amix]",
-        "-vn", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
-        str(saida),
+        "-vn", *SOM_COMUM, str(saida),
     ]
     executar(args, None, timeout=TEMPO_LIMITE_PREVIA)
     return saida
