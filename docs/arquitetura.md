@@ -199,7 +199,7 @@ flowchart TB
 | `downloads.py` | Arquivo grande de endereço fixo: continua de onde parou, confere tamanho e SHA-256 e só então põe no lugar. |
 | `pesos.py` | Onde estão os pesos do Whisper e o download deles, com progresso. |
 | `preparar.py` | O que falta no computador, a pergunta única e as instalações (`esteira preparar` sem pasta). |
-| `episodio.py` | Cria a pasta do episódio e o `episodio.json`; recusa vídeo vertical ou sem áudio, e pasta que já pertence a outro vídeo. |
+| `episodio.py` | Cria a pasta do episódio e o `episodio.json`; recusa vídeo sem som e pasta que já pertence a outro vídeo. |
 | `transcrever.py` | Whisper na GPU, com recuo em falta de memória. Lê nomes do glossário. |
 | `vozes.py` | O comando `vozes`: escolhe o caminho (pyannote ou local) e grava `vozes.json`. |
 | `volume.py` | Volume por pessoa: mede cada voz do corte e sobe quem fala mais baixo. |
@@ -215,7 +215,7 @@ flowchart TB
 | `tirar.py` / `tiradas.py` | Tira uma frase do meio do corte e traz de volta; a lista fica em `trabalho/tiradas.json`. |
 | `sentido.py` / `recomecos.py` | O que não pode sair (negação, ressalva, resposta sem pergunta) e o que é mesmo recomeço. |
 | `emenda.py` | Acha no áudio o silêncio mais próximo para a emenda. |
-| `assunto.py` / `escolha.py` / `frases.py` | A escolha sobre um assunto (`--sobre`) e a comparação de frases com a fala. |
+| `assunto.py` / `escolha_dos_cortes.py` / `frases.py` | A escolha sobre um assunto (`--sobre`) e a comparação de frases com a fala. |
 | `legenda.py` | Monta as telas de legenda, aplica glossário e caixa, escreve SRT e ASS. |
 | `quebra.py` | Divide a fala em telas e linhas, sem palavra sozinha nem fim de linha em artigo ou preposição. |
 | `aparencia.py` | Os estilos de `[visual]`, qual chave manda e as contas de cor. |
@@ -237,6 +237,60 @@ flowchart TB
 | `cartao.py` | Cartão de notícia do canal e a sobreposição do encerramento. |
 | `fluxo_imagens.py` | Orquestra `imagens buscar / resumo / sugerir` e escreve o `guia.md`. |
 | `revisao.py` | Gera o `revisao.md`. |
+| `acervos.py` | De onde vêm as fotos da busca conferida, e a prova de que cada uma mostra a pessoa. |
+| `acompanhar.py` | Acompanhamento suave: dentro de um plano, o centro do recorte segue o rosto de quem fala. |
+| `agente.py` | O Claude fora da sessão interativa: propor cortes em lote e medir o que o dono mudou. |
+| `ajustes.py` | Refazer um corte pronto: outro começo ou fim, outra música, outra imagem, outra aparência, outros textos. |
+| `aprovacao.py` | Aprovar o corte pelo painel: copia o corte.mp4 para video-final/. |
+| `argumentos.py` | O leitor de opções de todos os comandos: só a palavra inteira vale. |
+| `autoria.py` | O que a esteira fez sozinha num corte, para saber se pode refazer. |
+| `aviso.py` | O aviso no celular pelo ntfy (https://ntfy.sh, Apache-2.0): uma frase curta quando os cortes ficam prontos. |
+| `canal.py` | `clipline init`: cria o layout de um canal novo. |
+| `capa.py` | Os melhores quadros do corte para servir de capa: nítidos, parados, com um rosto grande no meio da tela. |
+| `certeza.py` | O que a transcrição ouviu na dúvida: o Whisper diz quanto confia em cada palavra, e palavra errada vira legenda errada. |
+| `citacoes.py` | Achar na transcrição o que um texto diz que foi dito. |
+| `classificador.py` | Classificador de pessoa real: uma segunda trava, por modelo, antes de gerar imagem de IA. |
+| `conferencia.py` | Conferência do corte pronto: o que dá para medir no corte.mp4 antes de a pessoa abrir. |
+| `conferir_quadro.py` | O enquadramento do corte pronto: rosto inteiro na tela, recorte que anda devagar e rosto nítido. |
+| `config.py` | Configuração do canal: `clipline.toml` na raiz do repositório (ao lado de pyproject.toml). |
+| `consertos.py` | O laço de conferir e consertar: no máximo duas rodadas por corte, só com o que a esteira sabe fazer sem julgar. |
+| `contrato.py` | Contrato dos arquivos que o Claude Code (ou uma pessoa) escreve para a esteira. |
+| `creditos.py` | O crédito das fotos que estão no vídeo, escrito nos três textos do post.md. |
+| `diagnostico.py` | `esteira doctor` (o ambiente está pronto?) e `esteira status` (em que etapa está cada corte?). |
+| `dividida.py` | Tela dividida: quando duas pessoas visíveis na mesma cena trocam a fala rápido, o trecho sai empilhado (uma pessoa em cima, a outra embaixo, cada uma recortada no rosto). |
+| `entrada.py` | Entrada por link: baixa um vídeo com o yt-dlp para a pasta de entrada do canal e grava de onde ele veio. |
+| `escolha.py` | A pergunta das fotos: monta as folhas com as candidatas de cada momento e confere a escolha do agente. |
+| `estilo.py` | Aprender o estilo do canal pelos vídeos publicados: mede, em vez de descrever de cabeça. |
+| `fala.py` | O idioma que se fala em cada episódio. |
+| `falantes.py` | Quem fala cada palavra: junta a transcrição (palavras.json) com a diarização (vozes.json). |
+| `fazer.py` | `clipline fazer <link, arquivo ou pasta>`: do vídeo aos cortes prontos, sem perguntar nada no caminho. |
+| `fonte.py` | Qualquer arquivo de fala vira uma fonte que a esteira sabe cortar. |
+| `foto_em_cima.py` | A imagem na parte de cima da tela e quem fala embaixo (`[imagens] disposicao = "dividida"`). |
+| `fuso.py` | O fuso horário do canal ([canal] fuso no clipline.toml) e as contas com hora de relógio. |
+| `identidade.py` | Quem é a pessoa (ou o que é a coisa) citada na fala, pelo Wikidata. |
+| `idiomas.py` | Listas que dependem do idioma falado no canal. |
+| `imagens_no_video.py` | Qual imagem de cada momento entra no corte.mp4, e em que tempo de tela. |
+| `julgamento.py` | As perguntas do `clipline fazer` e a conferência das respostas. |
+| `leitura.py` | O que se vê e se ouve em cada corte: cortes de câmera, rostos, bocas e silêncios. E, disso, quem fala em cada momento. |
+| `mcp_base.py` | O que todas as ferramentas do servidor MCP usam: o aviso de dado de terceiros, o erro que vira frase e a trava. |
+| `mcp_producao.py` | As ferramentas do servidor MCP que levam um vídeo até os cortes prontos: `fazer`, `andamento`, `ler_pergunta`, `responder`, `refazer` e `ver_corte`. |
+| `mcp_servidor.py` | Servidor MCP (`clipline mcp`, stdio): a esteira como ferramentas tipadas para o agente, no lugar do shell. |
+| `motor.py` | Quem faz o julgamento (escolher trechos, imagens e textos) no `clipline fazer`. |
+| `na_tela.py` | Onde um rosto da imagem do episódio vai parar na tela 1080x1920, para cada disposição de plano. |
+| `nitidez.py` | Olha os quadros de uma cena para o quadro cheio: a definição do rosto, se é desenho ou tela, e onde há conteúdo. |
+| `nomes.py` | Nome próprio que a transcrição escreveu errado: sai certo na legenda, e nenhuma outra palavra muda. |
+| `novidades.py` | O que um canal do YouTube publicou, lido da lista pública pelo yt-dlp: sem conta, sem chave e sem baixar vídeo. |
+| `olhar.py` | O último olhar: o agente vê o corte pronto, quadro a quadro com a fala, antes da pessoa. |
+| `procura.py` | A procura das fotos de cada momento de um corte. |
+| `quadro.py` | Quadro cheio: qual disposição cada plano usa na tela 9:16 e onde fica o recorte (`[enquadramento] quadro = "cheio"`). |
+| `quadro_filtros.py` | Os filtros do ffmpeg das disposições do quadro cheio (`quadro.py`). O `render.py` chama só `filtro_do_quadro`. |
+| `quem_fala.py` | Quem está falando em cada momento do corte, para o enquadramento mostrar essa pessoa e não quem ouve. |
+| `resultados.py` | Quanto cada corte publicado rendeu, e o que isso ensina para a próxima escolha. |
+| `revisao_visual.py` | Revisão visual por IA: alguns quadros de cada corte.mp4 vistos por um modelo de visão antes do dono. |
+| `som.py` | O som do vídeo para as máquinas ouvirem: 16 kHz, um canal só, sem estourar e sem um canal anular o outro. |
+| `triagem.py` | O que sobra das fotos antes de alguém olhar: sem logotipo, mapa e documento, sem repetida, as melhores na frente. |
+| `vigia.py` | `clipline vigiar`: olha os canais liberados, acha o episódio novo e roda o mesmo caminho do `fazer`, um por vez. |
+| `vigia_comandos.py` | `clipline vigiar` (uma rodada agora, ou ligar e desligar a tarefa que roda sozinha de hora em hora) e `clipline aviso`. |
 
 ---
 
@@ -277,8 +331,8 @@ das *faixas mantidas* do corte.
 python -m esteira transcrever "<video>" --quadro "Meu Podcast" --numero 3 --convidado "Ana Souza"
 ```
 
-1. `episodio.criar_episodio` sonda o vídeo com ffprobe, exige horizontal e com
-   áudio, cria `2 - Cortes/Meu Podcast 03 - Ana Souza/` e grava
+1. `episodio.criar_episodio` sonda o vídeo com ffprobe, exige som, prepara uma cópia de trabalho quando o formato pede
+   (`fonte.py`), cria `2 - Cortes/Meu Podcast 03 - Ana Souza/` e grava
    `episodio.json`. Se a pasta já existe para outro vídeo, para.
 2. `transcrever.transcrever` roda faster-whisper no idioma do canal, em lotes, com tempo por palavra e filtro de voz
    (VAD). Cada pedaço é ouvido sozinho: em sequência, o texto do pedaço anterior fazia o modelo inventar frases na
