@@ -47,7 +47,7 @@ def enviar(pasta: Path, itens: list[Item], item: Item, video: Path, textos: Text
     item.estado = "enviando"
     gravar_fila(pasta, itens, base)
     try:
-        extras = {"ia": True} if item.ia else {}  # só quem tem rótulo nativo recebe (YouTube e TikTok direto)
+        extras = {"ia": True} if item.ia else {}  # o rótulo da própria rede (no TikTok, só no envio direto)
         if item.rede == "youtube" and extras_youtube:
             extras["extras"] = extras_youtube
         if item.capa_ms is not None:

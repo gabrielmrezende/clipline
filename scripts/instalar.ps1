@@ -305,6 +305,13 @@ try {
         $argumentos = @('-m', 'esteira', 'init', $Raiz, '--sem-perguntas')
         if ($Canal) { $argumentos += @('--canal', $Canal) }
         if ($Idioma) { $argumentos += @('--idioma', $Idioma.ToLowerInvariant()) }
+        # Quem libera as fotos é o dono: com -Sim ou sem ninguém no terminal, elas ficam esperando o ok dele.
+        if ($Interativo -and -not $Sim) {
+            Write-Host 'Fotos: a esteira ilustra a fala com fotos do Wikimedia Commons e da NASA. São grátis e de licença livre, que deixa usar'
+            Write-Host 'em vídeo, também com anúncio, desde que o autor receba o crédito. O crédito vai sozinho no texto do post.'
+            $resposta = Read-Host 'Posso pôr essas fotos nos seus cortes sem perguntar a cada vez? [s/N]'
+            if ($resposta.Trim() -match '^(s|sim|y|yes)$') { $argumentos += @('--fotos-livres', '--confirmar') }
+        }
         $saida = Rodar $VenvPy $argumentos 2>&1 | Out-String
         if ($LASTEXITCODE -ne 0) { Falhar "falhou o esteira init: $saida" }
         Write-Host "1 - Programas, 2 - Cortes, 3 - Identidade e Contexto prontas em $Raiz."

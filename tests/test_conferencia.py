@@ -34,6 +34,20 @@ def _video(saida, som="volume=7dB", tamanho="1080x1920", extra="null", segundos=
     return saida
 
 
+def test_os_rostos_sao_olhados_no_instante_da_legenda(tmp_path, monkeypatch):
+    """Caso de verdade: perto da entrada e da saída de cada foto, o quadro olhado era o de 0,25 s depois."""
+    from esteira import rostos
+
+    video = tmp_path / "corte.mp4"
+    executar_ffmpeg(["-y", "-f", "lavfi", "-i", "color=black:size=270x480:rate=30:duration=1.6", "-f", "lavfi", "-i",
+                     "color=white:size=270x480:rate=30:duration=1.4", "-filter_complex", "[0][1]concat=n=2:v=1", str(video)])
+    monkeypatch.setattr(rostos, "MODELOS", tmp_path)
+    (tmp_path / rostos.MODELO_DETECTOR).write_bytes(b"")
+    monkeypatch.setattr(rostos, "_detector_opencv", lambda reconhecer=True: (
+        lambda quadro: [((quadro.shape[1] * 0.3, quadro.shape[0] * 0.3, 200, 300), 0.9, [])] if quadro.mean() > 128 else []))
+    assert min(d.tempo for d in conferencia._rostos(video, 3.0)) == 2.0  # o branco começa em 1,6 s
+
+
 def _telas():
     """As quatro telas da legenda: a frase, duas vezes, cinco palavras por vez."""
     cues = []

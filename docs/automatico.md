@@ -43,6 +43,16 @@ O alvo pode ser um link, um arquivo de vídeo ou a pasta de um episódio já com
 Opções: `--quantos 5`, `--sobre "impostos e pão"`, `--quadro "Meu Podcast"`, `--numero 12`, `--convidado "Nome"`,
 `--pessoas 2`, `--motor claude|codex|sessao`, `--modelo`, `--json`.
 
+## Mais cortes do mesmo episódio
+
+```powershell
+.venv\Scripts\python.exe -m esteira fazer "..\2 - Cortes\Meu Podcast 12 - Nome" --mais 3
+```
+
+Os cortes que existem ficam como estão. Os novos recebem os números seguintes, não repetem trecho dos outros e podem ser
+sobre um assunto: `--mais 2 --sobre "impostos"`. Se o episódio não tem mais nada bom, a esteira diz isso e não faz corte
+fraco para completar a conta.
+
 ## Cortes sobre um assunto
 
 ```powershell
@@ -83,8 +93,9 @@ Para confirmar, a esteira manda à Wikipédia só os dois nomes, o ouvido e o ce
 ## O que você libera uma vez só
 
 Sem a seção `[automatico]` no `clipline.toml`, o `fazer` funciona com um arquivo seu, sem baixar nada nem gastar: as
-fotos ficam escolhidas, esperando o seu clique no painel (`Colocar nos cortes`, um para o episódio todo). Para ele ir
-até o fim sozinho, abra o `clipline.toml` e escreva o que você autoriza:
+fotos ficam escolhidas, esperando o seu clique no painel (`Colocar nos cortes`, um para o episódio todo). A primeira
+linha do comando já diz o que vai acontecer com elas. Para um canal novo, o instalador e o `init` perguntam isso uma vez;
+o Enter vale não. Para ele ir até o fim sozinho, abra o `clipline.toml` e escreva o que você autoriza:
 
 ```toml
 [automatico]
@@ -124,8 +135,9 @@ Codex; depois o que estiver instalado.
 O comando para com código 3 e lista perguntas em `<episódio>/agente/`. Para cada uma, o agente lê `<nome>.pedido.md`,
 grava **só o JSON pedido** em `<nome>.resposta.json` e roda o `fazer` de novo. São quatro paradas: os cortes, as imagens
 e textos de cada corte, as fotos (olhando as folhas de miniaturas) e o olhar final (a folha do corte pronto). Com
-`[imagens] busca = "conferida"` há mais uma, o último olhar nas fotos já montadas (`NN-quadros`), e outra quando nenhuma
-foto serviu na primeira procura (`NN-fotos-2`). O corte com problema grave que a esteira consertou volta para um segundo
+`[imagens] busca = "conferida"` e as fotos liberadas há mais uma, o último olhar nas fotos já montadas (`NN-quadros`), e
+outra quando nenhuma foto serviu na primeira procura (`NN-fotos-2`). Sem as fotos liberadas é uma procura só: a proposta
+espera o seu ok, e o último olhar vem depois dele. O corte com problema grave que a esteira consertou volta para um segundo
 olhar (`NN-olhar-de-novo`).
 
 Resposta que não passa na conferência volta com o motivo no começo do pedido e, em uma frase, no terminal e no
@@ -146,8 +158,8 @@ As perguntas a cada serviço saem uma por vez. Se ele pede para diminuir o ritmo
 para ele antes da hora que ele marcou. Se essa hora passa do prazo do corte, o corte sai sem essas fotos.
 
 Rode `fazer` de novo na pasta do episódio: ele procura só o que faltou, pergunta só dessas fotos e monta de novo só os
-cortes que mudaram. Isso é diferente de "nenhuma foto livre encontrada", que quer dizer que os serviços responderam e
-nada serviu. As respostas ficam guardadas por 7 dias em `.cache/fotos`, dentro do repositório; pode apagar quando quiser.
+cortes que mudaram. Isso é diferente de "sem imagem", que é resposta final: nada foi encontrado, ou o agente viu as fotos
+e nenhuma servia. Aí o corte sai sem foto naquele momento, e rodar de novo não muda isso. As respostas ficam guardadas por 7 dias em `.cache/fotos`, dentro do repositório; pode apagar quando quiser.
 
 ## Refazer um corte
 

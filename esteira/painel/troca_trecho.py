@@ -31,7 +31,15 @@ from esteira import autoria, nomes as nomes_certos, tiradas
 from esteira.aprovacao import EXTENSOES_VIDEO, da_esteira
 from esteira import config, fala
 from esteira.caminhos import EscritaProibida, garantir_escrita, gravar_atomico
-from esteira.cortar import CORTE_MP4, IMAGENS_SUGERIDAS, TRABALHO, VIDEO_FINAL, ler_aprovados, pasta_do_corte
+from esteira.cortar import (
+    CORTE_MP4,
+    IMAGENS_SUGERIDAS,
+    TRABALHO,
+    VIDEO_FINAL,
+    ler_aprovados,
+    palavras_na_voz,
+    pasta_do_corte,
+)
 from esteira.creditos import ARQUIVO as CREDITOS_DO_POST
 from esteira.enquadrar import _mmss
 from esteira.fluxo_imagens import CREDITOS, GUIA, IA, SUGERIDAS, _ler_sugeridas, chave_momento, escrever_guia, ler_ia
@@ -51,7 +59,7 @@ from esteira.pedidos import ARQUIVO as PEDIDOS, Momento, ajustar_tempos, pedidos
 from esteira.publicar.post import trocar_credito, versao_dos_bytes
 from esteira.receita import NOME_ARQUIVO, Musica, Receita, gravar_receita, ler_receita
 from esteira.transcrever import ler_palavras
-from esteira.validar import INTERVALO_DE_FRASE, _termina_frase, validar_trecho
+from esteira.validar import acaba_frase, validar_trecho
 
 MARCADOR = "trecho-em-andamento.json"
 VIDEO_GUARDADO = "corte-antes-do-trecho.mp4"
@@ -100,17 +108,12 @@ def alinhar(palavras: list[Palavra], inicio: float, fim: float) -> tuple[float, 
 
 def pode_iniciar(palavras: list[Palavra], i: int) -> bool:
     """A palavra começa frase (pela regra do `validar`): o corte pode começar nela."""
-    if i == 0:
-        return True
-    anterior = palavras[i - 1]
-    return _termina_frase(anterior) or palavras[i].inicio - anterior.fim > INTERVALO_DE_FRASE
+    return i == 0 or acaba_frase(palavras, i - 1)
 
 
 def pode_terminar(palavras: list[Palavra], i: int) -> bool:
     """A palavra fecha frase (pela regra do `validar`): o corte pode terminar nela."""
-    if _termina_frase(palavras[i]):
-        return True
-    return i + 1 == len(palavras) or palavras[i + 1].inicio - palavras[i].fim > INTERVALO_DE_FRASE
+    return acaba_frase(palavras, i)
 
 
 def no_episodio(t: float, faixas: list[tuple[float, float]]) -> float | None:
@@ -177,6 +180,17 @@ def cues_geradas(
     return cues_do_canal(trecho, faixas, nomes, visual)
 
 
+def palavras_da_receita(pasta: Path, corte: Corte, receita: Receita, palavras: list[Palavra], nomes: list[str]) -> list[Palavra]:
+    """As palavras com os tempos que esta receita usou. Num episódio transcrito antes do detector de voz, o preparar de hoje
+    acerta os tempos, e o de antes usava os da transcrição: valem os que dão mais telas no tempo das guardadas."""
+    acertadas = palavras_na_voz(pasta, corte, palavras)
+    if acertadas is palavras:
+        return palavras
+    guardadas = {_tempos(c) for c in receita.legenda}
+    return max((palavras, acertadas),
+               key=lambda opcao: sum(_tempos(c) in guardadas for c in cues_da_receita(opcao, corte, receita, nomes)))
+
+
 def cues_da_receita(palavras: list[Palavra], corte: Corte, receita: Receita, nomes: list[str]) -> list[Cue]:
     """As telas que o preparar gerou para esta receita. O jeito de quebrar pode ter mudado no clipline.toml desde
     então: vale o que dá mais telas iguais às guardadas, senão tudo pareceria corrigido à mão."""
@@ -204,6 +218,8 @@ def correcoes_da_legenda(guardadas: list[Cue], geradas: list[Cue]) -> list[tuple
     correcoes = []
     for cue in guardadas:
         candidatas = por_tempo.get(_tempos(cue))
+        if not candidatas and cue is guardadas[-1] and geradas and _tempos(geradas[-1])[0] == _tempos(cue)[0]:
+            candidatas = [geradas[-1]]  # nos cortes de antes, a última tela sumia junto com a última palavra
         if not candidatas:
             continue
         gerada = candidatas.pop(0)
@@ -424,7 +440,8 @@ def _prever_legenda(trabalho, palavras, corte, receita, faixas_novas, inicio, fi
     if nomes is None:
         previsao.avisos.append("Glossário ilegível: as correções da legenda não puderam ser conferidas.")
         return
-    geradas = nomes_certos.reaplicar(trabalho, cues_da_receita(palavras, corte, receita, nomes))
+    da_receita = palavras_da_receita(trabalho.parent.parent, corte, receita, palavras, nomes)
+    geradas = nomes_certos.reaplicar(trabalho, cues_da_receita(da_receita, corte, receita, nomes))
     correcoes = correcoes_da_legenda(receita.legenda, geradas)
     if not correcoes:
         previsao.resumo.append("A legenda é gerada de novo (não há telas corrigidas no painel).")
@@ -875,7 +892,8 @@ class _Troca:
 
     def _correcoes(self) -> list[tuple[list[str], list[str]]]:
         antiga = self.receita_antiga
-        geradas = nomes_certos.reaplicar(self.trabalho, cues_da_receita(self.palavras, self.corte, antiga, self.nomes))
+        palavras = palavras_da_receita(self.pasta, self.corte, antiga, self.palavras, self.nomes)
+        geradas = nomes_certos.reaplicar(self.trabalho, cues_da_receita(palavras, self.corte, antiga, self.nomes))
         return correcoes_da_legenda(antiga.legenda, geradas)
 
     def _momentos(self, guarda: _Guarda, faixas_novas: list[tuple[float, float]]) -> list[str]:

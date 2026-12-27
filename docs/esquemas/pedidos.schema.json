@@ -39,6 +39,7 @@
           "aviso": { "type": "string", "description": "O que o dono precisa conferir, como um nome que a transcrição errou." },
           "vejo": { "type": "string", "description": "O que quem escolheu viu na foto." },
           "rodada": { "type": "integer", "description": "Quantas vezes já se procurou com termos novos." },
+          "recusadas": { "type": "array", "items": { "type": "string" }, "description": "As páginas das fotos que quem escolhe já viu e recusou: a segunda procura não as traz de novo." },
           "olhada": { "type": "boolean", "description": "O quadro pronto já passou pelo último olhar." },
           "url": { "type": "array" },
           "bytes": { "type": "array" },

@@ -154,6 +154,7 @@ cartão desce para o peito, acima da legenda; se nem ali couber, o corte sai sem
 | `lufs` | número | `-14.0` | Alvo de volume integrado quando `normalizar = true` |
 | `juntar_lados` | sim/não | `false` | `true`: quando cada pessoa foi gravada num canal, ou um canal está mudo ou invertido, a voz sai dos dois lados. Medido em cada corte; estéreo de verdade não muda. Ligada no canal criado pelo `init` |
 | `por_pessoa` | sim/não | `false` | `true`: quem fala mais baixo sobe, no máximo 12 dB, até o volume de quem fala mais alto. Precisa do `vozes.json` (comando `vozes`); sem ele, nada muda. Ligada no canal criado pelo `init` |
+| `limpar_ruido` | sim/não | `false` | `true`: rua, ar-condicionado e chiado ficam 14 dB mais baixos, com um modelo que roda no computador. Cada corte é medido antes: com a fala 15 dB ou mais acima do barulho, ou com música de fundo, o som não muda. Pede o extra `vozes-locais`; o modelo (10 MB) vem no primeiro uso. Ligada no canal criado pelo `init` |
 
 ### `[youtube]`
 
@@ -181,7 +182,7 @@ O que o `clipline fazer` pode fazer sem perguntar. Tudo desligado sem a seção;
 | Chave | Tipo | Padrão | O que faz |
 |---|---|---|---|
 | `canais` | lista | `[]` | IDs de canais do YouTube (`UC` + 22 caracteres) de onde pode baixar. Nome e arroba são recusados |
-| `fotos_livres` | sim/não | `false` | `true`: baixa sem pausa as fotos do Wikimedia (e da NASA, na busca conferida) com licença aceita |
+| `fotos_livres` | sim/não | `false` | `true`: baixa sem pausa as fotos do Wikimedia (e da NASA, na busca conferida) com licença aceita, e elas entram no vídeo com o crédito no post. O `init` pergunta isso uma vez para um canal novo |
 | `imagens_ia` | sim/não | `false` | `true`: gera imagem de IA sem aprovar cada prompt. Exige `teto_ia_usd` e `[ia] classificador = true` |
 | `teto_ia_usd` | número | `0` | Máximo por episódio, em dólares, contando as imagens que ele já tem |
 | `olhar` | sim/não | `true` | O agente olha cada corte pronto, tira a imagem que não combina com a fala e aponta o que está errado. `false`: ninguém olha antes de você |

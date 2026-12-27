@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 import numpy as np
+import pytest
 from PIL import Image, ImageDraw
 
 from esteira import triagem
@@ -29,6 +30,45 @@ def test_logotipo_mapa_e_estatua_saem_e_o_que_o_pedido_cita_fica():
     assert triagem.parece_foto(_c("File:Plataforma P-51.jpg"))
     assert not triagem.parece_foto(_c("File:P-51.jpg", categorias="Maps of oil fields"))
     assert triagem.parece_foto(_c("File:Statue of Liberty.jpg"), "Statue of Liberty New York")
+
+
+def test_imagem_de_ia_e_folheto_nao_sao_foto():
+    """Casos de verdade: o Commons tem imagem de IA "realista" e cartaz de oficina no meio das fotos."""
+    assert not triagem.parece_foto(_c("File:DALL·E 2025-01-31 - A realistic image of a data center.jpg"))
+    assert not triagem.parece_foto(_c("File:Server room.jpg", categorias="AI-generated images"))
+    assert not triagem.parece_foto(_c("File:Wikidata birthday flyer.jpg"))
+
+
+@pytest.mark.parametrize("titulo, extra, buscas, mostra", [
+    ("File:Sampling for tritium.jpg", {"categorias": "Santa Susana Field Laboratory"},
+     ["scientist pipetting laboratory", "researcher laboratory experiment"], False),
+    ("File:Rubik cube.jpg", {"descricao": "a cube used in class"}, ["sala de aula alunos"], False),
+    ("File:DSC 01.jpg", {"descricao": "Students in a classroom"}, ["alunos computadores", "students classroom laptops"], True),
+    ("File:DSC 01.jpg", {"categorias": "Classrooms in Brazil; Students"}, ["students classroom"], True),
+    ("File:DSC 01.jpg", {"retrata": "student, classroom"}, ["students classroom"], True),
+    ("File:Plaza de Armas de Lima.jpg", {}, ["Plaza de Armas Huaral"], False),
+])
+def test_so_serve_a_foto_que_cita_a_coisa_pedida(titulo, extra, buscas, mostra):
+    assert triagem.cita(_c(titulo, **extra), buscas) is mostra
+
+
+def test_quem_cita_a_busca_inteira_vem_antes_de_quem_cita_pedacos_de_todas():
+    inteira = _c("File:Glass of red wine.jpg")
+    pedacos = _c("File:Dining table with a taça.jpg", descricao="tinto, red")
+    pedido = "glass red wine\nred wine table dinner\ntaça vinho tinto mesa"
+    assert triagem.ordenar([[pedacos, inteira]], pedido)[0] is inteira
+
+
+def test_entre_fotos_da_mesma_coisa_vale_o_contexto():
+    """Casos de verdade: o campus de outra cidade, e a cidade no lugar da rua de que se falava."""
+    outra, certa = _c("File:Tec de Monterrey CCM.jpg"), _c("File:Tec de Monterrey.jpg", descricao="Campus Monterrey, Nuevo León")
+    assert triagem.ordenar([[outra, certa]], "Tec de Monterrey", contexto="campus Monterrey, Nuevo León")[0] is certa
+
+
+def test_uma_serie_do_mesmo_evento_nao_toma_a_folha():
+    serie = [_c(f"File:Feira {i}.jpg", data="2026-04-29") for i in range(6)]
+    outra = _c("File:Sala de aula em Recife.jpg", autor="Beltrana", data="2020-01-01")
+    assert triagem.variar([*serie, outra]) == [*serie[:3], outra, *serie[3:]]
 
 
 def test_quase_iguais_viram_uma_e_desenho_liso_sai(tmp_path):

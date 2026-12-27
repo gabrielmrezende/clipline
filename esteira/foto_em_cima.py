@@ -6,11 +6,14 @@ vem do guia do herk-edit-kit (MIT); o código é daqui.
 """
 
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from esteira.cartao import TOPO_TEXTO
+from esteira.cartao import ARQUIVO_FONTE, TOPO_TEXTO
+from esteira.modelos import Cue
+from esteira.pedidos import IMAGEM_MAXIMA, IMAGEM_MINIMA
 from esteira.planos import Plano
 from esteira.quadro import ALTURA, ALTURA_DE_CIMA, LARGURA, Fonte, plano_de_apoio
 from esteira.receita import ImagemNoVideo
@@ -19,12 +22,19 @@ DIVIDIDA = "dividida"
 QUADROS = 30
 DOBRO = 2  # a imagem é composta no dobro do tamanho: o movimento lento não treme nem amacia
 ZOOM = 1.06  # do começo ao fim da imagem
-PERDA_MAXIMA = 0.35  # cortar mais que isso da foto esconde o assunto: aí ela entra inteira
+PERDA_MAXIMA = 0.35  # sem saber onde está o assunto, cortar mais que isso o esconde: aí a foto entra inteira
+PERDA_COM_ASSUNTO = 0.62  # sabendo onde ele está, até uma foto 9:16 cobre a parte de cima
+CABE_DE_LADO, CABE_DE_PE = 0.94, 0.9  # quanto do pedaço o assunto ocupa, para o ZOOM não comer a borda dele
+FAIXA_FINA = 1.12  # um pedaço só isto maior que a tela deixaria um fio de desfoque na borda, com cara de defeito
 MARGEM_DA_FOTO = 36  # px em volta da foto inteira; maior que o que o ZOOM come
 TOPO_DO_TEXTO, BASE_DO_TEXTO = 130, 780  # entre as abas do aplicativo e a legenda
 DETALHE_DO_DESFOQUE = 1.2  # diferença média entre pixels vizinhos; a cópia desfocada fica abaixo disso
 FAIXA_MINIMA = 40  # px
 PROPORCOES = (16 / 9, 3 / 2, 4 / 3, 1)  # as de quase toda foto
+
+# Segundos até a troca de tela da legenda mais próxima. A foto não entra bem depois da palavra que ela mostra.
+ENTRA_ANTES, ENTRA_DEPOIS = 1.5, 0.4
+SAI_ANTES, SAI_DEPOIS = 1.5, 1.5
 
 Caixa = tuple[float, float, float, float]  # x0, y0, x1, y1 em frações da foto
 
@@ -36,6 +46,31 @@ def e_dividida(imagem: ImagemNoVideo) -> bool:
 def na_grade(tempo: float) -> float:
     """O tempo no quadro mais próximo: a troca da imagem e a do plano de baixo caem no mesmo quadro."""
     return round(tempo * QUADROS) / QUADROS
+
+
+def com_a_legenda(imagens: Sequence[ImagemNoVideo], telas: Sequence[Cue], duracao: float) -> list[ImagemNoVideo]:
+    """As imagens divididas entram e saem na troca de tela da legenda. Ela muda de lugar junto com a imagem: no meio de
+    uma frase, pulava da parte de baixo para a emenda. Sem troca de tela por perto, a imagem fica no tempo pedido."""
+
+    def trocas(tempo: float, antes: float, depois: float) -> list[float]:
+        dentro = next((c for c in telas if c.inicio + 1 / QUADROS < tempo < c.fim - 1 / QUADROS), None)
+        pontas = [dentro.inicio, dentro.fim] if dentro else []
+        return sorted((p for p in pontas if tempo - antes <= p <= tempo + depois), key=lambda p: abs(p - tempo))
+
+    prontas: list[ImagemNoVideo] = []
+    livre = 0.0
+    em_ordem = sorted(imagens, key=lambda i: i.inicio)
+    for imagem, seguinte in zip(em_ordem, [*em_ordem[1:], None]):
+        if e_dividida(imagem):
+            ate = min(duracao, seguinte.inicio if seguinte else duracao)
+            inicio = next((p for p in trocas(imagem.inicio, ENTRA_ANTES, ENTRA_DEPOIS) if p >= livre), imagem.inicio)
+            fim = next((p for p in trocas(imagem.fim, SAI_ANTES, SAI_DEPOIS)
+                        if p <= ate and IMAGEM_MINIMA <= p - inicio <= IMAGEM_MAXIMA + 1), imagem.fim)
+            if (inicio, fim) != (imagem.inicio, imagem.fim) and fim - inicio >= IMAGEM_MINIMA:
+                imagem = replace(imagem, inicio=inicio, fim=fim, pedido=[imagem.inicio, imagem.fim])
+        prontas.append(imagem)
+        livre = imagem.fim
+    return prontas
 
 
 def abrir_espaco(
@@ -97,20 +132,34 @@ def _onde_ha_detalhe(foto: Image.Image) -> float:
     return float((colunas * np.arange(len(colunas))).sum() / max(colunas.sum(), 1) / len(colunas))
 
 
-def _corte(foto: Image.Image, rostos: list[Caixa]) -> tuple[int, int, int, int] | None:
-    """O pedaço da foto que cobre a parte de cima, com os rostos dentro. None: perderia demais; mostre inteira."""
+def _juntas(caixas: Sequence[Caixa]) -> Caixa:
+    return (min(c[0] for c in caixas), min(c[1] for c in caixas), max(c[2] for c in caixas), max(c[3] for c in caixas))
+
+
+def _corte(foto: Image.Image, rostos: list[Caixa], onde: Caixa | None = None) -> tuple[int, int, int, int]:
+    """O pedaço da foto que vai para a parte de cima: o que a cobre, se o assunto cabe nele; senão, o menor que tem o
+    assunto inteiro. Sem saber qual é o assunto, a foto toda, se cobrir a tela custasse demais dela.
+
+    O assunto é a caixa `onde`, de quem olhou a foto, com os rostos se couberem juntos; sem ela, os rostos."""
     largura, altura = foto.size
     alvo = LARGURA / ALTURA_DE_CIMA
     proporcao = largura / altura
-    if 1 - min(proporcao, alvo) / max(proporcao, alvo) > PERDA_MAXIMA:
-        return None
+    perda = 1 - min(proporcao, alvo) / max(proporcao, alvo)
     w, h = (round(altura * alvo), altura) if proporcao > alvo else (largura, round(largura / alvo))
-    if rostos:
-        x0, y0 = min(r[0] for r in rostos), min(r[1] for r in rostos)
-        x1, y1 = max(r[2] for r in rostos), max(r[3] for r in rostos)
-        if (x1 - x0) * largura > 0.94 * w or (y1 - y0) * altura > 0.9 * h:
-            return None
+    assuntos = [_juntas([onde, *rostos]), onde] if onde else [_juntas(rostos)] if rostos else []
+    if assuntos:
+        x0, y0, x1, y1 = next(
+            (a for a in assuntos if (a[2] - a[0]) * largura <= CABE_DE_LADO * w and (a[3] - a[1]) * altura <= CABE_DE_PE * h),
+            assuntos[0])
+        if proporcao > alvo:
+            preciso = max((x1 - x0) * largura / CABE_DE_LADO, (1 - PERDA_COM_ASSUNTO) * largura)
+            w = w if preciso <= FAIXA_FINA * w else min(largura, round(preciso))
+        else:
+            preciso = max((y1 - y0) * altura / CABE_DE_PE, (1 - PERDA_COM_ASSUNTO) * altura)
+            h = h if preciso <= FAIXA_FINA * h else min(altura, round(preciso))
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    elif perda > PERDA_MAXIMA:
+        return 0, 0, largura, altura
     else:
         cx, cy = _onde_ha_detalhe(foto), 0.42  # o assunto de uma foto vertical costuma estar acima do meio
     x = min(max(round(cx * largura - w / 2), 0), largura - w)
@@ -118,14 +167,14 @@ def _corte(foto: Image.Image, rostos: list[Caixa]) -> tuple[int, int, int, int] 
     return x, y, x + w, y + h
 
 
-def _inteira(foto: Image.Image, tela: tuple[int, int]) -> Image.Image:
+def _inteira(foto: Image.Image, tela: tuple[int, int], margem: int = MARGEM_DA_FOTO) -> Image.Image:
     """A foto inteira sobre ela mesma desfocada e mais escura."""
     from PIL import ImageEnhance, ImageOps
 
     pequena = ImageOps.fit(foto, (tela[0] // 8, tela[1] // 8), Image.Resampling.LANCZOS)
     fundo = pequena.filter(ImageFilter.GaussianBlur(9)).resize(tela, Image.Resampling.BICUBIC)
     fundo = ImageEnhance.Brightness(fundo).enhance(0.62)
-    margem = MARGEM_DA_FOTO * DOBRO
+    margem *= DOBRO
     escala = min((tela[0] - 2 * margem) / foto.width, (tela[1] - 2 * margem) / foto.height)
     frente = foto.resize((round(foto.width * escala), round(foto.height * escala)), Image.Resampling.LANCZOS)
     fundo.paste(frente, ((tela[0] - frente.width) // 2, (tela[1] - frente.height) // 2))
@@ -159,22 +208,57 @@ def _achar_rostos(foto: Image.Image) -> list[Caixa]:
     return [c for c in caixas if c[3] - c[1] >= 0.5 * maior]
 
 
-def compor(arquivo: Path, tipo: str, saida: Path, achar_rostos=_achar_rostos) -> Path:
-    """A parte de cima da tela, no DOBRO do tamanho: a foto cobrindo tudo, a foto inteira ou o cartão."""
+def compor(
+    arquivo: Path, tipo: str, saida: Path, achar_rostos=_achar_rostos, onde: Sequence[float] | None = None,
+    baixada: bool = False,
+) -> Path:
+    """A parte de cima da tela, no DOBRO do tamanho: a foto cobrindo tudo, a foto inteira sobre o desfoque ou o cartão.
+
+    `baixada`: o arquivo é a foto como veio, e não a tela de 1080x1920 que a esteira gravou."""
     tela = (LARGURA * DOBRO, ALTURA_DE_CIMA * DOBRO)
     with Image.open(arquivo) as aberta:
-        foto = miolo(aberta.convert("RGB"), tipo)
+        foto = aberta.convert("RGB") if baixada else miolo(aberta.convert("RGB"), tipo)
     if tipo == "noticia":
         quadro = _cartao(foto, tela)
     else:
-        corte = _corte(foto, achar_rostos(foto))
-        quadro = foto.crop(corte).resize(tela, Image.Resampling.LANCZOS) if corte else _inteira(foto, tela)
+        corte = _corte(foto, achar_rostos(foto), tuple(onde) if onde else None)
+        pedaco = foto.crop(corte)
+        cobre = abs(pedaco.width * tela[1] - pedaco.height * tela[0]) <= 2 * max(tela)  # a menos do arredondamento
+        margem = MARGEM_DA_FOTO if pedaco.size == foto.size else 0  # o pedaço já tem folga em volta do assunto
+        quadro = pedaco.resize(tela, Image.Resampling.LANCZOS) if cobre else _inteira(pedaco, tela, margem)
     quadro.save(saida)
     return saida
 
 
+def da_imagem(pasta: Path, imagem: ImagemNoVideo, saida: Path) -> Path:
+    """A parte de cima para uma imagem do corte: da foto como foi baixada, se o arquivo dela ainda é o que a esteira gravou."""
+    original = Path(pasta) / imagem.original
+    if imagem.original and original.is_file() and original.stat().st_mtime_ns >= imagem.modificado_ns:
+        return compor(original, imagem.tipo, saida, onde=imagem.onde, baixada=True)
+    return compor(Path(pasta) / imagem.arquivo, imagem.tipo, saida)
+
+
+def previa(foto: Path, saida: Path, onde: Sequence[float] | None = None) -> Path:
+    """A tela do corte com esta foto, para quem escolhe: ela em cima, a legenda na emenda e o lugar de quem fala."""
+    compor(foto, "foto", saida, onde=onde, baixada=True)
+    with Image.open(saida) as aberta:
+        de_cima = aberta.convert("RGB").resize((LARGURA, ALTURA_DE_CIMA), Image.Resampling.LANCZOS)
+    tela = Image.new("RGB", (LARGURA, ALTURA), (58, 58, 62))
+    tela.paste(de_cima, (0, 0))
+    desenho = ImageDraw.Draw(tela)
+    desenho.rounded_rectangle((140, ALTURA_DE_CIMA - 60, LARGURA - 140, ALTURA_DE_CIMA + 60), 20, fill=(0, 0, 0))
+    fonte = ImageFont.truetype(str(ARQUIVO_FONTE), 56)
+    for y, texto in ((ALTURA_DE_CIMA, "aqui vai a legenda"), ((ALTURA_DE_CIMA + ALTURA) // 2, "aqui fica quem fala")):
+        desenho.text((LARGURA / 2, y), texto, font=fonte, fill=(235, 235, 235), anchor="mm")
+    tela.save(saida)
+    return saida
+
+
 def filtro_da_foto(entrada: int, saida: str, ordem: int, imagem: ImagemNoVideo) -> str:
-    """A foto composta, com aproximação lenta na posição par e afastamento na ímpar, no tamanho da parte de cima."""
+    """A foto composta, com aproximação lenta na posição par e afastamento na ímpar, no tamanho da parte de cima.
+
+    Ela começa um quadro antes, escondida: o `concat` arredonda o tempo de cada trecho para baixo, e o quadro da troca
+    passava antes de ela chegar. Quem a mostra na hora certa é o `colar`."""
     inicio, fim = na_grade(imagem.inicio), na_grade(imagem.fim)
     passo = f"{ZOOM - 1:.4f}*in/{max(round((fim - inicio) * QUADROS) - 1, 1)}"
     z = f"(1+{passo})" if ordem % 2 == 0 else f"({ZOOM}-{passo})"
@@ -182,7 +266,7 @@ def filtro_da_foto(entrada: int, saida: str, ordem: int, imagem: ImagemNoVideo) 
     return (
         f"[{entrada}:v]format=yuv444p,perspective=x0='{x0}':y0='{y0}':x1='{x1}':y1='{y0}':x2='{x0}':y2='{y1}':x3='{x1}':y3='{y1}'"
         f":interpolation=linear:eval=frame,scale={LARGURA}:{ALTURA_DE_CIMA}:flags=area:out_range=tv,setsar=1,format=yuv420p,"
-        f"setpts=PTS-STARTPTS+{inicio:.3f}/TB[{saida}]"
+        f"setpts=PTS-STARTPTS+{max(0, inicio - 1 / QUADROS):.3f}/TB[{saida}]"
     )
 
 

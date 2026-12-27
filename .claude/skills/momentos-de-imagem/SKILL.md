@@ -12,15 +12,15 @@ description: Chooses when an image appears in a clip and which one (free Wikimed
 
 ## Escolher
 
-- De 3 a 6 momentos por corte, cada um de 2 a 5 s, sem sobreposição. Se nada na fala pede imagem, nenhum: imagem fora do
-  assunto é pior do que ficar sem.
+- No máximo 6 momentos por corte, cada um de 2 a 5 s, sem sobreposição. Se nada na fala pede imagem, nenhum: imagem fora
+  do assunto é pior do que ficar sem.
 - Um momento ilustra o que está sendo dito naquele instante. Não ilustre o óbvio (o rosto de quem já está na tela).
 - Pergunte: quem assiste precisa **ver** isto para entender? Só então entra imagem, e na palavra em que a coisa é dita.
   Nada no corte pede imagem? `momentos: []` é resposta certa.
 - Nunca nos 3 primeiros segundos (o gancho é o rosto), nos 3 últimos, em cima da frase de efeito nem de riso, choro ou
   espanto. Entre uma imagem e outra, pelo menos 3 s de vídeo.
 - `tipo`:
-  - `foto`: lugar, objeto, evento ou pessoa pública com foto livre. `busca` em inglês costuma render mais no Commons.
+  - `foto`: lugar, objeto, evento ou pessoa pública com foto livre.
   - `noticia`: só com manchete, veículo e data **conferidos na fonte original**. A esteira gera o cartão do canal;
     nunca imite a página de um veículo.
   - `ia`: só para conceito abstrato ou cena genérica.
@@ -41,9 +41,19 @@ description: Chooses when an image appears in a clip and which one (free Wikimed
   corrija se você sabe quem é. Se não sabe, não peça foto dela.
 - `o_que`: coisa com nome próprio, como na Wikipédia ("Porto de Santos"). Use `quem` ou `o_que`, não os dois.
 - `contexto`: o que separa dois xarás. "prefeito do Recife, PSB" serve; "político importante" não. Obrigatório com `quem`.
-- `buscas`: até 3 termos, do mais exato ao mais amplo. Descreva a cena, não a ideia: "fila de caminhões rodovia", não
-  "caos logístico". Lugar e fato do Brasil acham mais em português; o resto, em inglês.
+- `buscas`: até 3 buscas de 2 ou 3 palavras, como alguém escreveria no título da foto. A procura lê os títulos: palavra a
+  mais esconde a foto. O objeto e o lugar, não a ideia nem a ação: "fila caminhões Santos", não "caos logístico". Uma no
+  idioma do lugar de que se fala, outra em inglês, a terceira com um sinônimo.
 - `busca`: preencha sempre com o melhor termo. É a única que vale com `[imagens] busca = "simples"`.
+
+O Commons tem muito lugar, obra, objeto, bicho, comida e acontecimento com nome, e quase nenhuma cena de banco de imagens:
+
+| Em vez de | Peça |
+|---|---|
+| "scientist discussing results computer" | Nada, ou "microscope laboratory" se a fala cita o laboratório |
+| "alunos com computador na sala de aula" | "students classroom", "sala de aula alunos" |
+| "data analysis laptop charts" | Nada: ninguém precisa ver isso para entender |
+| "red wine glass on a table" | "glass red wine", "taça de vinho" |
 
 **Foto da pessoa errada é pior que nenhuma foto.** Quem é se confirma pela fonte (título, descrição, categoria,
 Wikidata), nunca pela aparência. Olhe a data: foto antiga não ilustra o cargo de hoje.
@@ -71,7 +81,8 @@ Wikidata), nunca pela aparência. Olhe a data: foto antiga não ilustra o cargo 
 ```
 
 Depois rode `esteira validar "<pasta>"`, busque e **olhe a folha de miniaturas** antes de escolher: a foto tem de mostrar o
-que a fala diz, não algo com o mesmo nome. Nenhuma serve? Fique sem imagem naquele momento.
+que a fala diz, não algo com o mesmo nome. Nenhuma serve? Fique sem imagem naquele momento: é resposta final, e o corte sai
+assim. Só rode de novo o momento `pendente`, que é serviço fora do ar.
 
 Baixar as fotos escolhidas depende do que o dono liberou em `[automatico]`, no `clipline.toml`:
 

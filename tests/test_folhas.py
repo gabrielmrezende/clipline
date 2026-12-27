@@ -60,7 +60,8 @@ def test_legenda_autor_longo_mantem_licenca_inteira():
     assert licenca == "CC BY-SA 4.0"
 
 
-@pytest.mark.parametrize(("largura", "altura", "esperado"), [(1000, 1500, "vertical"), (1000, 2000, "vertical"), (1000, 1499, "horizontal"), (2000, 1000, "horizontal")])
+@pytest.mark.parametrize(("largura", "altura", "esperado"), [(1000, 1500, "vertical"), (1000, 1300, "vertical"), (3000, 4000, "vertical"), (1000, 1050, "quadrada"),
+                                                        (1000, 1000, "quadrada"), (1100, 1000, "horizontal"), (2000, 1000, "horizontal")])
 def test_legenda_orientacao(largura, altura, esperado):
     assert _legenda(1, cand(0, largura=largura, altura=altura))[0] == f"1 · {esperado} · sem data"
 

@@ -621,3 +621,27 @@ def test_gravacao_de_tela_com_poucos_quadros_sai_inteira(tmp_path):
         with Image.open(quadro) as imagem:
             centro = imagem.convert("RGB").getpixel((540, 960))
         assert centro.index(max(centro)) == cor, (segundo, centro)
+
+
+def test_a_camera_que_muda_na_folga_do_fim_nao_pisca(tmp_path):
+    """A última palavra passa 0,5 s do enquadramento, e a câmera muda no meio dela: a imagem fica no quadro de antes."""
+    from esteira.planos import Plano
+
+    origem = tmp_path / "origem.mp4"
+    executar_ffmpeg([
+        "-y", "-f", "lavfi", "-i", "color=c=red:s=1920x1080:r=30:d=4,drawbox=color=blue:t=fill:enable='gte(t,2.2)'",
+        "-f", "lavfi", "-i", "sine=frequency=440:duration=4", "-c:v", "libx264", "-preset", "ultrafast",
+        "-pix_fmt", "yuv420p", "-c:a", "aac", str(origem),
+    ])
+    saida = tmp_path / "final.mp4"
+    receita = Receita([(0.0, 2.5)], [Plano(0.0, 2.0, zoom=1.4)], [], encerramento=False)
+    renderizar_final(receita, origem, None, tmp_path, saida)
+    assert sondar(saida).duracao == pytest.approx(2.5, abs=0.1)
+    assert _vermelho(_quadro(saida, 2.4, tmp_path / "q.png").getpixel((540, 960)))
+
+
+def test_o_som_da_ultima_fala_desce_e_o_das_outras_so_emenda():
+    from esteira.planos import Plano
+
+    partes = render._filtro_das_falas([(0.0, 1.0, Plano(0, 1)), (3.0, 4.0, Plano(3, 4))], 0.0, "a", fade_final=0.05)
+    assert "afade=t=out:st=0.992000:d=0.008" in partes[0] and "afade=t=out:st=0.950000:d=0.05" in partes[1]

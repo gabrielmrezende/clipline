@@ -633,6 +633,7 @@ def _rostos(video: Path, duracao: float) -> list | None:
 
     if not (MODELOS / MODELO_DETECTOR).is_file():
         return None
+    # No instante exato: 0,25 s depois, a foto já saiu, o rosto subiu, e a legenda da emenda parecia estar em cima dele.
     return detectar(video, 0.0, duracao, _detector_opencv(reconhecer=False, de_perto=True), no_instante=True)
 
 

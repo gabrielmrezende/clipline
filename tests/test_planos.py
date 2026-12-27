@@ -248,3 +248,19 @@ def test_folha_com_planos_suave_e_dividido(tmp_path):
         imagem = imagem.convert("RGB")
         ciano = [imagem.getpixel((x, 225 * 0.4)) for x in range(130, 230)]
         assert any(g > 180 and b > 180 and r < 90 for r, g, b in ciano)  # o trajeto desenhado
+
+
+def test_a_folga_das_pontas_segue_o_enquadramento_do_lado():
+    planos = [Plano(1.0, 3.0, x=0.2, zoom=1.4), Plano(3.0, 7.0, x=0.8, zoom=1.6)]
+    segmentos = dividir_em_segmentos([(0.8, 7.5)], planos)
+    assert [(a, b, p.x, p.zoom) for a, b, p in segmentos] == [(0.8, 3.0, 0.2, 1.4), (3.0, 7.5, 0.8, 1.6)]
+    assert [(p.inicio, p.fim) for p in planos] == [(1.0, 3.0), (3.0, 7.0)]  # o enquadramento gravado não muda
+
+
+def test_a_camera_que_muda_na_folga_do_fim(monkeypatch):
+    from esteira import planos
+
+    monkeypatch.setattr(planos, "detectar_cortes", lambda video, de, ate: [t for t in (6.9, 7.3) if de <= t <= ate])
+    assert planos.troca_de_camera_na_folga("v.mp4", [(1.0, 7.5)], [Plano(1.0, 7.0)]) == 7.3
+    assert planos.troca_de_camera_na_folga("v.mp4", [(1.0, 7.0)], [Plano(1.0, 7.0)]) is None  # sem folga
+    assert planos.troca_de_camera_na_folga("v.mp4", [(1.0, 7.5)], []) is None  # sem enquadramento

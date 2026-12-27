@@ -13,10 +13,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   ("mais curto e sem a foto do Senado"). Só mexe no que o automático fez e a pessoa não tocou.
 - Resposta recusada diz o motivo em uma frase, no terminal e no começo do pedido, com os segundos em que o corte pode começar e
   terminar. Quando chega uma foto depois da resposta, só ela é perguntada: o que já foi respondido continua valendo.
-- Os pedidos ao agente ficaram um quarto menores e não se contradizem mais: levam só a parte da skill que serve à etapa. O
-  `LEIA.md` de exemplo do `Contexto/` não vai mais no pedido.
+- Os pedidos ao agente ficaram um quarto menores e não se contradizem mais: levam só a parte da skill que serve à etapa.
+- O modelo de `Contexto/` que ninguém preencheu não vai mais ao agente como se fosse regra do canal.
 - Seção `[automatico]` no `clipline.toml`: o que o dono libera de uma vez (canais pelo ID, fotos livres, imagem de IA
   com teto por episódio). Sem ela, nada muda para um canal já configurado.
+- `fazer "<pasta>" --mais 3`: mais cortes de um episódio pronto. Os que existem não mudam, e os novos não repetem trecho.
 - `fazer --sobre "impostos e pão"`: só trechos sobre esse assunto. Quando o episódio não fala dele, a esteira diz isso em
   vez de inventar um corte.
 - `refazer --tirar "a frase"` e `--devolver`: tira uma frase inteira do meio do corte, ou a traz de volta, também no painel.
@@ -42,8 +43,23 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - As palavras em que o modelo ficou na dúvida são guardadas: o agente não abre um corte num trecho confuso, e a
   conferência lista as que foram para a legenda.
 - O modo de cálculo é escolhido pela memória livre da placa: com outro programa usando a placa, a transcrição não cai mais.
+- A palavra não sai mais em pedaços na legenda: “j 'étais”, “d 'água”, “yuna .com” e “100 %” saem inteiras. As transcrições
+  já feitas também saem certas, sem transcrever de novo.
+- **A fala que a transcrição pulava volta.** Onde há voz e nenhuma palavra, e onde uma palavra saiu partida ao meio, a
+  esteira ouve de novo só aquele pedaço. O que aparece só entra quando duas escutas diferentes concordam.
+- **Transcrição sem pontos ganha pontos.** O trecho que veio sem pontuação é ouvido de novo com um exemplo pontuado, no
+  idioma do vídeo. Só os pontos e as maiúsculas são aproveitados: nenhuma palavra muda. A troca de pessoa também passa a
+  valer como fim de frase, na escolha e na conferência dos trechos.
+- O nome de quem fala, que o modelo às vezes escrevia na frente da frase (“MARTIN SPLITT-”), não entra mais.
 - Som gravado acima do limite (comum em Opus e AAC) não estoura mais antes da transcrição, e um canal invertido não anula
   o outro.
+
+### Pausas, começo e fim do corte
+- **Mudança de padrão.** Quem diz o que é pausa agora é um detector de voz, e não o volume: a pausa com barulho de rua ou
+  música no fundo também sai, e uma risada ou uma fala que a transcrição não entendeu fica. Vale para os cortes preparados
+  daqui em diante; um corte pronto não muda. Sem o faster-whisper instalado, continua valendo o volume.
+- A última palavra sai inteira, com uma folga curta e o som descendo, e a legenda dela fica na tela até o fim. O corte
+  também não abre mais com segundos só de música antes da voz.
 
 ### Quem fala
 - `vozes` separa quem fala **sem conta nem token**, no processador (extra `vozes-locais`, que o `preparar` instala), e conta
@@ -57,6 +73,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   sentido e um gancho escrito nos primeiros segundos. `clipline estilos --amostra` desenha os quatro no seu vídeo.
 - `refazer --estilo`, `--legenda-tamanho`, `--legenda-altura`, `--gancho` e `--sem-gancho` mudam um corte só.
 - `clipline capa`: três quadros bons de cada corte para a capa, e você escolhe.
+- `clipline traduzir <pasta> --para en`: a legenda dos cortes prontos em outro idioma, num `.srt` para subir na rede e, com
+  `--video`, na tela de um segundo arquivo. O agente traduz a frase inteira, no tamanho que dá para ler; o programa confere
+  números, negações e tamanho, e avisa quando a transcrição parece errada.
 
 ### Imagens
 - `[imagens] busca = "conferida"`: confirma na Wikidata quem é a pessoa citada, procura também na NASA quando o assunto é
@@ -65,6 +84,21 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `[imagens] disposicao = "dividida"`: a foto em cima e quem fala embaixo. `recorte = "assunto"`: o recorte procura o rosto
   ou o assunto da foto.
 - Quando o serviço de fotos está ocupado, a esteira espera, tenta de novo e marca o momento como pendente.
+- A procura vai pelos títulos do Wikimedia. A busca por texto livre quase sempre respondia "ocupado", e sobravam fotos de
+  assunto vizinho. Foto que não cita a coisa pedida no título, na descrição, nas categorias nem nos dados fica de fora. Em
+  40 momentos de 11 vídeos, os que têm uma foto certa para escolher foram de 21 para 38.
+- Na imagem dividida, a foto é cortada em volta do que precisa aparecer (o rosto, o objeto, a placa com o texto todo), e o
+  que não cabe entra inteiro. O último olhar mostra a foto nessa mesma tela, e não mais em tela cheia. A folha diz certo
+  se a foto é vertical, quadrada ou horizontal.
+- Na imagem dividida, a foto entra e sai na troca de tela da legenda. Antes, a frase começava na emenda e pulava para o
+  lugar de sempre na última palavra. Corte já montado não muda nem aparece como desatualizado.
+- Num corte de muitos pedaços, a parte de cima não pisca mais preta por um quadro na entrada da foto.
+- O crédito da foto e a fonte da notícia saem também em francês, italiano e alemão. Antes, saíam em português.
+- O `fazer` diz na primeira linha o que vai acontecer com as fotos e como liberar. O instalador e o `init` perguntam uma
+  vez, para canal novo, se as de licença livre podem entrar sozinhas; o Enter vale não. Sem a permissão, a proposta sai numa
+  procura só, e o último olhar vem depois do ok.
+- "Nenhuma foto serve" é resposta final: o corte sai sem imagem ali, em vez de pedir para rodar de novo. A segunda procura
+  não traz de volta uma foto recusada.
 - `[automatico] olhar`: o agente olha doze quadros do corte pronto e tira a imagem que não combina com a fala. O que ele acha
   grave (pessoa errada na tela, tela vazia, legenda errada ou que não se lê, fala cortada) não passa mais por pronto: a
   esteira tenta um conserto, o agente olha de novo e, se continua, o corte aparece como **precisa de revisão**, com o motivo,
@@ -78,6 +112,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   mesmo crédito em qualquer idioma: título, autor e licença.
 - `[voz] normalizar`: todos os cortes saem no mesmo volume. `por_pessoa`: aproxima o volume de quem fala baixo.
   `juntar_lados`: um microfone gravado só de um lado toca nos dois. Ligados em canal novo.
+- `[voz] limpar_ruido`: rua, ar-condicionado e chiado ficam 14 dB mais baixos, com um modelo de 11 MB que roda no próprio
+  computador. Cada corte é medido antes, e o som limpo ou com música de fundo não muda. Ligado em canal novo.
 - A imagem e o som não se afastam mais da legenda em cortes com muitas emendas (a diferença passava de 0,3 s com 45
   emendas; agora fica abaixo de 0,02 s), e a emenda não estala.
 - O corte sai a 30 quadros por segundo constantes, também de gravação de tela e de celular.
@@ -86,6 +122,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `publicar programar <pasta>` e `Programar os aprovados`, no painel: propõem uma data para cada corte e mostram o resumo
   antes. `[canal] fuso` define o fuso das datas (sem a chave, continua o de Brasília).
 - Os comandos `publicar` não aceitam mais opção abreviada: `--confirma` não vale como `--confirmar`.
+- Instagram: a versão da API passa a ser a 27, porque a 21 sai do ar em 21/01/2027. Vídeo com imagem de IA leva o rótulo do
+  próprio Instagram. `publicar conectar instagram` aceita também um token do Facebook, o único caminho em que a Meta
+  documenta o envio direto do arquivo. Vídeo fora dos limites do Reels (3 s a 15 min, 300 MB) é avisado antes.
 
 ### Conferência
 - `clipline conferir-corte`: mede o corte pronto (formato, volume, tela preta ou parada, rosto, legenda, pontas da frase,
@@ -98,6 +137,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   procurando rosto neles. O rosto que enche a tela e o pequeno demais também contam, e o número do episódio pode aparecer no
   texto sem estar na fala. A pausa só conta onde não há voz: a palavra esticada e a que a transcrição não entendeu não são
   mais pausa. A frase que só muda de altura quando o plano muda não é mais "sem tempo de ler".
+- O rosto é olhado no instante exato. Antes, o quadro vinha até 0,25 s depois, e na entrada e na saída de cada foto dividida a
+  conferência via a legenda em cima do rosto sem estar: o corte era remontado à toa e saía com falha.
 - `[legenda] altura` no `clipline.toml`: sobe ou desce a legenda. O padrão continua 1530.
 - `THIRD_PARTY_NOTICES.md` com o que foi adaptado de outros projetos.
 

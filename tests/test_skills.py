@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from esteira import cli, julgamento
+from esteira import cli, escolha, julgamento
 
 RAIZ = Path(__file__).resolve().parents[1]
 SKILLS = sorted(p.parent for p in (RAIZ / "skills").glob("*/SKILL.md"))
@@ -47,7 +47,8 @@ def test_as_skills_e_a_operacao_dizem_o_mesmo_que_o_automatico():
     imagens = (RAIZ / "skills" / "momentos-de-imagem" / "SKILL.md").read_text("utf-8")
     operacao = (RAIZ / "docs" / "operacao.md").read_text("utf-8")
     for texto in (imagens, operacao):
-        assert f"3 a {julgamento.MAXIMO_DE_MOMENTOS} momentos" in texto and "nenhum" in texto
+        assert f"no máximo {julgamento.MAXIMO_DE_MOMENTOS} momentos" in texto.lower() and "nenhum" in texto
+    assert f"de nenhum a {julgamento.MAXIMO_DE_MOMENTOS}" in escolha.texto_dos_momentos(60, "", "", julgamento.MAXIMO_DE_MOMENTOS)
     corte = {"numero": 1, "titulo": "t", "inicio": 0, "fim": 60, "clima": "leve"}
     escolhidos = julgamento.Escolhidos([corte], [{"notas": dict.fromkeys(julgamento.CRITERIOS, 8)}], [])
     campos = [linha.split(":")[0] for linha in julgamento.texto_dos_candidatos(escolhidos).splitlines() if ": " in linha]

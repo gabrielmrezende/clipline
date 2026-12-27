@@ -1,6 +1,7 @@
 """`clipline init`: layout de um canal novo, sem sobrescrever nada."""
 
 import argparse
+import io
 import os
 import subprocess
 import sys
@@ -163,7 +164,7 @@ def test_encontra_os_encerramentos_e_a_logo_que_ja_estao_la(tmp_path):
 
 
 def test_perguntas_preenchem_o_que_falta(repositorio_falso, capsys):
-    respostas = iter(["", "Canal da Ana", "anaconversa", "", "45", "noventa", "90", "en"])
+    respostas = iter(["", "Canal da Ana", "anaconversa", "", "45", "noventa", "90", "en", ""])
     perguntas = []
 
     def perguntar(rotulo, padrao):
@@ -185,9 +186,45 @@ def test_perguntas_preenchem_o_que_falta(repositorio_falso, capsys):
     assert "não é um número" in saida and "Próximos passos:" in saida and "doctor" in saida and "fazer" in saida
 
 
+@pytest.mark.parametrize("resposta, liberou", [
+    ("sim", True), ("S", True), ("yes", True), ("", False), ("não", False), ("depois eu vejo", False),
+])
+def test_as_fotos_livres_so_valem_com_o_sim_do_dono(repositorio_falso, capsys, resposta, liberou):
+    perguntas = []
+
+    def perguntar(rotulo, padrao):
+        perguntas.append((rotulo, padrao))
+        return resposta if "fotos" in rotulo else padrao
+
+    assert canal.executar(_args(), perguntar) == 0
+    assert config.ler(repositorio_falso / "clipline.toml").auto_fotos_livres is liberou
+    assert [p for r, p in perguntas if "fotos" in r] == ["não"]  # uma vez só, e o Enter não libera nada
+    explicacao = capsys.readouterr().out.split("Canal em")[0]
+    assert all(t in explicacao for t in ("Wikimedia", "licença", "crédito"))
+    texto = (repositorio_falso / "clipline.toml").read_text("utf-8")
+    assert f"fotos_livres = {'true' if liberou else 'false'}" in texto
+
+
+def test_so_o_dono_libera_as_fotos_pela_opcao(repositorio_falso, capsys):
+    """O instalador leva a resposta do dono; um agente não passa pela trava do --confirmar."""
+    assert canal.executar(_args("--sem-perguntas", "--fotos-livres")) == 2
+    assert "decisão do dono" in capsys.readouterr().err and not (repositorio_falso / "clipline.toml").exists()
+    assert canal.executar(_args("--sem-perguntas", "--fotos-livres", "--confirmar")) == 0
+    assert config.ler(repositorio_falso / "clipline.toml").auto_fotos_livres
+
+
+def test_sem_ninguem_no_terminal_as_fotos_ficam_desligadas(repositorio_falso, monkeypatch):
+    """Um "sim" que chega por um cano não é de uma pessoa: pode ser um agente respondendo tudo."""
+    monkeypatch.setattr("builtins.input", lambda _: "sim" if "fotos" in _ else "")
+    monkeypatch.setattr(canal.sys, "stdin", io.StringIO("sim\n" * 20))
+    assert canal.executar(_args()) == 0
+    assert not config.ler(repositorio_falso / "clipline.toml").auto_fotos_livres
+
+
 def test_flags_nao_perguntam(repositorio_falso):
     def perguntar(rotulo, padrao):
-        raise AssertionError(f"perguntou {rotulo}")
+        assert "fotos" in rotulo, f"perguntou {rotulo}"  # a única sem opção livre: quem decide é o dono
+        return padrao
 
     flags = ["--canal", "Conversa Já", "--arroba", "@conversaja", "--perfil-tiktok", "https://tiktok.com/@pj",
              "--duracao-minima", "30", "--duracao-maxima", "75", "--prefixo-credenciais", "pj", "--idioma", "es"]

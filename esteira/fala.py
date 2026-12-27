@@ -49,12 +49,17 @@ def idioma() -> str:
 
 
 @contextmanager
-def no_episodio(pasta: Path) -> Iterator[None]:
-    marca = _DO_EPISODIO.set(do_episodio(pasta))
+def em(idioma: str) -> Iterator[None]:
+    """O que roda aqui dentro escreve neste idioma (a legenda traduzida)."""
+    marca = _DO_EPISODIO.set(idioma)
     try:
         yield
     finally:
         _DO_EPISODIO.reset(marca)
+
+
+def no_episodio(pasta: Path):
+    return em(do_episodio(pasta))
 
 
 def no_idioma_do_episodio(funcao: Callable) -> Callable:

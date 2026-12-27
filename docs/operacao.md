@@ -172,9 +172,9 @@ corte só.
 .venv\Scripts\python.exe -m esteira preparar "<pasta do episódio>"
 ```
 
-Cria `montagem.json`, `legenda.srt` e `registro.json` em `trabalho/`. Antes de cortar uma pausa, a esteira mede o
-áudio: se houver som (riso, "uhum", fala que a transcrição perdeu) ou alguém falando nela segundo o `vozes.json`, a
-pausa fica, e o `edicoes.md` registra "pausa com som mantida". A
+Cria `montagem.json`, `legenda.srt` e `registro.json` em `trabalho/`. Antes de cortar uma pausa, a esteira procura voz
+nela: sai só a parte vazia, mesmo com barulho ou música no fundo. O que parece ser da pessoa (riso, "uhum", fala que a
+transcrição perdeu) fica, e o `edicoes.md` registra "pausa com som mantida". A
 música sai do clima do corte. Use `--numero N` para um corte só e `--forcar`
 para refazer.
 
@@ -222,7 +222,7 @@ como cada estilo fica, `estilos --amostra <pasta>`.
 ## 7. Imagens
 
 Ler `trabalho/legenda.srt` de cada corte e gravar `trabalho/pedidos.json` com
-3 a 6 momentos, ou nenhum se nada na fala pede imagem. Os tempos ficam em segundos, na linha do tempo do `corte.mp4`.
+no máximo 6 momentos, ou nenhum se nada na fala pede imagem. Os tempos ficam em segundos, na linha do tempo do `corte.mp4`.
 Todo momento tem `nome`, um rótulo curto.
 
 ```json
@@ -432,8 +432,8 @@ O `agendar` recusa, e diz o motivo, quando:
 - o vídeo foi aprovado pelo painel, tem imagem de IA e falta o aviso de IA em algum texto das redes pedidas.
 - o vídeo foi aprovado pelo painel, tem foto livre e falta o crédito dela (o autor ou o link) em algum texto.
 
-Vídeo com imagem de IA vai com o rótulo nativo de conteúdo sintético no YouTube e no TikTok direto. No Instagram e
-no TikTok em rascunho, o resumo lembra de ligar o rótulo no app.
+Vídeo com imagem de IA vai com o rótulo nativo de conteúdo sintético no YouTube, no Instagram e no TikTok direto. No
+TikTok em rascunho, o resumo lembra de ligar o rótulo no app.
 
 Com o vídeo aprovado pelo painel, o resumo diz quantas imagens de IA estão no vídeo
 e lista os créditos das fotos que estão nele (autor, licença e link). Com o vídeo
@@ -489,6 +489,12 @@ Contas de desenvolvedor, em nome do canal:
    - adicionar @meucanal como testadora do Instagram e aceitar o
      convite no app;
    - em "Gerar tokens de acesso", gerar o token da conta.
+
+   A Meta só documenta o envio direto do arquivo para quem entra pelo Facebook. Se o Instagram recusar o vídeo com
+   "não aceitou o envio direto", use o outro caminho: ligue o Instagram profissional a uma Página, peça no app as
+   permissões `instagram_basic`, `instagram_content_publish`, `pages_show_list` e `pages_read_engagement`, gere um token
+   de longa duração do Facebook e cole no mesmo `publicar conectar instagram`. O clipline reconhece qual é e guarda só o
+   token da Página.
 3. **TikTok.** Em https://developers.tiktok.com:
    - criar um app com Login Kit e Content Posting API;
    - registrar o endereço de retorno `http://localhost:8765/retorno`.

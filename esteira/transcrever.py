@@ -10,7 +10,7 @@ from dataclasses import replace
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from esteira import certeza, fala, pesos, som
+from esteira import certeza, fala, ouvir_de_novo, pedacos, pesos, som, tempos_da_voz, voz_no_som
 from esteira.modelos import Palavra
 
 MODOS = [
@@ -36,6 +36,8 @@ LOTES = {"cuda": (8, 2), "cpu": (4, 1)}
 # Um segundo não comporta tantas palavras. Uma fila delas em tempo quase zero é o Whisper repetindo o que já ouviu.
 PALAVRAS_POR_SEGUNDO = 25
 FILA_SUSPEITA = 3
+PALAVRAS_DA_ETIQUETA = 4
+SEGUNDOS_POR_LETRA = 0.045  # a sigla dita mais depressa nos onze vídeos de teste levou 0,05
 SEMELHANCA_DO_NOME = 0.6
 # O glossário de exemplo: enquanto o dono não troca, não são nomes de ninguém.
 NOMES_DE_EXEMPLO = frozenset({
@@ -63,6 +65,35 @@ def sem_inventadas(palavras: list[Palavra]) -> list[Palavra]:
         if len(fila) < FILA_SUSPEITA or fila[-1].fim - fila[0].inicio > len(fila) / PALAVRAS_POR_SEGUNDO:
             saida += palavras[i:max(j, i + 1)]
         i = max(j, i + 1)
+    return saida
+
+
+def _etiqueta(palavras: list[Palavra], i: int) -> int:
+    """Depois de qual palavra acaba a etiqueta que começa em `i`; o próprio `i` quando não há uma."""
+    for j in range(i, min(i + PALAVRAS_DA_ETIQUETA, len(palavras))):
+        texto = palavras[j].texto
+        if len(_chave(texto)) < 2 or not texto.isupper():
+            return i
+        if texto.endswith(("-", ":", "–", "—")):
+            dentro = palavras[i:j + 1]
+            rapida = dentro[-1].fim - dentro[0].inicio < sum(len(_chave(p.texto)) for p in dentro) * SEGUNDOS_POR_LETRA
+            return j + 1 if rapida or dentro[-1].fim - dentro[-1].inicio < 0.02 else i
+    return i
+
+
+def sem_etiquetas(palavras: list[Palavra]) -> list[Palavra]:
+    """Sem o "MARTIN SPLITT-" que o Whisper põe na frente da fala, imitando uma legenda com o nome de quem fala.
+
+    Uma sigla dita de verdade leva tempo e não termina em traço: a etiqueta sai pelas três coisas juntas, maiúsculas, traço
+    e um tempo em que ninguém diria o nome. A palavra seguinte fica com esse tempo, que é o do começo dela."""
+    saida, i, comeco = [], 0, None
+    while i < len(palavras):
+        nova_frase = not saida or saida[-1].texto.endswith((".", "?", "!", "…", "-"))
+        if nova_frase and (depois := _etiqueta(palavras, i)) > i:
+            comeco, i = palavras[i].inicio if comeco is None else comeco, depois
+            continue
+        saida.append(palavras[i] if comeco is None else replace(palavras[i], inicio=comeco))
+        comeco, i = None, i + 1
     return saida
 
 
@@ -194,12 +225,15 @@ class Ouvinte:
         self._lotes, self._som, self._de = lotes, None, ("", 0)
         self.model = lotes.model  # quem descobre o idioma fala direto com ele
 
-    def transcribe(self, video: str, **opcoes):
+    def amostras(self, video: str):
         arquivo = Path(video)
         de = (video, arquivo.stat().st_mtime_ns if arquivo.exists() else 0)  # o mesmo nome pode ser outra gravação
         if self._som is None or self._de != de:
             self._som, self._de = som.ler(arquivo), de
-        return self._lotes.transcribe(self._som, **opcoes)
+        return self._som
+
+    def transcribe(self, video: str, **opcoes):
+        return self._lotes.transcribe(self.amostras(video), **opcoes)
 
 
 def criar_whisper(modo: tuple[str, str, str]):
@@ -240,7 +274,8 @@ def _escutar(
                 str(video), language=idioma, word_timestamps=True, vad_filter=True, batch_size=lote, **opcoes)
             blocos, total = [], getattr(info, "duration", 0) or 0
             for s in segmentos:
-                blocos.append([Palavra(p.word.strip(), p.start, p.end, certeza=getattr(p, "probability", 1.0)) for p in s.words])
+                blocos.append(pedacos.juntar(
+                    [Palavra(p.word, p.start, p.end, certeza=getattr(p, "probability", 1.0)) for p in s.words], idioma))
                 if progresso and total and s.words:
                     progresso(min(1.0, s.words[-1].end / total))
             return blocos
@@ -248,6 +283,26 @@ def _escutar(
             if lote == lotes[-1] or not _falta_memoria(erro):
                 raise
     raise AssertionError("sem lotes")
+
+
+def _conferir(
+    modelo, video: Path, idioma: str, lotes: tuple[int, ...], na_placa: bool, blocos: list[list[Palavra]],
+) -> tuple[list[list[Palavra]], voz_no_som.Escuta | None]:
+    """Os blocos com a fala que faltava e com pontos, e a voz do episódio. Só se ouve de novo o que saiu suspeito, e se isso
+    falhar vale o que já havia."""
+    amostras = getattr(modelo, "amostras", None)  # sem elas, não há como medir a voz
+    escuta = None
+    ouvir = ouvir_de_novo.ouvinte(modelo, str(video), idioma, lotes)
+    try:
+        escuta = voz_no_som.medir(amostras(str(video))) if amostras else None
+        if escuta is not None:
+            minimo = ouvir_de_novo.VOZ_MINIMA if na_placa else ouvir_de_novo.VOZ_MINIMA_SEM_PLACA
+            blocos, vazias = ouvir_de_novo.completar(blocos, escuta, ouvir, minimo)
+            escuta = replace(escuta, vazias=vazias)
+        blocos = ouvir_de_novo.pontuar(blocos, idioma, ouvir)
+    except (RuntimeError, MemoryError, TypeError, AttributeError) as erro:
+        print(f"Aviso: não consegui ouvir de novo os trechos suspeitos ({str(erro).strip()[:120]}).", file=sys.stderr)
+    return blocos, escuta
 
 
 def _com_nomes(modelo, video: Path, idioma: str, lotes: tuple[int, ...], nomes: list[str], blocos: list[list[Palavra]]) -> list[list[Palavra]]:
@@ -298,11 +353,15 @@ def transcrever(
                 raise
             indice += 1
 
-    blocos = [sem_inventadas(bloco) for bloco in blocos]
+    blocos = [sem_inventadas(sem_etiquetas(bloco)) for bloco in blocos]
+    blocos, escuta = _conferir(modelo, video, idioma, LOTES[modo[1]], modo[1] == "cuda", blocos)
     if nomes and modo[1] == "cuda":  # na CPU, ouvir duas vezes dobraria uma espera que já é longa
         blocos = _com_nomes(modelo, video, idioma, LOTES[modo[1]], nomes, blocos)
     saida.mkdir(parents=True, exist_ok=True)
     palavras = [p for bloco in blocos for p in bloco]
+    if escuta is not None:
+        palavras = tempos_da_voz.acertar(palavras, escuta)
+        voz_no_som.guardar(pasta, video, escuta)
     linhas = [
         f"[{_tempo(b[0].inicio)}] " + " ".join(p.texto for p in b) for b in blocos if b
     ]
@@ -332,7 +391,7 @@ def de_dez_em_dez(mostrar: Callable[[int], None]) -> Callable[[float], None]:
 def ler_palavras(pasta: Path) -> list[Palavra]:
     """As palavras do episódio, com quem disse cada uma quando a diarização rodou."""
     dados = json.loads((Path(pasta) / "transcricao" / "palavras.json").read_text("utf-8"))
-    return _com_vozes([Palavra(**p) for p in dados], pasta)
+    return _com_vozes(pedacos.consertar([Palavra(**p) for p in dados], fala.do_episodio(pasta)), pasta)
 
 
 def _com_vozes(palavras: list[Palavra], pasta: Path) -> list[Palavra]:

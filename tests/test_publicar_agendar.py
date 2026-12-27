@@ -414,7 +414,7 @@ def test_video_com_ia_vai_com_rotulo_nativo(episodio, tmp_path):
     (corte / "post.md").write_text(texto, "utf-8")
     pedido = preparar_pedido(pasta, 1, "2026-11-08 18:00", TODAS, AGORA)
     assert pedido.ia
-    assert "Rótulo de conteúdo de IA: enviado ao YouTube; ligue no app: Instagram, TikTok." in resumo(pedido, MODOS)
+    assert "Rótulo de conteúdo de IA: enviado ao YouTube e ao Instagram; ligue no app: TikTok." in resumo(pedido, MODOS)
 
 
 def test_o_ffprobe_roda_uma_vez_por_versao_do_video(episodio, monkeypatch):

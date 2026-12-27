@@ -10,9 +10,9 @@ from collections.abc import Sequence
 
 from esteira.legenda import _chave
 from esteira.modelos import Palavra
-from esteira.validar import INTERVALO_DE_FRASE
+from esteira.validar import parou
 
-FRASE_LONGA = 60  # palavras: acima disto a transcrição veio sem ponto final, e a pausa é que separa as frases
+FRASE_LONGA = 60  # palavras: acima disto a transcrição veio sem ponto final, e a pausa ou a troca de voz separa as frases
 ABREVIACOES = frozenset({"sr", "sra", "srs", "dr", "dra", "prof", "profa", "mr", "mrs", "ms", "st", "jr", "vs"})
 
 
@@ -50,7 +50,7 @@ def _nas_pausas(palavras: Sequence[Palavra], inicio: int, fim: int) -> list[tupl
         return [(inicio, fim)]
     saida, comeco = [], inicio
     for i in range(inicio, fim):
-        if palavras[i + 1].inicio - palavras[i].fim > INTERVALO_DE_FRASE:
+        if parou(palavras, i):
             saida.append((comeco, i))
             comeco = i + 1
     return [*saida, (comeco, fim)]
