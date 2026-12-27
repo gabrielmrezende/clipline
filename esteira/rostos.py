@@ -32,8 +32,9 @@ class Deteccao:
     assinatura: list[float]
 
 
-def _detector_opencv(reconhecer: bool = True):
-    """`reconhecer=False`: só acha os rostos, sem dizer de quem são (assinatura vazia). Bem mais rápido."""
+def _detector_opencv(reconhecer: bool = True, de_perto: bool = False):
+    """`reconhecer=False`: só acha os rostos, sem dizer de quem são (assinatura vazia). Bem mais rápido.
+    `de_perto`: num quadro sem rosto, procura de novo na metade do tamanho. O modelo perde o rosto que enche a tela."""
     import cv2
 
     import numpy as np
@@ -52,6 +53,10 @@ def _detector_opencv(reconhecer: bool = True):
         altura, largura = bgr.shape[:2]
         yunet.setInputSize((largura, altura))
         _, rostos = yunet.detect(bgr)
+        if rostos is None and de_perto:
+            yunet.setInputSize((largura // 2, altura // 2))
+            _, rostos = yunet.detect(cv2.resize(bgr, (largura // 2, altura // 2), interpolation=cv2.INTER_AREA))
+            rostos = None if rostos is None else np.hstack([rostos[:, :14] * 2, rostos[:, 14:]])
         saida = []
         for rosto in [] if rostos is None else rostos:
             assinatura = sface.feature(sface.alignCrop(bgr, rosto)).flatten().tolist() if sface else []
@@ -62,12 +67,14 @@ def _detector_opencv(reconhecer: bool = True):
     return detector
 
 
-def detectar(video: Path, inicio: float, fim: float, detector=None, fina: bool = False) -> list[Deteccao]:
+def detectar(
+    video: Path, inicio: float, fim: float, detector=None, fina: bool = False, no_instante: bool = False,
+) -> list[Deteccao]:
     """Um quadro a cada PASSO entre inicio e fim. `detector(quadro)` recebe o quadro
     RGB (numpy) e devolve [((x, y, w, h) em pixels, score, assinatura)].
 
-    `fina`: olha em LARGURA_FINA e no instante exato. Sem ela (o jeito de sempre), o `fps` do ffmpeg entrega o quadro de
-    até 0,25 s depois, e a última amostra de uma cena pode já ser da câmera seguinte."""
+    `fina`: olha em LARGURA_FINA e no instante exato. `no_instante`: só o instante exato. Sem elas (o jeito de sempre), o
+    `fps` do ffmpeg entrega o quadro de até 0,25 s depois, e a última amostra de uma cena pode já ser da câmera seguinte."""
     import numpy as np
     from PIL import Image
 
@@ -79,7 +86,7 @@ def detectar(video: Path, inicio: float, fim: float, detector=None, fina: bool =
         pasta = Path(pasta)
         executar_ffmpeg([
             "-ss", f"{inicio:.3f}", "-t", f"{fim - inicio:.3f}", "-i", str(video),
-            "-vf", f"fps={1 / PASSO}:round=up,scale={LARGURA_FINA}:-2" if fina else f"fps={1 / PASSO},scale={LARGURA_QUADRO}:-2",
+            "-vf", f"fps={1 / PASSO}{':round=up' if fina or no_instante else ''},scale={LARGURA_FINA if fina else LARGURA_QUADRO}:-2",
             "-q:v", "3",
             str(pasta / "q%05d.jpg"),
         ])

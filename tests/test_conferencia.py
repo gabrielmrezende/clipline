@@ -175,7 +175,11 @@ def test_imagem_parada():
 def test_rosto_na_borda_e_sem_rosto(corte):
     corte.rosto = (0.05, 0.45, 0.3, 0.2)
     assert corte.item("rosto").estado == FALHA and "borda" in corte.item("rosto").mensagem
-    assert corte.item("rosto", rostos=lambda v, d: []).estado == AVISO
+    assert corte.item("rosto", rostos=lambda v, d: [], quem_fala=None).estado == AVISO
+    # O episódio mostra a pessoa, e o recorte está na parede: o detector não acha nada, e a conta também não.
+    corte.quem = QuemOnde(corte.quem.falas, {"P1": [[100 + i * 0.5, 0.05, 0.4, 0.05, 0.1] for i in range(20)]})
+    item = corte.item("rosto", rostos=lambda v, d: [])
+    assert item.estado == AVISO and "do tempo em que o episódio mostra alguém" in item.mensagem
 
 
 def test_legenda_sobre_o_rosto(corte):
@@ -233,6 +237,48 @@ def test_ritmo():
     assert conferencia.julgar_ritmo(Receita([(0.0, 60.0)], [plano], cues), [(18.0, 22.0), (40.0, 44.0)])[0].estado == OK
     com_pausa = conferencia.julgar_ritmo(Receita([(0.0, 20.0)], [plano], [cues[0], cues[3]]), [])
     assert com_pausa[0].estado == FALHA and "pausa de 4.0 s" in com_pausa[0].mensagem
+
+
+def test_rosto_que_o_detector_perde_conta_pelo_enquadramento():
+    """O defeito real: "há rosto em só 44% do vídeo" e, no mesmo relatório, "rostos inteiros em 100%"."""
+    tempos = [i * 0.5 for i in range(40)]
+    achados = {t: [(300.0, 500.0, 700.0, 1000.0)] for t in tempos[:16]}
+    assert conferencia.julgar_rostos(achados, tempos, [])[0].estado == AVISO
+    na_conta = dict.fromkeys(tempos, True)
+    item = conferencia.julgar_rostos(achados, tempos, [], na_conta)[0]
+    assert item.estado == OK and "100%" in item.mensagem
+    fora = conferencia.julgar_rostos({}, tempos, [], dict.fromkeys(tempos, False))[0]
+    assert fora.estado == AVISO and "o episódio mostra alguém" in fora.mensagem
+
+
+@pytest.mark.parametrize("na_conta", [{}, {0.5: False}])
+def test_episodio_sem_gente_na_tela_nao_pede_rosto(na_conta):
+    item = conferencia.julgar_rostos({}, [i * 0.5 for i in range(40)], [], na_conta)[0]
+    assert (item.estado, item.mensagem) == (OK, conferencia.SEM_ROSTO)
+
+
+def test_so_audio_pula_tudo_o_que_fala_de_rosto(corte):
+    from esteira.fonte import SO_AUDIO
+
+    dados = json.loads((corte.pasta / "episodio.json").read_text("utf-8"))
+    (corte.pasta / "episodio.json").write_text(json.dumps(dados | {"ajustes_da_fonte": [SO_AUDIO]}), "utf-8")
+
+    def nunca(*_):
+        raise AssertionError("não há rosto a procurar aqui")
+
+    r = corte.conferir(rostos=nunca, quem_fala=nunca)
+    assert r.aprovado and r.avisos == [] and not {i.chave for i in r.itens} & {"quem-fala", "quadro"}
+    assert next(i for i in r.itens if i.chave == "rosto").mensagem == conferencia.SO_AUDIO
+
+
+def test_capa_sem_rosto_e_foto_nao_viram_aviso(corte):
+    corte.quem = QuemOnde([Fala(100.0, 110.0, None, 0.0)], {}, [100.0])
+    r = corte.conferir(rostos=lambda v, d: [], folha=False)
+    assert r.avisos == [] and {i.mensagem for i in r.itens if i.chave in ("rosto", "quem-fala")} == {conferencia.SEM_ROSTO}
+    parados = {p: [[100 + i * 0.5, x, 0.4, 0.1, 0.2] for i in range(20)] for p, x in (("P1", 0.42), ("P2", 0.55))}
+    corte.quem = QuemOnde([Fala(100.0, 110.0, None, 0.0)], parados, [100.0])
+    r = corte.conferir(folha=False)
+    assert next(i for i in r.itens if i.chave == "quem-fala").mensagem == conferencia.SO_FOTO
 
 
 def test_creditos(corte):
@@ -370,7 +416,7 @@ def test_o_cartao_do_gancho_no_video_e_o_rosto(corte, monkeypatch, tmp_path):
 def _tres_na_mesa(falas):
     """O caso que motivou a regra: mesa com três pessoas, e o recorte parado em quem está no meio."""
     lugares = {"P1": 0.17, "P2": 0.82, "P3": 0.49}
-    return QuemOnde(falas, {p: [[100 + i * 0.5, x, 0.18, 0.05, 0.12] for i in range(20)] for p, x in lugares.items()})
+    return QuemOnde(falas, {p: [[100 + i * 0.5, x + i % 2 * 0.006, 0.18, 0.05, 0.12] for i in range(20)] for p, x in lugares.items()})
 
 
 def test_quem_fala_fora_da_tela_reprova_o_corte(corte):

@@ -11,14 +11,16 @@ caras ficam em `trabalho/rostos.json`; o resultado, em `trabalho/falas.json`:
 import json
 from bisect import bisect
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
+from math import ceil
 from pathlib import Path
 
 from esteira import quem_fala, rostos
 from esteira.caminhos import gravar_atomico
 from esteira.cortar import TRABALHO, pasta_de_trabalho, pasta_do_corte
 from esteira.enquadrar import TrechoVoz
-from esteira.midia import ErroMidia, silencios, sondar
+from esteira.fonte import so_audio
+from esteira.midia import ErroMidia, imagem_parada, silencios, sondar
 from esteira.modelos import Corte
 from esteira.nitidez import com_transicoes, transicoes
 from esteira.pessoas import ler_pessoas
@@ -40,6 +42,7 @@ class Leitura:
     caminhos: list[list[int]] = field(default_factory=list)  # `rostos.trilhas`, sem quem foi colado por cima do vídeo
     bocas: list[list[float]] = field(default_factory=list)  # [tempo, número da trilha, movimento]
     silencios: list[tuple[float, float]] = field(default_factory=list)
+    parado: bool = False  # só som, ou a mesma imagem do começo ao fim
 
     def pessoas_por_trilha(self, pessoas: list[str]) -> list[str]:
         return [pessoas[c[0]] for c in self.caminhos]
@@ -69,20 +72,34 @@ def _guardado(arquivo: Path, corte: Corte) -> dict | None:
         return None
 
 
+def _da_imagem_parada(video: Path, corte: Corte) -> list[rostos.Deteccao]:
+    """Os rostos do primeiro quadro, repetidos até o fim do corte."""
+    achados = [d for d in rostos.detectar(video, corte.inicio, min(corte.fim, corte.inicio + rostos.PASSO), fina=True)
+               if d.tempo == corte.inicio]
+    quantos = max(1, ceil((corte.fim - corte.inicio) / rostos.PASSO))
+    return [replace(d, tempo=corte.inicio + k * rostos.PASSO) for k in range(quantos) for d in achados]
+
+
 def ler_corte(
     video: Path, destino: Path, corte: Corte, tamanho: tuple[int, int], forcar: bool = False,
     detectar: Callable | None = None, observar: Callable = quem_fala.observar,
 ) -> Leitura:
-    """Mede o que ainda não foi medido neste corte e guarda em `trabalho/rostos.json`."""
+    """Mede o que ainda não foi medido neste corte e guarda em `trabalho/rostos.json`. Só som não tem rosto a procurar, e
+    numa imagem parada (a capa, uma foto) basta um quadro: a busca inteira levava minutos para achar nada."""
     arquivo = Path(destino) / TRABALHO / ROSTOS
     dados = None if forcar else _guardado(arquivo, corte)
     novo = dados is None
     if dados is None:
-        achar = detectar or (lambda v, a, b: rostos.detectar(v, a, b, fina=True))
-        dados = {"inicio": corte.inicio, "fim": corte.fim, "largura": rostos.LARGURA_FINA,
-                 "limites": com_transicoes(limites_de_cena(video, corte.inicio, corte.fim),
-                                           transicoes(video, corte.inicio, corte.fim)),
-                 "deteccoes": achar(video, corte.inicio, corte.fim)}
+        dados = {"inicio": corte.inicio, "fim": corte.fim, "largura": rostos.LARGURA_FINA}
+        if so_audio(Path(destino).parent):
+            dados |= {"limites": [corte.inicio, corte.fim], "deteccoes": [], "parado": True}
+        elif detectar is None and imagem_parada(video, corte.inicio, corte.fim):
+            dados |= {"limites": [corte.inicio, corte.fim], "deteccoes": _da_imagem_parada(video, corte), "parado": True}
+        else:
+            achar = detectar or (lambda v, a, b: rostos.detectar(v, a, b, fina=True))
+            dados |= {"limites": com_transicoes(limites_de_cena(video, corte.inicio, corte.fim),
+                                                transicoes(video, corte.inicio, corte.fim)),
+                      "deteccoes": achar(video, corte.inicio, corte.fim)}
     deteccoes, limites = dados["deteccoes"], dados["limites"]
     caminhos = rostos.trilhas(deteccoes, limites)
     colados = rostos.colados_na_tela(deteccoes, caminhos, limites)
@@ -90,13 +107,14 @@ def ler_corte(
     if "bocas" not in dados:
         novo = True
         numeradas = [str(n) for n in range(len(caminhos))]
-        vistos = observar(video, corte.inicio, corte.fim, [[deteccoes[i] for i in c] for c in caminhos], numeradas, tamanho)
+        trilhas = [[deteccoes[i] for i in c] for c in caminhos]
+        vistos = [] if dados.get("parado") else observar(video, corte.inicio, corte.fim, trilhas, numeradas, tamanho)
         dados["bocas"] = [[round(m.tempo, 3), int(m.pessoa), round(m.valor, 4)] for m in vistos]
         dados["silencios"] = [[round(a, 3), round(b, 3)] for a, b in silencios(video, corte.inicio, corte.fim)]
     if novo:
         guardar = {**dados, "deteccoes": [asdict(d) for d in deteccoes]}
         gravar_atomico(pasta_de_trabalho(destino) / ROSTOS, json.dumps(guardar))
-    return Leitura(corte, limites, deteccoes, caminhos, dados["bocas"], [tuple(s) for s in dados["silencios"]])
+    return Leitura(corte, limites, deteccoes, caminhos, dados["bocas"], [tuple(s) for s in dados["silencios"]], dados.get("parado", False))
 
 
 def identificar(leituras: list[Leitura], conhecidas: dict[str, list[float]]) -> tuple[list[list[str]], dict[str, list[float]]]:

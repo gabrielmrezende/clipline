@@ -120,3 +120,12 @@ def test_credito_em_outro_idioma_nao_vira_numero_fora_da_fala():
 
     texto = {"tiktok": f"Nigeria trains new editors.\n\n{credito('Rains Will Fall', 'en')}"}
     assert avisos_com_a_fala(texto, "Nigeria trains new editors", "en", credito("Rains Will Fall")) == []
+
+
+def test_numero_do_episodio_nao_precisa_estar_na_fala(tmp_path):
+    episodio = tmp_path / "Mesa 04 - Ana"
+    (episodio / "01-a").mkdir(parents=True), (episodio / "02-b").mkdir()
+    (episodio / "episodio.json").write_text('{"quadro": "Mesa 360", "numero": 4}', "utf-8")
+    assert conferir_post_do_corte(_pasta(episodio / "01-a", "Episódio 4 do Mesa 360.")) == ([], [])
+    avisos = conferir_post_do_corte(_pasta(episodio / "02-b", "A ponte. São 7 obras."))[1]
+    assert avisos == ["tiktok: o número 7 não está na fala do corte; confira"]

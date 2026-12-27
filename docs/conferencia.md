@@ -13,7 +13,7 @@ folha com 8 quadros, `trabalho/conferencia.jpg`, com os pontos ruins marcados em
 | Formato | não é 1080x1920 a 30 quadros, sem som, fim cortado | passa do limite dos Shorts |
 | Som | mudo, pico acima de +0,5 dBTP, ou mais de 1 LU longe do alvo (7 abaixo ou 4 acima num canal que não nivela a voz) | pico acima de -1 dBTP (-0,5 sem nivelar), volume que varia mais de 10 LU; sem nivelar, 4 LU abaixo ou 2 acima |
 | Imagem | tela preta de 0,4 s ou mais, parada por 10 s | parada por 3 s |
-| Rosto | sai pela borda em mais de 20% dos quadros com rosto | aparece em menos da metade do vídeo |
+| Rosto | sai pela borda em mais de 20% dos quadros com rosto | aparece em menos da metade do tempo em que o episódio mostra alguém |
 | Quem fala | está na tela em menos de 90% da fala, ou some por mais de 1,5 s seguidos com a câmera do episódio mostrando essa pessoa | não dá para saber quem fala |
 | Enquadramento | o rosto de quem o plano mostra, ou de quem fala, cortado pela borda em mais de 5% dos momentos ou por mais de 1 s seguido; recorte que anda mais de 0,7 tela por segundo; rosto borrado num plano que a esteira pode afastar | rosto de quem está ao lado pela metade na borda; rosto borrado porque o episódio tem pouca definição |
 | Legenda | encosta na borda da tela ou cobre mais de 3% do rosto | fica atrás do nome e do texto que os aplicativos mostram |
@@ -30,6 +30,9 @@ folha com 8 quadros, `trabalho/conferencia.jpg`, com os pontos ruins marcados em
 
 "Contraste" procura cada tela de legenda nos quadros do vídeo pronto e compara a cor da letra com a dos pixels em volta
 dela, então acusa também a legenda que não foi desenhada. Interjeição que a legenda pula ("hum") não conta como fala.
+
+Rosto, quem fala e enquadramento só valem quando há alguém na imagem. Num episódio só de áudio, a esteira nem procura rosto;
+numa imagem parada (a capa do programa) ou numa foto com um enfeite que se mexe, ela não reclama de não saber quem fala.
 
 "Palavras" transcreve o corte pronto de novo e compara com a legenda; `--sem-ouvir` pula essa parte. O que não pôde ser
 medido (falta o Whisper ou os modelos de rosto) sai como **não conferido**, nunca como aprovado.

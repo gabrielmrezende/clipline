@@ -4,6 +4,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -44,6 +45,8 @@ class Midia:
     fps: float = 0.0
 
 
+PONTOS_DA_IMAGEM = 6  # quadros comparados para dizer que a imagem não muda
+MESMA_IMAGEM = 12  # de 255, no ponto que mais mudou; medido: 0 na imagem parada, mais de 100 com alguém na tela
 SEM_QUADRO = 0.4  # segundos sem quadro novo: um vídeo de câmera nunca fica tanto
 
 
@@ -103,6 +106,25 @@ def quadro_parado(video: Path, inicio: float, fim: float) -> float | None:
     if all(b - a <= SEM_QUADRO for a, b in zip(dentro, [*dentro[1:], fim])):
         return None
     return na_tela
+
+
+def imagem_parada(video: Path, inicio: float, fim: float) -> bool:
+    """A mesma imagem entre `inicio` e `fim`: a capa do programa, uma foto, um slide. Para no primeiro quadro diferente:
+    num vídeo comum, abre só dois."""
+    primeiro = b""
+    with tempfile.TemporaryDirectory(prefix="parada-") as pasta:
+        for k in range(PONTOS_DA_IMAGEM):
+            arquivo = Path(pasta) / f"{k}.gray"
+            try:
+                executar_ffmpeg(["-ss", f"{inicio + (fim - inicio) * (k + 0.5) / PONTOS_DA_IMAGEM:.3f}", "-i", str(video), "-frames:v", "1",
+                                 "-vf", "scale=160:90", "-pix_fmt", "gray", "-f", "rawvideo", str(arquivo)])
+                quadro = arquivo.read_bytes()
+            except (ErroMidia, OSError):
+                return False
+            primeiro = primeiro or quadro
+            if not quadro or max(abs(a - b) for a, b in zip(primeiro, quadro)) > MESMA_IMAGEM:
+                return False
+    return True
 
 
 def silencios(video: Path, inicio: float, fim: float) -> list[tuple[float, float]]:

@@ -18,10 +18,12 @@ from pathlib import Path
 from esteira import config, quem_fala, rostos
 from esteira.aparencia import resolver
 from esteira.acompanhar import Amostra, acompanhar_planos, rosto_do_plano
+from esteira.conferir_quadro import so_foto
 from esteira.cortar import TRABALHO, ler_aprovados, pasta_de_trabalho, pasta_do_corte
 from esteira.enquadrar import Cena, Rosto, TrechoVoz, _mmss, enquadrar_cena, falante_em
 from esteira.dividida import dividir_planos
-from esteira.leitura import ROSTOS, Leitura, achar_falas, gravar_falas, identificar, ler_corte, tamanho_do_video
+from esteira.fonte import so_audio
+from esteira.leitura import ROSTOS, Leitura, achar_falas, gravar_falas, identificar, ler_corte, ler_falas, tamanho_do_video
 from esteira.midia import ErroMidia
 from esteira.modelos import Corte, Palavra
 from esteira.nitidez import olhar_cena
@@ -275,6 +277,10 @@ def planejar_episodio(
     except FileNotFoundError:
         palavras = []
 
+    sem_imagem = so_audio(pasta)
+    if sem_imagem:
+        detectar = observar = lambda *_: []
+
     def pedido(corte: Corte) -> bool:
         return numeros is None or corte.numero in numeros
 
@@ -374,6 +380,11 @@ def planejar_episodio(
                 gravar_planos(trabalho, planos)
                 if pela_boca:
                     gravar_falas(destino, leitura, quem, falas[corte.numero])
+                    lido = ler_falas(destino, corte)
+                    if leitura.parado or lido and so_foto(lido):
+                        alertas = []  # numa capa ou numa foto, ninguém fala na tela
+                if sem_imagem:
+                    alertas = []
                 (trabalho / ALERTAS).write_text(json.dumps(alertas, ensure_ascii=False, indent=1), "utf-8")
                 resultado = f"ok com alertas: {'; '.join(alertas)}" if alertas else "ok"
             rotulos = [_rotulo(i + 1, p, trechos, pessoas, nomes, palavras) for i, p in enumerate(planos)]

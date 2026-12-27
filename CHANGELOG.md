@@ -87,6 +87,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - Um conserto automático nunca piora o corte: a versão de antes fica guardada inteira, as duas são comparadas e a melhor
   fica. Se a luz cai no meio, o corte volta ao que era na próxima vez que o episódio, ou o painel, é aberto.
 - O conserto do enquadramento mantém na tela quem mais fala em cada plano. O rosto do vizinho cortado na borda é só aviso.
+- Menos aviso falso. Só áudio, capa parada e foto não reclamam mais de rosto nem de quem fala, e a esteira não gasta minutos
+  procurando rosto neles. O rosto que enche a tela e o pequeno demais também contam, e o número do episódio pode aparecer no
+  texto sem estar na fala.
 - `[legenda] altura` no `clipline.toml`: sobe ou desce a legenda. O padrão continua 1530.
 - `THIRD_PARTY_NOTICES.md` com o que foi adaptado de outros projetos.
 

@@ -27,11 +27,14 @@ from esteira.quadro import (
 PASSO = 0.25  # s entre os momentos olhados
 ROSTO_INTEIRO = 0.95  # fração dos momentos com rosto em que ninguém aparece cortado
 INTEIRO_DE_VERDADE = 0.97  # do rosto dentro da tela; menos que isso é rosto cortado
+VISIVEL = 0.8  # do rosto: dá para ver a pessoa, mesmo com um pedaço de fora
 SOBRA_NA_BORDA = 0.2  # menos que isso do rosto é um pedaço de cabelo na borda, não um rosto cortado
 CORTADO_SEGUIDO = 1.0  # s
 CORRERIA = 0.7  # telas por segundo; o recorte calmo anda a 0,45
 PASSO_DA_VELOCIDADE = 0.1
 ROSTOS_MEDIDOS = 8  # quadros do corte abertos para medir a nitidez
+VISTO_PARA_SABER = 20  # medidas de um rosto (dez segundos) para dizer se é foto
+TREMOR_DA_MEDIDA = 0.05  # em tamanhos de rosto; medido: fotos até 0,03, gente a partir de 0,08
 CORTADO, RAPIDO, BORRADO, LEGENDA = "cortado", "rapido", "borrado", "legenda"
 VIZINHO = "vizinho"  # cortado, mas o plano é de outra pessoa
 
@@ -72,6 +75,41 @@ def rostos_na_tela(quem: QuemOnde, plano: Plano, tempo: float, fonte: Fonte, top
             achados[pessoa] = altura, visto
     maior = max((altura for altura, _ in achados.values()), default=0.0)
     return {pessoa: visto for pessoa, (altura, visto) in achados.items() if altura >= PRINCIPAL * maior}
+
+
+def presenca(
+    quem: QuemOnde, segmentos: list[Segmento], fonte: Fonte, topo: int, tempos: list[float]
+) -> dict[float, bool]:
+    """{instante do corte: dá para ver algum rosto?}, só nos instantes em que a câmera do episódio mostra alguém. É
+    conta, sem abrir o vídeo pronto: o detector perde o rosto escuro, de lado, pequeno ou que enche a tela."""
+    achados, comeco = {}, 0.0
+    for de, ate, plano in segmentos:
+        for t in tempos:
+            if comeco <= t < comeco + ate - de:
+                no_episodio = de + t - comeco
+                lugares = [lugar for p in quem.lugares if (lugar := quem.lugar(p, no_episodio)) is not None]
+                if lugares:
+                    vistas = janelas(plano, no_episodio, fonte, topo)
+                    vistos = [onde_aparece(lugar, vistas) for lugar in lugares]
+                    achados[t] = any(v is not None and v.fracao >= VISIVEL for v in vistos)
+        comeco += ate - de
+    return achados
+
+
+def so_foto(quem: QuemOnde) -> bool:
+    """Os rostos do episódio são de uma foto (a capa, com uma onda ou um enfeite que se mexe)? Quem está vivo na frente da
+    câmera anda ao menos um décimo do próprio rosto em meio minuto; numa foto, só treme a medida."""
+    medidos = [vistos for vistos in quem.lugares.values() if len(vistos) >= VISTO_PARA_SABER]
+    return bool(medidos) and not any(
+        max(_vai_e_vem([v[1] for v in vistos]) / vistos[0][3], _vai_e_vem([v[2] for v in vistos]) / vistos[0][4]) > TREMOR_DA_MEDIDA
+        for vistos in medidos)
+
+
+def _vai_e_vem(valores: list[float]) -> float:
+    """Do 5 ao 95 por cento: uma medida errada não vira movimento."""
+    em_ordem = sorted(valores)
+    sobra = len(em_ordem) // 20
+    return em_ordem[-1 - sobra] - em_ordem[sobra]
 
 
 def donos_do_plano(quem: QuemOnde, plano: Plano, fonte: Fonte, topo: int) -> set[str] | None:

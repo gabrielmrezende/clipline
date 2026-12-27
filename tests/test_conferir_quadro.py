@@ -214,3 +214,22 @@ def test_tamanho_do_rosto_de_quem_fala():
 def test_vizinho_cortado_nao_muda_o_plano():
     quem = _quem(P1=(0.5, 0.4, 0.12, 0.3), P2=(0.65, 0.4, 0.1, 0.25))
     assert planos_ruins([_cheio(0.5)], {"defeitos_do_quadro": [], "vizinhos_cortados": [[0.0, "P2", 5.4]]}, quem) == {}
+
+
+# --- presença e foto ----------------------------------------------------------------------------------------------
+
+
+def test_presenca_so_conta_quando_a_camera_mostra_alguem():
+    quem = QuemOnde([], {"P1": [[i * 0.5, 0.5, 0.4, 0.12, 0.3] for i in range(10)]}, [0.0])  # some depois dos 5 s
+    segmentos = [(0.0, 4.0, _cheio(0.5, 0, 4)), (4.0, 10.0, _cheio(0.1, 4, 10))]  # o segundo plano mostra outro lado
+    vista = cq.presenca(quem, segmentos, FONTE, TOPO, [1.0, 3.0, 4.5, 8.0])
+    assert vista == {1.0: True, 3.0: True, 4.5: False}
+
+
+def test_foto_treme_menos_que_gente():
+    def rosto(anda):
+        return QuemOnde([], {"P1": [[i * 0.5, 0.5 + anda * (i % 4) / 3, 0.4, 0.1, 0.2] for i in range(40)]}, [0.0])
+
+    assert cq.so_foto(rosto(0.002)) and not cq.so_foto(rosto(0.01))
+    assert not cq.so_foto(QuemOnde([], {}, [0.0]))
+    assert not cq.so_foto(QuemOnde([], {"P1": [[i * 0.5, 0.5, 0.4, 0.1, 0.2] for i in range(6)]}, [0.0]))  # três segundos não provam
