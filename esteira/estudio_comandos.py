@@ -53,14 +53,18 @@ def _valor(texto: str):
         return texto
 
 
-def _pares(textos: list[str] | None, opcao: str) -> dict[str, str]:
-    saida = {}
+def _em_pares(textos: list[str] | None, opcao: str) -> list[tuple[str, str]]:
+    saida = []
     for texto in textos or []:
         nome, igual, valor = texto.partition("=")
         if not igual or not nome.strip():
             raise argparse.ArgumentTypeError(f"{opcao}: use nome=valor, e não {texto!r}")
-        saida[nome.strip()] = valor.strip()
+        saida.append((nome.strip(), valor.strip()))
     return saida
+
+
+def _pares(textos: list[str] | None, opcao: str) -> dict[str, str]:
+    return dict(_em_pares(textos, opcao))
 
 
 def como_dict(skill) -> dict:
@@ -113,7 +117,7 @@ def _projeto(args):
     from esteira.estudio import projeto as projetos
 
     ajustes = {nome: _valor(valor) for nome, valor in _pares(args.ajuste, "--ajuste").items()}
-    textos = _pares(args.texto, "--texto")
+    textos, papeis = _pares(args.texto, "--texto"), _em_pares(args.papel, "--papel")
     if args.projeto:
         caminho = Path(args.projeto)
         p = projetos.ler(caminho) if (caminho / projetos.ARQUIVO).is_file() else projetos.achar(args.projeto)
@@ -136,7 +140,7 @@ def _projeto(args):
             raise projetos.ErroProjeto("diga a Skill (clipline skills mostra todas) ou --projeto para continuar um vídeo")
         p = projetos.criar(args.skill, args.nome or "", [Path(a) for a in args.arquivos], args.preset or "", args.formato or "",
                            args.idioma or "", args.pedido or "", ajustes)
-    for papel, arquivo in _pares(args.papel, "--papel").items():
+    for papel, arquivo in papeis:  # o mesmo papel pode vir várias vezes: dez imagens de apoio são dez --papel
         p = projetos.adicionar(p, Path(arquivo), papel)
     for papel, texto in textos.items():
         p = projetos.escrever_texto(p, papel, texto)

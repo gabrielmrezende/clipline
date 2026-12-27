@@ -125,6 +125,19 @@ def test_o_agente_escolhe_e_a_resposta_errada_volta_com_o_motivo(projeto):
     assert len(pedidos) == 2
 
 
+def test_a_montagem_pode_mandar_imagens_junto_com_a_pergunta(projeto, monkeypatch):
+    from esteira.estudio.montagens import fala
+
+    vistas = []
+    monkeypatch.setattr(fala, "imagens", lambda c: [c.projeto.pasta / "folha.jpg"], raising=False)
+    motor, _ = _motor(BOM)
+    original = Motor.perguntar
+    monkeypatch.setattr(Motor, "perguntar", lambda self, pasta, pergunta, conferir: (
+        vistas.extend(pergunta.imagens), original(self, pasta, proposta.Pergunta(pergunta.chave, pergunta.texto), conferir))[1])
+    proposta.propor(projeto, motor)
+    assert vistas == [projeto.pasta / "folha.jpg"]
+
+
 def test_com_a_sessao_a_pergunta_vira_arquivo_e_sem_resposta_boa_vale_a_regra_simples(projeto):
     with pytest.raises(Pendente) as pendente:
         proposta.propor(projeto, Motor("sessao"))

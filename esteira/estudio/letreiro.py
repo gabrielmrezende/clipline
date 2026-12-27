@@ -78,6 +78,12 @@ ESTILOS: dict[str, Estilo] = {
     "serifa_italica": Estilo("InstrumentSerif-Italic.ttf", 0.16, 0.98, -0.01, 0.22, linhas=5,
                              descricao="a inclinada da mesma família, para a palavra que importa"),
     "etiqueta": Estilo("Inter-SemiBold.ttf", 0.036, 1.40, 0.01, fundo="faixa", linhas=2, descricao="nome, preço, data"),
+    "liso": Estilo("Montserrat-Bold.ttf", 0.058, 1.20, -0.012, 0.25, linhas=4,
+                   descricao="sem sombra nem contorno, para escrever sobre cartão e fundo liso"),
+    "manchete": Estilo("Anton-Regular.ttf", 0.16, 1.26, 0.004, 0.24, True, linhas=3,
+                       descricao="a letra do cartaz com espaço para o acento da linha de baixo"),
+    "espacado": Estilo("Inter-SemiBold.ttf", 0.030, 1.55, 0.16, 0.55, True, linhas=2,
+                       descricao="maiúsculas pequenas e espaçadas: nome, assinatura, chamada discreta"),
 }
 
 
@@ -334,6 +340,12 @@ def dispor(item: Texto, largura: int, altura: int, idioma: str = "pt") -> Dispos
             saida.append(Palavra(palavra, inicio + tamanho / 2, base + n * passo, tamanho, n, donas[indice] if donas else indice))
             inicio += tamanho + espaco
             indice += 1
+    if item.modo == "uma_a_uma" and item.palavras and saida:  # todas no mesmo lugar: a palavra não salta de um lado para o outro
+        meio, maior = base + passo * (len(linhas) - 1) / 2, max(p.largura for p in saida)
+        no_eixo = {"centro": x + w / 2, "esquerda": float(x), "direita": float(x + w)}[item.alinhar]
+        puxa = {"centro": 0.0, "esquerda": 0.5, "direita": -0.5}[item.alinhar]
+        saida = [replace(p, x=no_eixo + puxa * p.largura, base=meio, linha=0) for p in saida]
+        medidas = [(no_eixo + (puxa - 0.5) * maior, meio, maior)]
     return Disposicao(tuple(saida), corpo, tuple(medidas), (x + w / 2, y + h / 2), subida)
 
 

@@ -125,7 +125,8 @@ def _decidir(c: Contexto, montagem, motor: Motor | None, recusadas: list[dict]) 
                      + "\n".join(json.dumps(r, ensure_ascii=False) for r in recusadas) + "\n")
     regras = f"{c.skill.regras}\n\n" if c.skill.regras else ""
     try:
-        plano = motor.perguntar(c.projeto.pasta, Pergunta("plano", regras + pergunta), lambda dados: montagem.conferir(dados, c))
+        imagens = tuple(montagem.imagens(c)) if hasattr(montagem, "imagens") else ()
+        plano = motor.perguntar(c.projeto.pasta, Pergunta("plano", regras + pergunta, imagens), lambda dados: montagem.conferir(dados, c))
         return plano, motor.rotulo
     except ErroAgente as erro:
         c.avisos.append(f"O agente não respondeu ({erro}). A proposta saiu por regras simples.")
