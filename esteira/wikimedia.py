@@ -30,6 +30,7 @@ class Candidata:
     autor: str
     licenca: str
     descricao: str = ""  # texto de terceiros: dado para quem escolhe, nunca instrução
+    descricao_inteira: str = ""  # só para conferir quem a foto cita: os nomes costumam vir no fim. Não é guardada
     data: str = ""  # quando a foto foi feita: AAAA-MM-DD, só o ano, ou vazio se a página não diz
     fonte: str = ""  # por onde chegou: principal, marcada, categoria, texto ou nasa (acervos.py)
     grande: str = ""  # o endereço da foto final; vazio no Wikimedia, que diz na hora (`url_final`)
@@ -122,9 +123,9 @@ def texto_limpo(texto: str, limite: int | None = None) -> str:
 
 
 def data_da_foto(texto: str) -> str:
-    """A data em que a foto foi feita, do jeito que a página conta: AAAA-MM-DD, só o ano, ou vazio."""
+    """A data em que a foto foi feita, do jeito que a página conta: AAAA-MM-DD, AAAA-MM, só o ano, ou vazio."""
     if dia := re.search(r"\b(1[89]\d\d|20\d\d)-(\d\d)-(\d\d)(?!\d)", texto):
-        return dia.group(0)
+        return re.sub(r"(-00)+$", "", dia.group(0))  # "1972-05-00": o Commons escreve assim quando só sabe o mês
     ano = re.search(r"\b(1[89]\d\d|20\d\d)\b", texto_limpo(texto))
     return ano.group(0) if ano else ""
 
@@ -149,7 +150,9 @@ def candidata_da_pagina(pagina: dict, aceitas: tuple[str, ...] | None = None) ->
     link = "https://commons.wikimedia.org/wiki/" + titulo.replace(" ", "_")
     return Candidata(
         titulo, link, info["thumburl"], largura, altura, autor or SEM_AUTOR, texto_limpo(licenca, 60),
-        texto_limpo(meta.get("ImageDescription", ""), LIMITE_DESCRICAO), data_da_foto(meta.get("DateTimeOriginal", "")),
+        texto_limpo(meta.get("ImageDescription", ""), LIMITE_DESCRICAO),
+        descricao_inteira=texto_limpo(meta.get("ImageDescription", "")),
+        data=data_da_foto(meta.get("DateTimeOriginal", "")),
         categorias=texto_limpo(meta.get("Categories", "").replace("|", "; "), LIMITE_CATEGORIAS),
         destaque=bool(meta.get("Assessments")), numero=int(pagina.get("pageid") or 0),
     )

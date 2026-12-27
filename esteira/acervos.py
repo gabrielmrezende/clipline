@@ -28,6 +28,7 @@ POR_TEXTO = 20
 POR_MARCA = 30
 POR_CATEGORIA = 50
 CATEGORIAS_POR_BUSCA = 3
+LIMITE_RETRATA = 400  # cabem as seis marcas: um nome cortado aqui seria uma pessoa a mais que ninguém viu
 LICENCA_NASA = "Public domain (NASA)"
 ASSUNTO_DA_NASA = re.compile(
     r"\b(nasa|astrona\w*|cosmona\w*|space\w*|espac\w*|orbit\w*|foguet\w*|rocket\w*|"
@@ -131,7 +132,7 @@ class Acervos:
             for m, lista in marcas.items()
             if m in ids
         }
-        return [replace(c, retrata=texto_limpo(por_extenso.get(c.titulo, ""), 120)) for c in candidatas]
+        return [replace(c, retrata=texto_limpo(por_extenso.get(c.titulo, ""), LIMITE_RETRATA)) for c in candidatas]
 
 
 def _retratados(entidade: dict) -> list[str]:
@@ -170,7 +171,8 @@ def _da_nasa(item: dict) -> Candidata | None:
         texto_limpo(autor, LIMITE_AUTOR),
         LICENCA_NASA,
         texto_limpo(campos["description"], LIMITE_DESCRICAO),
-        data_da_foto(str(dados.get("date_created") or "")),
+        descricao_inteira=campos["description"],
+        data=data_da_foto(str(dados.get("date_created") or "")),
         fonte="nasa",
         grande=_seguro(grande["href"]),
         lugar=texto_limpo(campos["location"], 60),
@@ -215,11 +217,12 @@ def _na_categoria(quem: Identidade, c: Candidata) -> bool:
 def so_fala_de(quem: Identidade, c: Candidata) -> bool:
     """Se o texto cita mais gente, o único rosto em destaque pode ser o do outro, e pela aparência não se confirma.
 
-    O título com o nome da pessoa, e de mais ninguém, basta: a descrição costuma citar quem só estava no evento."""
+    O título com o nome da pessoa, e de mais ninguém, basta: a descrição costuma citar quem só estava no evento.
+    Sem isso vale a descrição inteira: a Agência Senado abre com o assunto da sessão e só no fim diz quem aparece."""
     if c.fonte == "principal":
         return True
     if any(outras_pessoas(quem, marca) for marca in c.retrata.split(", ")):
         return False
-    textos = (c.titulo,) if citada(quem, c.titulo) else (c.titulo, c.descricao)
+    textos = (c.titulo,) if citada(quem, c.titulo) else (c.titulo, c.descricao_inteira or c.descricao)
     autor = normalizar(c.autor)
     return not any(normalizar(nome) not in autor for nome in outras_pessoas(quem, *textos))

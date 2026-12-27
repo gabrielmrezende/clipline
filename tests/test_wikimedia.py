@@ -102,6 +102,7 @@ def test_attribution_so_entra_com_quem_creditar():
 
 @pytest.mark.parametrize("texto,data", [
     ("2006-07-12", "2006-07-12"), ("2020-05-09 14:03:11", "2020-05-09"), ("10/12/2009", "2009"), ("circa 1890", "1890"),
+    ("1972-05-00", "1972-05"), ("1968-00-00", "1968"),
     ('<time class="dtstart" datetime="2010-04-29">29 April 2010</time>', "2010-04-29"), ("", ""), ("sem data", ""),
 ])
 def test_data_da_foto(texto, data):

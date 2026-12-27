@@ -7,7 +7,7 @@ import pytest
 from esteira.acervos import LICENCA_NASA, Acervos, com_prova
 from esteira.identidade import Identidade
 from esteira.servicos import Ocupado
-from esteira.wikimedia import Candidata
+from esteira.wikimedia import Candidata, candidata_da_pagina
 
 ACEITAS = ("cc0", "dominio-publico", "cc-by", "cc-by-sa")
 RONALDO = Identidade("Q529207", "Ronaldo Nazário", "futebolista brasileiro", True, "File:R.jpg", "Ronaldo Nazário",
@@ -42,6 +42,20 @@ def test_foto_sem_prova_nao_entra(candidata):
 def test_a_prova_vai_junto_da_foto(candidata, prova):
     [provada] = com_prova([candidata], RONALDO)
     assert prova in provada.prova
+
+
+def test_quem_aparece_so_no_fim_da_descricao_tambem_conta():
+    """Caso de verdade: a sabatina de Edson Fachin, marcada com o nome dele, mostra outros dois senadores."""
+    fachin = Identidade("Q1", "Edson Fachin", "ministro do STF", True, "", "Edson Fachin",
+                        ("Edson Fachin", "Luiz Edson Fachin"))
+    assunto = "Sala de comissões do Senado durante a sabatina de Luiz Edson Fachin " + "para o cargo de ministro " * 8
+    quem_aparece = "E/D: senador Fulano Amaral (PT-MS); senadora Beltrana Dias (PT-PR)."
+    pagina = {"title": "File:CCJ (17569305311).jpg", "imageinfo": [{
+        "thumburl": "https://u/m.jpg", "mime": "image/jpeg", "width": 2000, "height": 1300, "extmetadata": {
+            "LicenseShortName": {"value": "CC BY 2.0"}, "Categories": {"value": "Edson Fachin"},
+            "ImageDescription": {"value": assunto + quem_aparece}}}]}
+    c = replace(candidata_da_pagina(pagina, ACEITAS), fonte="marcada", retrata="Edson Fachin")
+    assert "Amaral" not in c.descricao and com_prova([c], fachin) == []
 
 
 def test_legenda_da_nasa_prova_o_astronauta():
