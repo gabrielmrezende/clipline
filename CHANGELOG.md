@@ -13,7 +13,67 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   ("mais curto e sem a foto do Senado"). Só mexe no que o automático fez e a pessoa não tocou.
 - Seção `[automatico]` no `clipline.toml`: o que o dono libera de uma vez (canais pelo ID, fotos livres, imagem de IA
   com teto por episódio). Sem ela, nada muda para um canal já configurado.
-- Sem o token do pyannote, o enquadramento segue o rosto que aparece em vez de parar.
+- `fazer --sobre "impostos e pão"`: só trechos sobre esse assunto. Quando o episódio não fala dele, a esteira diz isso em
+  vez de inventar um corte.
+- `refazer --tirar "a frase"` e `--devolver`: tira uma frase inteira do meio do corte, ou a traz de volta, também no painel.
+- `[automatico] recomecos`: sai a frase que a pessoa começou, largou e disse de novo. Ligado em canal novo.
+- `clipline vigiar`: procura episódio novo nos canais liberados e faz os cortes. Só o dono liga
+  (`vigiar --ligar --confirmar`). `clipline aviso` manda um recado para o celular, pelo ntfy, quando os cortes ficam
+  prontos. Ver `docs/vigiar.md`.
+- `clipline resultados`: quanto cada corte publicado rendeu, e o que isso diz para a próxima escolha. Ver
+  `docs/resultados.md`.
+- Aceita o link de qualquer site que o yt-dlp conhece, só o áudio (vira um corte com fundo e legenda), gravação de tela,
+  vídeo em pé, quadrado, 4:3, HDR, 4K, com quadros por segundo variáveis e com mais de uma faixa de som.
+
+### Instalar sem travar
+- `clipline preparar`, sem pasta: mostra o que falta no computador, com origem, tamanho e licença, e baixa depois do sim.
+  Uma queda de internet no meio continua de onde parou, e cada arquivo é conferido por SHA-256.
+- O instalador traz o Python só para o clipline quando não há um, oferece o ffmpeg e o Node, e cria um atalho do painel.
+- `doctor --so-faltas`: só o que impede de fazer cortes.
+
+### Transcrição
+- `[transcricao] idioma = "auto"`: o idioma é descoberto em cada vídeo. É o padrão de canal novo.
+- `[legenda] corrigir_nomes`: o nome próprio que a transcrição ouviu errado sai certo, depois de confirmado em outra fonte,
+  e continua certo quando você tira uma frase, muda o trecho ou troca a aparência.
+- As palavras em que o modelo ficou na dúvida são guardadas: o agente não abre um corte num trecho confuso, e a
+  conferência lista as que foram para a legenda.
+- O modo de cálculo é escolhido pela memória livre da placa: com outro programa usando a placa, a transcrição não cai mais.
+- Som gravado acima do limite (comum em Opus e AAC) não estoura mais antes da transcrição, e um canal invertido não anula
+  o outro.
+
+### Quem fala
+- `vozes` separa quem fala **sem conta nem token**, no processador (extra `vozes-locais`, que o `preparar` instala), e conta
+  as pessoas sozinho. Quem já usa o pyannote continua nele.
+- `[enquadramento] quadro = "cheio"`: quem fala ocupa a tela inteira. A esteira liga cada voz a um rosto, também pelo
+  movimento da boca, e troca o quadro junto com a fala; com dois na conversa, pode dividir a tela. Ligado em canal novo.
+- Vídeo quadrado ou em pé não sai mais achatado na faixa do meio.
+
+### Legenda e aparência
+- `[visual] estilo`: `podcast`, `impacto`, `sobrio` ou `classico`, com a palavra falada em destaque, linhas quebradas pelo
+  sentido e um gancho escrito nos primeiros segundos. `clipline estilos --amostra` desenha os quatro no seu vídeo.
+- `refazer --estilo`, `--legenda-tamanho`, `--legenda-altura`, `--gancho` e `--sem-gancho` mudam um corte só.
+- `clipline capa`: três quadros bons de cada corte para a capa, e você escolhe.
+
+### Imagens
+- `[imagens] busca = "conferida"`: confirma na Wikidata quem é a pessoa citada, procura também na NASA quando o assunto é
+  espaço, mostra cada foto ao agente antes de ela entrar e deixa o momento sem foto quando nenhuma serve. Ligada em canal
+  novo. Num teste com 46 momentos, as imagens certas foram de 88% para 98%.
+- `[imagens] disposicao = "dividida"`: a foto em cima e quem fala embaixo. `recorte = "assunto"`: o recorte procura o rosto
+  ou o assunto da foto.
+- Quando o serviço de fotos está ocupado, a esteira espera, tenta de novo e marca o momento como pendente.
+- `[automatico] olhar`: o agente olha doze quadros do corte pronto e tira a imagem que não combina com a fala.
+
+### Som
+- `[voz] normalizar`: todos os cortes saem no mesmo volume. `por_pessoa`: aproxima o volume de quem fala baixo.
+  `juntar_lados`: um microfone gravado só de um lado toca nos dois. Ligados em canal novo.
+- A imagem e o som não se afastam mais da legenda em cortes com muitas emendas (a diferença passava de 0,3 s com 45
+  emendas; agora fica abaixo de 0,02 s), e a emenda não estala.
+- O corte sai a 30 quadros por segundo constantes, também de gravação de tela e de celular.
+
+### Programar
+- `publicar programar <pasta>` e `Programar os aprovados`, no painel: propõem uma data para cada corte e mostram o resumo
+  antes. `[canal] fuso` define o fuso das datas (sem a chave, continua o de Brasília).
+- Os comandos `publicar` não aceitam mais opção abreviada: `--confirma` não vale como `--confirmar`.
 
 ### Conferência
 - `clipline conferir-corte`: mede o corte pronto (formato, volume, tela preta ou parada, rosto, legenda, pontas da frase,
@@ -66,6 +126,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `travas/travas.py`: a versão nova das travas nega também a escrita pelo terminal no `clipline.toml`, nas próprias
   travas, na fila e na aprovação, e entende o `apply_patch` do Codex. A cópia do Claude Code só o dono atualiza:
   `Copy-Item travas\travas.py .claude\hooks\travas.py` (o `doctor` avisa).
+
+### Servidor MCP
+- As ferramentas fazem o mesmo que o terminal: `fazer` com assunto, `refazer` com frases, aparência e gancho. `esteira mcp
+  --configuracao` mostra o bloco para colar no aplicativo do Claude.
 
 ### Consertos
 - `sugerir-cortes` no Windows: o `claude` instalado pelo npm é um `.cmd` e não era achado.
