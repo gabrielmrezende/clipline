@@ -32,7 +32,6 @@ SUBPASTAS_DA_IDENTIDADE = ("Encerramentos", "Logos")
 # continua com os padrões de config.py, que são os de sempre.
 DURACAO_MINIMA = 30.0
 DURACAO_MAXIMA = 120.0
-ALTURA_DA_LEGENDA = 1250
 
 
 class ErroInit(ValueError):
@@ -141,7 +140,7 @@ def texto_do_toml(canal: Canal, raiz: str | None, encerramentos: list[str], logo
     pastas = "\n".join(f"{chave} = {_texto(canal.pastas[chave])}" for chave in caminhos.PASTAS_PADRAO)
     lista = ", ".join(_texto(e) for e in encerramentos)
     return f"""# Configuração do canal, criada pelo clipline init. Todas as chaves: docs/configuracao.md.
-# Outras seções (youtube, imagens, automatico) estão comentadas em clipline.exemplo.toml.
+# Outras seções (youtube, automatico) estão comentadas em clipline.exemplo.toml.
 
 [canal]
 nome = {_texto(canal.nome)}
@@ -157,12 +156,15 @@ estilo = "{ESTILO_DE_CANAL_NOVO}"
 [legenda]
 altura = {ALTURA_LIVRE}                      # pixels do topo (de 1920): fora do nome da conta e do texto do post nos aplicativos
 
+[enquadramento]
+quadro = "cheio"                   # quem fala ocupa a tela inteira; "faixa" = uma faixa no meio, sobre o desfoque
+
+[imagens]
+disposicao = "dividida"            # a foto em cima e quem fala embaixo; "cheia" = a foto cobre a tela
+
 [duracao]
 minima = {_numero(canal.duracao_minima)}                        # segundos; o validar recusa cortes fora da faixa
 maxima = {_numero(canal.duracao_maxima)}
-
-[legenda]
-altura = {ALTURA_DA_LEGENDA}                      # pixels do topo (de 1920): acima do nome e do texto que os aplicativos põem no vídeo
 
 [voz]
 normalizar = true                  # a voz de todos os cortes sai no mesmo volume (-14 LUFS, o das redes)

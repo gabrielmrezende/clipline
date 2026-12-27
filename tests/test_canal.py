@@ -54,6 +54,9 @@ def test_toml_gerado_e_valido_e_tem_o_canal(tmp_path):
     assert lida.perfil_tiktok == "https://www.tiktok.com/@meucanal"
     assert (lida.duracao_minima, lida.duracao_maxima, lida.credenciais_prefixo) == (45.0, 90.5, "meu-canal")
     assert lida.extras == {}
+    # o canal novo nasce com o melhor de cada etapa; quem já tinha um clipline.toml fica como estava
+    assert (lida.visual_estilo, lida.enquadramento_quadro, lida.imagens_disposicao) == ("podcast", "cheio", "dividida")
+    assert lida.normalizar_voz and lida.legenda_altura < 1440 and config.Config().enquadramento_quadro == "faixa"
     pastas = caminhos.resolver(tomllib.loads(texto), {}, tmp_path / "Canal" / "Automacao")
     assert pastas.origem_raiz == "padrão" and pastas.encerramentos == ()
     assert pastas.logo == tmp_path / "Canal" / "3 - Identidade" / "Logos" / "logo.png"
@@ -295,7 +298,7 @@ def test_canal_novo_nasce_com_o_que_passa_na_conferencia(tmp_path):
     arquivo = tmp_path / "clipline.toml"
     arquivo.write_text(canal.texto_do_toml(_canal(), None, [], caminhos.LOGO_PADRAO), "utf-8")
     novo, de_sempre = config.ler(arquivo), config.Config()
-    assert (novo.normalizar_voz, novo.voz_lufs, novo.legenda_altura, novo.duracao_minima) == (True, -14.0, 1250, 30.0)
+    assert (novo.normalizar_voz, novo.voz_lufs, novo.legenda_altura, novo.duracao_minima) == (True, -14.0, 1240, 30.0)
     # Sem as chaves, nada muda para quem já tem canal.
     assert (de_sempre.normalizar_voz, de_sempre.legenda_altura, de_sempre.duracao_minima) == (False, 1530, 60.0)
     telas = [Cue(0.0, 1.0, ["duas linhas", "de legenda"])]

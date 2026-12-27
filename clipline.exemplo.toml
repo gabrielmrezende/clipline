@@ -46,6 +46,7 @@ idioma = "auto"                    # descobre em cada episódio, ou um código (
 
 [imagens]
 licencas = ["cc0", "dominio-publico", "cc-by", "cc-by-sa"]   # licenças aceitas nas fotos do Wikimedia
+disposicao = "cheia"               # "dividida": a foto fica em cima e quem fala continua embaixo
 
 [pastas]
 # Onde ficam as pastas do canal. A raiz é relativa a este repositório (ou absoluta); as outras, à raiz.
@@ -78,6 +79,8 @@ modelo_classificador = "claude-haiku-5-5"
 modelo_revisao = "claude-sonnet-5-5"  # revisao-visual
 
 [enquadramento]                    # ver docs/enquadramento.md; vale no próximo `planos` (ou `planos --forcar`)
+quadro = "faixa"                   # "cheio": quem fala ocupa a tela inteira, com a disposição escolhida em cada plano
+achar_quem_fala = false            # true: na "faixa", segue quem fala pela boca e pela voz (no "cheio", vale sempre)
 suave = false                      # true: dentro de cada plano, o recorte acompanha o rosto de quem fala
 tela_dividida = false              # true: diálogo rápido entre duas pessoas na mesma cena sai empilhado
 
