@@ -1,7 +1,7 @@
 # Aprender o estilo do canal
 
 ```powershell
-.venv\Scripts\python.exe -m esteira aprender-estilo "https://www.youtube.com/@seucanal/shorts" --cortes "..\2 - Cortes\Entre Assuntos 12 - Nome"
+.venv\Scripts\python.exe -m esteira aprender-estilo "https://www.youtube.com/@seucanal/shorts" --cortes "..\2 - Cortes\Meu Podcast 12 - Nome"
 ```
 
 Mede os Shorts que o canal já publicou, um por um, e compara com o que a esteira faz hoje. O link só funciona com o canal

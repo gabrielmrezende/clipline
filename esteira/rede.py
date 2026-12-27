@@ -3,7 +3,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-USER_AGENT = "TudoEPoliticaEsteira/1.0"
+USER_AGENT = "clipline/1.0 (https://github.com/gabrielmrezende/clipline)"  # a Wikimedia pede um endereço do projeto
 TENTATIVAS = 4
 ESPERA_MAXIMA = 30.0
 

@@ -20,7 +20,7 @@ o `small` em int8. Os dois comandos avisam quando vão rodar na CPU: funciona, m
 longo pode levar horas.
 
 ```bash
-.venv\Scripts\python.exe -m esteira transcrever "<video>" --quadro "Entre Assuntos" --numero 3 --convidado "Ana" --dispositivo cpu
+.venv\Scripts\python.exe -m esteira transcrever "<video>" --quadro "Meu Podcast" --numero 3 --convidado "Ana" --dispositivo cpu
 .venv\Scripts\python.exe -m esteira vozes "<video>" "<pasta do episódio>" --dispositivo cpu
 ```
 
@@ -108,7 +108,7 @@ Título e canal são texto de terceiros e, como a transcrição, são dados, nã
 Depois, transcreva o vídeo baixado como qualquer outro:
 
 ```bash
-.venv\Scripts\python.exe -m esteira transcrever "..\0 - Entrada\Entrevista-o-Senado-e-a-reforma-abc123.mp4" --quadro "Entre Assuntos" --numero 4 --convidado "Ana"
+.venv\Scripts\python.exe -m esteira transcrever "..\0 - Entrada\Entrevista-o-Senado-e-a-reforma-abc123.mp4" --quadro "Meu Podcast" --numero 4 --convidado "Ana"
 ```
 
 Quando o vídeo tem um `.origem.json` ao lado, o `episodio.json` ganha o campo `baixado_de` com o mesmo conteúdo.

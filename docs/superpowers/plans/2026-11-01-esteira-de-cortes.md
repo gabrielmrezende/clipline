@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Raiz do canal: `C:\Tudo é Política`; todos os caminhos saem de `esteira/caminhos.py`.
+- Raiz do canal: `C:\Meu Canal`; todos os caminhos saem de `esteira/caminhos.py`.
 - Gravar somente em `Cortes/` e `Automacao/`. Pastas de episódios são somente leitura.
 - Não apagar, mover ou renomear arquivos do canal. Não sobrescrever sem `--forcar`.
 - Sem chaves de API e sem segredos em arquivos.
@@ -21,12 +21,12 @@
 - Faixa central de 23% a 77% da altura: `y=442`, altura `1036`. Fundo: mesmo vídeo em tela cheia com `gblur=sigma=40`.
 - Legenda: Montserrat Bold, branca, contorno preto de 3 px, 48 px, centro em `(540,1613)`, até 2 linhas, 3 a 6 palavras.
 - Duração alvo: 60 a 120 s. Manter "né" e "tá". Nunca mudar o sentido da fala.
-- Encerramento: `Entre Assuntos/Juliano Viegas/Cortes/Final Vídeo.mp4`.
+- Encerramento: `Meu Podcast/Juliano Viegas/Cortes/Final Vídeo.mp4`.
 - Textos para o usuário em português do Brasil. Vídeos nunca entram no Git.
 
 ## Review Focus
 
-1. Caminho com acento, espaço e parênteses (`Tudo é Política`): ffmpeg deve funcionar sem erro de filtro. Teste na Tarefa 6.
+1. Caminho com acento, espaço e parênteses (`Meu Canal`): ffmpeg deve funcionar sem erro de filtro. Teste na Tarefa 6.
 2. Vídeo vertical, sem áudio ou com taxa de quadros variável: parar com mensagem clara, ou normalizar para 30 fps. Teste na Tarefa 2.
 3. Falha no meio de uma gravação: nenhum arquivo parcial deve parecer pronto; usar nome temporário e renomear no fim. Testes nas Tarefas 3 e 6.
 4. Trecho com tempos fora do vídeo, ou sem palavras: um corte com erro é marcado e os outros seguem. Teste na Tarefa 7.
@@ -84,7 +84,7 @@ Expected: `1`
 ```python
 def test_permite_gravar_em_cortes(): assert garantir_escrita(CORTES / "x" / "a.json")
 def test_bloqueia_pasta_de_episodio():
-    with pytest.raises(EscritaProibida): garantir_escrita(RAIZ / "Entre Assuntos" / "a.mp4")
+    with pytest.raises(EscritaProibida): garantir_escrita(RAIZ / "Meu Podcast" / "a.mp4")
 def test_bloqueia_caminho_com_ponto_ponto():
     with pytest.raises(EscritaProibida): garantir_escrita(CORTES / ".." / "Logos" / "a.png")
 ```
@@ -135,14 +135,14 @@ def test_sonda_video(tmp_path):
     assert (m.largura, m.altura, m.tem_audio) == (1920, 1080, True)
 def test_rejeita_video_vertical(tmp_path):
     v = gerar_video_teste(tmp_path / "v.mp4", 1, 1080, 1920)
-    with pytest.raises(ErroMidia, match="horizontal"): criar_episodio(v, "Entre Assuntos", 3, "Arthur", tmp_path)
+    with pytest.raises(ErroMidia, match="horizontal"): criar_episodio(v, "Meu Podcast", 3, "Ana", tmp_path)
 def test_rejeita_sem_audio(tmp_path):
     v = gerar_video_teste(tmp_path / "s.mp4", 1, audio=False)
-    with pytest.raises(ErroMidia, match="áudio"): criar_episodio(v, "Entre Assuntos", 3, "Arthur", tmp_path)
+    with pytest.raises(ErroMidia, match="áudio"): criar_episodio(v, "Meu Podcast", 3, "Ana", tmp_path)
 def test_cria_pasta_e_json(tmp_path):
-    p = criar_episodio(gerar_video_teste(tmp_path / "e.mp4", 1), "Entre Assuntos", 3, "Arthur Cerqueira", tmp_path)
-    assert p.name == "Entre Assuntos 03 - Arthur Cerqueira"
-    assert json.loads((p / "episodio.json").read_text("utf-8"))["convidado"] == "Arthur Cerqueira"
+    p = criar_episodio(gerar_video_teste(tmp_path / "e.mp4", 1), "Meu Podcast", 3, "Ana Souza", tmp_path)
+    assert p.name == "Meu Podcast 03 - Ana Souza"
+    assert json.loads((p / "episodio.json").read_text("utf-8"))["convidado"] == "Ana Souza"
 def test_slug(): assert slug("Como é o A-29?") == "como-e-o-a-29"
 ```
 
@@ -332,7 +332,7 @@ def test_filtro_tem_faixa_e_fundo():
     f = filtro_9x16()
     assert "overlay=0:442" in f and "1036" in f and "gblur=sigma=40" in f
 def test_render_em_caminho_com_acento(tmp_path):
-    pasta = tmp_path / "Tudo é Política (teste)"; pasta.mkdir()
+    pasta = tmp_path / "Meu Canal (teste)"; pasta.mkdir()
     # gera origem e cartão, renderiza e queima legenda
     m = sondar(saida); assert (m.largura, m.altura) == (1080, 1920)
 def test_duracao_soma_faixas_e_cartao(tmp_path): ...    # tolerância de 0.2 s
@@ -361,7 +361,7 @@ Expected: PASS
 
 - [ ] **Step 5: Conferência visual**
 
-Gerar quadro aos 5 s de um corte de teste e comparar a posição com `Entre Assuntos/Pio Pacelli - Reitor/Cortes/Oque Motiva ele a continuar (definitivo).mp4`.
+Gerar quadro aos 5 s de um corte de teste e comparar a posição com `Meu Podcast/Pio Pacelli - Reitor/Cortes/Oque Motiva ele a continuar (definitivo).mp4`.
 Expected: faixa e legenda nas mesmas regiões.
 
 - [ ] **Step 6: Commit**
@@ -453,7 +453,7 @@ Esta tarefa exige o dono do canal para aprovar trechos e avaliar no CapCut.
 
 - [ ] **Step 1: Transcrever**
 
-Run: `.venv/Scripts/python -m esteira transcrever "C:\Tudo é Política\Entre Assuntos\Arthur Cerqueira - F1\Podcast Bruto\FÓRMULA 1 Senna, Hamilton e os brasileiros na pista  Arthur Cerqueira  Entre Assuntos #03.mp4" --quadro "Entre Assuntos" --numero 3 --convidado "Arthur Cerqueira"`
+Run: `.venv/Scripts/python -m esteira transcrever "C:\Meu Canal\Meu Podcast\Ana Souza - F1\Podcast Bruto\FÓRMULA 1 Senna, Hamilton e os brasileiros na pista  Ana Souza  Meu Podcast #03.mp4" --quadro "Meu Podcast" --numero 3 --convidado "Ana Souza"`
 Expected: `palavras.json` e `texto.md` criados, com nomes principais corretos.
 
 - [ ] **Step 2: Sugerir e aprovar**

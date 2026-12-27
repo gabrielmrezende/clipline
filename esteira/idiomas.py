@@ -84,5 +84,13 @@ TEXTOS_FIXOS: dict[str, dict[str, str]] = {
 }
 
 
+# Como dizer ao modelo em que idioma escrever títulos e posts.
+NOMES = {"pt": "português do Brasil", "en": "inglês", "es": "espanhol", "fr": "francês", "it": "italiano", "de": "alemão"}
+
+
+def nome(idioma: str) -> str:
+    return NOMES.get(idioma, f'o idioma de código "{idioma}"')
+
+
 def texto_fixo(idioma: str, chave: str) -> str:
     return TEXTOS_FIXOS.get(idioma, TEXTOS_FIXOS[PADRAO])[chave]

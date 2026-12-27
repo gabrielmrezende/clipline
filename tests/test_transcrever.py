@@ -101,7 +101,7 @@ def test_glossario_extrai_nomes(tmp_path):
     g = tmp_path / "g.md"
     g.write_text(
         "# Glossário\n\nGrafias corretas de nomes.\n\n## Convidados\nPio Pacelli, Juliano Viegas\n\n"
-        "Os apresentadores também foram convidados do Por Trás do TCC.\n\n## Defesa\nGripen, Embraer,\nA-29\n",
+        "Os apresentadores também foram convidados do Outro Quadro.\n\n## Defesa\nGripen, Embraer,\nA-29\n",
         "utf-8",
     )
     assert carregar_glossario(g) == ["Pio Pacelli", "Juliano Viegas", "Gripen", "Embraer", "A-29"]

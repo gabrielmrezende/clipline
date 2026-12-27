@@ -24,5 +24,6 @@ publicar.trava
 *.tmp
 trabalho/.sugeridas-anteriores/
 clipline.egg-info/
-assets/encerramento-*.png
+assets/encerramento*.png
+musicas/uso.json
 *.whl

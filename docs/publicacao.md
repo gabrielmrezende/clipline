@@ -24,15 +24,15 @@ O agente (Claude Code) não instala nem remove tarefas: confirmar é do dono.
 
 ### Nomes
 
-Os nomes vêm de `[canal] nome` no `clipline.toml`. Sem o arquivo, o canal é "Tudo é Política" e os nomes são os de
+Os nomes vêm de `[canal] nome` no `clipline.toml`. Sem o arquivo, o canal é "Meu Canal" e os nomes são os de
 sempre.
 
 | Sistema | Nome com o canal padrão |
 |---|---|
-| Windows | `Tudo é Política - publicar` e `Tudo é Política - publicar ao entrar` |
-| Linux (systemd) | `tudo-e-politica-publicar.service` e `tudo-e-politica-publicar.timer` |
-| Linux (cron) | linhas terminadas em `# clipline: tudo-e-politica-publicar` |
-| macOS | `clipline.tudo-e-politica.publicar` |
+| Windows | `Meu Canal - publicar` e `Meu Canal - publicar ao entrar` |
+| Linux (systemd) | `meu-canal-publicar.service` e `meu-canal-publicar.timer` |
+| Linux (cron) | linhas terminadas em `# clipline: meu-canal-publicar` |
+| macOS | `clipline.meu-canal.publicar` |
 
 No Windows, os caracteres que o Agendador não aceita (`\ / : * ? " < > |`) viram `-`. Nos outros sistemas, o nome
 do canal vai sem acento, em minúsculas e com hífens.
@@ -49,20 +49,20 @@ Duas tarefas, criadas com `schtasks`:
 
 As duas rodam `cmd /c cd /d "<Automacao>" && "<python>" -m esteira publicar rodar`, com o usuário logado.
 
-Conferir: `schtasks /Query /TN "Tudo é Política - publicar" /V /FO LIST`, ou o app Agendador de Tarefas.
+Conferir: `schtasks /Query /TN "Meu Canal - publicar" /V /FO LIST`, ou o app Agendador de Tarefas.
 O `esteira doctor` faz essa consulta e mostra o item **tarefa de publicação**.
 
 ## Linux: systemd do usuário (ou cron)
 
 Quando `systemctl --user` responde, a instalação usa um timer de usuário:
 
-- `~/.config/systemd/user/tudo-e-politica-publicar.service`: `Type=oneshot`, `WorkingDirectory` na pasta
+- `~/.config/systemd/user/meu-canal-publicar.service`: `Type=oneshot`, `WorkingDirectory` na pasta
   `Automacao/` e `ExecStart` com o python do venv;
-- `~/.config/systemd/user/tudo-e-politica-publicar.timer`: `OnActiveSec=1min` (1 minuto depois de ligar o timer,
+- `~/.config/systemd/user/meu-canal-publicar.timer`: `OnActiveSec=1min` (1 minuto depois de ligar o timer,
   ou seja, ao entrar na sessão ou logo depois de instalar) e `OnUnitActiveSec=15min` (a cada 15 minutos);
-- depois, `systemctl --user daemon-reload` e `systemctl --user enable --now tudo-e-politica-publicar.timer`.
+- depois, `systemctl --user daemon-reload` e `systemctl --user enable --now meu-canal-publicar.timer`.
 
-Conferir: `systemctl --user list-timers` e `journalctl --user -u tudo-e-politica-publicar.service`.
+Conferir: `systemctl --user list-timers` e `journalctl --user -u meu-canal-publicar.service`.
 
 O timer de usuário só roda com a sessão aberta. Para rodar com o computador ligado e ninguém logado:
 `loginctl enable-linger $USER` (decisão do dono; o comando não faz isso).
@@ -71,8 +71,8 @@ Sem systemd do usuário (WSL sem systemd, contêiner), a reserva é o crontab. A
 (`crontab -l`), tira as linhas de uma instalação anterior, acrescenta duas no fim e grava com `crontab -`:
 
 ```
-*/15 * * * * cd /caminho/Automacao && /caminho/Automacao/.venv/bin/python -m esteira publicar rodar >/dev/null # clipline: tudo-e-politica-publicar
-@reboot cd /caminho/Automacao && /caminho/Automacao/.venv/bin/python -m esteira publicar rodar >/dev/null # clipline: tudo-e-politica-publicar
+*/15 * * * * cd /caminho/Automacao && /caminho/Automacao/.venv/bin/python -m esteira publicar rodar >/dev/null # clipline: meu-canal-publicar
+@reboot cd /caminho/Automacao && /caminho/Automacao/.venv/bin/python -m esteira publicar rodar >/dev/null # clipline: meu-canal-publicar
 ```
 
 O resto do crontab fica como estava. O cron não sabe quando o usuário entra: `@reboot` roda quando o computador
@@ -84,17 +84,17 @@ sessão já tem o barramento que ele precisa. Sob o cron, não: se o log mostrar
 
 ## macOS: launchd
 
-Um LaunchAgent em `~/Library/LaunchAgents/clipline.tudo-e-politica.publicar.plist`:
+Um LaunchAgent em `~/Library/LaunchAgents/clipline.meu-canal.publicar.plist`:
 
 - `ProgramArguments`: o python do venv com `-m esteira publicar rodar`;
 - `WorkingDirectory`: a pasta `Automacao/`;
 - `RunAtLoad`: roda ao carregar, ou seja, ao entrar na sessão;
 - `StartInterval`: 900 segundos (15 minutos).
 
-Depois de gravar o arquivo, a instalação roda `launchctl bootout gui/<uid>/clipline.tudo-e-politica.publicar` (tira
+Depois de gravar o arquivo, a instalação roda `launchctl bootout gui/<uid>/clipline.meu-canal.publicar` (tira
 a versão anterior; falhar aqui é normal na primeira vez) e `launchctl bootstrap gui/<uid> <plist>`.
 
-Conferir: `launchctl print gui/$(id -u)/clipline.tudo-e-politica.publicar`.
+Conferir: `launchctl print gui/$(id -u)/clipline.meu-canal.publicar`.
 
 O `keyring` usa o Chaves (Keychain) do macOS. Na primeira vez, o sistema pode pedir para liberar o acesso do python.
 

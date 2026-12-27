@@ -157,7 +157,7 @@ def test_rodar_pela_tarefa_antiga_escreve_so_pela_saida_e_pede_reinstalar(monkey
 
 def test_comandos_schtasks():
     c = comandos_schtasks(Path("C:/A/.venv/Scripts/python.exe"), Path("C:/A"))
-    assert c[0][:9] == ["schtasks", "/Create", "/F", "/TN", "Tudo é Política - publicar", "/SC", "MINUTE", "/MO", "15"]
+    assert c[0][:9] == ["schtasks", "/Create", "/F", "/TN", "Meu canal - publicar", "/SC", "MINUTE", "/MO", "15"]
     assert c[1][:7] == ["schtasks", "/Create", "/F", "/TN", NOMES[1], "/SC", "ONLOGON"]
     # o log agora é gravado pelo próprio publicar rodar, com rotação: a linha não redireciona mais
     assert c[0][-1].endswith("-m esteira publicar rodar")
@@ -172,7 +172,7 @@ def test_instalar_sem_confirmar_so_mostra(monkeypatch, capsys):
     saida = capsys.readouterr().out
     assert saida.startswith("Vou criar estas tarefas no Agendador do Windows:\n")
     assert saida.count("schtasks /Create /F /TN") == 2
-    assert '"Tudo é Política - publicar ao entrar"' in saida
+    assert '"Meu canal - publicar ao entrar"' in saida
     assert saida.strip().endswith("Nada foi criado. Para confirmar, rode de novo com --confirmar.")
 
 
@@ -200,7 +200,7 @@ def test_nomes_seguem_o_canal_do_clipline_toml(monkeypatch, capsys):
     monkeypatch.setattr(comandos.config, "ler", lambda: Config(canal="Outro Canal"))
     cli.principal(["publicar", "instalar-tarefa"])
     saida = capsys.readouterr().out
-    assert '"Outro Canal - publicar"' in saida and "Tudo é Política" not in saida
+    assert '"Outro Canal - publicar"' in saida and "Meu Canal" not in saida
 
 
 def test_instalar_no_linux_com_systemd(monkeypatch, tmp_path, capsys):
@@ -208,11 +208,11 @@ def test_instalar_no_linux_com_systemd(monkeypatch, tmp_path, capsys):
     assert cli.principal(["publicar", "instalar-tarefa", "--confirmar"]) == 0
     pasta = tmp_path / "casa" / ".config" / "systemd" / "user"
     nomes = sorted(p.name for p in pasta.iterdir())
-    assert nomes == ["tudo-e-politica-publicar.service", "tudo-e-politica-publicar.timer"]
+    assert nomes == ["meu-canal-publicar.service", "meu-canal-publicar.timer"]
     assert [c for c, _ in comandos.EXECUTAR.comandos] == [
         ["systemctl", "--user", "show-environment"],
         ["systemctl", "--user", "daemon-reload"],
-        ["systemctl", "--user", "enable", "--now", "tudo-e-politica-publicar.timer"],
+        ["systemctl", "--user", "enable", "--now", "meu-canal-publicar.timer"],
     ]
     assert "Tarefa criada no systemd do usuário (timer)." in capsys.readouterr().out
 

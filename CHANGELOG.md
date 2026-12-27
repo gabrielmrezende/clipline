@@ -22,6 +22,23 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `[legenda] altura` no `clipline.toml`: sobe ou desce a legenda. O padrão continua 1530.
 - `THIRD_PARTY_NOTICES.md` com o que foi adaptado de outros projetos.
 
+### Projeto universal
+- **Mudança de padrão.** Sem `clipline.toml`, o Clipline não assume mais a identidade de um canal: nome, arroba, perfil do
+  TikTok, encerramentos, logo e prefixo das credenciais agora são neutros. Quem usava os padrões antigos recupera tudo
+  gravando o `clipline.toml` com os valores de antes, na pasta do clipline, **antes** de montar ou publicar:
+
+  ```powershell
+  cmd /c "git show a6130cb:clipline.exemplo.toml > clipline.toml"
+  ```
+
+  As contas e chaves guardadas voltam a aparecer, porque o prefixo volta a ser o mesmo.
+- `clipline init --idioma`: os títulos, os posts e o crédito da música saem no idioma do canal, e um canal em inglês ganha
+  as regras de exemplo em inglês. O glossário aceita as seções em português, inglês e espanhol.
+- `[canal] cor`: a cor da marca no "SIGA" do encerramento. A sobreposição funciona só com a arroba, sem logo, e é refeita
+  quando a logo muda.
+- O `doctor` avisa quando há vídeos em `Encerramentos/` que nenhum corte usa.
+- Saíram do repositório a imagem de encerramento, o histórico de músicas e os testes de um canal específico.
+
 ### Estilo do canal
 - `clipline aprender-estilo`: mede os Shorts publicados (duração, trocas de plano, volume, legenda, rosto, começo), compara
   com os cortes da esteira e propõe o `clipline.toml`, com o motivo de cada linha. Só baixa de canal liberado. Ver

@@ -16,7 +16,7 @@ Comandos a partir de `Automacao/`. Python: `.venv\Scripts\python.exe`. Frontend:
 
 - Português do Brasil em código, nomes, mensagens e testes.
 - Nunca gerar imagem de IA de prompt que cite pessoa do glossário (`pedidos.pessoas_do_glossario` + `pedidos._pessoa_citada`). O painel avisa e o servidor recusa.
-- Keyring: serviço `tudo-e-politica-imagens`, campos `openai:chave` e `google:chave`. A chave nunca vai para arquivo, log, resposta da API nem navegador.
+- Keyring: serviço `clipline-imagens`, campos `openai:chave` e `google:chave`. A chave nunca vai para arquivo, log, resposta da API nem navegador.
 - Configuração em `Automacao/imagens-ia.json`, sem segredos. Os modelos, qualidades e preços iniciais vêm das páginas oficiais, conferidas na implementação.
 - Arquivos de IA: `imagens-sugeridas/<MMSS-slug>-ia-<K>.jpg`, K de 1 a 3, preparados em 1080x1920 por `imagens.preparar_foto`. Registro em `trabalho/ia.json`. Nunca em `sugeridas.json`.
 - O `imagens sugerir` nunca apaga imagem de IA.
@@ -79,7 +79,7 @@ Comandos a partir de `Automacao/`. Python: `.venv\Scripts\python.exe`. Frontend:
     - erros `ErroImagem(Exception)`, `SemChave(ErroImagem)`, `ChaveRecusada(ErroImagem)`, `ErroTemporario(ErroImagem)`, `ConteudoRecusado(ErroImagem)`;
     - mensagens exatas: `Rode python -m esteira imagens conectar <provedor>`, `Chave recusada pelo <provedor>: conecte de novo.`, e para os temporários `<provedor> indisponível agora: <motivo>. Tente de novo.`.
   - `chaves.py`:
-    - `SERVICO = "tudo-e-politica-imagens"`;
+    - `SERVICO = "clipline-imagens"`;
     - `ler_chave(provedor: str) -> str | None`;
     - `gravar_chave(provedor: str, chave: str) -> None`;
     - `tem_chave(provedor: str) -> bool`;

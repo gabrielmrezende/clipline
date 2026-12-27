@@ -46,7 +46,7 @@ def repositorio_falso(tmp_path, monkeypatch):
 
 
 def test_toml_gerado_e_valido_e_tem_o_canal(tmp_path):
-    texto = canal.texto_do_toml(_canal(duracao_minima=45, duracao_maxima=90.5), None, [], canal.LOGO_NOVA)
+    texto = canal.texto_do_toml(_canal(duracao_minima=45, duracao_maxima=90.5), None, [], caminhos.LOGO_PADRAO)
     arquivo = tmp_path / "clipline.toml"
     arquivo.write_text(texto, "utf-8")
     lida = config.ler(arquivo)
@@ -158,34 +158,8 @@ def test_encontra_os_encerramentos_e_a_logo_que_ja_estao_la(tmp_path):
     assert canal.logo_encontrada(identidade) == "Logos/Marca.png"
 
 
-def test_encerramentos_do_canal_original_mantem_o_rodizio(tmp_path):
-    identidade = tmp_path / "3 - Identidade"
-    (identidade / "Encerramentos").mkdir(parents=True)
-    for relativo in caminhos.ENCERRAMENTOS_PADRAO:
-        (identidade / relativo).write_bytes(b"")
-    (identidade / caminhos.LOGO_PADRAO).parent.mkdir()
-    (identidade / caminhos.LOGO_PADRAO).write_bytes(b"")
-    assert canal.encerramentos_encontrados(identidade) == list(caminhos.ENCERRAMENTOS_PADRAO)
-    assert canal.logo_encontrada(identidade) == caminhos.LOGO_PADRAO
-
-
-def test_o_canal_original_pelo_init_fica_igual_ao_de_hoje(tmp_path):
-    """O dono rodando init com o próprio canal: mesmas pastas, encerramentos, logo, sobreposição e credenciais."""
-    automacao = _clone(tmp_path)
-    identidade = automacao.parent / "3 - Identidade"
-    for relativo in (*caminhos.ENCERRAMENTOS_PADRAO, caminhos.LOGO_PADRAO):
-        (identidade / relativo).parent.mkdir(parents=True, exist_ok=True)
-        (identidade / relativo).write_bytes(b"")
-    original = config.Config()
-    proprio = canal.Canal(nome=original.canal, arroba=original.arroba, perfil_tiktok=original.perfil_tiktok)
-    canal.iniciar(automacao.parent, proprio, automacao, EXEMPLO)
-    assert caminhos.carregar(automacao / "clipline.toml", {}, automacao) == caminhos.resolver({}, {}, automacao)
-    lida = config.ler(automacao / "clipline.toml")
-    assert lida == original
-
-
 def test_perguntas_preenchem_o_que_falta(repositorio_falso, capsys):
-    respostas = iter(["", "Canal da Ana", "anapolitica", "", "45", "noventa", "90"])
+    respostas = iter(["", "Canal da Ana", "anaconversa", "", "45", "noventa", "90", "en"])
     perguntas = []
 
     def perguntar(rotulo, padrao):
@@ -195,8 +169,11 @@ def test_perguntas_preenchem_o_que_falta(repositorio_falso, capsys):
     assert canal.executar(_args("--programas", "Episódios"), perguntar) == 0
     lida = config.ler(repositorio_falso / "clipline.toml")
     assert (lida.canal, lida.arroba, lida.perfil_tiktok) == (
-        "Canal da Ana", "@anapolitica", "https://www.tiktok.com/@anapolitica")
+        "Canal da Ana", "@anaconversa", "https://www.tiktok.com/@anaconversa")
     assert (lida.duracao_minima, lida.duracao_maxima, lida.credenciais_prefixo) == (45.0, 90.0, "canal-da-ana")
+    assert lida.transcricao_idioma == "en"
+    regras = (repositorio_falso.parent / "Contexto" / "glossario.md").read_text("utf-8")
+    assert "## Hosts" in regras  # canal que não é de português ganha as regras de exemplo em inglês
     assert perguntas[0] == ("Pasta do canal", str(repositorio_falso.parent))
     assert perguntas[2] == ("Arroba nas redes", "@canaldaana")
     assert (repositorio_falso.parent / "Episódios").is_dir()
@@ -208,12 +185,13 @@ def test_flags_nao_perguntam(repositorio_falso):
     def perguntar(rotulo, padrao):
         raise AssertionError(f"perguntou {rotulo}")
 
-    flags = ["--canal", "Política Já", "--arroba", "@politicaja", "--perfil-tiktok", "https://tiktok.com/@pj",
-             "--duracao-minima", "30", "--duracao-maxima", "75", "--prefixo-credenciais", "pj"]
+    flags = ["--canal", "Conversa Já", "--arroba", "@conversaja", "--perfil-tiktok", "https://tiktok.com/@pj",
+             "--duracao-minima", "30", "--duracao-maxima", "75", "--prefixo-credenciais", "pj", "--idioma", "es"]
     assert canal.executar(_args(str(repositorio_falso.parent), *flags), perguntar) == 0
     lida = config.ler(repositorio_falso / "clipline.toml")
-    assert (lida.canal, lida.arroba, lida.perfil_tiktok) == ("Política Já", "@politicaja", "https://tiktok.com/@pj")
+    assert (lida.canal, lida.arroba, lida.perfil_tiktok) == ("Conversa Já", "@conversaja", "https://tiktok.com/@pj")
     assert (lida.duracao_minima, lida.duracao_maxima, lida.credenciais_prefixo) == (30.0, 75.0, "pj")
+    assert lida.transcricao_idioma == "es"
 
 
 def test_sem_perguntas_usa_padroes_do_nome_da_pasta(repositorio_falso):
@@ -273,3 +251,36 @@ def test_init_roda_sem_as_dependencias_da_esteira():
     assert feito.returncode == 0, feito.stderr
     assert "--sem-perguntas" in feito.stdout
     assert feito.stdout.strip().splitlines()[-1] == "[]"
+
+
+def test_modelo_das_regras_segue_o_idioma(tmp_path):
+    exemplo = tmp_path / "Contexto.exemplo"
+    assert canal.modelo_de_contexto(exemplo, "en") == exemplo  # sem a versão em inglês, a de sempre
+    (tmp_path / "Contexto.exemplo.en").mkdir()
+    assert canal.modelo_de_contexto(exemplo, "en").name == canal.modelo_de_contexto(exemplo, "de").name == "Contexto.exemplo.en"
+    assert canal.modelo_de_contexto(exemplo, "pt") == canal.modelo_de_contexto(exemplo, "es") == exemplo
+
+
+def test_as_duas_versoes_das_regras_tem_os_mesmos_arquivos():
+    ingles = REPOSITORIO / "Contexto.exemplo.en"
+    assert {a.name for a in ingles.iterdir()} == {a.name for a in EXEMPLO.iterdir()}
+
+
+def test_idioma_invalido_e_recusado():
+    assert "idioma inválido" in canal.conferir(_canal(idioma="português"))[0]
+
+
+def test_pessoas_do_glossario_em_ingles(tmp_path):
+    from esteira.pedidos import pessoas_do_glossario
+
+    pessoas = pessoas_do_glossario(REPOSITORIO / "Contexto.exemplo.en" / "glossario.md")
+    assert {"First Last", "Episode Guest", "Public Figure Mentioned"} <= set(pessoas) and "Technical Term" not in pessoas
+
+
+def test_credito_da_musica_no_idioma_do_canal(tmp_path):
+    from esteira.musica import Faixa, credito, gravar_catalogo, ler_catalogo
+
+    gravar_catalogo(tmp_path, [Faixa("A", "leve", 10.0, "a.mp3", credito("A")), Faixa("B", "leve", 10.0, "b.mp3", "Trilha própria")])
+    assert [f.credito for f in ler_catalogo(tmp_path, "en")] == [
+        "Music: A — Kevin MacLeod (incompetech.com), licensed under CC BY 4.0", "Trilha própria"]
+    assert ler_catalogo(tmp_path, "pt")[0].credito == credito("A")

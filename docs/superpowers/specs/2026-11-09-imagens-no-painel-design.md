@@ -101,7 +101,7 @@ mostrada ao dono; ele pode editar.
 
 ### Chaves
 
-Keyring do Windows, serviço `tudo-e-politica-imagens`, campos `openai:chave` e
+Keyring do Windows, serviço `clipline-imagens`, campos `openai:chave` e
 `google:chave`. Cadastro só pelo terminal:
 `python -m esteira imagens conectar openai|google` (pede a chave sem ecoar).
 Nunca em arquivo, nunca pelo navegador.

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const EPISODIO = "Entre Assuntos 99 - Convidado (teste)";
+const EPISODIO = "Meu Podcast 99 - Convidado (teste)";
 
 test("revisa um corte e salva o TikTok", async ({ page }) => {
   await page.goto("/");

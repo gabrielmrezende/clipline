@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - API: `https://commons.wikimedia.org/w/api.php`, sempre com `format=json&formatversion=2`.
-- User-Agent: `TudoEPoliticaEsteira/1.0`, sem e-mail nem dado pessoal.
+- User-Agent: `clipline/1.0`, sem e-mail nem dado pessoal.
 - Licenças aceitas: CC0, domínio público, CC BY, CC BY-SA. Fora: qualquer licença com NC ou ND, uso justo, sem licença.
 - Formatos aceitos: `image/jpeg`, `image/png`, `image/webp`. Lado menor ≥ 800 px.
 - Até 6 candidatas por pedido; busca de 20 resultados.
@@ -64,7 +64,7 @@ tests/
 
 **Interfaces:**
 - Produces:
-  - `rede.USER_AGENT = "TudoEPoliticaEsteira/1.0"`, `rede.abrir(url: str, metodo: str = "GET")` (context manager de resposta, timeout 60), `rede.baixar_url(url: str, destino: Path) -> None`. `musica.baixar_url` continua importável (re-export).
+  - `rede.USER_AGENT = "clipline/1.0"`, `rede.abrir(url: str, metodo: str = "GET")` (context manager de resposta, timeout 60), `rede.baixar_url(url: str, destino: Path) -> None`. `musica.baixar_url` continua importável (re-export).
   - `Consulta = Callable[[dict], dict]`; `wikimedia.consultar(params: dict) -> dict` (GET na API com `format=json&formatversion=2`).
   - `@dataclass Candidata(titulo: str, pagina: str, miniatura: str, largura: int, altura: int, autor: str, licenca: str)`; `pagina` = `https://commons.wikimedia.org/wiki/<titulo com _>`.
   - `licenca_aceita(nome: str) -> bool`
@@ -153,7 +153,7 @@ def test_descartado_nao_e_validado():
     assert validar_pedidos([Momento(1, 3, "f", "video", "A", descartar=True)], 60, []) == []
 
 def test_pessoas_do_glossario(tmp_path):
-    (tmp_path / "g.md").write_text("# G\n\n## Canal\nTudo é Política\n\n## Pessoas citadas\nLula, Messi\n\n"
+    (tmp_path / "g.md").write_text("# G\n\n## Canal\nMeu Canal\n\n## Pessoas citadas\nLula, Messi\n\n"
         "## Pessoas do automobilismo\nMax Verstappen\n\n## Automobilismo\nFerrari\n", "utf-8")
     assert pessoas_do_glossario(tmp_path / "g.md") == ["Lula", "Messi", "Max Verstappen"]
 

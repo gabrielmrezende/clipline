@@ -134,21 +134,24 @@ def _pastas() -> list[Item]:
 
 
 def _identidade(ajustes) -> list[Item]:
-    """Nome, arroba, encerramentos, logo e sobreposição em uso; avisa quando ainda são os do canal original."""
-    from esteira import config
+    """Nome, arroba, encerramentos, logo e sobreposição em uso; avisa quando falta dizer quais são."""
+    from esteira import canal, config
 
     itens = []
     if ajustes is not None:
-        original = config.Config()
-        if ajustes.canal == original.canal or ajustes.arroba == original.arroba:
+        if ajustes.canal == config.Config().canal or not ajustes.arroba:
             itens.append(Item("identidade do canal", "aviso",
-                              f"{ajustes.canal} ({ajustes.arroba}) é a identidade padrão do canal original; "
-                              "se o seu canal é outro, rode clipline init"))
+                              f"{ajustes.canal} ({ajustes.arroba or 'sem arroba'}): rode clipline init para pôr o nome e a "
+                              "arroba do seu canal"))
         else:
             itens.append(Item("identidade do canal", "ok", f"{ajustes.canal} ({ajustes.arroba})"))
     encerramentos = caminhos.ENCERRAMENTOS
     faltando = [e.name for e in encerramentos if not e.is_file()]
-    if not encerramentos:
+    guardados = [] if encerramentos else canal.encerramentos_encontrados(caminhos.IDENTIDADE)
+    if guardados:
+        itens.append(Item("encerramentos", "aviso", f"há {len(guardados)} vídeos em Encerramentos/ que nenhum corte usa: "
+                          "liste-os em [identidade] encerramentos, no clipline.toml"))
+    elif not encerramentos:
         itens.append(Item("encerramentos", "ok", "nenhum: os cortes terminam sem vídeo de encerramento"))
     else:
         itens.append(Item("encerramentos", "ok" if not faltando else "aviso",
@@ -158,7 +161,7 @@ def _identidade(ajustes) -> list[Item]:
     itens.append(Item("logo", "ok" if logo.is_file() else "aviso",
                       str(logo) if logo.is_file() else f"não encontrada: {logo} (cartão de notícia e sobreposição)"))
     if ajustes is not None:
-        sobreposicao = caminhos.sobreposicao_do_canal(ajustes.arroba, config.Config().arroba)
+        sobreposicao = caminhos.sobreposicao_do_canal(ajustes.arroba, ajustes.cor)
         if sobreposicao is None:
             detalhe, estado = "nenhuma: nada por cima do encerramento", "ok"
         elif sobreposicao.is_file():

@@ -99,7 +99,7 @@ def test_folha_com_rotulos(tmp_path):
     video = video_com_corte(tmp_path)
     saida = gerar_folha(
         video, [Plano(0, 2), Plano(2, 4, x=0.7, zoom=1.35)], tmp_path / "folha.jpg",
-        rotulos=["1 Arthur · bom dia a todos", "2 P2 · obrigado pelo convite"],
+        rotulos=["1 Ana · bom dia a todos", "2 P2 · obrigado pelo convite"],
         caixas=[None, (0.7, 0.4, 0.1, 0.2)],
     )
     with Image.open(saida) as imagem:
@@ -243,7 +243,7 @@ def test_marcas_do_plano():
 def test_folha_com_planos_suave_e_dividido(tmp_path):
     video = video_com_corte(tmp_path)
     planos = [Plano(0, 2, 0.3, 0.4, 1.35, trajeto=[[0, 0.3, 0.4], [2, 0.6, 0.4]]), Plano(2, 4, divisao=DIVISAO)]
-    saida = gerar_folha(video, planos, tmp_path / "folha.jpg", rotulos=["1 Arthur", "2 Arthur + P2"])
+    saida = gerar_folha(video, planos, tmp_path / "folha.jpg", rotulos=["1 Ana", "2 Ana + P2"])
     with Image.open(saida) as imagem:
         imagem = imagem.convert("RGB")
         ciano = [imagem.getpixel((x, 225 * 0.4)) for x in range(130, 230)]

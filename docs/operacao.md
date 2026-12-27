@@ -61,7 +61,7 @@ Em `trabalho/`: `registro.json` traz as imagens que entraram no `corte.mp4`
 Use a versão publicada do episódio. Se houver dúvida, pergunte.
 
 ```bash
-.venv\Scripts\python.exe -m esteira transcrever "<video>" --quadro "Entre Assuntos" --numero 3 --convidado "Arthur Cerqueira"
+.venv\Scripts\python.exe -m esteira transcrever "<video>" --quadro "Meu Podcast" --numero 3 --convidado "Ana Souza"
 ```
 
 ## 2. Vozes
@@ -438,7 +438,7 @@ Contas de desenvolvedor, em nome do canal:
 2. **Instagram.** Em https://developers.facebook.com:
    - criar um app com o caso de uso "Gerenciar mensagens e conteúdo no
      Instagram" (API do Instagram com login do Instagram);
-   - adicionar @tudoepoliticabr como testadora do Instagram e aceitar o
+   - adicionar @meucanal como testadora do Instagram e aceitar o
      convite no app;
    - em "Gerar tokens de acesso", gerar o token da conta.
 3. **TikTok.** Em https://developers.tiktok.com:

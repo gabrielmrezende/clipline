@@ -17,7 +17,7 @@ from esteira.painel.troca_musica import Resultado
 from esteira.painel.troca_trecho import MARCADOR
 from esteira.publicar.post import versao_dos_bytes
 
-NOME = "Entre Assuntos 03 - Arthur Cerqueira (teste)"
+NOME = "Meu Podcast 03 - Ana Souza (teste)"
 AGORA = datetime(2026, 11, 7, 10)
 PALAVRAS = [{"texto": f"w{t}.", "inicio": float(t), "fim": t + 0.9} for t in range(1, 200) if t not in (40, 41)]
 CORTE = Corte(1, "Um", 10.0, 80.9, "tenso")

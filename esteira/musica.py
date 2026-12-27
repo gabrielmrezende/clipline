@@ -1,10 +1,11 @@
 import json
 import urllib.parse
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
+from esteira import config
 from esteira.caminhos import MUSICAS, gravar_atomico
 from esteira.midia import duracao_audio, executar_ffmpeg
 from esteira.modelos import Corte
@@ -107,15 +108,22 @@ class Faixa:
     credito: str
 
 
-def credito(titulo: str) -> str:
-    return f"Música: {titulo} — Kevin MacLeod (incompetech.com), licença CC BY 4.0"
+def credito(titulo: str, idioma: str = "pt") -> str:
+    if idioma == "pt":
+        return f"Música: {titulo} — Kevin MacLeod (incompetech.com), licença CC BY 4.0"
+    if idioma == "es":
+        return f"Música: {titulo} — Kevin MacLeod (incompetech.com), licencia CC BY 4.0"
+    return f"Music: {titulo} — Kevin MacLeod (incompetech.com), licensed under CC BY 4.0"
 
 
-def ler_catalogo(pasta: Path) -> list[Faixa]:
+def ler_catalogo(pasta: Path, idioma: str | None = None) -> list[Faixa]:
+    """O crédito sai no idioma do canal; um crédito escrito à mão no catálogo fica como está."""
     arquivo = pasta / "catalogo.json"
     if not arquivo.exists():
         return []
-    return [Faixa(**item) for item in json.loads(arquivo.read_text("utf-8"))]
+    faixas = [Faixa(**item) for item in json.loads(arquivo.read_text("utf-8"))]
+    idioma = idioma or config.atual().transcricao_idioma
+    return [replace(f, credito=credito(f.titulo, idioma)) if f.credito == credito(f.titulo) else f for f in faixas]
 
 
 def gravar_catalogo(pasta: Path, faixas: list[Faixa]) -> None:

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 // Roda antes da fumaça: a fumaça reescreve o TikTok do corte 1 e tiraria o crédito do texto.
-const EPISODIO = "Entre Assuntos 99 - Convidado (teste)";
+const EPISODIO = "Meu Podcast 99 - Convidado (teste)";
 const NOVA = "Pyro Flow";
 
 interface Faixa {

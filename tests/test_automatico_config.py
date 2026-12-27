@@ -29,7 +29,7 @@ canais = ["{CANAL}"]
 fotos_livres = true
 imagens_ia = true
 teto_ia_usd = 0.5
-quadro = "Entre Assuntos"
+quadro = "Meu Podcast"
 motor = "codex"
 modelo = "x"
 [ia]
@@ -37,12 +37,12 @@ classificador = true
 '''))
     assert c.auto_canais == (CANAL,)
     assert c.auto_fotos_livres and c.auto_imagens_ia and c.auto_teto_ia_usd == 0.5
-    assert (c.auto_quadro, c.auto_motor, c.auto_modelo) == ("Entre Assuntos", "codex", "x")
+    assert (c.auto_quadro, c.auto_motor, c.auto_modelo) == ("Meu Podcast", "codex", "x")
 
 
 @pytest.mark.parametrize("texto, trecho", [
-    ('canais = ["Tudo é Política"]', "ID de canal"),
-    ('canais = ["@tudoepoliticabr"]', "ID de canal"),
+    ('canais = ["Meu Canal"]', "ID de canal"),
+    ('canais = ["@meucanal"]', "ID de canal"),
     ("imagens_ia = true", "teto_ia_usd"),
     ("imagens_ia = true\nteto_ia_usd = 1", "classificador"),
     ("teto_ia_usd = -1", "negativo"),
@@ -57,7 +57,7 @@ def test_autorizacao_mal_escrita_e_recusada(tmp_path, texto, trecho):
 
 
 def _origem(**campos):
-    base = dict(url="u", titulo="t", canal="Tudo é Política", data="", licenca="", site="Youtube", id="abc")
+    base = dict(url="u", titulo="t", canal="Meu Canal", data="", licenca="", site="Youtube", id="abc")
     return Origem(**{**base, **campos})
 
 

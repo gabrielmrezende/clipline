@@ -1,7 +1,7 @@
 # Conferir o corte antes de mostrar
 
 ```powershell
-.venv\Scripts\python.exe -m esteira conferir-corte "..\2 - Cortes\Entre Assuntos 12 - Nome" --numero 3
+.venv\Scripts\python.exe -m esteira conferir-corte "..\2 - Cortes\Meu Podcast 12 - Nome" --numero 3
 ```
 
 Mede o `corte.mp4` pronto e diz o que está errado, em que segundo e o que fazer. O `fazer` roda isto em cada corte,

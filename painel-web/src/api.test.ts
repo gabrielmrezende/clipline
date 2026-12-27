@@ -2,8 +2,8 @@ import { caminhoEpisodio, pedir } from "./api";
 
 describe("api", () => {
   it("codifica o nome do episódio", () => {
-    expect(caminhoEpisodio("Entre Assuntos 03 - Arthur Cerqueira (teste capcut)")).toBe(
-      "/api/episodios/Entre%20Assuntos%2003%20-%20Arthur%20Cerqueira%20(teste%20capcut)",
+    expect(caminhoEpisodio("Meu Podcast 03 - Ana Souza (teste capcut)")).toBe(
+      "/api/episodios/Meu%20Podcast%2003%20-%20Ana%20Souza%20(teste%20capcut)",
     );
   });
 

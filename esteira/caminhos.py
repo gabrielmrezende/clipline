@@ -25,14 +25,11 @@ VARIAVEL_RAIZ = "CLIPLINE_RAIZ"
 PASTAS_PADRAO = {
     "contexto": "Contexto", "programas": "1 - Programas", "cortes": "2 - Cortes", "identidade": "3 - Identidade",
 }
-# [identidade]: relativos à pasta de identidade. Os padrões são os do canal original.
-ENCERRAMENTOS_PADRAO = tuple(
-    f"Encerramentos/Final Corte ({nome}).mp4" for nome in ("Gabriel 1", "Tigas 1", "Gabriel 2", "Tigas 2")
-)
-LOGO_PADRAO = "Logos/Logo sem Fundo.png"
+LOGO_PADRAO = "Logos/logo.png"  # relativa à pasta de identidade
 # Para onde o `baixar` grava os vídeos vindos de um link. Opcional e fora de PASTAS_PADRAO: o `init` não a cria,
 # porque só existe para quem baixa por link.
 ENTRADA_PADRAO = "0 - Entrada"
+SOBREPOSICAO_GERADA = Path("assets") / "encerramento.png"  # sem [identidade] sobreposicao: ver sobreposicao_do_canal
 CHAVES_PASTAS = ("raiz", *PASTAS_PADRAO, "entrada")
 CHAVES_IDENTIDADE = ("encerramentos", "logo", "sobreposicao")
 
@@ -82,7 +79,7 @@ def _dentro(pasta: Path, base: Path) -> bool:
 
 def _encerramentos(identidade: Mapping, pasta: Path) -> tuple[Path, ...]:
     if "encerramentos" not in identidade:
-        return tuple(pasta / nome for nome in ENCERRAMENTOS_PADRAO)
+        return ()
     lista = identidade["encerramentos"]
     if not isinstance(lista, list) or not all(isinstance(item, str) and item.strip() for item in lista):
         raise ErroPastas(
@@ -94,7 +91,7 @@ def _encerramentos(identidade: Mapping, pasta: Path) -> tuple[Path, ...]:
 
 def _sobreposicao(identidade: Mapping, pasta: Path, automacao: Path) -> Path | None:
     if "sobreposicao" not in identidade:
-        return automacao / "assets" / "encerramento.png"
+        return automacao / SOBREPOSICAO_GERADA
     valor = identidade["sobreposicao"]
     if not isinstance(valor, str):
         raise ErroPastas('clipline.toml: [identidade] sobreposicao precisa ser um caminho entre aspas ("" tira)')
@@ -183,19 +180,20 @@ BIN = AUTOMACAO / "bin"
 MUSICAS = AUTOMACAO / "musicas"
 FONTES = AUTOMACAO / "assets" / "fonts"
 ENCERRAMENTOS = list(PASTAS.encerramentos)
-SOBREPOSICAO_PADRAO = AUTOMACAO / "assets" / "encerramento.png"
+SOBREPOSICAO_PADRAO = AUTOMACAO / SOBREPOSICAO_GERADA
 SOBREPOSICAO = PASTAS.sobreposicao
 LOGO = PASTAS.logo
 
 
-def sobreposicao_do_canal(arroba: str, arroba_original: str) -> Path | None:
-    """A imagem por cima do encerramento: a de [identidade] sobreposicao ou, sem a chave, a que a esteira gera da logo
-    e da arroba. Para a arroba do canal original é o assets/encerramento.png do repositório (como sempre); para as
-    outras, assets/encerramento-<arroba>.png, fora do git, para um canal novo nunca herdar a logo do original."""
-    if SOBREPOSICAO != SOBREPOSICAO_PADRAO or arroba == arroba_original:
+def sobreposicao_do_canal(arroba: str, cor: str = "") -> Path | None:
+    """A imagem por cima do encerramento: a de [identidade] sobreposicao ou, sem a chave, a que a esteira gera da logo e
+    da arroba em assets/encerramento-<arroba>-<cor>.png, fora do git. None: sem logo nem arroba não há o que pôr."""
+    if SOBREPOSICAO != SOBREPOSICAO_PADRAO:
         return SOBREPOSICAO
-    sem_acento = unicodedata.normalize("NFKD", arroba).encode("ascii", "ignore").decode()
-    nome = re.sub(r"[^a-z0-9]+", "-", sem_acento.lower()).strip("-") or "canal"
+    if not arroba and not LOGO.is_file():
+        return None
+    sem_acento = unicodedata.normalize("NFKD", f"{arroba or 'canal'} {cor}").encode("ascii", "ignore").decode()
+    nome = re.sub(r"[^a-z0-9]+", "-", sem_acento.lower()).strip("-")
     return AUTOMACAO / "assets" / f"encerramento-{nome}.png"
 
 

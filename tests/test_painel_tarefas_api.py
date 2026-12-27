@@ -20,7 +20,7 @@ from esteira.painel.troca_musica import Resultado
 from tests.auxiliares_painel import criar_episodio
 from tests.test_painel_acesso import CofreFalso, Relogio, _entrar
 
-NOME = "Entre Assuntos 03 - Arthur Cerqueira (teste capcut)"
+NOME = "Meu Podcast 03 - Ana Souza (teste capcut)"
 CONFIRMADO = {"confirmado": True}
 LIMITE = 5.0
 

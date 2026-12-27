@@ -1,4 +1,4 @@
-# Esteira de cortes do Tudo é Política: design
+# Esteira de cortes do Meu Canal: design
 
 Data: 2026-11-01
 Status: desenho aprovado em conversa, spec aguardando revisão do dono do canal.
@@ -6,7 +6,7 @@ Status: desenho aprovado em conversa, spec aguardando revisão do dono do canal.
 ## 1. Objetivo
 
 Reduzir o trabalho manual de achar trechos, legendar, sugerir imagens e
-preparar textos de cortes dos quadros Por Trás do TCC e Entre Assuntos.
+preparar textos de cortes dos quadros de entrevista e Meu Podcast.
 O resultado é sempre um rascunho que o dono do canal revisa e finaliza no
 CapCut. Nada é publicado automaticamente nesta versão.
 
@@ -30,9 +30,9 @@ CapCut. Nada é publicado automaticamente nesta versão.
 ## 3. Estrutura de pastas
 
 ```text
-Tudo é Política/
+Meu Canal/
   1 - Programas/                          (somente leitura pela esteira)
-    Entre Assuntos/, Por Trás do TCC/ ...
+    Meu Podcast/, Outro Quadro/ ...
   3 - Identidade/
     Logos/, Encerramentos/                (logo e vídeos Final Corte)
   Contexto/
@@ -115,7 +115,7 @@ Entrada: `aprovados.json` e transcrição.
    Montserrat Bold branca, com contorno preto, em até 2 linhas, em cerca de
    84% da altura.
 5. Adiciona o cartão de cerca de 3 segundos baseado em
-   `Entre Assuntos/Juliano Viegas/Cortes/Final Vídeo.mp4`.
+   `Meu Podcast/Juliano Viegas/Cortes/Final Vídeo.mp4`.
 6. Grava `corte.mp4`, `corte-sem-legenda.mp4` e `registro.json`, sem música.
 
 Confere se o arquivo final abre e tem a duração esperada. Um corte com erro

@@ -10,7 +10,11 @@ from esteira.caminhos import gravar_atomico
 
 TIPOS = ("foto", "noticia", "ia")
 ARQUIVO = "pedidos.json"
-SECOES_DE_PESSOAS = ("Apresentadores", "Convidados", "Pessoas", "Apelidos", "Cargos")
+# Seções do glossario.md com nomes de gente, em português, inglês e espanhol.
+SECOES_DE_PESSOAS = (
+    "Apresentadores", "Convidados", "Pessoas", "Apelidos", "Cargos", "Hosts", "Guests", "People", "Nicknames", "Public offices",
+    "Presentadores", "Invitados", "Personas", "Apodos",
+)
 # Cargos que, num canal de política, apontam para uma pessoa real ("o presidente" é o presidente de agora).
 # As listas por idioma estão em esteira/idiomas.py; o filtro usa a do idioma do canal mais a do inglês (os prompts
 # costumam ir em inglês). Este é o padrão, o de um canal em português.

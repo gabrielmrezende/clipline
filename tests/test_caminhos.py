@@ -28,7 +28,7 @@ def test_permite_gravar_em_cortes():
 
 def test_bloqueia_pasta_de_episodio():
     with pytest.raises(EscritaProibida):
-        garantir_escrita(PROGRAMAS / "Entre Assuntos" / "a.mp4")
+        garantir_escrita(PROGRAMAS / "Meu Podcast" / "a.mp4")
 
 
 def test_bloqueia_caminho_com_ponto_ponto():
@@ -59,24 +59,20 @@ def test_sem_configuracao_valem_as_pastas_de_sempre(tmp_path):
     assert (p.contexto, p.programas, p.cortes, p.identidade) == (
         raiz / "Contexto", raiz / "1 - Programas", raiz / "2 - Cortes", raiz / "3 - Identidade",
     )
-    assert [str(e) for e in p.encerramentos] == [
-        str(raiz / "3 - Identidade" / "Encerramentos" / f"Final Corte ({nome}).mp4")
-        for nome in ("Gabriel 1", "Tigas 1", "Gabriel 2", "Tigas 2")
-    ]
-    assert str(p.logo) == str(raiz / "3 - Identidade" / "Logos" / "Logo sem Fundo.png")
+    assert p.encerramentos == ()  # um canal sem configuração não herda a identidade de ninguém
+    assert str(p.logo) == str(raiz / "3 - Identidade" / "Logos" / "logo.png")
     assert p.sobreposicao == automacao / "assets" / "encerramento.png"
 
 
 @pytest.mark.skipif(bool(os.environ.get("CLIPLINE_RAIZ")) or caminhos.ARQUIVO_CONFIG.exists(),
                     reason="esta máquina tem configuração própria")
-def test_constantes_sem_configuracao_sao_as_de_antes():
+def test_constantes_sem_configuracao():
     raiz = caminhos.AUTOMACAO.parent
     assert caminhos.ERRO_CONFIG is None
     assert (caminhos.RAIZ, caminhos.CORTES, caminhos.PROGRAMAS) == (raiz, raiz / "2 - Cortes", raiz / "1 - Programas")
     assert (caminhos.CONTEXTO, caminhos.IDENTIDADE) == (raiz / "Contexto", raiz / "3 - Identidade")
-    assert caminhos.ENCERRAMENTOS == list(caminhos.resolver({}, {}).encerramentos)
-    assert len(caminhos.ENCERRAMENTOS) == 4
-    assert caminhos.LOGO == raiz / "3 - Identidade" / "Logos" / "Logo sem Fundo.png"
+    assert caminhos.ENCERRAMENTOS == []
+    assert caminhos.LOGO == raiz / "3 - Identidade" / "Logos" / "logo.png"
     assert caminhos.SOBREPOSICAO == caminhos.SOBREPOSICAO_PADRAO == caminhos.AUTOMACAO / "assets" / "encerramento.png"
 
 
@@ -179,7 +175,7 @@ print(json.dumps({
     "episodio": str(episodio.criar_episodio.__defaults__[-1]),
     "rodar": str(rodar.rodar_tudo.__defaults__[0]),
     "comandos": str(comandos.CORTES),
-    "cortar": [str(cortar.CONTEXTO), str(cortar.ENCERRAMENTOS[0])],
+    "cortar": [str(cortar.CONTEXTO), cortar.ENCERRAMENTOS],
     "cartao": str(cartao.LOGO),
     "painel": str(app.CONTEXTO),
     "garantir": str(caminhos.garantir_escrita(caminhos.CORTES / "ep" / "a.json")),
@@ -199,25 +195,25 @@ def test_todos_os_modulos_usam_a_raiz_configurada(tmp_path):
     cortes, contexto, identidade = str(raiz / "2 - Cortes"), str(raiz / "Contexto"), raiz / "3 - Identidade"
     assert saida["cli"] == [cortes, contexto]
     assert saida["episodio"] == saida["rodar"] == saida["comandos"] == cortes
-    assert saida["cortar"] == [contexto, str(identidade / "Encerramentos" / "Final Corte (Gabriel 1).mp4")]
-    assert saida["cartao"] == str(identidade / "Logos" / "Logo sem Fundo.png")
+    assert saida["cortar"] == [contexto, []]
+    assert saida["cartao"] == str(identidade / "Logos" / "logo.png")
     assert saida["painel"] == contexto
     assert Path(saida["garantir"]).is_relative_to(Path(cortes).resolve())
 
 
-def test_sobreposicao_segue_a_arroba_quando_nao_configurada(monkeypatch):
-    padrao = caminhos.AUTOMACAO / "assets" / "encerramento.png"
-    monkeypatch.setattr(caminhos, "SOBREPOSICAO_PADRAO", padrao)
-    monkeypatch.setattr(caminhos, "SOBREPOSICAO", padrao)
-    assert caminhos.sobreposicao_do_canal("@tudoepoliticabr", "@tudoepoliticabr") == padrao
-    assert caminhos.sobreposicao_do_canal("@Canal Ação", "@tudoepoliticabr") == (
-        caminhos.AUTOMACAO / "assets" / "encerramento-canal-acao.png"
-    )
+def test_sobreposicao_segue_a_arroba_e_a_cor_quando_nao_configurada(monkeypatch, tmp_path):
+    assets = caminhos.AUTOMACAO / "assets"
+    monkeypatch.setattr(caminhos, "SOBREPOSICAO", caminhos.SOBREPOSICAO_PADRAO)
+    monkeypatch.setattr(caminhos, "LOGO", tmp_path / "logo.png")
+    assert caminhos.sobreposicao_do_canal("@Canal Ação", "#1E50DC") == assets / "encerramento-canal-acao-1e50dc.png"
+    assert caminhos.sobreposicao_do_canal("", "#1E50DC") is None  # sem logo nem arroba
+    (tmp_path / "logo.png").write_bytes(b"png")
+    assert caminhos.sobreposicao_do_canal("", "#1E50DC") == assets / "encerramento-canal-1e50dc.png"
     configurada = caminhos.AUTOMACAO.parent / "3 - Identidade" / "minha.png"
     monkeypatch.setattr(caminhos, "SOBREPOSICAO", configurada)
-    assert caminhos.sobreposicao_do_canal("@outro", "@tudoepoliticabr") == configurada
+    assert caminhos.sobreposicao_do_canal("@outro") == configurada
     monkeypatch.setattr(caminhos, "SOBREPOSICAO", None)
-    assert caminhos.sobreposicao_do_canal("@outro", "@tudoepoliticabr") is None
+    assert caminhos.sobreposicao_do_canal("@outro") is None
 
 
 def test_variavel_de_ambiente_errada_nao_quebra_a_importacao():

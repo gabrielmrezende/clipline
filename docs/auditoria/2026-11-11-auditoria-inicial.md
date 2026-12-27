@@ -263,7 +263,7 @@ Sugestão: predefinições de estilo em `Contexto/legenda.json`; modo de destaqu
 - **Rótulo de conteúdo sintético (Média).** A API do YouTube aceita `status.containsSyntheticMedia` em `videos.insert` desde outubro de 2024. A postagem direta do TikTok aceita `post_info.is_aigc`; o envio para rascunho (inbox) não tem esse campo. O clipline só escreve o aviso no texto. Envie os campos quando `imagens_aprovadas` indicar IA no vídeo. Para o Instagram, confirme na documentação da Meta se há campo equivalente (não verifiquei).
 - Vídeo inteiro em memória (`read_bytes`) e `PUT` único, sem retomada. Aceitável para cortes de 2 minutos; frágil em conexão ruim.
 - Precisão de 15 minutos no Instagram e no TikTok (intervalo da tarefa agendada).
-- Fixos no código: `categoryId: "22"`, perfil `@tudoepoliticabr`, fuso −3, limite de 180 s do Shorts, `VERSAO_GRAPH = "v21.0"`.
+- Fixos no código: `categoryId: "22"`, perfil `@meucanal`, fuso −3, limite de 180 s do Shorts, `VERSAO_GRAPH = "v21.0"`.
 - O `schtasks /TR` tem limite de tamanho do comando; com caminhos longos do Windows a criação pode falhar. Não testei: confira e, se preciso, use um `.cmd` intermediário.
 - Sem miniatura, sem *tags*, sem playlist, sem primeiro comentário fixado.
 
@@ -283,7 +283,7 @@ Direção coerente ("mesa de corte": monitor escuro, folha clara, um azul de mar
 |---|---|
 | `window.confirm` para aprovar, baixar fotos, gerar IA paga e montar | Diálogo próprio (`<dialog>`) com resumo, lista de itens e custo; o nativo corta texto no celular e não aceita formatação |
 | Tema só segue o sistema | Alternador claro/escuro/sistema |
-| `<title>` fixo "Tudo é Política"; `manifest` sem `theme_color`, `display` e `lang` | Título vindo da configuração; manifesto completo |
+| `<title>` fixo "Meu Canal"; `manifest` sem `theme_color`, `display` e `lang` | Título vindo da configuração; manifesto completo |
 | `estilo.css` com 1.470 linhas num arquivo | Dividir por componente (já começou em `imagensNoVideo.css`) |
 | Borda de campo `--linha-forte` sobre branco: 1,59:1 | Se a borda for o único indicador do campo, não atinge os 3:1 de contraste não textual. Escurecer |
 | Estados vazios e de carregamento em texto puro ("Carregando…") | Esqueletos e estados vazios com a próxima ação |
@@ -334,7 +334,7 @@ Base sólida. Pontos a corrigir:
 | E1 | Sem integração contínua | GitHub Actions com `pytest` (sem GPU, os testes já usam falsos), `npm test`, `tsc`, `ruff` e `npm audit` |
 | E2 | `pip install -e .` não funciona (o próprio README avisa); dependências sem versão fixa | Declarar `[build-system]` e `[tool.setuptools.packages.find] include = ["esteira*"]`; lockfile com `uv` ou `pip-tools`; script de entrada `clipline` |
 | E3 | Só Windows: `ffmpeg.exe` fixo em `midia.py`, `schtasks`, layout `Lib/site-packages` em `_registrar_dlls_nvidia` | `shutil.which` com recuo para `bin/`; abstrair o agendador (cron/systemd/launchd) |
-| E4 | Identidade do canal no código: pastas `1 - Programas`, `2 - Cortes`, encerramentos "Gabriel 1/Tigas 1", `@tudoepoliticabr`, serviços `tudo-e-politica-*`, `USER_AGENT` | `clipline.toml` por canal com pastas, identidade, redes, limites e climas |
+| E4 | Identidade do canal no código: pastas `1 - Programas`, `2 - Cortes`, quatro encerramentos, `@meucanal`, serviços `clipline-*`, `USER_AGENT` | `clipline.toml` por canal com pastas, identidade, redes, limites e climas |
 | E5 | Sem `esteira doctor` | Um comando que confira ffmpeg, NVENC, CUDA, modelos, `HF_TOKEN`, credenciais, build do painel e pastas |
 | E6 | Sem `esteira status <pasta>` | Mostrar a etapa de cada corte e o próximo comando; serve ao dono, ao painel e ao Claude |
 | E7 | Tracebacks em erros comuns (achado 11) | Tratador único no `principal` |

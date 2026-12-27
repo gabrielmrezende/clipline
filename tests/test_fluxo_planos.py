@@ -94,10 +94,10 @@ def test_planejar_nao_sobrescreve_sem_forcar(episodio):
 
 def test_planejar_preserva_nomes_de_pessoas(episodio):
     pasta, _ = episodio
-    gravar_pessoas(pasta, {"V1": "P1"}, {"P1": ROSTO_A}, {"P1": "Arthur"})
+    gravar_pessoas(pasta, {"V1": "P1"}, {"P1": ROSTO_A}, {"P1": "Ana"})
     resultado = planejar_episodio(pasta, None, detectar=detectar_falso)
     ligacao, assinaturas, nomes = ler_pessoas(pasta)
-    assert nomes == {"P1": "Arthur"}
+    assert nomes == {"P1": "Ana"}
     assert ligacao == {"V1": "P1"}
     assert assinaturas["P1"] == ROSTO_A and "P2" in assinaturas
     assert resultado[1].startswith("ok com alertas: ") and "V2" in resultado[1]
@@ -107,9 +107,9 @@ def test_planejar_preserva_nomes_de_pessoas(episodio):
 
 def test_planejar_rotulo_usa_nome(episodio):
     pasta, folhas = episodio
-    gravar_pessoas(pasta, {"V1": "P1", "V2": "P2"}, {"P1": ROSTO_A, "P2": ROSTO_B}, {"P1": "Arthur"})
+    gravar_pessoas(pasta, {"V1": "P1", "V2": "P2"}, {"P1": ROSTO_A, "P2": ROSTO_B}, {"P1": "Ana"})
     planejar_episodio(pasta, None, detectar=detectar_falso)
-    assert folhas["planos"][1][0] == "1 Arthur · p0 p1 p2 p3 p4 p5"
+    assert folhas["planos"][1][0] == "1 Ana · p0 p1 p2 p3 p4 p5"
 
 
 def test_planejar_sem_vozes_para(episodio):
@@ -264,16 +264,16 @@ def test_forcar_preserva_ligacao_editada_e_religar_recalcula(episodio):
     planejar_episodio(pasta, None, detectar=detectar_falso)
     ligacao, assinaturas, _ = ler_pessoas(pasta)
     assert ligacao == {"V1": "P1", "V2": "P2"}
-    gravar_pessoas(pasta, {"V1": "P2", "V2": "P1"}, assinaturas, {"P1": "Arthur"})
+    gravar_pessoas(pasta, {"V1": "P2", "V2": "P1"}, assinaturas, {"P1": "Ana"})
 
     planejar_episodio(pasta, None, forcar=True, detectar=detectar_dois)
     assert ler_pessoas(pasta)[0] == {"V1": "P2", "V2": "P1"}
-    assert ler_pessoas(pasta)[2] == {"P1": "Arthur"}
+    assert ler_pessoas(pasta)[2] == {"P1": "Ana"}
     assert _x_dos_planos(pasta) == [(0.0, 10.0, 0.7), (10.0, 20.0, 0.3)]
 
     planejar_episodio(pasta, None, religar=True, detectar=detectar_falso)
     assert ler_pessoas(pasta)[0] == {"V1": "P1", "V2": "P2"}
-    assert ler_pessoas(pasta)[2] == {"P1": "Arthur"}
+    assert ler_pessoas(pasta)[2] == {"P1": "Ana"}
     assert _x_dos_planos(pasta) == [(0.0, 10.0, 0.3), (10.0, 20.0, 0.7)]
 
 
@@ -366,7 +366,7 @@ def _dialogo_rapido(pasta):
     trechos = [(0.0, 8.0, "V1"), (8.0, 10.0, "V2"), (10.0, 12.0, "V1"), (12.0, 14.0, "V2"), (14.0, 30.0, "V1")]
     vozes = {"trechos": [{"inicio": a, "fim": b, "voz": v} for a, b, v in trechos]}
     (pasta / "transcricao" / "vozes.json").write_text(json.dumps(vozes), "utf-8")
-    gravar_pessoas(pasta, {"V1": "P1", "V2": "P2"}, {"P1": ROSTO_A, "P2": ROSTO_DIREITA}, {"P1": "Arthur"})
+    gravar_pessoas(pasta, {"V1": "P1", "V2": "P2"}, {"P1": ROSTO_A, "P2": ROSTO_DIREITA}, {"P1": "Ana"})
 
 
 def test_tela_dividida_no_dialogo_rapido(episodio, enquadramento, monkeypatch):
@@ -384,7 +384,7 @@ def test_tela_dividida_no_dialogo_rapido(episodio, enquadramento, monkeypatch):
     texto = (_trabalho(pasta) / "enquadramento.json").read_text("utf-8")
     assert texto.count('"divisao"') == 1 and "trajeto" not in texto
     rotulos = folhas["planos"][1]
-    assert rotulos[1] == "2 Arthur + P2 · p8 p9 p10 p11 p12 p13"
+    assert rotulos[1] == "2 Ana + P2 · p8 p9 p10 p11 p12 p13"
 
 
 def test_sem_tela_dividida_o_dialogo_fica_como_sempre(episodio, enquadramento, monkeypatch):

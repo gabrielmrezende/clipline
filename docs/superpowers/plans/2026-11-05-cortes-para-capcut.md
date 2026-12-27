@@ -193,7 +193,7 @@ Regras (da spec 4.4 e 4.5):
 - [ ] **Passo 3:** implementar. Fazer `import pyannote` só dentro de `criar_pipeline`, para que os testes não precisem do pacote. Chamar `_registrar_dlls_nvidia` de `transcrever.py`.
 - [ ] **Passo 4:** rodar `pytest tests/test_vozes.py -v`. Esperado: PASSA.
 - [ ] **Passo 5: instalação real.** Informar ao dono do canal os pacotes (`torch` com CUDA 12, de download.pytorch.org, cerca de 2,5 GB; `pyannote.audio`, do PyPI, cerca de 50 MB; modelo `pyannote/speaker-diarization-3.1`, do Hugging Face, cerca de 30 MB). Só instalar com o "sim". Depois, pedir que ele crie o token e defina `HF_TOKEN`. O token é dele: não pedir nem ver o valor.
-- [ ] **Passo 6:** rodar `vozes` no vídeo do Entre Assuntos #03 numa pasta de teste. Esperado: 3 vozes e `vozes.json` gravado.
+- [ ] **Passo 6:** rodar `vozes` no vídeo do Meu Podcast #03 numa pasta de teste. Esperado: 3 vozes e `vozes.json` gravado.
 - [ ] **Passo 7:** commit `feat: comando vozes (diarização)`.
 
 ---
@@ -303,7 +303,7 @@ Regras (da spec 4.4 e 4.5):
 - [ ] **Passo 1: testes que falham** (com `detectar` falso e vozes fixas)
   - `test_planejar_grava_enquadramento_e_pessoas`.
   - `test_planejar_nao_sobrescreve_sem_forcar` (foco 3): um `enquadramento.json` editado continua igual e o resultado é `"mantido (já existe)"`.
-  - `test_planejar_preserva_nomes_de_pessoas` (foco 3): o nome `"Arthur"` gravado em `pessoas.json` continua depois de rodar de novo.
+  - `test_planejar_preserva_nomes_de_pessoas` (foco 3): o nome `"Ana"` gravado em `pessoas.json` continua depois de rodar de novo.
   - `test_planejar_sem_vozes_para`: sem `vozes.json`, erro e nenhum `enquadramento.json` criado.
   - `test_preparar_leva_alertas_de_planos`.
   - `test_folha_com_rotulos`: gera o JPEG sem erro com rótulos.
@@ -417,12 +417,12 @@ Regras (da spec 4.4 e 4.5):
 
 ---
 
-### Tarefa 11: Teste real no Entre Assuntos #03
+### Tarefa 11: Teste real no Meu Podcast #03
 
 **Arquivos:**
 - Criar: `docs/resultados/2026-teste-capcut-f1.md`
 
-- [ ] **Passo 1:** criar `2 - Cortes/Entre Assuntos 03 - Arthur Cerqueira (teste capcut)/` com `episodio.json`, `transcricao/` e `aprovados.json` copiados da pasta atual. A pasta atual não é tocada.
+- [ ] **Passo 1:** criar `2 - Cortes/Meu Podcast 03 - Ana Souza (teste capcut)/` com `episodio.json`, `transcricao/` e `aprovados.json` copiados da pasta atual. A pasta atual não é tocada.
 - [ ] **Passo 2:** rodar `vozes` (`--pessoas 3`), `validar`, `planos`; conferir `pessoas.jpg`, preencher os nomes e conferir cada `planos.jpg`.
 - [ ] **Passo 3:** rodar `preparar` e `montar`. Esperado: 10 `corte.mp4`, todos `ok` ou `ok com alertas`.
 - [ ] **Passo 4:** reaproveitar os `pedidos.json` atuais, convertendo `escolha` em `escolhas` e acrescentando até 2 alternativas. Rodar `imagens resumo`, pedir a confirmação do download e rodar `imagens sugerir`.

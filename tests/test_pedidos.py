@@ -70,7 +70,7 @@ def test_descartado_nao_e_validado():
 
 
 def test_pessoas_do_glossario(tmp_path):
-    (tmp_path / "g.md").write_text("# G\n\n## Canal\nTudo é Política\n\n## Pessoas citadas\nOs apresentadores também foram convidados do Por Trás do TCC.\n"
+    (tmp_path / "g.md").write_text("# G\n\n## Canal\nMeu Canal\n\n## Pessoas citadas\nOs apresentadores também foram convidados do Outro Quadro.\n"
         "Lula, Messi\n\n## Pessoas do automobilismo\nMax Verstappen\n\n## Automobilismo\nFerrari\n", "utf-8")
     assert pessoas_do_glossario(tmp_path / "g.md") == ["Lula", "Messi", "Max Verstappen"]
 

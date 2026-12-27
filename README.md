@@ -25,7 +25,7 @@
 
 ---
 
-O **clipline** é a esteira de cortes do canal **Tudo é Política**. Ela recebe um episódio
+O **clipline** é uma esteira de cortes para qualquer canal de conversa. Ela recebe um episódio
 horizontal (entrevista ou bate-papo) e entrega de 8 a 10 cortes verticais em 1080x1920 e 30 fps,
 prontos para TikTok, YouTube Shorts e Instagram Reels.
 
@@ -40,10 +40,9 @@ O trabalho é dividido em três partes:
   publicação.
 
 > [!NOTE]
-> O projeto nasceu para um canal só. Sem `clipline.toml`, os padrões continuam os do Tudo é Política: as pastas
-> irmãs do repositório, os encerramentos, a logo e a arroba. Um canal novo roda `clipline init` e ganha as próprias
-> pastas, identidade, idioma e prefixo de credenciais ([`docs/configuracao.md`](docs/configuracao.md)). As regras
-> editoriais ficam fora do repositório, em `Contexto/`.
+> Serve para qualquer canal: `clipline init` cria as pastas e um `clipline.toml` com o nome, a arroba, a logo, o idioma e
+> as credenciais do seu ([`docs/configuracao.md`](docs/configuracao.md)). As regras editoriais ficam fora do repositório,
+> em `Contexto/`.
 
 ## Sumário
 
@@ -152,7 +151,7 @@ sozinha, e o estado nunca fica só em memória.
 
 ## Requisitos
 
-- **Windows 10 ou 11, Linux ou macOS.** O canal original roda no Windows; a CI testa no Windows e no Linux. A
+- **Windows 10 ou 11, Linux ou macOS.** A CI testa no Windows e no Linux. A
   publicação agendada usa o agendador de cada sistema e guarda as chaves no cofre de credenciais dele, pelo `keyring`.
 - **Python 3.12 ou 3.13.**
 - **GPU NVIDIA com CUDA 12, opcional.** Sem ela, a transcrição roda na CPU, bem mais devagar: um episódio longo pode
@@ -259,8 +258,8 @@ Comandos de apoio:
 Exemplo do começo de um episódio:
 
 ```powershell
-.venv\Scripts\python.exe -m esteira transcrever "..\1 - Programas\Entre Assuntos 03.mp4" --quadro "Entre Assuntos" --numero 3 --convidado "Nome do Convidado"
-.venv\Scripts\python.exe -m esteira vozes "..\1 - Programas\Entre Assuntos 03.mp4" "..\2 - Cortes\Entre Assuntos 03 - Nome do Convidado"
+.venv\Scripts\python.exe -m esteira transcrever "..\1 - Programas\Meu Podcast 03.mp4" --quadro "Meu Podcast" --numero 3 --convidado "Nome do Convidado"
+.venv\Scripts\python.exe -m esteira vozes "..\1 - Programas\Meu Podcast 03.mp4" "..\2 - Cortes\Meu Podcast 03 - Nome do Convidado"
 ```
 
 O passo a passo completo, com as pausas para confirmação, está em
@@ -463,11 +462,11 @@ O código, os comentários e a interface são em português.
 ## Licença
 
 O código está sob a [licença MIT](LICENSE). Os itens de terceiros listados acima seguem as
-próprias licenças. As marcas **Tudo é Política** (incluindo o encerramento em `assets/`) e
+próprias licenças. As marcas **Meu Canal** (incluindo o encerramento em `assets/`) e
 **clipline** (`docs/marca/`) não fazem parte da licença do código.
 
 ---
 
 <p align="center">
-  Feito por <a href="https://github.com/gabrielmrezende">gabrielmrezende</a> para o canal Tudo é Política.
+  Feito por <a href="https://github.com/gabrielmrezende">gabrielmrezende</a> para o canal Meu Canal.
 </p>

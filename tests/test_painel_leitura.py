@@ -19,7 +19,7 @@ from esteira.painel.leitura import (
 from esteira.revisao import BlocoRevisao, dados_revisao
 from tests.auxiliares_painel import criar_episodio
 
-NOME = "Entre Assuntos 03 - Arthur Cerqueira (teste capcut)"
+NOME = "Meu Podcast 03 - Ana Souza (teste capcut)"
 OUTRO_CREDITO = "Música: Outra Faixa — Alguém."
 
 

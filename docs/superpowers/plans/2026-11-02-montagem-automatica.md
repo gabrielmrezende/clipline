@@ -30,7 +30,7 @@
 2. Imagem que passa do fim do corte, que se sobrepõe a outra ou cujo arquivo não existe: a receita é rejeitada com mensagem clara e o corte fica marcado com erro, sem parar os outros. Testes nas Tarefas 2 e 6.
 3. Música mais curta que o corte deve repetir; mais longa deve ser cortada; o vídeo final mantém a duração esperada. Teste na Tarefa 5.
 4. Destaque com maiúscula, acento ou pontuação diferente do texto ("Gripen," e "gripen") deve casar com a palavra da tela. Teste na Tarefa 3.
-5. Caminhos com acento e espaço (`Tudo é Política`) para imagens e música não podem quebrar o filtro: arquivos entram como `-i`, nunca dentro da string do filtro. Teste na Tarefa 5.
+5. Caminhos com acento e espaço (`Meu Canal`) para imagens e música não podem quebrar o filtro: arquivos entram como `-i`, nunca dentro da string do filtro. Teste na Tarefa 5.
 
 ---
 
@@ -60,7 +60,7 @@ tests/
 Investigação, sem código de produção. Define a constante `ZOOM_IMAGEM` usada na Tarefa 5.
 
 **Files:**
-- Leitura: `Por Trás do TCC/Tiago Avellar/Cortes/GRIPEN (definitivo).mp4`, `Por Trás do TCC/Gabriel Cronemberger/Cortes/Corte Lula 2002 (definitivo).mp4`
+- Leitura: dois cortes publicados pelo canal
 - Rascunho: pasta de scratchpad da sessão (nada é gravado no canal)
 
 - [ ] **Step 1: Achar as trocas para imagem.** Rodar detecção de cena (`select='gt(scene,0.3)',showinfo`) nos dois cortes e anotar os tempos.
@@ -216,7 +216,7 @@ def test_imagem_aparece_no_tempo(tmp_path):
     # imagem vermelha 800x600 (horizontal) de 0.5 a 2.5 s; quadro em 1.5 s tem (540, 100) e (540, 1800) vermelhos
 def test_legenda_some_durante_imagem(tmp_path): ...        # cue de 0 a 3 s; quadro em 1.5 s sem pixel branco em y≈1530
 def test_musica_curta_repete_e_duracao_mantem(tmp_path): ...  # música de 1 s, corte de 3 s: duração ok, áudio presente
-def test_caminhos_com_acento_em_imagem_e_musica(tmp_path): ... # arquivos em "Tudo é Política (teste)/imagens/01-ação.png"
+def test_caminhos_com_acento_em_imagem_e_musica(tmp_path): ... # arquivos em "Meu Canal (teste)/imagens/01-ação.png"
 def test_falha_nao_deixa_final(tmp_path): ...              # vídeo inexistente -> ErroMidia, sem final.mp4 nem *.tmp.mp4
 ```
 

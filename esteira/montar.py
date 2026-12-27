@@ -38,8 +38,13 @@ def _planos_do_corte(destino: Path, receita: Receita) -> list[Plano]:
 def _sobreposicao() -> Path | None:
     """A imagem por cima do encerramento. A da esteira (em assets/) é gerada da logo e da arroba na primeira montagem;
     a apontada em [identidade] sobreposicao, se faltar, é erro: a esteira não grava na pasta de identidade."""
-    caminho = caminhos.sobreposicao_do_canal(config.atual().arroba, config.Config().arroba)
-    if caminho is None or caminho.exists():
+    caminho = caminhos.sobreposicao_do_canal(config.atual().arroba, config.atual().cor)
+    if caminho is None:
+        return None
+    logo = caminhos.LOGO
+    velha = caminho.parent == caminhos.AUTOMACAO / "assets" and logo.is_file() and caminho.exists() and (
+        logo.stat().st_mtime > caminho.stat().st_mtime)
+    if caminho.exists() and not velha:  # a logo trocada depois refaz a imagem
         return caminho
     if caminho.parent != caminhos.AUTOMACAO / "assets":
         raise ErroMidia(f"sobreposição não encontrada: {caminho}; confira [identidade] sobreposicao no clipline.toml")

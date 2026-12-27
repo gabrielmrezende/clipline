@@ -173,7 +173,7 @@ O Markdown é exibido com um renderizador que não executa HTML embutido.
 ## Acesso pela rede
 
 - `python -m esteira painel codigo` gera um código aleatório de 8 caracteres
-  (`secrets`), guarda o hash no keyring (serviço `tudo-e-politica-painel`) e
+  (`secrets`), guarda o hash no keyring (serviço `clipline-painel`) e
   mostra o código uma vez no terminal. Também gera uma nova chave de sessão,
   o que derruba as sessões abertas. Nada vai para arquivo.
 - Sem código cadastrado, `--rede` recusa iniciar e manda rodar

@@ -25,7 +25,7 @@
 
 ## Review Focus
 
-1. Pasta do episódio com acento e espaço (`Tudo é Política`): a imagem entra pelo argv do ffmpeg e nunca dentro do `filter_complex`. Teste no Task 2.
+1. Pasta do episódio com acento e espaço (`Meu Canal`): a imagem entra pelo argv do ffmpeg e nunca dentro do `filter_complex`. Teste no Task 2.
 2. Imagem que termina exatamente no fim da parte principal: a transição para o encerramento e a conferência de duração continuam certas. Teste no Task 2.
 3. `no_video` com caminho (`../x.jpg`, `sub/x.jpg`) ou arquivo de outro momento num PUT: 422, nada gravado. Teste no Task 6.
 4. Corte montado antes da Fase B (`registro.json` sem `imagens`): `no_corte` vazio, nada desatualizado se não há momentos prontos, e o `agendar` mantém a linha antiga. Testes nos Tasks 6 e 8.
@@ -102,7 +102,7 @@ def test_zoom_alterna_entre_imagens():               # _filtro_imagem(…, ordem
 
 def test_imagem_ate_o_fim_da_parte_principal(tmp_path):  # imagem 1.0-3.0 num corte de 3 s com encerramento: duração 3 + fim
 
-def test_caminhos_com_acento_em_imagem_e_musica(tmp_path):  # imagem "imagens-sugeridas/0001-ação-1.jpg" na pasta "Tudo é Política (teste)"
+def test_caminhos_com_acento_em_imagem_e_musica(tmp_path):  # imagem "imagens-sugeridas/0001-ação-1.jpg" na pasta "Meu Canal (teste)"
 
 def test_ocultar_durante_corta_e_mantem_o_lado_maior():   # os casos do teste antigo
 ```
@@ -342,7 +342,7 @@ it("a confirmação de aprovar começa pelo aviso quando a montagem está desatu
 ### Task 10: Regras e documentos
 
 **Files:**
-- Modify: `C:\Tudo é Política\Contexto\estilo-de-imagens.md`, `C:\Tudo é Política\Contexto\estilo-dos-cortes.md` (fora do repositório: editar no lugar, sem commit)
+- Modify: `C:\Meu Canal\Contexto\estilo-de-imagens.md`, `C:\Meu Canal\Contexto\estilo-dos-cortes.md` (fora do repositório: editar no lugar, sem commit)
 - Modify: `docs/operacao.md`, `docs/painel.md`
 
 - [ ] **Step 1:** Aplicar o texto da seção "Regras do canal que mudam" da spec; no `operacao.md`, trocar as etapas 7 e 8 (a pausa do download passa a ser a etapa 7), a regra de `video-final/`, `--sem-imagens`, a mensagem nova do `agendar` e "Corrigir um corte" (remontar pelo painel).

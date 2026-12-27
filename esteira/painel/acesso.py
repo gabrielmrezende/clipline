@@ -7,7 +7,7 @@ from typing import Protocol
 
 from esteira import config
 
-SERVICO = "tudo-e-politica-painel"  # o nome padrão; o que vale é servico(), que segue [credenciais] prefixo
+SERVICO = "clipline-painel"  # o nome padrão; o que vale é servico(), que segue [credenciais] prefixo
 ALFABETO = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # sem I, L, O, 0 e 1, que se confundem
 TAMANHO_CODIGO = 8
 ITERACOES = 200_000

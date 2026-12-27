@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from esteira import config
 
-SERVICO = "tudo-e-politica"  # o nome padrão; o que vale é servico(), que segue [credenciais] prefixo
+SERVICO = "clipline"  # o nome padrão; o que vale é servico(), que segue [credenciais] prefixo
 PORTA = 8765
 REDIRECIONAMENTO = f"http://localhost:{PORTA}/retorno"
 

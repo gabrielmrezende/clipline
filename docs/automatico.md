@@ -29,7 +29,7 @@ O alvo pode ser um link, um arquivo de vídeo ou a pasta de um episódio já com
   mexe mais naquele corte.
 - Sem token do pyannote, o enquadramento segue o rosto que aparece, sem separar as vozes.
 
-Opções: `--quantos 5`, `--quadro "Entre Assuntos"`, `--numero 12`, `--convidado "Nome"`, `--pessoas 2`,
+Opções: `--quantos 5`, `--quadro "Meu Podcast"`, `--numero 12`, `--convidado "Nome"`, `--pessoas 2`,
 `--motor claude|codex|sessao`, `--modelo`, `--json`.
 
 ## O que você libera uma vez só
@@ -42,7 +42,7 @@ escreva o que você autoriza:
 [automatico]
 canais = ["UCxxxxxxxxxxxxxxxxxxxxxx"]  # de quais canais do YouTube pode baixar sem perguntar
 fotos_livres = true                    # pode baixar as fotos do Wikimedia com licença aceita
-quadro = "Entre Assuntos"              # nome do quadro quando você não diz
+quadro = "Meu Podcast"              # nome do quadro quando você não diz
 ```
 
 - O canal vale pelo **ID**, não pelo nome: nome qualquer um copia. Rode o `fazer` com um link do seu canal e ele mostra
@@ -77,7 +77,7 @@ Códigos de saída: `0` pronto, `3` esperando respostas, `1` parado ou com erro 
 ## Refazer um corte
 
 ```powershell
-.venv\Scripts\python.exe -m esteira refazer "..\2 - Cortes\Entre Assuntos 12 - Nome" --numero 3 "mais curto e sem a foto do Senado"
+.venv\Scripts\python.exe -m esteira refazer "..\2 - Cortes\Meu Podcast 12 - Nome" --numero 3 "mais curto e sem a foto do Senado"
 ```
 
 O texto livre vira uma mudança conferida: começo e fim (sempre em frase inteira), música, imagens e textos. Também dá

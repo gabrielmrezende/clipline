@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const EPISODIO = "Entre Assuntos 99 - Convidado (teste)";
+const EPISODIO = "Meu Podcast 99 - Convidado (teste)";
 
 test("aprova um momento de IA, gera a imagem e mostra a miniatura", async ({ page }) => {
   // Nada deve sair para a internet: a IA é falsa e as candidatas de foto são imagens embutidas.

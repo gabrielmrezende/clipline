@@ -11,7 +11,7 @@ quem fala. Ao lado, deixa uma pasta com imagens sugeridas e um guia com o
 segundo exato de cada uma. O dono do canal coloca as imagens à mão no CapCut
 e salva o vídeo definitivo numa pasta própria do corte.
 
-Motivo: no teste do F1 (Entre Assuntos #03), o corte, a legenda e a música
+Motivo: no teste do F1 (Meu Podcast #03), o corte, a legenda e a música
 ficaram bons; as imagens e parte dos zooms, não. Os erros de zoom vistos
 foram "zoom na pessoa errada" e "zoom demais ou de menos". Causa: o
 `enquadramento.json` é decidido pelo Claude a partir de um quadro por plano,
@@ -30,7 +30,7 @@ vezes; e o zoom é um número livre.
   costas e microfone na frente da boca.
 - Zoom calculado pelo tamanho do rosto, arredondado para 4 níveis fixos.
 - Uma pausa só no fluxo: a confirmação do download das fotos do episódio.
-- Os cortes já gerados do Entre Assuntos #03 não mudam.
+- Os cortes já gerados do Meu Podcast #03 não mudam.
 
 ## 3. Pasta do corte
 
@@ -244,8 +244,8 @@ decididos na etapa de publicação (próxima etapa), a partir do vídeo final.
   rosto, fala sobreposta e arredondamento do zoom. Testes da ligação voz e
   pessoa, do preparo das fotos (vertical e horizontal), do nome `MMSS`, do
   `guia.md` e da estrutura de pastas.
-- Teste real: refazer os 10 cortes do Entre Assuntos #03 em
-  `2 - Cortes/Entre Assuntos 03 - Arthur Cerqueira (teste capcut)/`, sem
+- Teste real: refazer os 10 cortes do Meu Podcast #03 em
+  `2 - Cortes/Meu Podcast 03 - Ana Souza (teste capcut)/`, sem
   tocar nos atuais. O dono do canal compara os zooms com os erros que viu e
   testa o fluxo no CapCut. Resultado em `docs/resultados/`.
 
@@ -253,4 +253,4 @@ decididos na etapa de publicação (próxima etapa), a partir do vídeo final.
 
 - Publicação a partir de `video-final/` (próxima etapa), incluindo aviso de
   IA e créditos das fotos no post.
-- Refazer os cortes atuais do Entre Assuntos #03.
+- Refazer os cortes atuais do Meu Podcast #03.

@@ -9,7 +9,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from esteira import caminhos
+from esteira import caminhos, config, idiomas
 from esteira.agente import LIMITE_TRANSCRICAO, _contexto
 from esteira.contrato import conferir_aprovados, conferir_pedidos
 from esteira.modelos import Palavra
@@ -48,7 +48,10 @@ def ler_skill(nome: str) -> str:
 
 def _pedido(tarefa: str, resposta: str, skills: tuple[str, ...], dados: str, contexto: Path | None) -> str:
     textos = "\n\n".join(ler_skill(nome) for nome in skills)
+    idioma = idiomas.nome(config.atual().transcricao_idioma)
     return f"""{CABECALHO}
+O canal fala {idioma}: títulos, ganchos e textos das redes vão nesse idioma. As chaves do JSON ficam como no formato.
+
 # Tarefa
 
 {tarefa.strip()}

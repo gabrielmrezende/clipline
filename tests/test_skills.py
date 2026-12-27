@@ -67,7 +67,7 @@ def test_sao_nove_e_o_agents_cita_todas():
 def test_os_comandos_citados_existem():
     existentes = set(cli.criar_parser()._subparsers._group_actions[0].choices)
     for arquivo in [*(RAIZ / "skills").rglob("*.md"), RAIZ / "AGENTS.md"]:
-        for comando in re.findall(r"`?esteira ([a-z][a-z-]+)\b", arquivo.read_text("utf-8")):
+        for comando in re.findall(r"(?:`|^)esteira ([a-z][a-z-]+)\b", arquivo.read_text("utf-8")):
             assert comando in existentes, f"{arquivo.name}: esteira {comando}"
 
 

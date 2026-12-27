@@ -14,7 +14,7 @@ CANDIDATAS = [
 
 
 def _corte(tmp_path, momentos, duracao=60.0):
-    corte = tmp_path / "Tudo é Política" / "01-corte"
+    corte = tmp_path / "Meu Canal" / "01-corte"
     (corte / "trabalho").mkdir(parents=True)
     (corte / "imagens-sugeridas").mkdir()
     gravar_receita(corte / "trabalho", Receita([(0.0, duracao)], [Plano(0.0, duracao)], []))

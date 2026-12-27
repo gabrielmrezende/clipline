@@ -110,7 +110,7 @@ O `rodar` lê as filas de todas as pastas de episódio em `2 - Cortes/`.
 
 ## Agendador de Tarefas
 
-`publicar instalar-tarefa` cria a tarefa "Tudo é Política - publicar".
+`publicar instalar-tarefa` cria a tarefa "Meu Canal - publicar".
 Ela roda `publicar rodar` a cada 15 minutos e ao entrar no Windows, só
 com o usuário logado. O registro vai para `Automacao/logs/publicar.log`,
 sem tokens. A instalação mostra o que vai criar e pede confirmação.

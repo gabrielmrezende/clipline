@@ -17,7 +17,7 @@
 ## Restrições globais
 
 - Código, mensagens e docs em português do Brasil, com nomes em português, como no código atual.
-- Nunca gravar id, segredo ou token de app em arquivo, log, mensagem ou saída de teste. Só via `keyring`, serviço `"tudo-e-politica"`, chave `"<rede>:<campo>"`.
+- Nunca gravar id, segredo ou token de app em arquivo, log, mensagem ou saída de teste. Só via `keyring`, serviço `"clipline"`, chave `"<rede>:<campo>"`.
 - Toda escrita passa por `garantir_escrita`. A esteira só **lê** `video-final/` e nunca grava, apaga ou altera nada nela.
 - A esteira nunca apaga nem edita nada nas redes.
 - `agendar` sem `--confirmar` não envia nada e não grava a fila.
@@ -161,7 +161,7 @@ def test_trava_velha_e_removida(tmp_path):
 
 **Interfaces:**
 - Produz:
-  - `SERVICO = "tudo-e-politica"`
+  - `SERVICO = "clipline"`
   - `ler(rede: str, campo: str) -> str | None` e `gravar(rede: str, campo: str, valor: str) -> None`, sobre `keyring.get_password` e `set_password`
   - `class ErroConexao(Exception)`: a mensagem sempre termina com `reconecte com publicar conectar <rede>`
   - `pedir_segredo(rotulo: str) -> str`: usa `getpass.getpass` e levanta `ErroConexao` se a resposta vem vazia
@@ -296,7 +296,7 @@ Modo `direto`:
 - `POST /v2/post/creator_info/query/` primeiro. Se `PUBLIC_TO_EVERYONE` não está em `privacy_level_options`: `ErroRede(temporario=False, "tiktok: conta não permite público")`.
 - Depois `POST /v2/post/publish/video/init/` com `post_info: {title: textos.tiktok, privacy_level: "PUBLIC_TO_EVERYONE", disable_comment: false, disable_duet: false, disable_stitch: false}` e o mesmo `source_info`, e então as partes.
 - Consultar `POST /v2/post/publish/status/fetch/` até `PUBLISH_COMPLETE` (10 s, até 10 min).
-- Resultado: `Resultado("publicado", "https://www.tiktok.com/@tudoepoliticabr", publish_id)`.
+- Resultado: `Resultado("publicado", "https://www.tiktok.com/@meucanal", publish_id)`.
 
 - [ ] **Passo 1: testes**, com `_urlopen` e `esperar` falsos.
 
@@ -453,7 +453,7 @@ def test_rascunho_tiktok_guarda_aviso(...)    # estado "rascunho", erro/aviso "c
   - `publicar marcar PASTA --numero N --rede R {feito,reenviar}`
   - `publicar instalar-tarefa [--confirmar]`
 - Produz, em `tarefa.py`:
-  - `NOMES = ("Tudo é Política - publicar", "Tudo é Política - publicar ao entrar")`
+  - `NOMES = ("Meu Canal - publicar", "Meu Canal - publicar ao entrar")`
   - `comandos_schtasks(python: Path, automacao: Path) -> list[list[str]]`:
     - `["schtasks", "/Create", "/F", "/TN", NOMES[0], "/SC", "MINUTE", "/MO", "15", "/TR", <linha>]`;
     - o mesmo com `NOMES[1]` e `"/SC", "ONLOGON"`.
@@ -480,7 +480,7 @@ def test_cancelar_youtube_ja_enviado_avisa(...)
 def test_marcar_so_em_conferir(...)            # item agendado -> Erro, código 1
 def test_comandos_schtasks():
     c = comandos_schtasks(Path("C:/A/.venv/Scripts/python.exe"), Path("C:/A"))
-    assert c[0][:9] == ["schtasks", "/Create", "/F", "/TN", "Tudo é Política - publicar", "/SC", "MINUTE", "/MO", "15"]
+    assert c[0][:9] == ["schtasks", "/Create", "/F", "/TN", "Meu Canal - publicar", "/SC", "MINUTE", "/MO", "15"]
     assert c[1][5:7] == ["/SC", "ONLOGON"]
     assert c[0][-1].endswith("-m esteira publicar rodar >> logs\\publicar.log 2>&1")
 def test_instalar_sem_confirmar_so_mostra(...) # subprocess.run não é chamado

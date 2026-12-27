@@ -290,7 +290,7 @@ def test_sem_glossario_a_ia_nao_entra(mundo):
 
 def _baixador(mundo, canal_id, chamadas):
     def baixar(url, pasta, conferir):
-        origem = Origem(url, "Entrevista: o Senado?", "Tudo é Política", "2026-12-01", "", "Youtube", "abcdefghijk",
+        origem = Origem(url, "Entrevista: o Senado?", "Meu Canal", "2026-12-01", "", "Youtube", "abcdefghijk",
                         canal_id=canal_id)
         conferir(origem)
         chamadas.append(url)
@@ -314,10 +314,10 @@ def test_link_de_canal_nao_liberado_para_e_ensina(mundo):
 def test_link_do_canal_liberado_vai_ate_o_fim(mundo):
     chamadas = []
     mundo.deps.baixar = _baixador(mundo, CANAL, chamadas)
-    mundo.ajustar(auto_canais=(CANAL,), auto_quadro="Entre Assuntos")
+    mundo.ajustar(auto_canais=(CANAL,), auto_quadro="Meu Podcast")
     r = mundo.rodar("https://youtu.be/abcdefghijk", quantos=1)
     assert r.estado == "pronto" and len(r.cortes) == 1
-    assert r.pasta.name == "Entre Assuntos 01 - Entrevista o Senado"
+    assert r.pasta.name == "Meu Podcast 01 - Entrevista o Senado"
     assert "passou dos 1" in (r.pasta / "candidatos.md").read_text("utf-8")
     # o mesmo link de novo: nem baixa nem cria outro episódio, e a opção de quantos continua valendo
     assert mundo.rodar("https://www.youtube.com/watch?v=abcdefghijk").pasta == r.pasta and len(chamadas) == 1

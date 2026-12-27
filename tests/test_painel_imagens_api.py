@@ -12,7 +12,7 @@ from esteira.pedidos import Momento, ler_pedidos
 from esteira.wikimedia import Candidata
 from tests.auxiliares_painel import criar_episodio
 
-NOME = "Entre Assuntos 03 - Arthur Cerqueira (teste imagens)"
+NOME = "Meu Podcast 03 - Ana Souza (teste imagens)"
 CORTE = Corte(1, "Um", 10, 40, "tenso")
 
 

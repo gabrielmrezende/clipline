@@ -16,7 +16,7 @@ DO_DONO = "video-final/ já tem um vídeo seu (Corte 1.mp4). Para aprovar o cort
 
 
 def _corte(tmp_path, imagens=IMAGENS, resultado="ok"):
-    corte = tmp_path / "Tudo é Política" / "01-corte"
+    corte = tmp_path / "Meu Canal" / "01-corte"
     (corte / "trabalho").mkdir(parents=True)
     (corte / "corte.mp4").write_bytes(b"corte montado")
     dados = {"resultado": resultado, "alertas": []}

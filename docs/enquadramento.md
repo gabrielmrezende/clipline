@@ -105,7 +105,7 @@ são o enquadramento de grupo, só para referência.
 - **SUAVE** (canto de cima, à direita): o retângulo ciano é o recorte no meio do plano; a linha ciano é o caminho
   do centro do recorte, com um ponto onde ele termina.
 - **DIVIDIDA**: o retângulo ciano é a metade de cima; o magenta, a de baixo. O rótulo traz os dois nomes
-  (`3 Arthur + P2 · ...`). **DIVIDIDA SUAVE** quando as metades também acompanham o rosto.
+  (`3 Ana + P2 · ...`). **DIVIDIDA SUAVE** quando as metades também acompanham o rosto.
 
 Depois do `montar`, ver o `corte.mp4` nos trechos marcados: a legenda na emenda não pode cobrir rosto, e o recorte
 suave não pode cortar a cabeça de quem se mexe.

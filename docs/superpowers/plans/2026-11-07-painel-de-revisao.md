@@ -16,7 +16,7 @@ Comandos rodam a partir de `Automacao/`. Python: `.venv\Scripts\python.exe`. Tes
 
 - Responder, nomear e escrever mensagens em português do Brasil (código, testes, mensagens da API).
 - Porta padrão `8765`. Sem `--rede`: host `127.0.0.1`, sem login. Com `--rede`: host `0.0.0.0`, login obrigatório.
-- Keyring: serviço `tudo-e-politica-painel`, campos `codigo` (sal e hash) e `chave_sessao`. Nunca gravar código, chave ou hash em arquivo.
+- Keyring: serviço `clipline-painel`, campos `codigo` (sal e hash) e `chave_sessao`. Nunca gravar código, chave ou hash em arquivo.
 - Código de acesso: 8 caracteres de `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, gerado com `secrets`.
 - Cookie `painel_sessao`: `HttpOnly`, `SameSite=Strict`, validade de 30 dias, assinado com HMAC-SHA256 pela `chave_sessao`.
 - Trava: 5 erros seguidos travam o login por 60 s (resposta 429).
@@ -31,7 +31,7 @@ Comandos rodam a partir de `Automacao/`. Python: `.venv\Scripts\python.exe`. Tes
 
 ## Review Focus
 
-1. Nome de episódio com acento, espaços e parênteses (`Entre Assuntos 03 - Arthur Cerqueira (teste capcut)`) na URL precisa abrir a página, nos dois sentidos (codificar no front, decodificar na API). Teste na Task 4 (API) e na Task 8 (`api.test.ts`).
+1. Nome de episódio com acento, espaços e parênteses (`Meu Podcast 03 - Ana Souza (teste capcut)`) na URL precisa abrir a página, nos dois sentidos (codificar no front, decodificar na API). Teste na Task 4 (API) e na Task 8 (`api.test.ts`).
 2. `post.md` com fim de linha CRLF (salvo pelo Bloco de Notas) precisa sobreviver à ida e volta sem virar LF. Teste na Task 2.
 3. `video-final/` com `.MOV` maiúsculo ou com dois arquivos: listar os dois e servir com o tipo certo. Teste na Task 4.
 4. Corte presente em `aprovados.json` mas ainda não montado: selo `erro`, e a página do corte abre sem resposta 500. Teste na Task 4.
@@ -133,7 +133,7 @@ git commit -m "feat: gravar_textos preserva o post.md byte a byte"
 - `tests/auxiliares_painel.py`: `criar_episodio(cortes: Path, nome: str, cortes_aprovados: list[Corte], montados: set[int], post: bool = True) -> Path`, reaproveitando o padrão de `_episodio`/`_montado` de `test_revisao.py` e copiando `tests/dados_post_corte1.md` como `post.md`.
 
 - [ ] **Step 1: Testes que falham** em `tests/test_painel_leitura.py`:
-  - `test_resolver_episodio_com_acento_e_parenteses`: o nome `Entre Assuntos 03 - Arthur Cerqueira (teste capcut)` resolve.
+  - `test_resolver_episodio_com_acento_e_parenteses`: o nome `Meu Podcast 03 - Ana Souza (teste capcut)` resolve.
   - `test_resolver_episodio_recusa` (parametrizado): `".."`, `"../Automacao"`, `"a/b"`, `"a\\b"`, `""`, um caminho absoluto. Todos levantam `CaminhoProibido`.
   - `test_resolver_episodio_link_para_fora`: pular com `pytest.skip` se `os.symlink` levantar `OSError`. Um link dentro de `cortes` apontando para `tmp_path/fora` levanta `CaminhoProibido`.
   - `test_resolver_arquivo_extensao`: `.MOV` aceito em `{".mp4", ".mov"}`; `.md` recusado.
@@ -173,7 +173,7 @@ git commit -m "feat: leitura dos episódios e selos do painel"
 
 - [ ] **Step 1: Testes que falham** com `TestClient(criar_app(tmp_path / "cortes", agora=lambda: datetime(2026, 11, 7, 10)))`:
   - `test_lista_episodios`.
-  - `test_episodio_nome_com_acento_na_url`: `client.get("/api/episodios/" + quote("Entre Assuntos 03 - Arthur Cerqueira (teste capcut)"))` dá 200.
+  - `test_episodio_nome_com_acento_na_url`: `client.get("/api/episodios/" + quote("Meu Podcast 03 - Ana Souza (teste capcut)"))` dá 200.
   - `test_episodio_caminho_malicioso`: `/api/episodios/..%2FAutomacao` dá 403 ou 404, nunca 200.
   - `test_corte_nao_montado_abre`: dá 200 e `bloco.selo == "erro"`.
   - `test_corte_inexistente_404`.
@@ -230,7 +230,7 @@ git commit -m "feat: edição do post.md pelo painel com conflito 409"
 
 **Interfaces:**
 - Produces:
-  - `class Cofre(Protocol)`: `ler(campo: str) -> str | None` e `gravar(campo: str, valor: str) -> None`. `CofreKeyring()` usa `keyring` com o serviço `tudo-e-politica-painel`, importado dentro dos métodos, como em `publicar/credenciais.py`.
+  - `class Cofre(Protocol)`: `ler(campo: str) -> str | None` e `gravar(campo: str, valor: str) -> None`. `CofreKeyring()` usa `keyring` com o serviço `clipline-painel`, importado dentro dos métodos, como em `publicar/credenciais.py`.
   - `gerar_codigo(cofre: Cofre) -> str`: gera o código e grava `codigo` como `"<sal hex>$<pbkdf2_hmac sha256, 200_000 iterações, hex>"`. Também grava uma `chave_sessao` nova (`secrets.token_hex(32)`). Devolve o código em claro.
   - `class Porteiro`: `__init__(cofre: Cofre, relogio: Callable[[], float])`. Métodos:
     - `entrar(codigo: str) -> str`: devolve o valor do cookie. Levanta `CodigoErrado` ou `Travado(segundos_restantes: int)`.
@@ -318,7 +318,7 @@ git commit -m "feat: comando painel com --rede e código de acesso"
 - [ ] **Step 2: Testes que falham:**
   - `Selo.test.tsx`: cada valor mostra o texto exato (`"erro"`, `"com alerta"`, `"sem vídeo final"`, `"pronto"`).
   - `Calendario.test.tsx`: os itens `{1, "2026-11-08 18:00", [youtube,tiktok,instagram]}`, `{2, "2026-11-08 12:00", [youtube,tiktok]}` e `{3, "", ...}` geram o dia `2026-11-08` com os cortes 2 e 1 em TikTok, nessa ordem, e só o 1 em Instagram. O 3 fica em "Sem data".
-  - `api.test.ts`: `caminhoEpisodio("Entre Assuntos 03 - Arthur Cerqueira (teste capcut)")` é igual a `"/api/episodios/Entre%20Assuntos%2003%20-%20Arthur%20Cerqueira%20(teste%20capcut)"`. Um `fetch` falso com 401 leva a `location` para `/entrar`.
+  - `api.test.ts`: `caminhoEpisodio("Meu Podcast 03 - Ana Souza (teste capcut)")` é igual a `"/api/episodios/Meu%20Podcast%2003%20-%20Ana%20Souza%20(teste%20capcut)"`. Um `fetch` falso com 401 leva a `location` para `/entrar`.
 - [ ] **Step 3:** Rodar `npm test` em `painel-web/`. Esperado: falham.
 - [ ] **Step 4:** Implementar as telas e os componentes.
 - [ ] **Step 5:** Rodar `npm test` e `npm run build`. Esperado: tudo passa e `esteira/painel/estatico/index.html` existe.
@@ -371,7 +371,7 @@ git commit -m "feat: tela do corte e editor do post.md"
 
 **Interfaces:**
 - Consumes: o comando da Task 7 (`--cortes`, `--porta`).
-- `preparar.ts` cria em `painel-web/test-results/cortes/` um episódio chamado `Entre Assuntos 99 - Convidado (teste)` com 2 cortes. Grava `aprovados.json`, `transcricao/palavras.json` e, para cada corte, `corte.mp4` vazio (o `.mp4` está no `.gitignore`), `trabalho/registro.json`, `trabalho/montagem.json` com um crédito e `post.md` (cópia de `tests/dados_post_corte1.md`). O corte 2 fica sem `corte.mp4`.
+- `preparar.ts` cria em `painel-web/test-results/cortes/` um episódio chamado `Meu Podcast 99 - Convidado (teste)` com 2 cortes. Grava `aprovados.json`, `transcricao/palavras.json` e, para cada corte, `corte.mp4` vazio (o `.mp4` está no `.gitignore`), `trabalho/registro.json`, `trabalho/montagem.json` com um crédito e `post.md` (cópia de `tests/dados_post_corte1.md`). O corte 2 fica sem `corte.mp4`.
 - `webServer`: `..\.venv\Scripts\python.exe -m esteira painel --cortes test-results/cortes --porta 8766`, com `url` `http://127.0.0.1:8766`.
 
 - [ ] **Step 1: Teste** `fumaca.spec.ts`: abre `/`, clica no episódio, vê o corte 1 e o selo `erro` no corte 2, abre o corte 1, troca o texto do TikTok, clica em "Salvar" e vê `Salvo.`. Recarrega a página e vê o texto novo.
@@ -382,7 +382,7 @@ git commit -m "feat: tela do corte e editor do post.md"
   - `painel codigo`;
   - o aviso sobre Wi-Fi pública e firewall;
   - o que o painel grava (só o `post.md`).
-- [ ] **Step 4: Verificação real:** rodar `python -m esteira painel` e abrir `http://127.0.0.1:8765` no navegador do app. Conferir o episódio `Entre Assuntos 03 - Arthur Cerqueira`:
+- [ ] **Step 4: Verificação real:** rodar `python -m esteira painel` e abrir `http://127.0.0.1:8765` no navegador do app. Conferir o episódio `Meu Podcast 03 - Ana Souza`:
   - os 10 cortes aparecem com selo;
   - o player toca e o vídeo final aparece;
   - o calendário bate com o `aprovados.json`.

@@ -1,11 +1,11 @@
 > **Documento histórico.** Descreve a esteira de 05/11/2026, antes do painel, das imagens no vídeo e da publicação.
 > O estado atual está no [README](../README.md), em [`operacao.md`](operacao.md) e no [CHANGELOG](../CHANGELOG.md).
 
-# Esteira de cortes do Tudo é Política: como funciona
+# Esteira de cortes: como funciona
 
 Relatório de arquitetura. Data: 2026-11-05. Base: código em `Automacao/esteira/`
 (28 módulos, cerca de 3.800 linhas), `docs/operacao.md`, specs em
-`docs/superpowers/specs/` e resultados em `docs/resultados/`.
+`docs/superpowers/specs/`.
 
 ---
 
@@ -102,7 +102,7 @@ mascarado em qualquer mensagem de erro (`vozes._sem_token`).
 ## 4. Estrutura de pastas
 
 ```text
-Tudo é Política/
+Meu Canal/
   1 - Programas/                 episódios gravados (somente leitura)
   2 - Cortes/                    saída da esteira
     <Quadro NN - Convidado>/
@@ -123,7 +123,7 @@ Tudo é Política/
         imagens-sugeridas/       guia.md + MMSS-nome-K.jpg + MMSS-nome.png
         video-final/             do dono do canal; a esteira nunca grava aqui
         trabalho/                arquivos intermediários (ver seção 6)
-  3 - Identidade/                logos e 4 vídeos "Final Corte"
+  3 - Identidade/                logo e vídeos de encerramento
   Contexto/                      regras do canal
   Automacao/                     código (repositório git, 109 commits)
     esteira/                     pacote Python
@@ -131,8 +131,8 @@ Tudo é Política/
     bin/                         ffmpeg.exe, ffprobe.exe
     modelos/                     YuNet e SFace (.onnx)
     musicas/                     faixas por clima + catalogo.json, uso.json
-    assets/                      fonte Montserrat Bold, encerramento.png
-    docs/                        operação, specs, planos, resultados
+    assets/                      fonte Montserrat Bold
+    docs/                        operação, specs e planos
 ```
 
 Vídeos, músicas, modelos, `bin/` e `.venv/` ficam fora do git (`.gitignore`).
@@ -228,7 +228,7 @@ flowchart TB
 | `episodio.json` | `transcrever` | todos | Caminho do vídeo, quadro, número, convidado, duração. |
 | `transcricao/palavras.json` | `transcrever` | `validar`, `preparar`, `planos`, `revisao` | `[{texto, inicio, fim}]` |
 | `transcricao/vozes.json` | `vozes` | `planos` | `{"trechos": [{inicio, fim, voz}]}` |
-| `transcricao/pessoas.json` | `planos` (e correção manual) | `planos` | `ligacao` `{V1: P2}`, `assinaturas` SFace, `nomes` `{P2: "Arthur"}` |
+| `transcricao/pessoas.json` | `planos` (e correção manual) | `planos` | `ligacao` `{V1: P2}`, `assinaturas` SFace, `nomes` `{P2: "Ana"}` |
 | `aprovados.json` | Claude | quase todos | `{numero, titulo, inicio, fim, clima, instagram, data}` |
 | `trabalho/rostos.json` | `planos` | `planos` (cache) | Limites de cena e detecções; vale só se `inicio/fim` do corte não mudaram. |
 | `trabalho/enquadramento.json` | `planos` (ou à mão) | `preparar`, `montar` | `{"planos": [{inicio, fim, x, y, zoom}]}` |
@@ -255,11 +255,11 @@ das *faixas mantidas* do corte.
 ### 7.1 `transcrever`
 
 ```
-python -m esteira transcrever "<video>" --quadro "Entre Assuntos" --numero 3 --convidado "Arthur Cerqueira"
+python -m esteira transcrever "<video>" --quadro "Meu Podcast" --numero 3 --convidado "Ana Souza"
 ```
 
 1. `episodio.criar_episodio` sonda o vídeo com ffprobe, exige horizontal e com
-   áudio, cria `2 - Cortes/Entre Assuntos 03 - Arthur Cerqueira/` e grava
+   áudio, cria `2 - Cortes/Meu Podcast 03 - Ana Souza/` e grava
    `episodio.json`. Se a pasta já existe para outro vídeo, para.
 2. `transcrever.transcrever` roda faster-whisper em português, com tempo por
    palavra, filtro de voz (VAD) e os nomes do glossário como `initial_prompt`
@@ -346,7 +346,7 @@ rosto** (close): quem fala ali é quem se vê. Soma o tempo de cada par
 (voz, pessoa), atende os pares do maior para o menor e nunca liga duas vozes à
 mesma pessoa. Um par só vale com ≥ 2 s e ≥ 10% da fala total da voz, para um
 "vazamento" curto não ligar errado. Gera `pessoas.jpg` com o melhor recorte de
-cada pessoa e a legenda `P2 = V3 · Arthur · 312 s de fala`.
+cada pessoa e a legenda `P2 = V3 · Ana · 312 s de fala`.
 
 `pessoas.json` existente manda: a ligação e os nomes ficam como estão
 (inclusive correções manuais). `--forcar` só acrescenta vozes ainda sem
@@ -453,7 +453,7 @@ flowchart LR
     CC -->|áudio| DK
     DK --> MIX[amix voz + música]
     ASS --> XF[xfade 0,5 s]
-    FC[Final Corte .mp4<br/>+ logo e SIGA @tudoepoliticabr] --> XF
+    FC[encerramento .mp4<br/>+ logo e SIGA @meucanal] --> XF
     MIX --> AX[acrossfade 0,5 s]
     FC -->|áudio| AX
     XF & AX --> OUT[corte.mp4]
@@ -474,9 +474,9 @@ flowchart LR
 - **Música.** Toca em loop (`-stream_loop -1`), com fade de entrada de 0,5 s
   e de saída de 1,5 s, e passa por um *sidechain compressor* controlado pela
   voz (ducking): abaixa sozinha quando alguém fala.
-- **Encerramento.** Um dos 4 vídeos *Final Corte*, em rodízio pelo número do
-  corte. Por cima, `assets/encerramento.png` (logo + "SIGA
-  @tudoepoliticabr", gerada por `cartao.gerar_sobreposicao`) entra com fade de
+- **Encerramento.** Um dos vídeos de `[identidade] encerramentos`, em rodízio pelo número do
+  corte. Por cima, `assets/encerramento-<arroba>.png` (logo + "SIGA
+  @meucanal", gerada por `cartao.gerar_sobreposicao`) entra com fade de
   0,4 s. A passagem é um `xfade` de 0,5 s no vídeo e `acrossfade` no áudio.
 - **Codificação.** Tenta `h264_nvenc` (GPU, `cq 19`); se falhar, `libx264
   crf 18`. Saída yuv420p, AAC 192 kbps, 44,1 kHz, estéreo.
@@ -621,13 +621,11 @@ gerados com o próprio ffmpeg (`tests/auxiliares.py`).
 
 ## 11. Estado atual e pontos de atenção
 
-Resultado do último teste real (`docs/resultados/2026-teste-capcut-f1.md`,
-Entre Assuntos #03, 10 cortes): todos os `corte.mp4` saíram ok; 39 fotos
-sugeridas (21,8 MB).
+Resultado do último teste real da época (10 cortes): todos os `corte.mp4` saíram ok; 39 fotos sugeridas (21,8 MB).
 
 Pontos conhecidos:
 
-1. **Ligação voz→pessoa depende de closes sozinhos.** No #03 os
+1. **Ligação voz→pessoa depende de closes sozinhos.** Num episódio, os
    apresentadores nunca aparecem sozinhos em close, então só o convidado foi
    ligado automaticamente. A correção foi feita à mão em `pessoas.json`. A
    ligação por eliminação nos planos com dois rostos está pendente.

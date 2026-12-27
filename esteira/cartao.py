@@ -14,8 +14,6 @@ ALTURA_TEXTO = 1000
 TOPO_TEXTO = 620
 TAMANHOS = range(96, 31, -4)
 ARQUIVO_FONTE = FONTES / "Montserrat-Bold.ttf"
-ARROBA = "@tudoepoliticabr"
-AZUL = "#1E50DC"
 
 
 def linha_fonte(veiculo: str, data: str, idioma: str | None = None) -> str:
@@ -48,23 +46,29 @@ def ajustar_manchete(manchete: str) -> tuple[list[str], ImageFont.FreeTypeFont]:
 
 
 def gerar_sobreposicao(saida: Path) -> Path:
-    """Logo no topo e "SIGA @arroba" embaixo, em fundo transparente: vai por cima do vídeo de encerramento."""
-    if not LOGO.is_file():
-        raise ErroMidia(f"logo não encontrada: {LOGO}; coloque a logo lá ou ajuste [identidade] logo no clipline.toml")
-    imagem = Image.new("RGBA", (LARGURA, ALTURA), (0, 0, 0, 0))
-    logo = Image.open(LOGO).convert("RGBA")
-    logo.thumbnail((500, 500))
-    imagem.alpha_composite(logo, ((LARGURA - logo.width) // 2, 70))
+    """Logo no topo e "SIGA @arroba" embaixo, em fundo transparente: vai por cima do vídeo de encerramento.
 
-    arroba = config.atual().arroba
+    Um dos dois pode faltar."""
+    arroba, altura_da_logo = config.atual().arroba, 0
+    if not arroba and not LOGO.is_file():
+        raise ErroMidia(f"sem logo ({LOGO}) nem [canal] arroba: não há o que pôr por cima do encerramento")
+    imagem = Image.new("RGBA", (LARGURA, ALTURA), (0, 0, 0, 0))
+    if LOGO.is_file():
+        logo = Image.open(LOGO).convert("RGBA")
+        logo.thumbnail((500, 500))
+        imagem.alpha_composite(logo, ((LARGURA - logo.width) // 2, 70))
+        altura_da_logo = logo.height + 30
     if arroba:  # sem arroba no clipline.toml, só a logo
         desenho = ImageDraw.Draw(imagem)
-        fonte = ImageFont.truetype(str(ARQUIVO_FONTE), 66)
         siga = idiomas.texto_fixo(config.atual().transcricao_idioma, "siga") + " "
-        largura = fonte.getlength(siga + arroba)
+        for tamanho in range(66, 29, -4):  # arroba comprida encolhe para caber
+            fonte = ImageFont.truetype(str(ARQUIVO_FONTE), tamanho)
+            largura = fonte.getlength(siga + arroba)
+            if largura <= LARGURA_TEXTO:
+                break
         x = (LARGURA - largura) / 2
-        y = 70 + logo.height + 30
-        desenho.text((x, y), siga, font=fonte, fill=AZUL, stroke_width=3, stroke_fill="#000000")
+        y = 70 + altura_da_logo
+        desenho.text((x, y), siga, font=fonte, fill=config.atual().cor, stroke_width=3, stroke_fill="#000000")
         desenho.text(
             (x + fonte.getlength(siga), y), arroba, font=fonte, fill="#FFFFFF",
             stroke_width=3, stroke_fill="#000000",

@@ -20,7 +20,7 @@
 - Crédito exato: `Música: <Título> — Kevin MacLeod (incompetech.com), licença CC BY 4.0`.
 - Rodízio: excluir faixas usadas nos últimos 10 cortes (outros cortes; o próprio corte não conta).
 - Pasta da biblioteca: `Automacao/musicas/` (`caminhos.MUSICAS`). `*.mp3` fora do Git; `proposta.md`, `aprovadas.json`, `catalogo.json`, `uso.json` no Git.
-- User-Agent das requisições: `TudoEPoliticaEsteira/1.0`, sem e-mail nem dado pessoal.
+- User-Agent das requisições: `clipline/1.0`, sem e-mail nem dado pessoal.
 - Alterações em `Contexto/` só com o texto mostrado ao dono do canal e aprovado.
 
 ## Review Focus

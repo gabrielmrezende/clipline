@@ -48,7 +48,7 @@ def baixar(url, destino):
 def _episodio(tmp_path, momentos):
     ep = tmp_path / "Quadro 03 - Fulano"
     ep.mkdir()
-    (ep / "episodio.json").write_text(json.dumps({"video": "v.mp4", "quadro": "Entre Assuntos", "numero": 3}), "utf-8")
+    (ep / "episodio.json").write_text(json.dumps({"video": "v.mp4", "quadro": "Meu Podcast", "numero": 3}), "utf-8")
     (ep / "aprovados.json").write_text(json.dumps({"cortes": [CORTE]}), "utf-8")
     corte = ep / "01-bom-corte"
     (corte / "trabalho").mkdir(parents=True)

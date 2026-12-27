@@ -88,11 +88,10 @@ def test_erro_de_sistema_nao_para_os_outros(tmp_path, monkeypatch):
     assert (pasta / "01-bom-corte" / "trabalho" / "registro.json").exists()
 
 
-def test_encerramento_alterna_entre_os_quatro_videos():
-    escolhidos = [cortar.escolher_encerramento(n).name for n in range(1, 6)]
-    assert len(set(escolhidos[:4])) == 4
-    assert escolhidos[4] == escolhidos[0]
-    assert all(n.startswith("Final Corte") for n in escolhidos)
+def test_encerramento_alterna_entre_os_videos_do_canal(tmp_path, monkeypatch):
+    videos = [tmp_path / f"fim-{k}.mp4" for k in range(1, 5)]
+    monkeypatch.setattr(cortar, "ENCERRAMENTOS", videos)
+    assert [cortar.escolher_encerramento(n) for n in range(1, 6)] == [*videos, videos[0]]
 
 
 def test_filtra_por_numero(tmp_path):

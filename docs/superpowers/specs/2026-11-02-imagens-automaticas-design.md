@@ -24,7 +24,7 @@ baixar, encaixar as imagens de IA e preencher o `imagens.md`.
   público, CC BY e CC BY-SA. Fora: NC, ND, uso justo e arquivo sem licença.
 - Imagens de IA geradas pelo dono do canal no ChatGPT (Plus), em 9:16.
 - Downloads usam o `thumburl` devolvido pela API, nunca link montado à mão.
-- User-Agent: `TudoEPoliticaEsteira/1.0`, sem e-mail.
+- User-Agent: `clipline/1.0`, sem e-mail.
 
 ## 3. Fluxo
 

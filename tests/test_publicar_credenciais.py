@@ -44,7 +44,7 @@ def _chamar_depois(porta: int, consulta: str):
 def test_grava_e_le(cofre):
     gravar("youtube", "token", "abc")
     assert ler("youtube", "token") == "abc"
-    assert cofre.dados[("tudo-e-politica", "youtube:token")] == "abc"
+    assert cofre.dados[("clipline", "youtube:token")] == "abc"
     assert ler("x", "y") is None
 
 

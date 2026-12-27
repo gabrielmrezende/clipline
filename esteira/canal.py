@@ -26,7 +26,6 @@ from esteira import caminhos
 AUTOMACAO = caminhos.AUTOMACAO
 EXEMPLO_CONTEXTO = AUTOMACAO / "Contexto.exemplo"
 EXTENSOES_DE_VIDEO = (".mp4", ".mov", ".mkv", ".webm")
-LOGO_NOVA = "Logos/logo.png"
 SUBPASTAS_DA_IDENTIDADE = ("Encerramentos", "Logos")
 DURACAO_MINIMA = 60.0
 DURACAO_MAXIMA = 120.0
@@ -45,6 +44,7 @@ class Canal:
     duracao_maxima: float = DURACAO_MAXIMA
     prefixo: str = ""  # credenciais; vazio: tirado do nome
     pastas: dict[str, str] = field(default_factory=lambda: dict(caminhos.PASTAS_PADRAO))
+    idioma: str = "pt"  # o que se fala nos vídeos
 
 
 @dataclass
@@ -89,6 +89,8 @@ def conferir(canal: Canal) -> list[str]:
         problemas.append("o nome do canal não pode ser vazio")
     if not re.fullmatch(r"@[^\s@]+", canal.arroba):
         problemas.append(f"arroba inválida: {canal.arroba!r} (use algo como @meucanal)")
+    if not re.fullmatch(r"[a-z]{2,3}", canal.idioma):
+        problemas.append(f"idioma inválido: {canal.idioma!r} (use o código, como pt, en ou es)")
     if not 0 < canal.duracao_minima < canal.duracao_maxima:
         problemas.append("a duração mínima precisa ser positiva e menor que a máxima")
     for chave, nome in canal.pastas.items():
@@ -100,17 +102,13 @@ def conferir(canal: Canal) -> list[str]:
 
 
 def encerramentos_encontrados(identidade: Path) -> list[str]:
-    """Os vídeos que já estão em Encerramentos/, relativos à pasta de identidade, em ordem de nome. Se forem
-    exatamente os do canal original, na ordem de sempre (o rodízio não muda)."""
+    """Os vídeos que já estão em Encerramentos/, relativos à pasta de identidade, em ordem de nome."""
     pasta = Path(identidade) / "Encerramentos"
     if not pasta.is_dir():
         return []
     nomes = sorted((a.name for a in pasta.iterdir() if a.is_file() and a.suffix.lower() in EXTENSOES_DE_VIDEO),
                    key=str.casefold)
-    achados = [f"Encerramentos/{nome}" for nome in nomes]
-    if sorted(achados) == sorted(caminhos.ENCERRAMENTOS_PADRAO):
-        return list(caminhos.ENCERRAMENTOS_PADRAO)
-    return achados
+    return [f"Encerramentos/{nome}" for nome in nomes]
 
 
 def logo_encontrada(identidade: Path) -> str:
@@ -119,7 +117,7 @@ def logo_encontrada(identidade: Path) -> str:
         return caminhos.LOGO_PADRAO
     pasta = Path(identidade) / "Logos"
     pngs = sorted((a.name for a in pasta.glob("*.png") if a.is_file()), key=str.casefold) if pasta.is_dir() else []
-    return f"Logos/{pngs[0]}" if pngs else LOGO_NOVA
+    return f"Logos/{pngs[0]}" if pngs else caminhos.LOGO_PADRAO
 
 
 def _texto(valor: str) -> str:
@@ -149,6 +147,9 @@ perfil_tiktok = {_texto(canal.perfil_tiktok)}
 [duracao]
 minima = {_numero(canal.duracao_minima)}                        # segundos; o validar recusa cortes fora da faixa
 maxima = {_numero(canal.duracao_maxima)}
+
+[transcricao]
+idioma = {_texto(canal.idioma)}                      # o que se fala nos vídeos; os textos dos posts saem nele também
 
 [pastas]
 # A raiz é relativa ao repositório; as outras, à raiz (caminho absoluto também vale).
@@ -293,7 +294,14 @@ def montar_canal(args, raiz: Path, perguntar: Perguntar | None) -> Canal:
     return Canal(nome=nome.strip(), arroba=arroba, perfil_tiktok=perfil.strip(),
                  duracao_minima=DURACAO_MINIMA if minima is None else float(minima),
                  duracao_maxima=DURACAO_MAXIMA if maxima is None else float(maxima),
-                 prefixo=(args.prefixo_credenciais or "").strip(), pastas=nomes_das_pastas(args))
+                 prefixo=(args.prefixo_credenciais or "").strip(), pastas=nomes_das_pastas(args),
+                 idioma=(args.idioma or (perguntar("Idioma dos vídeos (pt, en, es...)", "pt") if perguntar else "pt")).lower())
+
+
+def modelo_de_contexto(exemplo: Path, idioma: str) -> Path:
+    """As regras de exemplo no idioma do canal: em inglês para quem não é de português nem de espanhol."""
+    ingles = exemplo.with_name(f"{exemplo.name}.en")
+    return exemplo if idioma in ("pt", "es") or not ingles.is_dir() else ingles
 
 
 def nomes_das_pastas(args) -> dict[str, str]:
@@ -353,7 +361,8 @@ def executar(args, perguntar: Perguntar | None = perguntar_no_terminal, automaca
             print("O clipline.toml já existe: só as pastas que faltam serão criadas.")
         canal = None if toml_existe else montar_canal(args, raiz, perguntar)
         nomes = nomes_das_pastas(args)
-        relatorio = iniciar(raiz, canal, automacao, exemplo, nomes=nomes)
+        modelo = modelo_de_contexto(exemplo, canal.idioma if canal else (args.idioma or "pt"))
+        relatorio = iniciar(raiz, canal, automacao, modelo, nomes=nomes)
     except (ErroInit, caminhos.ErroPastas, OSError) as erro:
         print(f"Erro: {erro}", file=sys.stderr)
         return 1
@@ -386,6 +395,7 @@ def registrar(comandos) -> None:
     c.add_argument("--canal", help="nome do canal")
     c.add_argument("--arroba", help="arroba nas redes, como @meucanal")
     c.add_argument("--perfil-tiktok", help="endereço do perfil no TikTok")
+    c.add_argument("--idioma", help="código do idioma falado nos vídeos: pt, en, es... (padrão pt)")
     c.add_argument("--duracao-minima", type=float, help="segundos (padrão 60)")
     c.add_argument("--duracao-maxima", type=float, help="segundos (padrão 120)")
     for chave, nome in caminhos.PASTAS_PADRAO.items():

@@ -16,7 +16,7 @@ REDE = "tiktok"
 BASE = "https://open.tiktokapis.com"
 AUTORIZAR = "https://www.tiktok.com/v2/auth/authorize/"
 ESCOPO = "user.info.basic,video.upload,video.publish"
-PERFIL = "https://www.tiktok.com/@tudoepoliticabr"
+SITE = "https://www.tiktok.com/"
 PARTE = 10 * 1024 * 1024
 LIMITE_UMA_PARTE = 64 * 1024 * 1024
 ESPERA = 10
@@ -130,7 +130,7 @@ class TikTok:
             except ErroRede as erro:
                 raise ErroIncerto(f"tiktok: vídeo enviado, status desconhecido ({erro})") from None
             if situacao.get("status") == "PUBLISH_COMPLETE":
-                return Resultado("publicado", config.atual().perfil_tiktok or PERFIL, inicio["publish_id"])
+                return Resultado("publicado", config.atual().perfil_tiktok or SITE + config.atual().arroba, inicio["publish_id"])
             if situacao.get("status") == "FAILED":
                 raise ErroRede(f"tiktok: publicação recusada ({situacao.get('fail_reason', '?')})", False)
             self.esperar(ESPERA)

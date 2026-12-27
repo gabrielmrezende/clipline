@@ -1,8 +1,8 @@
 """O que a tarefa de publicação instala em cada sistema. Só monta textos e listas: nada roda aqui.
 
 Windows: duas tarefas no Agendador (a cada 15 min e ao entrar). Linux: um timer de usuário do systemd ou, sem ele,
-duas linhas no crontab. macOS: um LaunchAgent. Os nomes vêm do nome do canal (`clipline.toml`); com o padrão, são
-os mesmos de sempre.
+duas linhas no crontab. macOS: um LaunchAgent. Os nomes vêm do nome do canal (`clipline.toml`).
+
 """
 import plistlib
 import re
@@ -10,7 +10,7 @@ import shlex
 import unicodedata
 from pathlib import Path
 
-CANAL_PADRAO = "Tudo é Política"
+CANAL_PADRAO = "Meu canal"
 MINUTOS = 15
 
 
@@ -24,7 +24,7 @@ NOMES = nomes()
 
 
 def apelido(canal: str = CANAL_PADRAO) -> str:
-    """O canal em minúsculas, sem acento e com hífens ("tudo-e-politica"): nome de arquivo e de unidade."""
+    """O canal em minúsculas, sem acento e com hífens ("meu-canal"): nome de arquivo e de unidade."""
     sem_acento = unicodedata.normalize("NFKD", canal).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", "-", sem_acento.lower()).strip("-") or "clipline"
 

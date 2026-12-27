@@ -43,7 +43,7 @@ def test_nome_do_glossario_mantem_maiuscula_no_inicio():
 
 def test_palavra_minuscula_do_glossario_nao_preserva_maiuscula():
     p = falas(["E", "o", "Massa", "voltou."])
-    texto = " ".join(montar_cues(p, inteiro(p), ["Tudo é Política"])[0].linhas)
+    texto = " ".join(montar_cues(p, inteiro(p), ["Meu Canal"])[0].linhas)
     assert texto == "e o Massa voltou"
 
 

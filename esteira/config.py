@@ -1,7 +1,7 @@
 """Configuração do canal: `clipline.toml` na raiz do repositório (ao lado de pyproject.toml).
 
-Tudo o que é decisão editorial ou identidade do canal, e não lógica, mora aqui. Sem o arquivo, valem os padrões,
-que são exatamente os valores com que a esteira sempre rodou. Modelo comentado em `clipline.exemplo.toml`.
+Tudo o que é decisão editorial ou identidade do canal, e não lógica, mora aqui. Sem o arquivo, valem padrões neutros:
+nenhuma arroba, logo ou encerramento. Modelo comentado em `clipline.exemplo.toml`.
 
 As pastas ([pastas]) e os arquivos de identidade ([identidade]) são lidos por `caminhos.py`, que este módulo importa.
 
@@ -30,9 +30,10 @@ class ErroConfig(ValueError):
 @dataclass(frozen=True)
 class Config:
     # Identidade
-    canal: str = "Tudo é Política"
-    arroba: str = "@tudoepoliticabr"
-    perfil_tiktok: str = "https://www.tiktok.com/@tudoepoliticabr"
+    canal: str = "Meu canal"
+    arroba: str = ""
+    perfil_tiktok: str = ""  # "": tirado da arroba
+    cor: str = "#1E50DC"  # a cor da marca, no "SIGA" por cima do encerramento
     # Cortes
     duracao_minima: float = 60.0
     duracao_maxima: float = 120.0
@@ -47,7 +48,7 @@ class Config:
     youtube_categoria: str = "22"
     limite_shorts: float = 180.0
     # Canal (clipline init): prefixo dos serviços no Gerenciador de Credenciais (ver docs/configuracao.md)
-    credenciais_prefixo: str = "tudo-e-politica"
+    credenciais_prefixo: str = "clipline"
     # IA da Anthropic (revisão visual e classificador de pessoa real). Desligada sem chave; a revisão só com --confirmar.
     ia_classificador: bool = False
     ia_modelo_classificador: str = "claude-haiku-5-5"
@@ -74,6 +75,7 @@ _TIPOS = {f.name: f.type for f in fields(Config) if f.name != "extras"}
 # [seção] chave do clipline.toml -> campo da Config. No topo do arquivo, vale o próprio nome do campo.
 SECOES = {
     ("canal", "nome"): "canal", ("canal", "arroba"): "arroba", ("canal", "perfil_tiktok"): "perfil_tiktok",
+    ("canal", "cor"): "cor",
     ("duracao", "minima"): "duracao_minima", ("duracao", "maxima"): "duracao_maxima",
     ("legenda", "estilo"): "legenda_estilo", ("legenda", "cor_destaque"): "legenda_cor_destaque",
     ("legenda", "altura"): "legenda_altura",
@@ -133,6 +135,8 @@ def ler(caminho: Path = ARQUIVO) -> Config:
             planos[secao] = valores
     conhecidos = {k: _converter(k, v, _TIPOS[k]) for k, v in planos.items() if k in _TIPOS}
     config = Config(**conhecidos, extras={k: v for k, v in planos.items() if k not in _TIPOS})
+    if not re.fullmatch(r"#[0-9A-Fa-f]{6}", config.cor):
+        raise ErroConfig('clipline.toml: [canal] cor precisa ser uma cor como "#1E50DC"')
     if config.legenda_estilo not in ESTILOS_LEGENDA:
         raise ErroConfig(f"clipline.toml: legenda_estilo deve ser um destes: {', '.join(ESTILOS_LEGENDA)}")
     if not 200 <= config.legenda_altura <= 1700:
@@ -185,7 +189,7 @@ def atual() -> Config:
 def servico_de_credenciais(sufixo: str = "") -> str:
     """Nome do serviço no Gerenciador de Credenciais: o prefixo do canal, com "-sufixo" quando houver.
 
-    Sem `[credenciais] prefixo`, os nomes de sempre: tudo-e-politica, tudo-e-politica-imagens e tudo-e-politica-painel.
+    Sem `[credenciais] prefixo`: clipline, clipline-imagens e clipline-painel.
     """
     prefixo = atual().credenciais_prefixo.strip()
     return f"{prefixo}-{sufixo}" if sufixo else prefixo

@@ -30,8 +30,8 @@ def test_erros_das_secoes_novas_sao_erros_de_config(tmp_path, texto, trecho):
     assert trecho in str(erro.value)
 
 
-def test_sem_prefixo_os_nomes_de_sempre(monkeypatch):
+def test_sem_prefixo_o_nome_do_programa(monkeypatch):
     monkeypatch.setattr(config, "atual", lambda: config.Config())
-    assert config.servico_de_credenciais() == "tudo-e-politica"
-    assert config.servico_de_credenciais("imagens") == "tudo-e-politica-imagens"
-    assert config.servico_de_credenciais("painel") == "tudo-e-politica-painel"
+    assert config.servico_de_credenciais() == "clipline"
+    assert config.servico_de_credenciais("imagens") == "clipline-imagens"
+    assert config.servico_de_credenciais("painel") == "clipline-painel"

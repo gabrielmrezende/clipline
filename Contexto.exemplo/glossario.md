@@ -16,4 +16,4 @@ Convidado do Episódio
 Pessoa Pública Citada, Outra Pessoa
 
 ## Termos
-Sportswashing, Fórmula 1, Senado Federal
+Termo Técnico, Nome de Lei, Marca Citada

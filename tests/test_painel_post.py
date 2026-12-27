@@ -14,7 +14,7 @@ from esteira.painel.app import criar_app
 from esteira.publicar.post import ler_post, versao_post
 from tests.auxiliares_painel import criar_episodio
 
-NOME = "Entre Assuntos 03 - Arthur Cerqueira (teste capcut)"
+NOME = "Meu Podcast 03 - Ana Souza (teste capcut)"
 AGORA = datetime(2026, 11, 7, 10)
 CORTE = Corte(1, "Um", 10, 20, "tenso")
 

@@ -26,7 +26,7 @@ for (const arquivo of [ICE_FLOW, ...NO_EPISODIO]) {
 const credito = iceFlow.credito;
 
 rmSync(raiz, { recursive: true, force: true });
-const episodio = join(raiz, "Entre Assuntos 99 - Convidado (teste)");
+const episodio = join(raiz, "Meu Podcast 99 - Convidado (teste)");
 mkdirSync(join(episodio, "transcricao"), { recursive: true });
 
 const palavras = Array.from({ length: 30 }, (_, i) => ({ texto: `p${i}`, inicio: i - 0.4, fim: i + 0.4 }));
@@ -34,7 +34,7 @@ gravar(join(episodio, "transcricao", "palavras.json"), palavras);
 // O que o transcrever grava; o vídeo não existe (a montagem e a prévia de música são falsas no e2e).
 gravar(join(episodio, "episodio.json"), {
   video: join(raiz, "episodio-falso.mp4"),
-  quadro: "Entre Assuntos",
+  quadro: "Meu Podcast",
   numero: 99,
   convidado: "Convidado (teste)",
   duracao: 30,

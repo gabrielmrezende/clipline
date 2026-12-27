@@ -335,16 +335,28 @@ def _assets_falsos(tmp_path, monkeypatch, arroba):
     return padrao, geradas
 
 
-def test_sobreposicao_do_canal_original_e_a_do_repositorio(tmp_path, monkeypatch):
-    padrao, geradas = _assets_falsos(tmp_path, monkeypatch, "@tudoepoliticabr")
-    assert montar._sobreposicao() == padrao and geradas == [padrao]
-    assert montar._sobreposicao() == padrao and geradas == [padrao]  # já existe: não gera de novo
+def test_sobreposicao_gerada_uma_vez_e_de_novo_se_a_logo_mudar(tmp_path, monkeypatch):
+    import os
 
+    from esteira import caminhos
 
-def test_canal_novo_ganha_sobreposicao_propria_fora_do_git(tmp_path, monkeypatch):
     _, geradas = _assets_falsos(tmp_path, monkeypatch, "@Meu.Canal")
-    esperada = tmp_path / "assets" / "encerramento-meu-canal.png"
+    logo = tmp_path / "logo.png"
+    monkeypatch.setattr(caminhos, "LOGO", logo)
+    esperada = tmp_path / "assets" / "encerramento-meu-canal-1e50dc.png"
     assert montar._sobreposicao() == esperada and geradas == [esperada]
+    assert montar._sobreposicao() == esperada and geradas == [esperada]  # já existe: não gera de novo
+    logo.write_bytes(b"png")
+    os.utime(logo, (esperada.stat().st_mtime + 60,) * 2)
+    assert montar._sobreposicao() == esperada and geradas == [esperada, esperada]
+
+
+def test_sem_logo_nem_arroba_nada_por_cima(tmp_path, monkeypatch):
+    from esteira import caminhos
+
+    _, geradas = _assets_falsos(tmp_path, monkeypatch, "")
+    monkeypatch.setattr(caminhos, "LOGO", tmp_path / "nao-tem.png")
+    assert montar._sobreposicao() is None and geradas == []
 
 
 def test_sobreposicao_configurada_que_falta_e_erro_e_nada_e_gravado(tmp_path, monkeypatch):

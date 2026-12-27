@@ -19,12 +19,17 @@ def test_doctor_mostra_pastas_e_identidade():
     assert str(caminhos.RAIZ) in itens["pasta raiz"].detalhe
 
 
-def test_identidade_do_canal_original_pede_init(monkeypatch):
+def test_sem_identidade_pede_init(monkeypatch, tmp_path):
+    monkeypatch.setattr(caminhos, "IDENTIDADE", tmp_path)
     itens = _por_nome(diagnostico._identidade(config.Config()))
-    assert itens["identidade do canal"].estado == "aviso"
-    assert "Tudo é Política" in itens["identidade do canal"].detalhe
-    assert "clipline init" in itens["identidade do canal"].detalhe
-    assert itens["credenciais"].detalhe.startswith("prefixo tudo-e-politica (padrão)")
+    assert itens["identidade do canal"].estado == "aviso" and "clipline init" in itens["identidade do canal"].detalhe
+    assert itens["encerramentos"].estado == "ok"
+    assert itens["credenciais"].detalhe.startswith("prefixo clipline (padrão)")
+    (tmp_path / "Encerramentos").mkdir()
+    (tmp_path / "Encerramentos" / "fim.mp4").write_bytes(b"")
+    monkeypatch.setattr(caminhos, "ENCERRAMENTOS", [])
+    aviso = _por_nome(diagnostico._identidade(config.Config()))["encerramentos"]
+    assert aviso.estado == "aviso" and "1 vídeos" in aviso.detalhe  # há vídeo guardado que nenhum corte usa
 
 
 def test_identidade_de_outro_canal_fica_ok(monkeypatch, tmp_path):
@@ -39,7 +44,7 @@ def test_identidade_de_outro_canal_fica_ok(monkeypatch, tmp_path):
     assert (itens["identidade do canal"].estado, itens["identidade do canal"].detalhe) == ("ok", "Canal da Ana (@ana)")
     assert itens["encerramentos"].detalhe.startswith("nenhum")
     assert itens["logo"].estado == "aviso" and "não encontrada" in itens["logo"].detalhe
-    assert itens["sobreposição"].detalhe.startswith(str(tmp_path / "assets" / "encerramento-ana.png"))
+    assert itens["sobreposição"].detalhe.startswith(str(tmp_path / "assets" / "encerramento-ana-1e50dc.png"))
     assert "primeira montagem" in itens["sobreposição"].detalhe
     assert itens["credenciais"].detalhe.startswith("prefixo ana no")
 
@@ -98,7 +103,7 @@ def test_nomes_das_credenciais_seguem_o_prefixo(monkeypatch):
     from esteira.publicar import credenciais
 
     assert (chaves.servico(), acesso.servico(), credenciais.servico()) == (
-        "tudo-e-politica-imagens", "tudo-e-politica-painel", "tudo-e-politica")
+        "clipline-imagens", "clipline-painel", "clipline")
     assert (chaves.SERVICO, acesso.SERVICO, credenciais.SERVICO) == (
         chaves.servico(), acesso.servico(), credenciais.servico())
     monkeypatch.setattr(config, "atual", lambda: config.Config(credenciais_prefixo="canal-da-ana"))

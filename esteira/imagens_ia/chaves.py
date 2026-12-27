@@ -1,6 +1,6 @@
 from esteira import config
 
-SERVICO = "tudo-e-politica-imagens"  # o nome padrão; o que vale é servico(), que segue [credenciais] prefixo
+SERVICO = "clipline-imagens"  # o nome padrão; o que vale é servico(), que segue [credenciais] prefixo
 
 
 def servico() -> str:

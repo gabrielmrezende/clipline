@@ -10,7 +10,7 @@ from esteira.cortar import TRABALHO, pasta_do_corte  # noqa: E402
 from esteira.mcp_servidor import FERRAMENTAS, ErroFerramenta, Ferramentas, criar_servidor  # noqa: E402
 from esteira.modelos import Corte  # noqa: E402
 
-EP = "Entre Assuntos 01 - Fulano"
+EP = "Meu Podcast 01 - Fulano"
 CORTE = {"numero": 1, "titulo": "Pergunta boa?", "inicio": 1.0, "fim": 62.9, "clima": "leve"}
 POST = """# Corte 1
 

@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from esteira.config import Config
 from esteira.publicar import credenciais, http
 from esteira.publicar.credenciais import ErroConexao
 from esteira.publicar.http import ErroRede, Resultado
@@ -58,6 +59,7 @@ def test_rascunho_usa_inbox(monkeypatch, video):
 
 
 def test_direto_publica(monkeypatch, video):
+    monkeypatch.setattr("esteira.config.atual", lambda: Config(arroba="@meucanal"))
     servidor, _ = _preparar(monkeypatch, [
         _token(),
         Resposta(200, {"data": {"privacy_level_options": ["PUBLIC_TO_EVERYONE", "SELF_ONLY"]}, "error": OK}),
@@ -67,7 +69,7 @@ def test_direto_publica(monkeypatch, video):
         Resposta(200, {"data": {"status": "PUBLISH_COMPLETE"}, "error": OK}),
     ])
     r = TikTok(esperar=lambda s: None).publicar(video, TEXTOS, DATA, "direto")
-    assert r == Resultado("publicado", "https://www.tiktok.com/@tudoepoliticabr", "P2")
+    assert r == Resultado("publicado", "https://www.tiktok.com/@meucanal", "P2")
     info = json.loads(servidor.pedidos[2].data)["post_info"]
     assert info["title"] == TEXTOS.tiktok and info["privacy_level"] == "PUBLIC_TO_EVERYONE"
 

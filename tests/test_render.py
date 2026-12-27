@@ -12,7 +12,7 @@ from tests.auxiliares import gerar_video_teste
 
 
 def _cenario(tmp_path):
-    pasta = tmp_path / "Tudo é Política (teste)"
+    pasta = tmp_path / "Meu Canal (teste)"
     pasta.mkdir()
     return pasta, gerar_video_teste(pasta / "origem.mp4", 4), gerar_video_teste(pasta / "fim.mp4", 1, 1080, 1920)
 
@@ -186,7 +186,7 @@ def _cor_solida(caminho, cor, largura, altura, segundos, audio=True):
 
 
 def test_transicao_suave_para_o_encerramento(tmp_path):
-    pasta = tmp_path / "Tudo é Política (teste)"
+    pasta = tmp_path / "Meu Canal (teste)"
     pasta.mkdir()
     origem = _cor_solida(pasta / "origem.mp4", "blue", 1920, 1080, 3)
     cartao = _cor_solida(pasta / "fim.mp4", "red", 1080, 1920, 1.5)
@@ -200,7 +200,7 @@ def test_transicao_suave_para_o_encerramento(tmp_path):
 
 
 def test_fala_termina_antes_da_transicao(tmp_path):
-    pasta = tmp_path / "Tudo é Política (teste)"
+    pasta = tmp_path / "Meu Canal (teste)"
     pasta.mkdir()
     origem = _cor_solida(pasta / "origem.mp4", "blue", 1920, 1080, 3)
     cartao = _cor_solida(pasta / "fim.mp4", "red", 1080, 1920, 1.5, audio=False)
@@ -479,7 +479,7 @@ DIVISAO = [{"pessoa": "P1", "x": 0.25, "y": 0.5, "zoom": 2.0}, {"pessoa": "P2", 
 def test_suave_move_o_recorte_dentro_do_plano(tmp_path):
     from esteira.planos import Plano
 
-    pasta = tmp_path / "Tudo é Política (teste)"
+    pasta = tmp_path / "Meu Canal (teste)"
     pasta.mkdir()
     origem = _vermelho_e_azul(pasta / "origem.mp4")
     cartao = gerar_video_teste(pasta / "fim.mp4", 1, 1080, 1920)
@@ -494,7 +494,7 @@ def test_suave_move_o_recorte_dentro_do_plano(tmp_path):
 def test_suave_atravessa_pausa_removida(tmp_path):
     from esteira.planos import Plano
 
-    pasta = tmp_path / "Tudo é Política (teste)"
+    pasta = tmp_path / "Meu Canal (teste)"
     pasta.mkdir()
     origem = _vermelho_e_azul(pasta / "origem.mp4")
     cartao = gerar_video_teste(pasta / "fim.mp4", 1, 1080, 1920)
@@ -514,7 +514,7 @@ def _brancos_na_emenda(quadro):
 def test_tela_dividida_empilha_as_duas_pessoas_e_poe_a_legenda_na_emenda(tmp_path):
     from esteira.planos import Plano
 
-    pasta = tmp_path / "Tudo é Política (teste)"
+    pasta = tmp_path / "Meu Canal (teste)"
     pasta.mkdir()
     origem = _vermelho_e_azul(pasta / "origem.mp4")
     cartao = gerar_video_teste(pasta / "fim.mp4", 1, 1080, 1920)
@@ -547,7 +547,7 @@ def test_filtro_longo_vai_num_arquivo(tmp_path, monkeypatch):
         return original(args, cwd, **kwargs)
 
     monkeypatch.setattr(render, "executar_ffmpeg", espiar)
-    pasta = tmp_path / "Tudo é Política (teste)"
+    pasta = tmp_path / "Meu Canal (teste)"
     pasta.mkdir()
     origem = _vermelho_e_azul(pasta / "origem.mp4")
     cartao = gerar_video_teste(pasta / "fim.mp4", 1, 1080, 1920)
