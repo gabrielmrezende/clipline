@@ -213,6 +213,17 @@ def test_frase_do_meio_assunto_e_aparencia_chegam_ao_comando(servidor):
     assert f.computador.linhas[0][-1] == "--sobre=impostos e pão"
 
 
+def test_traduzir_monta_a_linha_e_o_idioma_nao_vira_opcao(servidor):
+    f = servidor()
+    f.traduzir("Podcast 01 - Ana", "en")
+    f.trabalhos.esperar(5)
+    f.traduzir("Podcast 01 - Ana", "--confirmar", numero=1, video=True)
+    assert f.computador.linhas[0] == ["traduzir", str(f.episodio), "--para=en", "--motor=sessao", "--json"]
+    assert f.computador.linhas[1][2:] == ["--para=--confirmar", "--motor=sessao", "--json", "--numero=1", "--video"]
+    with pytest.raises(ErroFerramenta):
+        f.traduzir("Podcast 01 - Ana", "en", numero=7)
+
+
 def test_refazer_monta_a_linha(servidor):
     f = servidor()
     f.refazer("Podcast 01 - Ana", 1, inicio=2, fim=20.5, volume_db=-24, sem_imagens=True)

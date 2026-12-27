@@ -489,6 +489,37 @@ def _fazer(args) -> int:
     return CODIGOS_DO_FAZER.get(resultado.estado, 1)
 
 
+def _traduzir(args) -> int:
+    """A legenda dos cortes prontos em outro idioma. O corte.mp4 não muda."""
+    from esteira import motor, traduzir
+
+    pasta = garantir_escrita(Path(args.pasta))
+    padrao = config.atual()
+    escolhido = motor.Motor(motor.escolher(args.motor or "", padrao.auto_motor), args.modelo or padrao.auto_modelo)
+    avisar = (lambda texto: print(texto, file=sys.stderr, flush=True)) if args.json else (lambda texto: print(texto, flush=True))
+    try:
+        r = traduzir.traduzir(pasta, args.para, escolhido, {args.numero} if args.numero else None, args.video, avisar)
+    except traduzir.ErroTraducao as erro:
+        r = traduzir.Resultado("erro", str(erro))
+    if args.json:
+        print(json.dumps({
+            "estado": r.estado, "mensagem": r.mensagem, "pasta": str(pasta), "arquivos": [str(a) for a in r.arquivos], "avisos": r.avisos,
+            "perguntas": [{"pedido": str(p.pedido), "resposta": str(p.resposta)} for p in r.pedidos],
+        }, ensure_ascii=False, indent=2))
+        return CODIGOS_DO_FAZER.get(r.estado, 1)
+    if r.estado == "erro":
+        print(f"Erro: {r.mensagem}", file=sys.stderr)
+        return 1
+    print(r.mensagem)
+    for linha in [*(f"  {a}" for a in r.arquivos), *(f"  {a}" for a in r.avisos)]:
+        print(linha)
+    for p in r.pedidos:
+        print(f"  {p.pedido}\n    -> {p.resposta.name}")
+    if r.pedidos:
+        print("Depois rode de novo o mesmo comando.")
+    return CODIGOS_DO_FAZER.get(r.estado, 1)
+
+
 def _refazer(args) -> int:
     """Muda um corte que o `fazer` deixou pronto. O que a pessoa já mudou, aprovou ou agendou fica como está."""
     from esteira import ajustes, motor
@@ -917,6 +948,16 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--motor", choices=["claude", "codex", "sessao"])
     c.add_argument("--modelo")
     c.set_defaults(funcao=_refazer)
+
+    c = comandos.add_parser("traduzir", help="a legenda dos cortes prontos em outro idioma: um .srt para subir na rede ou, com --video, na tela")
+    c.add_argument("pasta")
+    c.add_argument("--para", required=True, metavar="IDIOMA", help="o código do idioma: en, es, fr, it, de...")
+    c.add_argument("--numero", type=_positivo, help="só este corte")
+    c.add_argument("--video", action="store_true", help="monta também o corte.IDIOMA.mp4; o corte.mp4 não muda")
+    c.add_argument("--json", action="store_true", help="resposta em JSON; o andamento vai para o stderr")
+    c.add_argument("--motor", choices=["claude", "codex", "sessao"])
+    c.add_argument("--modelo")
+    c.set_defaults(funcao=_traduzir)
 
     c = comandos.add_parser("estilos", help="os estilos prontos de legenda e gancho, e uma amostra de cada um no seu vídeo")
     c.add_argument("--amostra", metavar="PASTA", help="a pasta de um episódio ou de um corte já preparado")

@@ -96,6 +96,7 @@ variável `MCP_TOOL_TIMEOUT` (em milissegundos; veja o bloco de configuração a
 | `ler_pergunta` | O texto de uma pergunta e as folhas de fotos ou de quadros, como imagem | não |
 | `responder` | Guarda a resposta; depois da última, o trabalho continua sozinho | sim |
 | `refazer` | Outro começo ou fim, outra música, outras imagens, só no que o automático fez e ninguém tocou | sim |
+| `traduzir` | A legenda dos cortes prontos em outro idioma, num `.srt` e, se pedir, num segundo vídeo. O corte de sempre não muda | sim |
 | `ver_corte` | Doze quadros do corte pronto, com a fala de cada um, e o que a conferência achou | não |
 
 ### Regras das gravações

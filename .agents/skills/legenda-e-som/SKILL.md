@@ -1,6 +1,6 @@
 ---
 name: legenda-e-som
-description: Fixes captions (style, position, misspelled names) and sound (music, volume, uneven voice) of a clip. Corrige legenda, nomes próprios, música e volume de um corte. Use when the user says "the captions are wrong", "captions are covered", "music is too loud", "legenda errada", "escreveu o nome errado", "a legenda está atrás do texto", "música alta", "não dá para ouvir", "legenda palavra por palavra", "legenda maior", "bigger captions", "muda o estilo", "sem gancho", "no hook".
+description: Fixes captions (style, position, misspelled names) and sound (music, volume, uneven voice) of a clip. Corrige legenda, nomes próprios, música e volume de um corte. Use when the user says "the captions are wrong", "captions are covered", "music is too loud", "legenda errada", "escreveu o nome errado", "a legenda está atrás do texto", "música alta", "não dá para ouvir", "legenda palavra por palavra", "legenda maior", "bigger captions", "muda o estilo", "sem gancho", "no hook", "legenda em inglês", "translate the captions".
 ---
 
 # Legenda e som
@@ -18,6 +18,9 @@ aplicativo, se a voz está baixa e o que não se ouve.
 | Pequena, grande, outro estilo ou sem gancho, num corte | `esteira refazer "<pasta>" --numero N` com `"legenda maior"`, `"muda o estilo para impacto"` ou `"sem gancho"` |
 | Outra cara em todos os cortes | `esteira estilos --amostra "<pasta>"` mostra os quatro no vídeo dele. O dono escolhe e cola `[visual] estilo` no `clipline.toml` |
 | Some enquanto há foto na tela | `[legenda] sobre_imagens = true`, idem. Nos estilos novos já é assim |
+
+Em outro idioma: `esteira traduzir "<pasta>" --para en` grava o `.srt`, e `--video` escreve na tela, noutro arquivo. Ele para
+com o código 3 e uma pergunta por corte em `agente/`: responda e rode de novo. Leia os avisos do fim: são trechos para ouvir.
 
 A legenda diz o que a pessoa disse. Não melhore a frase, não troque palavrão, não complete o que ficou no ar.
 

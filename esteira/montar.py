@@ -21,7 +21,7 @@ from esteira.enquadrar import TrechoVoz
 from esteira.imagens_no_video import imagens_do_corte
 from esteira.legenda import lembrar_originais
 from esteira.midia import ErroMidia
-from esteira.modelos import Cue
+from esteira.modelos import Corte, Cue
 from esteira.planos import Plano, ler_planos
 from esteira.publicar.post import ErroPost, tirar_credito
 from esteira.receita import NOME_ARQUIVO, ImagemNoVideo, Musica, Receita, gravar_receita, ler_receita, validar_receita
@@ -78,6 +78,7 @@ def _renderizar(
     cartao: Path | None,
     imagens: Sequence[ImagemNoVideo],
     vozes: Sequence[TrechoVoz] = (),
+    saida: Path | None = None,
 ) -> list[str]:
     problemas = validar_receita(receita, destino)
     if problemas:
@@ -86,7 +87,15 @@ def _renderizar(
     if fim is None:  # [identidade] encerramentos = []: o corte termina na última fala
         receita = replace(receita, encerramento=False)
     sobreposicao = _sobreposicao() if receita.encerramento else None
-    return renderizar_final(receita, video, fim, destino, destino / CORTE_MP4, sobreposicao, imagens=imagens, vozes=vozes)
+    return renderizar_final(receita, video, fim, destino, saida or destino / CORTE_MP4, sobreposicao, imagens=imagens, vozes=vozes)
+
+
+def montar_outra_versao(pasta: Path, corte: Corte, receita: Receita, saida: Path) -> list[str]:
+    """O mesmo corte com outra receita (a legenda traduzida), em `saida`. O corte.mp4 e o registro dele não mudam."""
+    destino = pasta_do_corte(pasta, corte)
+    video = Path(json.loads((Path(pasta) / "episodio.json").read_text("utf-8"))["video"])
+    receita = replace(receita, planos=_planos_do_corte(destino, receita))
+    return _renderizar(receita, destino, video, corte.numero, None, imagens_do_corte(destino)[0], _vozes_para_nivelar(pasta), saida)
 
 
 def _vozes_para_nivelar(pasta: Path) -> list[TrechoVoz]:
