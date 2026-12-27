@@ -9,12 +9,13 @@ from esteira.wikimedia import Candidata
 COLUNAS = 3
 LINHAS = 2
 CELULA = 400
-LEGENDA = 100
+LEGENDA = 156
 MARGEM = 8
 ALTURA_CABECALHO = 80
 LARGURA_FOLHA = COLUNAS * CELULA
 ALTURA_FOLHA = ALTURA_CABECALHO + LINHAS * (CELULA + LEGENDA)
 MAXIMO_AUTOR = 45
+LINHAS_DA_DESCRICAO = 2
 QUALIDADE_JPEG = 85
 FUNDO = (24, 24, 24)
 CINZA = (90, 90, 90)
@@ -38,6 +39,12 @@ def _texto_ajustado(desenho: ImageDraw.ImageDraw, texto: str, tamanho: int, larg
     return fonte
 
 
+def _caber(desenho: ImageDraw.ImageDraw, texto: str, fonte: ImageFont.FreeTypeFont, largura: int) -> str:
+    while texto and desenho.textlength(texto, font=fonte) > largura:
+        texto = texto[:-2].rstrip("…") + "…" if len(texto) > 2 else ""
+    return texto
+
+
 def _abrir_miniatura(caminho: Path | None) -> Image.Image | None:
     if caminho is None:
         return None
@@ -55,9 +62,24 @@ def _orientacao(candidata: Candidata) -> str:
     return "vertical" if vertical else "horizontal"
 
 
+def _descricao(desenho: ImageDraw.ImageDraw, texto: str, fonte: ImageFont.FreeTypeFont, largura: int) -> list[str]:
+    """A descrição em até LINHAS_DA_DESCRICAO linhas; o que não cabe termina em reticências."""
+    linhas, palavras = [""], texto.split()
+    for i, palavra in enumerate(palavras):
+        junto = f"{linhas[-1]} {palavra}".strip()
+        if desenho.textlength(junto, font=fonte) <= largura:
+            linhas[-1] = junto
+        elif len(linhas) < LINHAS_DA_DESCRICAO:
+            linhas.append(palavra)
+        else:
+            linhas[-1] += "…"
+            break
+    return linhas
+
+
 def _legenda(numero: int, candidata: Candidata) -> list[str]:
     return [
-        f"{numero} · {_orientacao(candidata)}",
+        f"{numero} · {_orientacao(candidata)} · {candidata.data or 'sem data'}",
         _truncar(candidata.autor, MAXIMO_AUTOR),
         candidata.licenca,
     ]
@@ -80,7 +102,10 @@ def _desenhar_celula(folha: Image.Image, desenho: ImageDraw.ImageDraw, indice: i
     desenho.text((x + 10, y + CELULA + 4), orientacao, font=_fonte(24), fill=BRANCO)
     for linha, texto in enumerate((autor, licenca)):
         fonte = _texto_ajustado(desenho, texto, 20, CELULA - 20)
-        desenho.text((x + 10, y + CELULA + 38 + linha * 28), texto, font=fonte, fill=(200, 200, 200))
+        desenho.text((x + 10, y + CELULA + 36 + linha * 26), texto, font=fonte, fill=(200, 200, 200))
+    fonte = _fonte(18)
+    for linha, texto in enumerate(_descricao(desenho, candidata.descricao, fonte, CELULA - 20)):
+        desenho.text((x + 10, y + CELULA + 92 + linha * 24), _caber(desenho, texto, fonte, CELULA - 20), font=fonte, fill=(235, 220, 160))
 
 
 def montar_folha(titulo: str, candidatas: list[Candidata], miniaturas: list[Path | None], saida: Path) -> Path:

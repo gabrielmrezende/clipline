@@ -525,7 +525,8 @@ sequenceDiagram
 ```
 
 - **Busca (`wikimedia.py`).** Só aceita JPEG, PNG ou WebP com lado menor ≥ 800
-  px e licença **CC0, domínio público, CC BY ou CC BY-SA** (recusa NC e ND).
+  px e licença **CC0, domínio público, CC BY ou CC BY-SA** (recusa NC e ND). "Attribution", a das fotos da Agência
+  Senado e do STF, vale como CC BY: uso livre com crédito, e sem autor na página a foto não entra.
   Espaça as consultas em 2 s e tenta de novo se a API estiver ocupada.
 - **Folhas (`folhas.py`).** Grade 3x2 com miniatura, orientação, autor e
   licença, para escolher **olhando a foto, não o título**.

@@ -3,7 +3,7 @@ import time
 import pytest
 
 from esteira import servicos, wikimedia
-from esteira.wikimedia import buscar_candidatas, licenca_aceita, tamanho, url_final
+from esteira.wikimedia import buscar_candidatas, data_da_foto, licenca_aceita, tamanho, url_final
 from tests.auxiliares_fotos import OCUPADA, servidor_de_fotos
 
 
@@ -24,7 +24,7 @@ def _resposta(paginas):
 
 @pytest.mark.parametrize("nome,aceita", [
     ("CC BY-SA 4.0", True), ("CC BY 2.0", True), ("CC0", True), ("Public domain", True),
-    ("PD-US", True), ("CC BY-NC 2.0", False), ("CC BY-NC-SA 4.0", False),
+    ("PD-US", True), ("Attribution", True), ("Attribution-NonCommercial", False), ("CC BY-NC 2.0", False), ("CC BY-NC-SA 4.0", False),
     ("cc-by-nd-3.0", False), ("Fair use", False), ("", False),
 ])
 def test_licenca_aceita(nome, aceita):
@@ -81,7 +81,36 @@ def test_consulta_pede_largura_500():
 
     buscar_candidatas("Senna", falso)
     assert params["iiurlwidth"] == 500 and params["gsrnamespace"] == 6
-    assert params["gsrsearch"] == "Senna" and params["gsrlimit"] == 20
+    assert params["gsrsearch"] == "Senna filetype:bitmap" and params["gsrlimit"] == 20
+
+
+def _com_meta(licenca, **meta):
+    pagina = _pagina("File:A.jpg", 1, licenca=licenca, artista="")
+    pagina["imageinfo"][0]["extmetadata"].update({campo: {"value": valor} for campo, valor in meta.items()})
+    return buscar_candidatas("x", lambda p: _resposta([pagina]))
+
+
+def test_attribution_segue_a_escolha_do_canal_para_cc_by():
+    assert licenca_aceita("Attribution", ("cc-by",)) and not licenca_aceita("Attribution", ("cc0", "cc-by-sa"))
+
+
+def test_attribution_so_entra_com_quem_creditar():
+    assert _com_meta("Attribution") == []
+    assert _com_meta("Attribution", Attribution="Agência Senado")[0].autor == "Agência Senado"
+    assert _com_meta("Attribution", Artist="Roosevelt Pinheiro/Agência Senado")[0].licenca == "Attribution"
+
+
+@pytest.mark.parametrize("texto,data", [
+    ("2006-07-12", "2006-07-12"), ("2020-05-09 14:03:11", "2020-05-09"), ("10/12/2009", "2009"), ("circa 1890", "1890"),
+    ('<time class="dtstart" datetime="2010-04-29">29 April 2010</time>', "2010-04-29"), ("", ""), ("sem data", ""),
+])
+def test_data_da_foto(texto, data):
+    assert data_da_foto(texto) == data
+
+
+def test_candidata_traz_a_descricao_sem_html_e_curta():
+    c = _com_meta("CC0", ImageDescription="<p>Senador\n<b>discursa</b></p>" + " no plenário" * 60)[0]
+    assert c.descricao.startswith("Senador discursa no plenário") and len(c.descricao) == 240
 
 
 def test_url_final_usa_thumburl():

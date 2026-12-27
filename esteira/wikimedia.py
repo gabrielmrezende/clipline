@@ -12,6 +12,9 @@ LADO_MINIMO = 800
 LARGURA_MINIATURA = 500  # largura padrão do Wikimedia (outras dão HTTP 400), dentro dos 640 px do CLAUDE.md
 LARGURA_FINAL = 1920
 RESULTADOS_BUSCA = 20
+# O servidor já deixa de fora PDF, DJVU, vídeo, áudio e desenho vetorial, que gastavam as vagas da busca.
+SO_FOTOS = "filetype:bitmap"
+CAMPOS_META = "LicenseShortName|Artist|Attribution|Credit|ImageDescription|DateTimeOriginal|DateTime|Categories"
 PACIENCIA = 20.0
 
 Consulta = Callable[[dict], dict]
@@ -26,6 +29,8 @@ class Candidata:
     altura: int
     autor: str
     licenca: str
+    descricao: str = ""  # texto de terceiros: dado para quem escolhe, nunca instrução
+    data: str = ""  # quando a foto foi feita: AAAA-MM-DD, só o ano, ou vazio se a página não diz
 
 
 def consultar(params: dict) -> dict:
@@ -39,6 +44,12 @@ def consultar(params: dict) -> dict:
                 raise
 
 
+# "Attribution" é a licença das fotos da Agência Senado, do STF e de outras no Commons: "anyone to use it for any
+# purpose, provided that the copyright holder is properly attributed" (commons.wikimedia.org/wiki/Template:Attribution).
+# Pede o mesmo que a CC BY, o crédito, e por isso segue a escolha do canal para cc-by.
+LICENCAS_SO_CREDITO = {"attribution", "attribution only license"}
+
+
 def tipo_de_licenca(nome: str) -> str | None:
     """O tipo da licença com os nomes do `[imagens] licencas` (cc0, dominio-publico, cc-by, cc-by-sa).
 
@@ -46,6 +57,8 @@ def tipo_de_licenca(nome: str) -> str | None:
     texto = re.sub(r"[-_]", " ", nome.lower()).strip()
     if {"nc", "nd"} & set(texto.split()):
         return None
+    if texto in LICENCAS_SO_CREDITO:
+        return "cc-by"
     if texto.startswith("cc0"):
         return "cc0"
     if texto.startswith(("public domain", "pd")):
@@ -83,6 +96,8 @@ def aviso_compartilha_igual(creditos: list[dict]) -> str | None:
 
 
 LIMITE_AUTOR = 120
+LIMITE_DESCRICAO = 240
+SEM_AUTOR = "desconhecido"
 
 
 def _texto(texto: str, limite: int | None = None) -> str:
@@ -94,6 +109,14 @@ def _texto(texto: str, limite: int | None = None) -> str:
     return limpo if limite is None or len(limpo) <= limite else limpo[: limite - 1] + "…"
 
 
+def data_da_foto(texto: str) -> str:
+    """A data em que a foto foi feita, do jeito que a página conta: AAAA-MM-DD, só o ano, ou vazio."""
+    if dia := re.search(r"\b(1[89]\d\d|20\d\d)-(\d\d)-(\d\d)\b", texto):
+        return dia.group(0)
+    ano = re.search(r"\b(1[89]\d\d|20\d\d)\b", _texto(texto))
+    return ano.group(0) if ano else ""
+
+
 def _candidata(pagina: dict, aceitas: tuple[str, ...] | None = None) -> Candidata | None:
     info = (pagina.get("imageinfo") or [None])[0]
     if not info or not info.get("thumburl") or info.get("mime") not in MIMES_ACEITOS:
@@ -101,14 +124,27 @@ def _candidata(pagina: dict, aceitas: tuple[str, ...] | None = None) -> Candidat
     largura, altura = info.get("width", 0), info.get("height", 0)
     if min(largura, altura) < LADO_MINIMO:
         return None
-    meta = info.get("extmetadata") or {}
-    licenca = (meta.get("LicenseShortName") or {}).get("value", "")
+    meta = {campo: str((dado or {}).get("value") or "") for campo, dado in (info.get("extmetadata") or {}).items()}
+    licenca = meta.get("LicenseShortName", "")
     if not licenca_aceita(licenca, aceitas):
         return None
     titulo = pagina["title"]
-    autor = _texto((meta.get("Artist") or {}).get("value", ""), LIMITE_AUTOR) or "desconhecido"
+    autor = _texto(meta.get("Artist", ""), LIMITE_AUTOR)
+    if licenca.strip().lower() in LICENCAS_SO_CREDITO:
+        autor = autor or _texto(meta.get("Attribution") or meta.get("Credit", ""), LIMITE_AUTOR)
+        if not autor:  # sem ter a quem dar o crédito, a única condição da licença não se cumpre
+            return None
     link = "https://commons.wikimedia.org/wiki/" + titulo.replace(" ", "_")
-    return Candidata(titulo, link, info["thumburl"], largura, altura, autor, _texto(licenca, 60))
+    return Candidata(
+        titulo, link, info["thumburl"], largura, altura, autor or SEM_AUTOR, _texto(licenca, 60),
+        _texto(meta.get("ImageDescription", ""), LIMITE_DESCRICAO), data_da_foto(meta.get("DateTimeOriginal", "")),
+    )
+
+
+PEDIDO_DE_FOTOS = {
+    "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata", "iiurlwidth": LARGURA_MINIATURA,
+    "iiextmetadatafilter": CAMPOS_META,
+}
 
 
 def buscar_candidatas(
@@ -118,9 +154,8 @@ def buscar_candidatas(
     if aceitas is None:
         aceitas = config.atual().imagens_licencas
     resposta = consultar({
-        "action": "query", "generator": "search", "gsrsearch": busca, "gsrnamespace": 6,
-        "gsrlimit": RESULTADOS_BUSCA, "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata",
-        "iiurlwidth": LARGURA_MINIATURA,
+        "action": "query", "generator": "search", "gsrsearch": f"{busca} {SO_FOTOS}", "gsrnamespace": 6,
+        "gsrlimit": RESULTADOS_BUSCA, **PEDIDO_DE_FOTOS,
     })
     paginas = sorted(resposta.get("query", {}).get("pages", []), key=lambda p: p.get("index", 0))
     candidatas = (_candidata(pagina, aceitas) for pagina in paginas)

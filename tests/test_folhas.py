@@ -1,10 +1,11 @@
+from dataclasses import replace
 from pathlib import Path
 
 from PIL import Image
 
 import pytest
 
-from esteira.folhas import ALTURA_FOLHA, LARGURA_FOLHA, _legenda, montar_folha
+from esteira.folhas import ALTURA_CABECALHO, ALTURA_FOLHA, CELULA, LARGURA_FOLHA, LEGENDA, _legenda, montar_folha
 from esteira.wikimedia import Candidata
 
 
@@ -61,4 +62,17 @@ def test_legenda_autor_longo_mantem_licenca_inteira():
 
 @pytest.mark.parametrize(("largura", "altura", "esperado"), [(1000, 1500, "vertical"), (1000, 2000, "vertical"), (1000, 1499, "horizontal"), (2000, 1000, "horizontal")])
 def test_legenda_orientacao(largura, altura, esperado):
-    assert _legenda(1, cand(0, largura=largura, altura=altura))[0] == f"1 · {esperado}"
+    assert _legenda(1, cand(0, largura=largura, altura=altura))[0] == f"1 · {esperado} · sem data"
+
+
+def test_folha_mostra_a_data_e_a_descricao(tmp_path):
+    """Quem escolhe vê na própria folha se a foto é antiga e o que a página diz dela."""
+    com = replace(cand(0), data="2010-04-29", descricao="Então deputado, discursando em plenário " * 5)
+    assert _legenda(1, com)[0] == "1 · horizontal · 2010-04-29" and _legenda(1, cand(0))[0].endswith("sem data")
+    folhas = [montar_folha("x", [c], [mini(tmp_path, 0)], tmp_path / f"{n}.jpg") for n, c in enumerate((com, cand(0)))]
+    area = (0, ALTURA_CABECALHO + CELULA + 88, CELULA, ALTURA_CABECALHO + CELULA + LEGENDA)
+    claros = []
+    for folha in folhas:
+        with Image.open(folha) as img:
+            claros.append(sum(img.convert("L").crop(area).histogram()[121:]))
+    assert claros[0] > 500 and claros[1] == 0
