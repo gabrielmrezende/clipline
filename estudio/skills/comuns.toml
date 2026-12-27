@@ -104,3 +104,141 @@ tipo = "sim_nao"
 padrao = false
 grupo = "imagem"
 nome = { pt = "Barra de andamento", en = "Progress bar" }
+
+# Os da narração.
+
+[parametros.voz]
+tipo = "escolha"
+padrao = "pt-m1"
+opcoes_de = "vozes"
+grupo = "som"
+nome = { pt = "Voz do computador", en = "Computer voice" }
+ajuda = { pt = "Só vale sem a sua gravação, que sempre fica melhor. Em outro idioma, usa a voz parecida dele.", en = "Only used without your own recording, which always sounds better. In another language, the matching voice is used." }
+
+[parametros.voz_dos_personagens]
+tipo = "escolha"
+padrao = "pt-f4"
+opcoes_de = "vozes"
+grupo = "som"
+nome = { pt = "Voz do primeiro personagem", en = "First character's voice" }
+ajuda = { pt = "Para as falas marcadas no roteiro com o nome de quem fala, como em Ana: Quem está aí? Os outros recebem as próximas vozes da lista.", en = "For lines marked in the script with the speaker's name, as in Ana: Who is there? Other characters get the next voices on the list." }
+
+[parametros.le_personagens]
+tipo = "sim_nao"
+padrao = false
+grupo = "som"
+nome = { pt = "Outra voz para cada personagem", en = "A different voice per character" }
+ajuda = { pt = "Uma linha que começa com um nome e dois-pontos vira a fala dele, e o nome não é lido.", en = "A line that starts with a name and a colon becomes that character's line, and the name is not read." }
+
+[parametros.velocidade_da_voz]
+tipo = "numero"
+minimo = 0.7
+maximo = 1.5
+passo = 0.05
+padrao = 1
+unidade = "×"
+grupo = "ritmo"
+nome = { pt = "Velocidade da voz do computador", en = "Computer voice speed" }
+
+[parametros.pausas]
+tipo = "numero"
+minimo = 0.3
+maximo = 2
+passo = 0.1
+padrao = 1
+unidade = "×"
+grupo = "ritmo"
+nome = { pt = "Pausas entre as frases", en = "Pauses between sentences" }
+
+[parametros.corta_pausas]
+tipo = "sim_nao"
+padrao = true
+grupo = "ritmo"
+nome = { pt = "Encurtar as pausas da sua gravação", en = "Shorten the pauses in your recording" }
+
+[parametros.avisa_da_voz]
+tipo = "sim_nao"
+padrao = true
+grupo = "texto"
+nome = { pt = "Avisar que a voz é de computador", en = "Say the voice is computer-made" }
+ajuda = { pt = "Um texto pequeno nos últimos segundos. A licença da voz pede esse aviso: sem ele, escreva na descrição.", en = "Small text in the last seconds. The voice license asks for this notice: without it, put it in the description." }
+
+[parametros.troca_de_cena]
+tipo = "escolha"
+padrao = "fusao"
+grupo = "ritmo"
+nome = { pt = "Troca de cena", en = "Scene change" }
+opcoes = [
+  { id = "corte", nome = { pt = "Corte seco", en = "Hard cut" } },
+  { id = "fusao", nome = { pt = "Uma se desfaz na outra", en = "Crossfade" } },
+  { id = "zoom", nome = { pt = "Aproxima", en = "Zooms in" } },
+  { id = "esquerda", nome = { pt = "Desliza para o lado", en = "Slides sideways" } },
+  { id = "subir", nome = { pt = "Sobe", en = "Slides up" } },
+  { id = "chicote", nome = { pt = "Chicote", en = "Whip" } },
+  { id = "flash", nome = { pt = "Clarão", en = "Flash" } },
+]
+
+[parametros.movimento]
+tipo = "numero"
+minimo = 0
+maximo = 0.3
+passo = 0.01
+padrao = 0.09
+grupo = "imagem"
+nome = { pt = "Movimento da câmera", en = "Camera movement" }
+ajuda = { pt = "Zero deixa a imagem parada.", en = "Zero keeps the image still." }
+
+[parametros.cor_do_fundo]
+tipo = "cor"
+padrao = "#14161C"
+grupo = "imagem"
+nome = { pt = "Cor do fundo dos cartões", en = "Card background color" }
+
+[parametros.fundo_dos_cartoes]
+tipo = "escolha"
+padrao = "imagem"
+grupo = "imagem"
+nome = { pt = "Atrás dos cartões", en = "Behind the cards" }
+opcoes = [
+  { id = "imagem", nome = { pt = "A última imagem, escurecida", en = "The last image, darkened" } },
+  { id = "cor", nome = { pt = "Só a cor do fundo", en = "Just the background color" } },
+]
+
+[parametros.estilo_do_cartao]
+tipo = "escolha"
+padrao = "titulo"
+grupo = "texto"
+nome = { pt = "Letra dos cartões", en = "Card lettering" }
+opcoes = [
+  { id = "titulo", nome = { pt = "Título", en = "Title" } },
+  { id = "cartaz", nome = { pt = "Cartaz, gigante", en = "Poster, huge" } },
+  { id = "serifa", nome = { pt = "Revista", en = "Magazine" } },
+  { id = "chapado", nome = { pt = "Larga e lisa", en = "Wide and flat" } },
+]
+
+[parametros.entrada_do_cartao]
+tipo = "escolha"
+padrao = "subir"
+grupo = "texto"
+nome = { pt = "Como o cartão chega", en = "How a card arrives" }
+opcoes = [
+  { id = "fusao", nome = { pt = "Aparece devagar", en = "Fades in" } },
+  { id = "subir", nome = { pt = "Sobe", en = "Slides up" } },
+  { id = "mola", nome = { pt = "Com mola", en = "Springs in" } },
+  { id = "digitar", nome = { pt = "Digitado", en = "Typed" } },
+  { id = "revelar", nome = { pt = "Revelado", en = "Revealed" } },
+  { id = "desfoque", nome = { pt = "Entra em foco", en = "Comes into focus" } },
+]
+
+[parametros.titulo]
+tipo = "texto"
+padrao = ""
+grupo = "texto"
+nome = { pt = "Título na tela", en = "On-screen title" }
+ajuda = { pt = "Opcional. Aparece no começo.", en = "Optional. Shown at the start." }
+
+[parametros.sugere_titulo]
+tipo = "sim_nao"
+padrao = true
+grupo = "texto"
+nome = { pt = "Sugerir um título com as palavras do roteiro", en = "Suggest a title using the script's words" }

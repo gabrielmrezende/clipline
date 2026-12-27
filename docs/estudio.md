@@ -4,6 +4,32 @@ O Estúdio faz um vídeo curto a partir do que você envia. Você escolhe uma Sk
 arquivos e recebe uma edição completa numa linha do tempo que dá para mudar. Nada sai do seu computador, e nada é
 publicado.
 
+## As dez Skills
+
+| Skill | O que você manda | O que sai | Presets |
+|---|---|---|---|
+| `fala-com-legenda` | um vídeo de alguém falando | a fala sem pausas, com zoom nas palavras fortes e legenda viva | 4 |
+| `cortes-de-podcast` | um vídeo longo | vários cortes prontos, pela mesma esteira do `clipline fazer` | 4 |
+| `vitrine-de-produto` | fotos, preço, nome, chamada | a peça do produto, com o fundo tirado da foto | 4 |
+| `anuncio-de-criador` | vídeos de quem usa, e imagens de apoio | gancho, problema, solução, prova e chamada, só com frases ditas | 4 |
+| `cinematografico` | vídeos, fotos e música | os melhores trechos numa ordem com intenção, cortados na batida | 4 |
+| `sem-rosto` | a sua narração ou um roteiro, e imagens | uma cena por frase, com legenda no tempo | 4 |
+| `tipografia-animada` | um texto ou uma fala | as palavras enormes, no tempo da fala ou da música | 4 |
+| `tela-dividida` | dois vídeos | os dois juntos, no mesmo instante, com quem fala na frente | 4 |
+| `historia` | a história contada ou escrita, e imagens | ritmo que aperta, silêncio, revelação e, se houver, a próxima parte | 4 |
+| `antes-e-depois` | as duas imagens, de 1 a 6 pares | as duas alinhadas, a revelação na batida e o lado a lado | 4 |
+
+`clipline skills` mostra todas, e `clipline skills <nome>` mostra o que cada uma recebe e os ajustes.
+
+Em `sem-rosto` e `historia`, a sua gravação é o melhor caminho: a voz do computador é experimental. O roteiro nunca é
+encurtado nem reescrito. Em `historia`, uma linha que começa com um nome e dois-pontos (`Ana: Quem está aí?`) ganha outra
+voz.
+
+Em `cinematografico`, a câmera lenta só entra em vídeo gravado com 50 quadros por segundo ou mais. Em `antes-e-depois`, as
+fotos só são alinhadas quando o programa tem certeza de que mostram o mesmo ângulo; senão, ele avisa.
+
+## Como funciona
+
 O caminho é sempre o mesmo:
 
 1. **Projeto.** Uma pasta em `4 - Estudio/`, com uma cópia de trabalho dos seus arquivos. O original não é tocado.
@@ -96,4 +122,6 @@ Regras que toda montagem segue:
 - Todo item tem `motivo`, em uma frase que a pessoa entende, e `prova` quando veio de um trecho da gravação.
 - Texto que afirma algo (preço, resultado, depoimento) sai do que a pessoa enviou. A montagem não inventa.
 - Texto fica na área que os aplicativos não cobrem. `conferir_linha.py` recusa o que sai dela.
+- Um ajuste de voz usa `opcoes_de = "vozes"`, e a lista sai de `voz.py`.
+- Uma Skill com `porta = "cortes"` não tem montagem: os ajustes dela viram as opções do `clipline fazer`.
 - Falta de material não derruba: a montagem usa o que há e avisa.

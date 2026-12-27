@@ -6,7 +6,9 @@ tudo. Sem a chave, ou com "classico", fica a aparência de sempre.
 """
 
 import colorsys
+import json
 from dataclasses import dataclass, fields, replace
+from pathlib import Path
 
 LEGENDAS_NOVAS = ("impacto", "caixa", "limpa", "gigante", "karaoke", "placa")  # desenhadas palavra por palavra em legenda_animada.py
 LEGENDAS = ("fixa", "palavra", *LEGENDAS_NOVAS)
@@ -196,6 +198,19 @@ def chaves_no_caminho(ajustes) -> list[str]:
     return [nome for chave, nome in nomes.items()
             if chave in conjunto and _CHAVES[chave] in ajustes.escritas
             and getattr(ajustes, _CHAVES[chave]) == Config.__dataclass_fields__[_CHAVES[chave]].default]
+
+
+def do_episodio(pasta: Path) -> dict:
+    """O `visual` com que nascem os cortes de um episódio pedido com `fazer --estilo`. Vazio: vale o do canal. `pasta`: a
+    do episódio, ou a de um corte dele."""
+    onde = next((p for p in (Path(pasta), *Path(pasta).parents[:2]) if (p / "fazer.json").is_file()), None)
+    if onde is None:
+        return {}
+    try:
+        estilo = json.loads((onde / "fazer.json").read_text("utf-8"))["opcoes"].get("estilo")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+    return {"estilo": estilo} if estilo in ESTILOS else {}
 
 
 def do_canal() -> Visual:

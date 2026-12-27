@@ -17,6 +17,19 @@ esteira skills                 # todos, em uma linha cada
 esteira skills fala-com-legenda  # o que recebe, os presets e os ajustes
 ```
 
+| A pessoa quer | Skill |
+|---|---|
+| melhorar um vídeo dela falando | `fala-com-legenda` |
+| vários cortes de um episódio | `cortes-de-podcast` (é o `fazer`: siga a skill `editar-video`) |
+| mostrar um produto, com fotos | `vitrine-de-produto` |
+| um anúncio com depoimento gravado | `anuncio-de-criador` |
+| um vídeo bonito de viagem, evento ou lugar | `cinematografico` |
+| um texto narrado, sem aparecer | `sem-rosto` |
+| só palavras na tela | `tipografia-animada` |
+| dois vídeos juntos, reação, entrevista | `tela-dividida` |
+| contar uma história, com revelação | `historia` |
+| comparar antes e depois | `antes-e-depois` |
+
 Escolha pelo que a pessoa quer, não pelo tipo do arquivo, e siga sem perguntar quando houver uma escolha clara. Pergunte só
 quando faltar um arquivo que a Skill exige ou um dado que só a pessoa tem (o preço, o nome do produto). **Nunca invente
 esse dado**: sem ele, o vídeo sai sem ele.

@@ -1,0 +1,185 @@
+id = "antes-e-depois"
+versao = 1
+categoria = "comparacao"
+montagem = "comparacao"
+formatos = ["9:16", "4:5", "1:1", "16:9"]
+combina_com = ["vitrine-de-produto", "cinematografico"]
+nome = { pt = "Antes e depois", en = "Before and after" }
+descricao = { pt = "As duas imagens alinhadas, a revelação no ponto certo da música e, no fim, as duas lado a lado.", en = "Both images aligned, the reveal on the right beat and, at the end, the two side by side." }
+resultado = { pt = "Uma peça de 6 a 40 segundos, com 1 a 6 comparações.", en = "A 6 to 40 second piece, with 1 to 6 comparisons." }
+regras = "Um antes e depois honesto: as imagens são as da pessoa, sem retoque, e nada escrito que ela não tenha informado."
+comuns = ["movimento", "cor", "cor_de_destaque", "titulo", "musica", "volume_da_musica", "efeitos", "barra"]
+
+[[entradas]]
+papel = "antes"
+tipos = ["imagem", "video"]
+minimo = 1
+maximo = 6
+medir = ["cenas", "rostos"]
+nome = { pt = "Antes", en = "Before" }
+ajuda = { pt = "De 1 a 6, na ordem. A primeira de antes vai com a primeira de depois.", en = "From 1 to 6, in order. The first before goes with the first after." }
+
+[[entradas]]
+papel = "depois"
+tipos = ["imagem", "video"]
+minimo = 1
+maximo = 6
+medir = ["cenas", "rostos"]
+nome = { pt = "Depois", en = "After" }
+ajuda = { pt = "A mesma quantidade. Fotos do mesmo ângulo ficam alinhadas sozinhas.", en = "The same number. Photos from the same angle are aligned automatically." }
+
+[[entradas]]
+papel = "musica"
+tipos = ["audio"]
+minimo = 0
+medir = ["ritmo", "volume"]
+nome = { pt = "Música", en = "Music" }
+ajuda = { pt = "Opcional. A revelação cai na batida mais próxima.", en = "Optional. The reveal lands on the nearest beat." }
+
+[parametros.movimento]
+padrao = 0.05
+
+[parametros.titulo]
+ajuda = { pt = "Opcional. Aparece só enquanto o antes está na tela.", en = "Optional. Shown only while the before is on screen." }
+
+[parametros.resultado]
+tipo = "texto"
+padrao = ""
+grupo = "texto"
+nome = { pt = "O que mudou", en = "What changed" }
+ajuda = { pt = "Opcional: prazo, técnica, medida. Aparece depois da revelação, do jeito que você escrever.", en = "Optional: time, technique, size. Shown after the reveal, exactly as you write it." }
+
+[parametros.rotulo_antes]
+tipo = "texto"
+padrao = ""
+grupo = "texto"
+nome = { pt = "Rótulo do antes", en = "Before label" }
+ajuda = { pt = "Vazio, fica Antes, no idioma do vídeo.", en = "Empty shows Before, in the video's language." }
+
+[parametros.rotulo_depois]
+tipo = "texto"
+padrao = ""
+grupo = "texto"
+nome = { pt = "Rótulo do depois", en = "After label" }
+
+[parametros.estilo_do_rotulo]
+tipo = "escolha"
+padrao = "liso"
+grupo = "texto"
+nome = { pt = "Letra dos rótulos", en = "Label lettering" }
+opcoes = [
+  { id = "liso", nome = { pt = "Lisa", en = "Plain" } },
+  { id = "faixa", nome = { pt = "Numa faixa", en = "On a strip" } },
+  { id = "espacado", nome = { pt = "Pequena e espaçada", en = "Small and spaced" } },
+  { id = "impacto", nome = { pt = "Impacto", en = "Impact" } },
+]
+
+[parametros.cor_do_rotulo]
+tipo = "cor"
+padrao = "#0B0B0F"
+grupo = "texto"
+nome = { pt = "Fundo dos rótulos", en = "Label background" }
+
+[parametros.revelacao]
+tipo = "escolha"
+padrao = "cortina"
+grupo = "estilo"
+nome = { pt = "Como o depois aparece", en = "How the after appears" }
+opcoes = [
+  { id = "cortina", nome = { pt = "Uma linha que passa", en = "A line that sweeps" } },
+  { id = "flash", nome = { pt = "Clarão", en = "Flash" } },
+  { id = "zoom", nome = { pt = "Aproxima", en = "Zooms in" } },
+  { id = "circulo", nome = { pt = "Círculo que abre", en = "Opening circle" } },
+  { id = "fusao", nome = { pt = "Um se desfaz no outro", en = "Crossfade" } },
+]
+
+[parametros.direcao]
+tipo = "escolha"
+padrao = "horizontal"
+grupo = "estilo"
+nome = { pt = "Direção da linha", en = "Line direction" }
+opcoes = [
+  { id = "horizontal", nome = { pt = "Da esquerda para a direita", en = "Left to right" } },
+  { id = "vertical", nome = { pt = "De cima para baixo", en = "Top to bottom" } },
+]
+
+[parametros.voltas]
+tipo = "numero"
+minimo = 0
+maximo = 4
+padrao = 1
+grupo = "estilo"
+nome = { pt = "Vezes que a linha volta", en = "Times the line goes back" }
+ajuda = { pt = "Para comparar de novo.", en = "To compare again." }
+
+[parametros.alinhar]
+tipo = "sim_nao"
+padrao = true
+grupo = "imagem"
+nome = { pt = "Alinhar as duas fotos", en = "Align both photos" }
+ajuda = { pt = "Gira, aproxima e recorta a de antes para casar com a de depois. Só quando dá para ter certeza.", en = "Rotates, scales and crops the before to match the after. Only when it is certain." }
+
+[parametros.encaixe]
+tipo = "escolha"
+padrao = "cobrir"
+grupo = "imagem"
+nome = { pt = "Como a imagem ocupa a tela", en = "How the image fills the screen" }
+opcoes = [
+  { id = "cobrir", nome = { pt = "Preenche, cortando as beiradas", en = "Fills, cropping the edges" } },
+  { id = "desfocado", nome = { pt = "Inteira, com fundo desfocado", en = "Whole, on a blurred background" } },
+]
+
+[parametros.cor]
+padrao = "original"
+ajuda = { pt = "O mesmo tratamento vai nas duas imagens, para a comparação continuar justa.", en = "The same look goes on both images, so the comparison stays fair." }
+
+[parametros.segundos_do_antes]
+tipo = "numero"
+minimo = 0.8
+maximo = 8
+passo = 0.1
+padrao = 2.4
+unidade = "s"
+grupo = "ritmo"
+nome = { pt = "Tempo do antes", en = "Before time" }
+
+[parametros.segundos_do_depois]
+tipo = "numero"
+minimo = 0.8
+maximo = 10
+passo = 0.1
+padrao = 2.8
+unidade = "s"
+grupo = "ritmo"
+nome = { pt = "Tempo do depois", en = "After time" }
+
+[parametros.segundos_do_fim]
+tipo = "numero"
+minimo = 0
+maximo = 8
+passo = 0.1
+padrao = 2.6
+unidade = "s"
+grupo = "ritmo"
+nome = { pt = "Tempo das duas juntas no fim", en = "Side-by-side time at the end" }
+ajuda = { pt = "Zero tira esse final.", en = "Zero removes this ending." }
+
+[presets.linha]
+nome = { pt = "Linha que revela", en = "Sweeping line" }
+descricao = { pt = "Uma linha passa e revela o depois; volta uma vez, para comparar.", en = "A line sweeps across and reveals the after; it goes back once, to compare." }
+valores = { revelacao = "cortina", voltas = 1, cor_de_destaque = "#FFFFFF", estilo_do_rotulo = "liso", movimento = 0.04, musica = "leve" }
+
+[presets.impacto]
+nome = { pt = "Impacto", en = "Impact" }
+descricao = { pt = "Antes rápido, subida de som e um clarão com golpe na batida.", en = "A quick before, a rising sound and a flash with a hit on the beat." }
+valores = { revelacao = "flash", segundos_do_antes = 1.9, segundos_do_depois = 2.4, segundos_do_fim = 1.8, estilo_do_rotulo = "impacto", cor_de_destaque = "#FFE500", movimento = 0.12, musica = "tenso", voltas = 0 }
+
+[presets.obra]
+nome = { pt = "Obra e reforma", en = "Renovation" }
+descricao = { pt = "A linha desce devagar e volta duas vezes; as fotos inteiras aparecem mais tempo, para ver o detalhe.", en = "The line comes down and goes back twice; whole photos stay longer, so details can be seen." }
+valores = { revelacao = "cortina", direcao = "vertical", voltas = 2, segundos_do_antes = 3.2, segundos_do_depois = 4, segundos_do_fim = 3.6, encaixe = "desfocado", estilo_do_rotulo = "faixa", cor_de_destaque = "#FF8A1F", movimento = 0, musica = "inspirador" }
+
+[presets.delicado]
+nome = { pt = "Delicado", en = "Gentle" }
+descricao = { pt = "Uma imagem se desfaz na outra, com letra pequena e sem efeito: beleza, retrato, restauração.", en = "One image dissolves into the other, with small lettering and no effects: beauty, portraits, restoration." }
+valores = { revelacao = "fusao", segundos_do_antes = 2.8, segundos_do_depois = 3.4, estilo_do_rotulo = "espacado", cor_do_rotulo = "", cor_de_destaque = "#F2E3D5", movimento = 0.07, musica = "reflexivo", efeitos = false, voltas = 0 }

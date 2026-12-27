@@ -188,6 +188,8 @@ class Producao:
         sobre: Annotated[str, Field(description="Só trechos sobre isto, nas palavras da pessoa: \"impostos e pão\".")] = "",
         mais: Annotated[int | None, Field(
             description="Num episódio que já tem cortes: quantos fazer além deles, que não mudam.", ge=1, le=20)] = None,
+        estilo: Annotated[str, Field(
+            description="Aparência dos cortes: impacto, podcast, sobrio, gigante, karaoke ou placa. Vazio: a do canal.")] = "",
     ) -> dict:
         """Do vídeo aos cortes prontos: transcreve, escolhe os trechos, enquadra, legenda, monta e confere. Começa (ou
         continua) o trabalho e volta logo; acompanhe com andamento. Baixa só de canal que o dono liberou no clipline.toml."""
@@ -195,7 +197,7 @@ class Producao:
         if quantos and mais:
             raise ErroFerramenta("use quantos num episódio novo, ou mais num que já tem cortes")
         argumentos += [f"--{nome}={int(valor)}" for nome, valor in (("quantos", quantos), ("mais", mais)) if valor]
-        argumentos += [f"--{nome}={valor.strip()}" for nome, valor in (("convidado", convidado), ("quadro", quadro), ("sobre", sobre))
+        argumentos += [f"--{nome}={valor.strip()}" for nome, valor in (("convidado", convidado), ("quadro", quadro), ("sobre", sobre), ("estilo", estilo))
                        if valor.strip()]
         return self._comecar(argumentos)
 

@@ -1,0 +1,96 @@
+id = "historia"
+versao = 1
+categoria = "narracao"
+montagem = "cenas"
+formatos = ["9:16", "16:9", "1:1", "4:5"]
+combina_com = ["sem-rosto", "cinematografico"]
+precisa = ["voz", "agente"]
+nome = { pt = "História com virada", en = "Story with a twist" }
+descricao = { pt = "A sua história contada com tensão: o ritmo aperta, a música para, vem o silêncio e então a revelação.", en = "Your story told with tension: the pace tightens, the music stops, silence falls, and then the reveal." }
+resultado = { pt = "Um episódio do tamanho da sua história, com uma voz para cada personagem, se você marcar.", en = "An episode as long as your story, with a voice for each character if you mark them." }
+regras = "Uma história curta. O texto é da pessoa e não muda uma palavra. Se fala de gente real, nada de imagem, fala ou fato que ela não tenha dado."
+comuns = ["voz", "le_personagens", "voz_dos_personagens", "velocidade_da_voz", "avisa_da_voz", "pausas", "corta_pausas", "troca_de_cena", "movimento", "cor", "cor_do_fundo", "fundo_dos_cartoes", "estilo_do_cartao", "entrada_do_cartao", "titulo", "sugere_titulo", "legenda", "legenda_modo", "palavras_por_tela", "cor_de_destaque", "musica", "volume_da_musica", "efeitos", "barra"]
+
+[[entradas]]
+papel = "narracao"
+tipos = ["audio"]
+minimo = 0
+medir = ["fala", "volume"]
+nome = { pt = "Você contando a história (recomendado)", en = "You telling the story (recommended)" }
+ajuda = { pt = "Uma gravação sua. É o que mais prende. Pode ser do celular.", en = "A recording of you. It is what holds attention best. A phone recording is fine." }
+
+[[entradas]]
+papel = "roteiro"
+tipos = ["texto"]
+minimo = 0
+nome = { pt = "A história escrita", en = "The written story" }
+ajuda = { pt = "Sem a gravação, o computador lê. Para um personagem ter outra voz, comece a linha com o nome dele: Ana: Quem está aí?", en = "Without a recording, the computer reads it. To give a character another voice, start the line with their name: Ana: Who is there?" }
+
+[[entradas]]
+papel = "imagens"
+tipos = ["imagem", "video"]
+minimo = 0
+maximo = 40
+medir = ["cenas", "rostos"]
+nome = { pt = "Fotos e vídeos", en = "Photos and videos" }
+ajuda = { pt = "Opcional, até 40. Sem elas, as cenas são cartões com as suas palavras.", en = "Optional, up to 40. Without them, scenes are cards with your words." }
+
+[[entradas]]
+papel = "musica"
+tipos = ["audio"]
+minimo = 0
+medir = ["ritmo", "volume"]
+nome = { pt = "Música", en = "Music" }
+ajuda = { pt = "Opcional. Ela para antes da revelação e volta junto com ela.", en = "Optional. It stops before the reveal and returns with it." }
+
+[parametros.le_personagens]
+padrao = true
+
+[parametros.musica]
+padrao = "tenso"
+
+[parametros.silencio_da_virada]
+tipo = "numero"
+minimo = 0
+maximo = 3
+passo = 0.1
+padrao = 0.9
+unidade = "s"
+grupo = "ritmo"
+nome = { pt = "Silêncio antes da revelação", en = "Silence before the reveal" }
+
+[parametros.episodio]
+tipo = "numero"
+minimo = 0
+maximo = 99
+padrao = 0
+grupo = "texto"
+nome = { pt = "Número da parte", en = "Part number" }
+ajuda = { pt = "Zero não mostra número nenhum.", en = "Zero shows no number." }
+
+[parametros.continua]
+tipo = "sim_nao"
+padrao = false
+grupo = "texto"
+nome = { pt = "A história continua em outro vídeo", en = "The story continues in another video" }
+ajuda = { pt = "Põe um cartão no fim chamando para a próxima parte. Ligue só se ela existir.", en = "Adds an end card pointing to the next part. Turn it on only if there is one." }
+
+[presets.suspense]
+nome = { pt = "Suspense", en = "Suspense" }
+descricao = { pt = "Escuro e lento, letra que entra em foco, silêncio longo e um golpe na revelação.", en = "Dark and slow, lettering that comes into focus, a long silence and a hit on the reveal." }
+valores = { silencio_da_virada = 1.3, troca_de_cena = "fusao", movimento = 0.14, cor = "noite", cor_do_fundo = "#0A0D14", cor_de_destaque = "#D8E1F0", legenda = "limpo", legenda_modo = "acumular", palavras_por_tela = 5, estilo_do_cartao = "serifa", entrada_do_cartao = "desfoque", musica = "tenso", pausas = 1.2, velocidade_da_voz = 0.95 }
+
+[presets.fofoca]
+nome = { pt = "História do dia a dia", en = "Everyday story" }
+descricao = { pt = "Rápida e colorida, uma palavra por vez, corte com aproximação e quase sem pausa.", en = "Fast and colorful, one word at a time, zoom cuts and barely any pause." }
+valores = { silencio_da_virada = 0.5, troca_de_cena = "zoom", movimento = 0.12, cor = "vibrante", cor_do_fundo = "#3B1140", cor_de_destaque = "#FFE500", legenda = "impacto", legenda_modo = "uma_a_uma", palavras_por_tela = 1, estilo_do_cartao = "cartaz", entrada_do_cartao = "mola", musica = "leve", pausas = 0.6, velocidade_da_voz = 1.12 }
+
+[presets.emocao]
+nome = { pt = "Emoção", en = "Heartfelt" }
+descricao = { pt = "Quente e calma, com fotos que respiram, pausas inteiras e nenhum efeito além do silêncio.", en = "Warm and calm, with photos that breathe, full pauses and no effect other than silence." }
+valores = { silencio_da_virada = 1.0, troca_de_cena = "fusao", movimento = 0.1, cor = "quente", cor_do_fundo = "#2A1A14", cor_de_destaque = "#FFD9A8", legenda = "faixa", legenda_modo = "fixo", palavras_por_tela = 7, estilo_do_cartao = "serifa", entrada_do_cartao = "fusao", musica = "inspirador", pausas = 1.3, corta_pausas = false, efeitos = false }
+
+[presets.epoca]
+nome = { pt = "De época", en = "Vintage" }
+descricao = { pt = "Preto e branco com grão, texto digitado como numa máquina e corte seco.", en = "Black and white with grain, text typed like on a typewriter and hard cuts." }
+valores = { silencio_da_virada = 0.8, troca_de_cena = "corte", movimento = 0.07, cor = "preto_e_branco", cor_do_fundo = "#1B1A17", cor_de_destaque = "#EFE6D2", legenda = "caixa", palavras_por_tela = 4, estilo_do_cartao = "serifa", entrada_do_cartao = "digitar", musica = "reflexivo", pausas = 1.0 }

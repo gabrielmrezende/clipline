@@ -11,7 +11,8 @@ from esteira.estudio.registro import ErroSkill, achar
 ARQUIVO = "preferencias.json"
 LEMBRA = 12  # vídeos por Skill
 FIRME = 2  # um ajuste só vira costume quando se repete
-DE_CADA_VIDEO = {"gancho", "chamada", "titulo", "beneficios", "preco", "nome_do_produto", "tema"}  # não são gosto: são daquele vídeo
+DE_CADA_VIDEO = {"gancho", "chamada", "titulo", "beneficios", "preco", "nome_do_produto", "tema",
+                  "rotulo_antes", "rotulo_depois", "resultado", "episodio", "continua", "sobre", "convidado"}  # não são gosto: são daquele vídeo
 
 
 def _arquivo(onde: Path | None) -> Path:

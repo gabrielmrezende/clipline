@@ -20,7 +20,7 @@ from datetime import datetime
 from pathlib import Path
 
 from esteira import (
-    assunto, autoria, caminhos, certeza, config, correcoes, diagnostico, entrada, escolha, escolha_dos_cortes, escutas,
+    aparencia, assunto, autoria, caminhos, certeza, config, correcoes, diagnostico, entrada, escolha, escolha_dos_cortes, escutas,
     fala, julgamento, julgar_escuta, mais_cortes, motor as motores, nomes, preparar, recomecos, versao_anterior,
 )
 from esteira.agente import ErroAgente
@@ -95,6 +95,7 @@ class Opcoes:
     fotos_livres: bool = False  # a pessoa autorizou, só nesta rodada, baixar as fotos escolhidas
     sobre: str | None = None  # o assunto dos cortes; "" tira o de uma rodada anterior, None deixa como estava
     mais: int | None = None  # quantos cortes a mais, num episódio que já tem os dele
+    estilo: str = ""  # a aparência dos cortes deste episódio; vazio é a do canal
 
 
 @dataclass
@@ -1251,6 +1252,10 @@ def fazer(
                 andamento.dados["opcoes"]["quantos"] = opcoes.quantos
             if opcoes.sobre is not None and not mais:
                 andamento.dados["opcoes"]["sobre"] = opcoes.sobre
+            if opcoes.estilo:  # quem prepara o corte lê daqui (aparencia.do_episodio); o corte que já tem a dele não muda
+                if opcoes.estilo not in aparencia.ESTILOS:
+                    raise Parado(f"Não existe o estilo {opcoes.estilo}. Use um destes: {', '.join(aparencia.ESTILOS)}.")
+                andamento.dados["opcoes"]["estilo"] = opcoes.estilo
             andamento.abrir(pasta)
             if not mais:
                 del andamento.dados["opcoes"][mais_cortes.OPCAO]

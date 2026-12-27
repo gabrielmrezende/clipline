@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from esteira import config, correcoes, enfase, fala, tempos_da_voz, tiradas, voz_no_som
-from esteira.aparencia import resolver
+from esteira.aparencia import do_episodio, resolver
 from esteira.caminhos import CONTEXTO, ENCERRAMENTOS, MUSICAS, gravar_atomico
 from esteira.enquadrar import _mmss
 from esteira.episodio import slug
@@ -156,7 +156,7 @@ def _preparar_um(
         vazios=escuta.vazios if escuta is not None else None, pontas=pontas)
     trecho = [p for p in palavras if p.fim > corte.inicio and p.inicio < corte.fim]
     trabalho = pasta_de_trabalho(destino)
-    visual = visual_guardado(trabalho)
+    visual = visual_guardado(trabalho) or do_episodio(destino)
     cues = cues_do_canal(trecho, faixas, nomes, visual)
     if video is not None:
         cues = _com_enfase(cues, trecho, faixas, video, visual)

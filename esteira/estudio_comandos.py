@@ -179,10 +179,36 @@ def _mudancas(args) -> list:
     return saida
 
 
+def _pelos_cortes(args, skill) -> int:
+    """A Skill do vídeo longo não abre um projeto: os ajustes dela viram as opções do `fazer`, que já faz esse trabalho."""
+    from esteira import cli
+
+    valores = skill.ajustes(args.preset or "", {nome: _valor(valor) for nome, valor in _pares(args.ajuste, "--ajuste").items()})
+    papeis = _pares(args.papel, "--papel")
+    videos = [*args.arquivos, *papeis.values()]
+    if len(videos) != 1:
+        print(f"Erro: {skill.nome['pt']} precisa de um vídeo só, o episódio inteiro.", file=sys.stderr)
+        return 1
+    if args.motor == "nenhum":
+        print("Erro: escolher os trechos precisa de um agente (claude, codex ou sessao).", file=sys.stderr)
+        return 1
+    pedido = ["fazer", videos[0], f"--quantos={valores['quantos']}", f"--estilo={valores['estilo']}"]
+    pedido += [f"--{nome}={valores[nome]}" for nome in ("sobre", "convidado") if valores[nome]]
+    pedido += [f"--{nome}={valor}" for nome, valor in (("motor", args.motor), ("modelo", args.modelo)) if valor]
+    return cli.principal([*pedido, *(["--json"] if args.json else [])])
+
+
 def criar(args) -> int:
     from esteira.estudio import entrega, operacoes, projeto as projetos, proposta, registro
     from esteira.motor import Pendente
 
+    if args.skill and not args.projeto:
+        try:
+            if (pedida := registro.achar(args.skill)).porta == "cortes":
+                return _pelos_cortes(args, pedida)
+        except (registro.ErroSkill, argparse.ArgumentTypeError) as erro:
+            print(f"Erro: {erro}", file=sys.stderr)
+            return 1
     para = sys.stderr if args.json else sys.stdout
     avisar, comecou = _andamento(para, 25 if args.json else 4), time.monotonic()
 

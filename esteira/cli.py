@@ -474,7 +474,7 @@ def _fazer(args) -> int:
     ajustes = config.atual()
     escolhido = motor.Motor(motor.escolher(args.motor or "", ajustes.auto_motor), args.modelo or ajustes.auto_modelo)
     opcoes = fazer.Opcoes(args.quadro or "", args.numero, args.convidado or "", args.quantos, args.pessoas, args.fotos_livres,
-                          sobre=args.sobre, mais=args.mais)
+                          sobre=args.sobre, mais=args.mais, estilo=args.estilo or "")
     avisar = (lambda texto: print(texto, file=sys.stderr, flush=True)) if args.json else (lambda texto: print(texto, flush=True))
     comecou = time.monotonic()
     resultado = fazer.fazer(args.alvo, escolhido, opcoes, avisar=avisar)
@@ -923,6 +923,7 @@ def criar_parser() -> argparse.ArgumentParser:
     conta.add_argument("--quantos", type=_positivo, help="quantos cortes (padrão: 8 a 10)")
     conta.add_argument("--mais", type=_positivo, metavar="N",
                        help="mais N cortes num episódio que já tem os dele; os que existem não mudam")
+    c.add_argument("--estilo", choices=list(ESTILOS), help="a aparência dos cortes deste episódio (padrão: a do canal)")
     c.add_argument("--sobre", metavar="ASSUNTO", help='só trechos sobre isto: "impostos e pão" ("" volta aos melhores trechos)')
     c.add_argument("--pessoas", type=_positivo, help="quantas falam no vídeo (sem isso, a esteira conta; com o "
                    "pyannote, 3)")

@@ -1,0 +1,67 @@
+id = "sem-rosto"
+versao = 1
+categoria = "narracao"
+montagem = "cenas"
+formatos = ["9:16", "16:9", "1:1", "4:5"]
+combina_com = ["historia", "tipografia-animada"]
+precisa = ["voz", "agente"]
+nome = { pt = "Narração sem rosto", en = "Faceless narration" }
+descricao = { pt = "Um texto ou a gravação da sua voz viram um vídeo inteiro: uma cena por frase, legenda no tempo e música que respeita a fala.", en = "A script or a recording of your voice becomes a full video: one scene per sentence, timed captions and music that respects the speech." }
+resultado = { pt = "Um vídeo do tamanho do seu roteiro, sem ninguém aparecendo.", en = "A video as long as your script, with nobody on camera." }
+regras = "Um vídeo narrado, sem ninguém na tela. O roteiro é da pessoa e não muda. A imagem mostra o que a frase diz ou não aparece."
+comuns = ["voz", "velocidade_da_voz", "le_personagens", "voz_dos_personagens", "avisa_da_voz", "pausas", "corta_pausas", "troca_de_cena", "movimento", "cor", "cor_do_fundo", "fundo_dos_cartoes", "estilo_do_cartao", "entrada_do_cartao", "titulo", "sugere_titulo", "legenda", "legenda_modo", "palavras_por_tela", "cor_de_destaque", "musica", "volume_da_musica", "efeitos", "barra"]
+
+[[entradas]]
+papel = "narracao"
+tipos = ["audio"]
+minimo = 0
+medir = ["fala", "volume"]
+nome = { pt = "A sua narração gravada (recomendado)", en = "Your recorded narration (recommended)" }
+ajuda = { pt = "Um áudio seu lendo o texto. É o que soa melhor. Pode ser gravado no celular.", en = "Audio of you reading the script. It sounds best. A phone recording is fine." }
+
+[[entradas]]
+papel = "roteiro"
+tipos = ["texto"]
+minimo = 0
+nome = { pt = "O roteiro", en = "The script" }
+ajuda = { pt = "Sem a sua gravação, o computador lê este texto, palavra por palavra. Uma linha em branco faz uma pausa maior.", en = "Without your recording, the computer reads this text word for word. A blank line makes a longer pause." }
+
+[[entradas]]
+papel = "imagens"
+tipos = ["imagem", "video"]
+minimo = 0
+maximo = 40
+medir = ["cenas", "rostos"]
+nome = { pt = "Fotos e vídeos", en = "Photos and videos" }
+ajuda = { pt = "Opcional, até 40. Dê nomes que digam o que é (padaria-antiga.jpg): ajuda a pôr cada uma na frase certa. Sem elas, as cenas são cartões com as suas palavras.", en = "Optional, up to 40. Names that say what they show (old-bakery.jpg) help match each one to the right sentence. Without them, scenes are cards with your words." }
+
+[[entradas]]
+papel = "musica"
+tipos = ["audio"]
+minimo = 0
+medir = ["ritmo", "volume"]
+nome = { pt = "Música", en = "Music" }
+ajuda = { pt = "Opcional. Baixa sozinha quando há fala. Use só música que você pode usar.", en = "Optional. It ducks under speech by itself. Only use music you have the rights to." }
+
+[parametros.musica]
+padrao = "leve"
+
+[presets.explicador]
+nome = { pt = "Explicador", en = "Explainer" }
+descricao = { pt = "Rápido e claro: legenda que acende a palavra, cartões que sobem e cena que desliza.", en = "Quick and clear: captions that light each word, cards that slide up and scenes that slide." }
+valores = { troca_de_cena = "esquerda", movimento = 0.08, legenda = "caixa", palavras_por_tela = 4, estilo_do_cartao = "titulo", entrada_do_cartao = "subir", musica = "leve", cor = "claro", cor_do_fundo = "#10243E", cor_de_destaque = "#FFC247", velocidade_da_voz = 1.05, pausas = 0.8, barra = true }
+
+[presets.documentario]
+nome = { pt = "Documentário", en = "Documentary" }
+descricao = { pt = "Calmo e bonito: imagens que se desfazem uma na outra, câmera lenta sobre as fotos e letra de revista.", en = "Calm and elegant: images dissolve into each other, a slow camera over photos and magazine lettering." }
+valores = { troca_de_cena = "fusao", movimento = 0.13, legenda = "limpo", legenda_modo = "fixo", palavras_por_tela = 7, estilo_do_cartao = "serifa", entrada_do_cartao = "desfoque", musica = "reflexivo", cor = "cinema", cor_do_fundo = "#15120F", cor_de_destaque = "#E8C9A0", velocidade_da_voz = 0.95, pausas = 1.4, efeitos = false }
+
+[presets.curiosidade]
+nome = { pt = "Curiosidade", en = "Did you know" }
+descricao = { pt = "Uma palavra por vez, bem grande, corte seco com aproximação e números que batem na tela.", en = "One huge word at a time, zoom cuts and numbers that slam onto the screen." }
+valores = { troca_de_cena = "zoom", movimento = 0.16, legenda = "impacto", legenda_modo = "uma_a_uma", palavras_por_tela = 1, estilo_do_cartao = "cartaz", entrada_do_cartao = "mola", musica = "tenso", cor = "vibrante", cor_do_fundo = "#0B0B0F", cor_de_destaque = "#FFE500", velocidade_da_voz = 1.12, pausas = 0.6 }
+
+[presets.quieto]
+nome = { pt = "Quieto", en = "Quiet" }
+descricao = { pt = "Só cartões e legenda numa cor lisa, sem música nem efeito: para aviso, reflexão e texto curto.", en = "Just cards and captions on a flat color, no music or effects: for notices, reflections and short texts." }
+valores = { troca_de_cena = "corte", movimento = 0, legenda = "faixa", legenda_modo = "acumular", palavras_por_tela = 6, estilo_do_cartao = "chapado", entrada_do_cartao = "fusao", fundo_dos_cartoes = "cor", musica = "nenhuma", cor = "natural", cor_do_fundo = "#1F3A34", cor_de_destaque = "#F4E9CD", efeitos = false, pausas = 1.2, sugere_titulo = false }

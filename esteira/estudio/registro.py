@@ -149,17 +149,25 @@ def _dois_idiomas(dados: Mapping, campo: str, onde: str, obrigatorio: bool = Tru
     return {i: valor[i].strip() for i in IDIOMAS}
 
 
+def _vozes() -> list[tuple[str, Mapping[str, str]]]:
+    from esteira.estudio import voz
+
+    return [(v.id, {i: f"{v.nome[i]} ({v.tom[i]})" for i in IDIOMAS}) for v in voz.vozes("pt")]
+
+
 def _parametro(identificador: str, dados: Mapping, onde: str) -> Parametro:
     onde = f"{onde}.{identificador}"
     tipo = dados.get("tipo")
     if tipo not in TIPOS_DE_PARAMETRO:
         raise ErroSkill(f"{onde}.tipo: use um destes: {', '.join(TIPOS_DE_PARAMETRO)}")
-    aceitos = {"tipo", "padrao", "nome", "ajuda", "minimo", "maximo", "passo", "unidade", "opcoes", "grupo"}
+    aceitos = {"tipo", "padrao", "nome", "ajuda", "minimo", "maximo", "passo", "unidade", "opcoes", "opcoes_de", "grupo"}
     if estranhos := sorted(set(dados) - aceitos):
         raise ErroSkill(f"{onde}.{estranhos[0]}: campo desconhecido")
     if "padrao" not in dados:
         raise ErroSkill(f"{onde}.padrao: falta o valor padrão")
     opcoes = tuple((o["id"], _dois_idiomas(o, "nome", f"{onde}.opcoes")) for o in dados.get("opcoes", []))
+    if dados.get("opcoes_de") == "vozes":  # as da narração, que mudam com o motor instalado
+        opcoes += tuple(_vozes())
     if tipo == "escolha" and len(opcoes) < 2:
         raise ErroSkill(f"{onde}.opcoes: uma escolha precisa de pelo menos duas opções")
     parametro = Parametro(

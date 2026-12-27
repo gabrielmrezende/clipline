@@ -214,7 +214,7 @@ def _ritmo(arquivo: Path) -> dict:
     return {"andamento": medido.andamento, "batidas": list(medido.batidas), "fortes": list(medido.fortes)}
 
 
-def _volume(arquivo: Path) -> dict:
+def medir_volume(arquivo: Path) -> dict:
     from esteira.midia import saida_ffmpeg
 
     texto = saida_ffmpeg(["-i", str(arquivo), "-map", "0:a:0", "-af", "ebur128", "-f", "null", "-"])
@@ -272,7 +272,7 @@ def analisar(
         "cenas": lambda p: _cenas(arquivo, p) if dele.largura and not dele.parada else {},
         "rostos": lambda p: _rostos(arquivo, p) if dele.largura else {},
         "ritmo": lambda p: _ritmo(arquivo) if dele.tem_som else {},
-        "volume": lambda p: _volume(arquivo) if dele.tem_som else {},
+        "volume": lambda p: medir_volume(arquivo) if dele.tem_som else {},
     }
     for nome in pedidas:
         if nome in medidas and not (nome == "fala" and idioma and medidas[nome].get("idioma") not in ("", None, idioma)):

@@ -1,0 +1,74 @@
+id = "cortes-de-podcast"
+versao = 1
+categoria = "conversa"
+porta = "cortes"
+formatos = ["9:16"]
+combina_com = ["fala-com-legenda"]
+precisa = ["transcricao", "agente"]
+nome = { pt = "Cortes de um vídeo longo", en = "Clips from a long video" }
+descricao = { pt = "De um podcast, aula ou entrevista saem vários cortes prontos: os melhores trechos, câmera em quem fala, legenda e texto do post.", en = "A podcast, class or interview becomes several finished clips: the best moments, the camera on whoever speaks, captions and post text." }
+resultado = { pt = "Uma pasta com cada corte pronto, para você ver e aprovar. Nada é publicado.", en = "A folder with each finished clip, for you to watch and approve. Nothing is published." }
+
+[[entradas]]
+papel = "principal"
+tipos = ["video"]
+minimo = 1
+nome = { pt = "O vídeo longo", en = "The long video" }
+ajuda = { pt = "Um episódio inteiro. O arquivo não é alterado.", en = "A full episode. The file is not changed." }
+
+[parametros.quantos]
+tipo = "numero"
+minimo = 1
+maximo = 20
+padrao = 8
+grupo = "ritmo"
+nome = { pt = "Quantos cortes, no máximo", en = "How many clips, at most" }
+ajuda = { pt = "Se houver menos trechos bons, saem menos.", en = "If there are fewer good moments, you get fewer." }
+
+[parametros.sobre]
+tipo = "texto"
+padrao = ""
+grupo = "estilo"
+nome = { pt = "Só trechos sobre", en = "Only moments about" }
+ajuda = { pt = "Opcional: impostos e pão. Vazio, escolhe os melhores do vídeo.", en = "Optional: taxes and bread. Empty picks the best of the video." }
+
+[parametros.convidado]
+tipo = "texto"
+padrao = ""
+grupo = "estilo"
+nome = { pt = "Nome do episódio ou de quem fala", en = "Episode or guest name" }
+
+[parametros.estilo]
+tipo = "escolha"
+padrao = "podcast"
+grupo = "texto"
+nome = { pt = "Aparência da legenda e do gancho", en = "Caption and hook look" }
+opcoes = [
+  { id = "podcast", nome = { pt = "Caixa que segue a palavra", en = "Box that follows the word" } },
+  { id = "impacto", nome = { pt = "Impacto", en = "Impact" } },
+  { id = "sobrio", nome = { pt = "Sóbria", en = "Sober" } },
+  { id = "gigante", nome = { pt = "Uma palavra gigante por vez", en = "One huge word at a time" } },
+  { id = "karaoke", nome = { pt = "Karaokê", en = "Karaoke" } },
+  { id = "placa", nome = { pt = "Placa escura", en = "Dark plate" } },
+  { id = "classico", nome = { pt = "Clássica", en = "Classic" } },
+]
+
+[presets.conversa]
+nome = { pt = "Conversa", en = "Conversation" }
+descricao = { pt = "A legenda de podcast: uma caixa colorida que segue a palavra falada.", en = "The podcast look: a colored box that follows the spoken word." }
+valores = { estilo = "podcast", quantos = 8 }
+
+[presets.energia]
+nome = { pt = "Energia", en = "Energy" }
+descricao = { pt = "Uma palavra enorme por vez e mais cortes, para quem publica todo dia.", en = "One huge word at a time and more clips, for people who post daily." }
+valores = { estilo = "gigante", quantos = 12 }
+
+[presets.serio]
+nome = { pt = "Sério", en = "Serious" }
+descricao = { pt = "Frase inteira, letra média, para saúde, direito e notícia. Poucos cortes, só os melhores.", en = "Full sentences in medium lettering, for health, law and news. Few clips, only the best." }
+valores = { estilo = "sobrio", quantos = 5 }
+
+[presets.barulhento]
+nome = { pt = "Imagem cheia", en = "Busy picture" }
+descricao = { pt = "Legenda numa placa escura, que se lê em cima de qualquer imagem: tela gravada, jogo, evento.", en = "Captions on a dark plate, readable over any picture: screen recordings, games, events." }
+valores = { estilo = "placa", quantos = 8 }

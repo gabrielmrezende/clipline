@@ -4,6 +4,15 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## [Não lançado]
 
+### Clipline Estúdio
+- `clipline criar <skill> <arquivos>` e a página Criar do painel: um vídeo curto a partir dos seus arquivos, numa linha do tempo
+  que dá para mudar, desfazer e exportar. Ver `docs/estudio.md`.
+- Dez Skills, cada uma com quatro presets: fala com legenda, cortes de um vídeo longo, vitrine de produto, anúncio de criador,
+  montagem de cinema, narração sem rosto, tipografia animada, tela dividida, história com virada e antes e depois.
+- Cada decisão da proposta diz o motivo e de que trecho do arquivo ela saiu. Até três versões para comparar.
+- Narração por computador, na sua máquina, em fase experimental. O vídeo avisa que a voz é de computador.
+- `clipline fazer --estilo impacto`: a aparência dos cortes daquele episódio. Sem a opção, vale a do canal, como antes.
+
 ### Fazer sozinho
 - `clipline fazer <link, arquivo ou pasta>`: do vídeo aos cortes prontos sem nenhuma pergunta no caminho. O Claude Code
   ou o Codex escolhem os trechos, as imagens e os textos; a esteira confere cada resposta, ajusta as pontas para a

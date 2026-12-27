@@ -1,0 +1,144 @@
+id = "cinematografico"
+versao = 1
+categoria = "cinema"
+montagem = "cinema"
+formatos = ["9:16", "16:9", "1:1", "4:5"]
+combina_com = ["historia", "antes-e-depois"]
+precisa = ["agente"]
+nome = { pt = "Montagem de cinema", en = "Cinematic edit" }
+descricao = { pt = "Os melhores trechos dos seus vídeos e fotos, numa ordem com intenção, cortados na batida e com cor de filme.", en = "The best moments of your videos and photos, ordered with intent, cut on the beat and graded like film." }
+resultado = { pt = "Uma peça de 10 a 90 segundos, sem locução, para viagem, evento, imóvel ou marca.", en = "A 10 to 90 second piece with no voice-over, for travel, events, homes or brands." }
+regras = "Uma montagem de cinema, sem fala. A imagem conta: do largo ao perto, do calmo ao intenso, e um respiro no fim."
+comuns = ["duracao_maxima", "movimento", "cor", "musica", "volume_da_musica", "efeitos", "titulo"]
+
+[[entradas]]
+papel = "principal"
+tipos = ["video", "imagem"]
+minimo = 2
+maximo = 30
+medir = ["cenas", "rostos", "volume"]
+nome = { pt = "Seus vídeos e fotos", en = "Your videos and photos" }
+ajuda = { pt = "De 2 a 30. Quanto mais ângulos diferentes, melhor. Vídeo em 60 quadros por segundo pode ganhar câmera lenta.", en = "From 2 to 30. The more different angles, the better. Video shot at 60 frames per second can get slow motion." }
+
+[[entradas]]
+papel = "musica"
+tipos = ["audio"]
+minimo = 0
+medir = ["ritmo", "volume"]
+nome = { pt = "Música", en = "Music" }
+ajuda = { pt = "Opcional, e faz muita diferença: os cortes caem na batida. Use só música que você pode usar.", en = "Optional, and it makes a big difference: cuts land on the beat. Only use music you have the rights to." }
+
+[parametros.duracao_maxima]
+minimo = 8
+maximo = 180
+padrao = 30
+passo = 1
+ajuda = { pt = "Com pouco material bom, a peça termina antes.", en = "With little good footage, the piece ends sooner." }
+
+[parametros.segundos_por_plano]
+tipo = "numero"
+minimo = 0.6
+maximo = 6
+passo = 0.1
+padrao = 2.2
+unidade = "s"
+grupo = "ritmo"
+nome = { pt = "Tempo de cada plano", en = "Time per shot" }
+ajuda = { pt = "A abertura e o fim duram mais; os detalhes, menos. Com música, o corte vai para a batida mais próxima.", en = "The opening and the ending last longer; details, less. With music, the cut moves to the nearest beat." }
+
+[parametros.transicao]
+tipo = "escolha"
+padrao = "corte"
+grupo = "ritmo"
+nome = { pt = "Troca de plano", en = "Shot change" }
+opcoes = [
+  { id = "corte", nome = { pt = "Corte seco", en = "Hard cut" } },
+  { id = "fusao", nome = { pt = "Um se desfaz no outro", en = "Crossfade" } },
+  { id = "flash", nome = { pt = "Clarão no ponto alto", en = "Flash on the high point" } },
+  { id = "zoom", nome = { pt = "Aproxima", en = "Zooms in" } },
+  { id = "chicote", nome = { pt = "Chicote", en = "Whip" } },
+]
+
+[parametros.camera_lenta]
+tipo = "sim_nao"
+padrao = true
+grupo = "ritmo"
+nome = { pt = "Câmera lenta onde dá", en = "Slow motion where possible" }
+ajuda = { pt = "Só em vídeo gravado com 50 quadros por segundo ou mais. Nenhum quadro é inventado.", en = "Only for video shot at 50 frames per second or more. No frame is made up." }
+
+[parametros.pulsa_na_batida]
+tipo = "sim_nao"
+padrao = false
+grupo = "ritmo"
+nome = { pt = "A imagem pulsa na batida", en = "The image pulses on the beat" }
+
+[parametros.forca_da_cor]
+tipo = "numero"
+minimo = 0
+maximo = 1
+passo = 0.05
+padrao = 1
+grupo = "imagem"
+nome = { pt = "Força da cor", en = "Color strength" }
+
+[parametros.barras]
+tipo = "sim_nao"
+padrao = false
+grupo = "imagem"
+nome = { pt = "Faixas de cinema", en = "Cinema bars" }
+
+[parametros.som_do_lugar]
+tipo = "sim_nao"
+padrao = true
+grupo = "som"
+nome = { pt = "Deixar o som original baixinho", en = "Keep the original sound, low" }
+
+[parametros.mostra_titulo]
+tipo = "sim_nao"
+padrao = false
+grupo = "texto"
+nome = { pt = "Sugerir um título na abertura", en = "Suggest an opening title" }
+
+[parametros.estilo_do_titulo]
+tipo = "escolha"
+padrao = "serifa"
+grupo = "texto"
+nome = { pt = "Letra do título", en = "Title lettering" }
+opcoes = [
+  { id = "serifa", nome = { pt = "Revista", en = "Magazine" } },
+  { id = "titulo", nome = { pt = "Título", en = "Title" } },
+  { id = "cartaz", nome = { pt = "Cartaz, gigante", en = "Poster, huge" } },
+  { id = "espacado", nome = { pt = "Pequena e espaçada", en = "Small and spaced" } },
+]
+
+[parametros.entrada_do_titulo]
+tipo = "escolha"
+padrao = "desfoque"
+grupo = "texto"
+nome = { pt = "Como o título chega", en = "How the title arrives" }
+opcoes = [
+  { id = "desfoque", nome = { pt = "Entra em foco", en = "Comes into focus" } },
+  { id = "fusao", nome = { pt = "Aparece devagar", en = "Fades in" } },
+  { id = "crescer", nome = { pt = "Cresce", en = "Grows" } },
+  { id = "carimbo", nome = { pt = "Carimbo", en = "Stamp" } },
+]
+
+[presets.viagem]
+nome = { pt = "Viagem", en = "Travel" }
+descricao = { pt = "Cores vivas, planos curtos na batida e chicote nas trocas mais fortes.", en = "Vivid colors, short shots on the beat and whips on the strongest changes." }
+valores = { segundos_por_plano = 1.5, transicao = "chicote", cor = "vibrante", movimento = 0.12, musica = "inspirador", pulsa_na_batida = true, estilo_do_titulo = "cartaz", entrada_do_titulo = "carimbo", duracao_maxima = 30 }
+
+[presets.filme]
+nome = { pt = "Filme", en = "Film" }
+descricao = { pt = "Planos longos, sombra azulada, faixas de cinema e corte seco. A câmera quase não se mexe.", en = "Long shots, blue shadows, cinema bars and hard cuts. The camera barely moves." }
+valores = { segundos_por_plano = 3.4, transicao = "corte", cor = "cinema", movimento = 0.06, barras = true, musica = "reflexivo", estilo_do_titulo = "espacado", entrada_do_titulo = "desfoque", efeitos = false, duracao_maxima = 45 }
+
+[presets.imovel]
+nome = { pt = "Imóvel e lugar", en = "Homes and places" }
+descricao = { pt = "Claro e calmo: um ambiente se desfaz no outro, com a câmera passeando devagar e sem som do lugar.", en = "Bright and calm: each room dissolves into the next, with a slow roaming camera and no room noise." }
+valores = { segundos_por_plano = 2.8, transicao = "fusao", cor = "claro", movimento = 0.16, musica = "leve", som_do_lugar = false, camera_lenta = false, estilo_do_titulo = "serifa", entrada_do_titulo = "fusao", efeitos = false, duracao_maxima = 40 }
+
+[presets.trailer]
+nome = { pt = "Trailer", en = "Trailer" }
+descricao = { pt = "Cresce até o ponto alto: planos cada vez mais curtos, clarão, subida de som e golpe.", en = "Builds up to the high point: tight shots, a flash, a rising sound and a hit." }
+valores = { segundos_por_plano = 1.1, transicao = "flash", cor = "noite", movimento = 0.2, barras = true, musica = "tenso", pulsa_na_batida = true, estilo_do_titulo = "cartaz", entrada_do_titulo = "crescer", duracao_maxima = 25 }
