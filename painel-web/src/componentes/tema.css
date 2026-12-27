@@ -75,3 +75,17 @@
 .alternar-tema svg {
   display: block;
 }
+
+/* Tela estreita com a letra aumentada: os links ganham o espaço das folgas. */
+@media (max-width: 24rem) {
+  .topo-acoes {
+    gap: 0.5rem;
+  }
+  .topo .topo-dentro {
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+  .topo-acoes .topo-link {
+    padding-inline: 0.25rem;
+  }
+}

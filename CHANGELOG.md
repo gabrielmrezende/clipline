@@ -4,6 +4,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## [Não lançado]
 
+- O topo do painel cabe em tela de 320 px com a letra aumentada.
+
 ## [0.4.0] - 2026-12-27
 
 A primeira versão publicada no GitHub. O Estúdio e tudo o que está marcado como experimental ainda não passou pela suíte de testes
