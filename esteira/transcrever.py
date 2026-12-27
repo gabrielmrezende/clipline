@@ -191,12 +191,14 @@ class Ouvinte:
     """O Whisper em lotes, ouvindo o som que a esteira prepara. A segunda escuta (a dos nomes) aproveita o da primeira."""
 
     def __init__(self, lotes) -> None:
-        self._lotes, self._som, self._de = lotes, None, ""
+        self._lotes, self._som, self._de = lotes, None, ("", 0)
         self.model = lotes.model  # quem descobre o idioma fala direto com ele
 
     def transcribe(self, video: str, **opcoes):
-        if self._som is None or self._de != video:
-            self._som, self._de = som.ler(Path(video)), video
+        arquivo = Path(video)
+        de = (video, arquivo.stat().st_mtime_ns if arquivo.exists() else 0)  # o mesmo nome pode ser outra gravação
+        if self._som is None or self._de != de:
+            self._som, self._de = som.ler(arquivo), de
         return self._lotes.transcribe(self._som, **opcoes)
 
 
