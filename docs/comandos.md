@@ -1,0 +1,142 @@
+# Todos os comandos
+
+Na pasta do clipline (a que tem o `clipline.exemplo.toml`):
+
+| Sistema | Como chamar |
+|---|---|
+| Windows | `.venv\Scripts\clipline <comando>` |
+| Linux e macOS | `.venv/bin/clipline <comando>` |
+
+`.venv\Scripts\python.exe -m esteira <comando>` faz o mesmo; é a forma que os outros documentos e as skills usam.
+`--help` depois de um comando mostra as opções dele.
+
+Os comandos que agem sobre um episódio recebem a pasta dele em `2 - Cortes/`. Os que agem sobre cortes aceitam `--numero N`
+para um corte só, e o resultado sai por corte: `ok`, `ok com alertas: ...` ou `erro: ...`.
+
+## Do link ao corte pronto
+
+| Comando | O que faz |
+|---|---|
+| `fazer <link, arquivo ou pasta>` | Faz tudo, sem perguntas no caminho. Rodar de novo continua de onde parou |
+| `refazer <pasta> --numero N "pedido"` | Muda um corte pronto, em texto livre ou pelas opções |
+| `conferir-corte <pasta>` | Mede os cortes prontos e diz o que está errado, em que segundo e o conserto |
+| `aprender-estilo <canal ou pasta>` | Mede os Shorts que o canal já publicou e compara com os cortes da esteira |
+| `painel` | Abre a tela de revisão em `http://127.0.0.1:8765` |
+
+**`fazer`** ([`automatico.md`](automatico.md))
+
+| Opção | Para quê |
+|---|---|
+| `--quantos N` | Quantos cortes. Padrão: 8 a 10 |
+| `--quadro "Nome"`, `--numero N`, `--convidado "Nome"` | Nome da pasta do episódio. Padrão: o quadro do `clipline.toml`, o próximo número e o título do vídeo |
+| `--pessoas N` | Quantas pessoas falam no vídeo. Padrão: 3 |
+| `--motor claude`, `codex` ou `sessao` | Quem escolhe os trechos, as imagens e os textos. Padrão: o que houver |
+| `--modelo NOME` | Modelo do motor |
+| `--fotos-livres --confirmar` | Só o dono: baixa nesta rodada as fotos escolhidas, com licença livre e crédito |
+| `--json` | Resposta em JSON; o andamento vai para o stderr |
+
+Códigos de saída: `0` pronto, `3` esperando respostas da sessão, `1` parado ou com erro.
+
+**`refazer`**
+
+| Opção | Para quê |
+|---|---|
+| `--numero N` | Obrigatória |
+| `--inicio S`, `--fim S` | Novo começo e novo fim, em segundos do episódio. Vão para a frase mais próxima |
+| `--clima NOME`, `--volume DB` | Outra música, deste clima; volume de -30 a -18 dB |
+| `--tirar-imagem CHAVE`, `--sem-imagens` | Tira uma imagem (`0012-senado`) ou todas |
+| `--foto CHAVE=BUSCA` | Procura outra foto para esse momento |
+| `--motor`, `--modelo` | Os mesmos do `fazer`, para entender o pedido em texto |
+
+**`conferir-corte`** ([`conferencia.md`](conferencia.md)): `--numero N`, `--sem-ouvir` (não transcreve o corte de novo, mais
+rápido) e `--json`.
+
+**`aprender-estilo`** ([`estilo.md`](estilo.md)): `--quantos N` (só os mais recentes) e `--cortes PASTA` (episódio com cortes
+prontos, para comparar; pode repetir).
+
+**`painel`** ([`painel.md`](painel.md)): `painel codigo` cria o código de acesso, uma vez; `--rede` abre para o celular na
+mesma Wi-Fi; `--porta N` troca a 8765; `--cortes PASTA` usa outra pasta de episódios.
+
+## Etapa por etapa
+
+O `fazer` passa por estas etapas sozinho. Rode uma a uma quando quiser decidir cada passo ou refazer só um deles. O roteiro,
+com as pausas para confirmação, está em [`operacao.md`](operacao.md).
+
+| # | Etapa | Comando | O que faz |
+|---|---|---|---|
+| 0 | Baixar (opcional) | `baixar <url>` | Mostra o resumo e o aviso de direitos; com `--confirmar`, baixa para `0 - Entrada/` |
+| 1 | Transcrever | `transcrever <vídeo> --quadro Q --numero N --convidado C` | Cria a pasta do episódio e a transcrição com tempo por palavra |
+| 2 | Vozes | `vozes <vídeo> <pasta>` | Quem fala e quando |
+| 3 | Escolher | o agente, ou `sugerir-cortes <pasta>` | Escolhe os trechos e grava `aprovados.json` (o `sugerir-cortes` grava só uma proposta, `aprovados.proposta.json`) |
+| 4 | Validar | `validar <pasta>` | Confere os cortes escolhidos e os arquivos do agente |
+| 5 | Enquadrar | `planos <pasta>` | Rostos, quem fala e zoom, com a folha `planos.jpg` para conferir |
+| 6 | Preparar | `preparar <pasta>` | Pausas, legenda e música; grava a receita `montagem.json` |
+| 7 | Imagens | `imagens buscar\|resumo\|sugerir\|gerar <pasta>` | Candidatas do Wikimedia, resumo do download, fotos preparadas e imagens de IA |
+| 8 | Montar | `montar <pasta>` | Monta o `corte.mp4` de cada corte |
+| 9 | Textos | o agente | `post.md` de cada corte e `calendario.md` |
+| 10 | Revisão | `revisao <pasta>` | Resumo do episódio em `revisao.md` |
+| 11 | Aprovar | `painel` | Revisão e aprovação no navegador |
+| 12 | Publicar | `publicar agendar <pasta> --numero N --data "AAAA-MM-DD HH:MM"` | Mostra o resumo; com `--confirmar`, envia |
+
+O começo de um episódio, à mão:
+
+```powershell
+.venv\Scripts\clipline transcrever "..\1 - Programas\Meu Podcast 03.mp4" --quadro "Meu Podcast" --numero 3 --convidado "Nome do Convidado"
+.venv\Scripts\clipline vozes "..\1 - Programas\Meu Podcast 03.mp4" "..\2 - Cortes\Meu Podcast 03 - Nome do Convidado"
+```
+
+As opções de cada etapa (aqui, `--numero N` pode repetir):
+
+| Comando | Opções |
+|---|---|
+| `baixar` | `--confirmar` baixa de fato; `--forcar` baixa de novo um vídeo que já está na pasta |
+| `transcrever` | `--quadro`, `--numero` e `--convidado` são obrigatórias; `--forcar`; `--dispositivo auto`, `cuda` ou `cpu` |
+| `vozes` | `--pessoas N`, `--forcar`, `--dispositivo auto`, `cuda` ou `cpu` |
+| `sugerir-cortes` | `--modelo NOME` |
+| `validar` | `--json` diz arquivo, campo e correção como dados |
+| `planos` | `--numero N`, `--forcar`, `--religar` (recalcula a ligação entre voz e pessoa e inclui o `--forcar`) |
+| `preparar` | `--numero N`, `--forcar` |
+| `imagens` | `--numero N`; `--confirmar`, só no `gerar`, que gasta. `imagens conectar openai` (ou `google`, `anthropic`) pede a chave e guarda no cofre do sistema |
+| `montar` | `--numero N`, `--forcar`, `--sem-imagens` |
+
+<!-- pendente: feat/instalar-sem-travar -->
+<!-- `preparar`, sem pasta, prepara o computador: lista o que falta baixar, com origem, tamanho e licença, e baixa depois do sim. `--sim` não pergunta, `--essencial` deixa de fora as músicas e as bibliotecas da placa e `--faltas` só diz o que falta. Em `doctor`, `--so-faltas` mostra só o que impede de fazer cortes. -->
+<!-- /pendente -->
+
+## Apoio
+
+| Comando | O que faz | Opções |
+|---|---|---|
+| `init [<pasta>]` (ou `iniciar`) | Cria as pastas e o `clipline.toml` de um canal novo, sem sobrescrever nada | Ver abaixo |
+| `doctor` | Confere o computador e diz o que falta: placa, modelos, músicas, extras, chaves, tarefa agendada | `--json` |
+| `status [<pasta>]` | Em que etapa está cada corte e qual o próximo comando | `--json`; `--regras` mostra só a marca das regras de `Contexto/` |
+| `trecho <pasta> --de S --ate S` | Palavras, tempos e quem fala de um intervalo do episódio | `--margem S` (padrão 5), `--json` |
+| `musica <pasta>` | Recalcula a música de um corte já preparado | `--numero N` |
+| `musicas propor` e `musicas baixar` | Sugere uma seleção por clima; baixa as faixas de `musicas/aprovadas.json` que faltam | `--forcar`, no `propor` |
+| `cartao` | Gera um cartão de notícia avulso | `--manchete`, `--veiculo`, `--data`, `--saida`, todas obrigatórias |
+| `aprendizado <pasta>` | Compara a proposta do agente com o `aprovados.json` final | |
+| `revisao-visual <pasta>` | Um modelo de visão olha quadros de cada corte e grava `revisao-visual.md`. Sem `--confirmar`, só mostra o custo | `--numero N`, `--quadros 4`, `5` ou `6`, `--confirmar` |
+| `mcp` | Servidor MCP (stdio): a esteira em ferramentas para o agente, sem shell ([`mcp.md`](mcp.md)) | `--cortes PASTA` |
+
+**`init`** aceita `--canal`, `--arroba`, `--perfil-tiktok`, `--idioma`, `--duracao-minima`, `--duracao-maxima`, `--contexto`,
+`--programas`, `--cortes`, `--identidade`, `--prefixo-credenciais` e `--sem-perguntas`. O que cada uma faz está em
+[`configuracao.md`](configuracao.md). Ele roda antes da instalação, só com o Python: `py -3.13 -m esteira init`.
+
+## Publicar
+
+Nada aqui acontece sem o dono. O passo a passo está em [`publicacao.md`](publicacao.md).
+
+| Comando | O que faz | Opções |
+|---|---|---|
+| `publicar conectar youtube` (ou `instagram`, `tiktok`) | Liga a conta da rede | `--playlist`, no YouTube, pede também a permissão de pôr o vídeo na playlist |
+| `publicar agendar <pasta>` | Mostra o resumo do envio. Com `--confirmar`, envia ou põe na fila | `--numero N` e `--data "AAAA-MM-DD HH:MM"` (horário de Brasília) são obrigatórias; `--redes youtube,instagram` (padrão: as três); `--confirmar` |
+| `publicar fila [<pasta>]` | O que está agendado | |
+| `publicar rodar` | Envia o que venceu na fila. É o que a tarefa agendada chama | |
+| `publicar cancelar <pasta>` | Tira um corte da fila | `--numero N` (obrigatória), `--redes` |
+| `publicar marcar <pasta> feito` (ou `reenviar`) | Corrige o estado de um envio | `--numero N` e `--rede`, obrigatórias |
+| `publicar instalar-tarefa` e `publicar desinstalar-tarefa` | Cria ou remove a tarefa que chama o `rodar` a cada 15 minutos | `--confirmar` |
+
+## O que só o dono roda
+
+`--confirmar`, `--forcar`, `--religar`, `publicar conectar` e `publicar marcar` publicam, gastam ou sobrescrevem. As travas
+recusam essas chamadas quando vêm do agente ([`seguranca-do-agente.md`](seguranca-do-agente.md)).

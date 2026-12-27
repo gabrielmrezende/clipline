@@ -81,3 +81,21 @@ As cores do escuro escolhido à mão (`painel-web/src/componentes/tema.css`) rep
 Cada tela é baixada na primeira visita (a lista de episódios não traz o código da tela do corte). Enquanto a
 tela ou os dados chegam, aparece a forma do que vem no lugar do "Carregando…"; o leitor de tela continua
 ouvindo o texto. Com "reduzir movimento" ligado no sistema, os esqueletos ficam parados.
+
+## Os blocos da tela do corte
+
+Com a edição avançada ligada, a tela do corte tem, nesta ordem de uso:
+
+| Bloco | O que dá para fazer |
+| --- | --- |
+| Monitor | O vídeo em pé, fixo ao lado da página, e a linha do corte embaixo dele: uma régua do tempo com cada imagem e o que a limpeza tirou. Um clique leva o player até lá |
+| Trecho | Trocar o início e o fim com um clique na transcrição; as falas dos outros cortes aparecem em cinza. Antes de trocar, o painel diz o que muda e o que se perde |
+| Música | Biblioteca por clima, prévia de 15 segundos no ponto do vídeo, volume e montagem de novo em fila |
+| Imagens | Cada momento é uma linha de roteiro: escolher fotos, buscar outras, aprovar o pedido de imagem de IA com o custo antes e escolher a versão que vai para o vídeo |
+| Legenda | O texto de cada tela, com um clique para ir ao tempo dela e o botão de montar de novo |
+| Post | Títulos, descrições e legendas, com contador do limite de cada rede, avisos e proteção contra duas edições ao mesmo tempo |
+| Publicar | Data, redes, o mesmo resumo do `publicar agendar`, a confirmação e a fila do corte, com cancelar |
+| Aprovar | Copia o corte para `video-final/corte-aprovado.mp4`, que é o vídeo que a publicação usa |
+
+O painel funciona pelo teclado e reduz o movimento quando o sistema pede. O detalhe de cada bloco está em
+[`painel.md`](painel.md).

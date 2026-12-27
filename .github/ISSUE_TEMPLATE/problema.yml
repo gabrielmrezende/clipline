@@ -1,25 +1,28 @@
-name: Problema
-description: Algo não funciona como o README ou a documentação dizem.
-labels: [problema]
+name: Something does not work / Algo não funciona
+description: "An error, or something that differs from the README. Um erro, ou algo diferente do que o README diz."
+labels: [bug]
 body:
   - type: textarea
     id: oque
     attributes:
-      label: O que aconteceu
-      description: O comando, a tela do painel e a mensagem exata. Não cole chaves, tokens nem dados do canal.
+      label: What happened? / O que aconteceu?
+      description: |
+        The command or the panel screen, and the exact message. No keys, tokens or private data.
+        O comando ou a tela do painel, e a mensagem exata. Sem chaves, tokens nem dados do canal.
     validations:
       required: true
   - type: textarea
     id: esperado
     attributes:
-      label: O que você esperava
+      label: What did you expect? / O que você esperava?
   - type: textarea
     id: doctor
     attributes:
-      label: Saída de `clipline doctor`
+      label: Output of `clipline doctor` / Saída do `clipline doctor`
+      description: "Remove your user name from the paths. Apague o seu nome de usuário dos caminhos."
       render: text
   - type: input
     id: sistema
     attributes:
-      label: Sistema, Python e GPU
-      placeholder: "Windows 11, Python 3.12, RTX 4060"
+      label: System, Python, graphics card and agent / Sistema, Python, placa e agente
+      placeholder: "Windows 11, Python 3.13, RTX 4060, Claude Code"
