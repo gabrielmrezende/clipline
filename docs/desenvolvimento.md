@@ -169,7 +169,7 @@ npx playwright install chromium      # uma vez
 npm run e2e                          # ponta a ponta, com um episódio falso
 ```
 
-São mais de 1.500 testes da esteira, no Windows, no Linux e na CI. No macOS, nada foi rodado ainda.
+São mais de 1.900 testes da esteira, no Windows, no Linux e na CI. No macOS, nada foi rodado ainda.
 
 Os testes não usam GPU, rede nem vídeos do canal. Modelos, APIs e downloads entram como dependências trocáveis por falsos,
 e o ffmpeg de `bin/` gera vídeos sintéticos de poucos segundos quando é preciso. O teste com os modelos de rosto reais é
