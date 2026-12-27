@@ -9,7 +9,7 @@ nome = { pt = "Narração sem rosto", en = "Faceless narration" }
 descricao = { pt = "Um texto ou a gravação da sua voz viram um vídeo inteiro: uma cena por frase, legenda no tempo e música que respeita a fala.", en = "A script or a recording of your voice becomes a full video: one scene per sentence, timed captions and music that respects the speech." }
 resultado = { pt = "Um vídeo do tamanho do seu roteiro, sem ninguém aparecendo.", en = "A video as long as your script, with nobody on camera." }
 regras = "Um vídeo narrado, sem ninguém na tela. O roteiro é da pessoa e não muda. A imagem mostra o que a frase diz ou não aparece."
-comuns = ["fotos_livres", "voz", "velocidade_da_voz", "le_personagens", "voz_dos_personagens", "avisa_da_voz", "pausas", "corta_pausas", "troca_de_cena", "movimento", "cor", "cor_do_fundo", "fundo_dos_cartoes", "estilo_do_cartao", "entrada_do_cartao", "titulo", "sugere_titulo", "legenda", "legenda_modo", "palavras_por_tela", "cor_de_destaque", "musica", "volume_da_musica", "efeitos", "barra"]
+comuns = ["fotos_livres", "voz", "velocidade_da_voz", "le_personagens", "voz_dos_personagens", "avisa_da_voz", "pausas", "corta_pausas", "troca_de_cena", "movimento", "cor", "cor_do_fundo", "fundo_dos_cartoes", "estilo_do_cartao", "entrada_do_cartao", "titulo", "sugere_titulo", "legenda", "tamanho_da_legenda", "legenda_modo", "palavras_por_tela", "cor_de_destaque", "musica", "volume_da_musica", "efeitos", "barra"]
 
 [[entradas]]
 papel = "narracao"

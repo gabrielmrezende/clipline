@@ -14,7 +14,7 @@ Tudo aqui é para o dono do repositório usar à mão. Nada foi publicado.
 Quem chega olha dez segundos e decide. Só divulgue quando estas quatro coisas estiverem prontas:
 
 1. os vídeos do topo do README ([`docs/midia/LEIA.md`](../midia/LEIA.md));
-2. os trechos `pendente` e `TODO-MEDIR` do README resolvidos. Para achar: `git grep -n "pendente:\|TODO-MEDIR" -- "*.md"`;
+2. os trechos `pendente` do README resolvidos. Para achar: `git grep -n "pendente:" -- "*.md"`;
 3. uma instalação do zero, num computador que nunca viu o projeto, seguindo só o README;
 4. a primeira versão publicada, com as notas.
 

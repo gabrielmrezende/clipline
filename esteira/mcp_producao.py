@@ -1,5 +1,5 @@
 """As ferramentas do servidor MCP que levam um vídeo até os cortes prontos: `fazer`, `andamento`, `ler_pergunta`,
-`responder`, `refazer`, `traduzir`, `kit` e `ver_corte`.
+`responder`, `refazer`, `traduzir`, `kit`, `procurar`, `pacote` e `ver_corte`.
 
 Com elas a conversa inteira cabe num aplicativo sem terminal: o agente pede, acompanha, vê as folhas de fotos e de
 quadros (elas chegam como imagem) e responde. Quem julga é o próprio agente da conversa (motor `sessao`).
@@ -352,6 +352,26 @@ class Producao:
         return self._comecar(["kit", str(self._escrita(self._pasta(episodio))), "--motor=sessao", "--json"])
 
     @protegida
+    def procurar(self, texto: Annotated[str, Field(description='As palavras, na ordem em que foram ditas. "impost*" vale para as variações.')],
+                 episodio: Annotated[str, Field(description="Só nos episódios com isto no nome.")] = "") -> dict:
+        """Em que episódio e segundo alguém disse isso, e se já virou corte. Só lê as transcrições deste computador."""
+        from dataclasses import asdict
+
+        from esteira import procurar
+
+        achados = procurar.procurar(texto, episodio)
+        return dados({"total": len(achados), "achados": [asdict(a) for a in achados[:procurar.MAXIMO]]})
+
+    @protegida
+    def pacote(self, episodio: Annotated[str, Field(description="Nome da pasta do episódio.")]) -> dict:
+        """Uma pasta por corte, com o vídeo, a capa e o texto de cada rede, para a pessoa postar à mão. Nada é publicado."""
+        from esteira import pacote
+
+        pasta = self._escrita(self._pasta(episodio))
+        return dados({"pasta": str(pasta / pacote.PASTA), "cortes": [
+            {"numero": f.numero, "titulo": f.titulo, "pronto": f.pasta is not None, "avisos": f.avisos} for f in pacote.montar(pasta)]})
+
+    @protegida
     def ver_corte(self, episodio: Annotated[str, Field(description="Nome da pasta do episódio.")],
                   numero: Annotated[int, Field(description="Número do corte.", ge=1)]) -> list:
         """Olha um corte pronto: doze quadros do vídeo com a fala de cada um, as imagens que estão nele e o que a conferência
@@ -385,6 +405,8 @@ FERRAMENTAS_DE_PRODUCAO = (
     ("refazer", False, True),
     ("traduzir", False, True),
     ("kit", False, True),
+    ("procurar", True, False),
+    ("pacote", False, True),
     ("ver_corte", True, False),
 )
 

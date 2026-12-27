@@ -96,7 +96,9 @@ variável `MCP_TOOL_TIMEOUT` (em milissegundos; veja o bloco de configuração a
 | `ler_pergunta` | O texto de uma pergunta e as folhas de fotos ou de quadros, como imagem | não |
 | `responder` | Guarda a resposta; depois da última, o trabalho continua sozinho | sim |
 | `refazer` | Outro começo ou fim, outra música, outras imagens, só no que o automático fez e ninguém tocou | sim |
-| `kit` | Títulos, descrição, capítulos, frases e carrossel do episódio inteiro, num arquivo de texto. Nada é publicado |
+| `kit` | Títulos, descrição, capítulos, frases e carrossel do episódio inteiro, num arquivo de texto. Nada é publicado | sim |
+| `procurar` | Em que episódio e segundo alguém disse uma frase, e se já virou corte | não |
+| `pacote` | Uma pasta por corte, com o vídeo, a capa e os textos, para postar à mão | sim |
 | `traduzir` | A legenda dos cortes prontos em outro idioma, num `.srt` e, se pedir, num segundo vídeo. O corte de sempre não muda | sim |
 | `ver_corte` | Doze quadros do corte pronto, com a fala de cada um, e o que a conferência achou | não |
 | `tipos_de_video` | As Skills do Estúdio; com o nome de uma, o que recebe, os presets e os ajustes | não |

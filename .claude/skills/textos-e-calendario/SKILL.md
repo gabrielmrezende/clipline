@@ -52,6 +52,12 @@ Crédito: <crédito exato>
   de montar e copie a linha que ele pedir (autor, licença e link) no fim dos três textos.
 - Depois de gravar, rode `esteira validar "<pasta>"`. Ele diz o que está entre aspas e não foi dito, e o que vale rever.
 
+## O episódio inteiro e a postagem à mão
+
+- `esteira kit "<pasta>"`: títulos, descrição, capítulos, frases para citar e carrossel do episódio, em `kit-do-episodio.md`.
+- `esteira pacote "<pasta>"`: uma pasta por corte, com o vídeo, a capa e o texto de cada rede, para quem posta pelo celular.
+- `esteira procurar "a frase"`: em que episódio e segundo ela foi dita. Use antes de citar um episódio antigo.
+
 ## calendario.md
 
 Siga `docs/operacao.md`, etapa 9: TikTok e Shorts com todos os cortes (1 a 2 por dia), Instagram só com

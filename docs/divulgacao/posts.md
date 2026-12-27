@@ -1,7 +1,7 @@
 # Onde contar, e como
 
 Regras conferidas em 27/12/2026, na página de cada lugar. O que não deu para conferir está marcado com **confira antes**.
-Nos textos, troque o que está entre colchetes. Onde aparece `TODO-MEDIR`, ponha o número medido ou apague a frase.
+Nos textos, troque o que está entre colchetes.
 
 Uma ordem que funciona para quem está sozinho: TabNews, para receber as primeiras críticas em português. Uma semana depois,
 já com os consertos, Show HN. Depois as comunidades do Claude e do Codex, as listas e, por último, o Product Hunt. Um lugar

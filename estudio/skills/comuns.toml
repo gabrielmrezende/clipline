@@ -37,6 +37,26 @@ opcoes = [
   { id = "fixo", nome = { pt = "Parada", en = "Still" } },
 ]
 
+[parametros.tamanho_da_legenda]
+tipo = "numero"
+minimo = 0.7
+maximo = 1.4
+passo = 0.05
+padrao = 1.0
+grupo = "texto"
+nome = { pt = "Tamanho da legenda", en = "Caption size" }
+ajuda = { pt = "1 é o tamanho do estilo. A frase que não couber diminui sozinha.", en = "1 is the style's own size. A line that does not fit shrinks by itself." }
+
+[parametros.lugar_da_legenda]
+tipo = "escolha"
+padrao = "baixo"
+grupo = "texto"
+nome = { pt = "Lugar da legenda", en = "Caption position" }
+opcoes = [
+  { id = "baixo", nome = { pt = "Embaixo", en = "Bottom" } },
+  { id = "meio", nome = { pt = "No meio", en = "Middle" } },
+]
+
 [parametros.palavras_por_tela]
 tipo = "numero"
 minimo = 1

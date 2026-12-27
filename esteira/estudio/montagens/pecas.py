@@ -179,10 +179,16 @@ def legenda(
     ate: int = 0, livre: Sequence[tuple[int, int]] = (),
 ) -> Trilha:
     """As telas da legenda, cada palavra no quadro em que é dita. `livre`: onde a legenda não aparece."""
+    from esteira.estudio.letreiro import ESTILOS
+
     faladas = sem_interjeicoes(list(faladas), c.idioma)
+    vezes = float(c.ajustes.get("tamanho_da_legenda", 1.0))
+    if c.ajustes.get("lugar_da_legenda") == "meio":
+        base = lugar(c, "meio")
+        caixa = replace(base, y=round(base.y + base.h * 0.25, 4), h=round(base.h * 0.5, 4))
     if not faladas:
         return Trilha("legenda", "texto", "legenda")
-    letras = LETRAS_POR_LINHA[estilo] * (1.0 if c.orientacao == "em pé" else 1.7 if c.orientacao == "deitado" else 1.15)
+    letras = LETRAS_POR_LINHA[estilo] / vezes * (1.0 if c.orientacao == "em pé" else 1.7 if c.orientacao == "deitado" else 1.15)
     linhas = 1 if por_tela <= 2 else 2
     medida = Medida(len, letras, min(letras * linhas * 0.85, por_tela * 6.2), linhas, por_tela, pausa_quebra=por_tela <= 4)
     q = Quebra(faladas, c.idioma)
@@ -202,6 +208,7 @@ def legenda(
         texto = " ".join(p.texto for p in dela)
         itens.append(Texto(
             f"legenda-{n:03d}", a, b - a, texto=texto, estilo=estilo, caixa=caixa or lugar(c, "legenda"), modo=modo,
+            tamanho=round(ESTILOS[estilo].corpo * vezes, 4) if vezes != 1 else 0.0,
             cor_de_destaque=cor, palavras=tuple(dela), entrada="pulo" if por_tela <= 3 else "nenhuma", saida="nenhuma"))
         anterior = b
     return Trilha("legenda", "texto", "legenda", tuple(itens))
