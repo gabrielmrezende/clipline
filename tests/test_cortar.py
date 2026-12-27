@@ -1,11 +1,12 @@
 import json
+from dataclasses import replace
 
 import pytest
 
 from esteira import cortar, voz_no_som
 from esteira.cortar import ler_aprovados, pasta_de_trabalho, preparar_episodio
 from esteira.midia import ErroMidia
-from esteira.modelos import Corte
+from esteira.modelos import Corte, Palavra
 from esteira.musica import Faixa, atualizar_musica, credito, gravar_catalogo, ler_uso
 from esteira.planos import Plano, gravar_planos
 from esteira.receita import gravar_receita, ler_receita
@@ -285,6 +286,39 @@ def test_a_pausa_sem_voz_sai_mesmo_com_som_no_fundo(tmp_path, monkeypatch):
     faixas = ler_receita(pasta / "01-bom-corte" / "trabalho").faixas
     assert faixas[0][1] == pytest.approx(5.375, abs=0.04) and faixas[1][0] == pytest.approx(14.925, abs=0.04)
     assert faixas[-1][1] > 62.95  # e a última palavra sai inteira
+
+
+def test_a_correcao_a_mao_num_corte_preparado_pela_voz_nao_se_perde(tmp_path, monkeypatch):
+    """O preparar acerta o tempo das palavras de uma transcrição antiga: quem refaz as telas precisa dos mesmos tempos."""
+    from esteira.painel.troca_trecho import correcoes_da_legenda, cues_da_receita, palavras_da_receita
+    from esteira.transcrever import ler_palavras
+
+    pasta, _ = preparar_episodio_teste(tmp_path, [{**BOM, "inicio": 1.0, "fim": 62.9}])
+    arquivo = pasta / "transcricao" / "palavras.json"
+    palavras = [{**p, "texto": f"fala{k}."} for k, p in enumerate(json.loads(arquivo.read_text("utf-8")))]
+    arquivo.write_text(json.dumps(palavras), "utf-8")
+    pausas = [(t + 0.0, t + 0.6) for t in range(10, 60, 10)]  # a voz começa 0,6 s depois do que a transcrição marcou
+    falas = [(0.9, 10.0), *((b, a + 10) for a, b in pausas[:-1]), (pausas[-1][1], 80)]
+    _com_voz(monkeypatch, escuta(80, falas))
+    preparar_teste(pasta)
+    corte, antigas = ler_aprovados(pasta)[0], ler_palavras(pasta)
+    receita = ler_receita(pasta / "01-bom-corte" / "trabalho")
+    certas = palavras_da_receita(pasta, corte, receita, antigas, [])
+    assert certas != antigas and correcoes_da_legenda(receita.legenda, cues_da_receita(certas, corte, receita, [])) == []
+    mudada = next(c for c in receita.legenda if "fala9" in " ".join(c.linhas))
+    gerada, mudada.linhas = list(mudada.linhas), ["corrigida"]
+    assert correcoes_da_legenda(receita.legenda, cues_da_receita(certas, corte, receita, [])) == [(gerada, ["corrigida"])]
+
+
+def test_com_a_voz_da_transcricao_os_tempos_ja_estao_certos(tmp_path, monkeypatch):
+    pasta, _ = preparar_episodio_teste(tmp_path, [{**BOM, "inicio": 1.0, "fim": 62.9}])
+    som = escuta(80, [(0.9, 10.0), (10.6, 80)])
+    palavras = [Palavra("fala", t + 0.0, t + 0.9) for t in range(1, 70)]
+    corte = ler_aprovados(pasta)[0]
+    _com_voz(monkeypatch, som)
+    assert cortar.palavras_na_voz(pasta, corte, palavras) != palavras
+    _com_voz(monkeypatch, replace(som, da_transcricao=True))
+    assert cortar.palavras_na_voz(pasta, corte, palavras) is palavras
 
 
 def test_a_ultima_palavra_e_a_ultima_tela_vao_ate_a_voz_acabar(tmp_path, monkeypatch):

@@ -9,7 +9,13 @@ from esteira.cartao import GANCHO_MAXIMO
 from esteira.cortar import TRABALHO, _com_enfase, ler_aprovados, pasta_do_corte
 from esteira.legenda import escrever_srt
 from esteira.modelos import Corte, Cue
-from esteira.painel.troca_trecho import cues_da_receita, cues_geradas, correcoes_da_legenda, reaplicar_correcoes
+from esteira.painel.troca_trecho import (
+    correcoes_da_legenda,
+    cues_da_receita,
+    cues_geradas,
+    palavras_da_receita,
+    reaplicar_correcoes,
+)
 from esteira.pedidos_visuais import juntar
 from esteira.receita import NOME_ARQUIVO, Receita, gravar_receita, ler_receita, visual_guardado
 from esteira.transcrever import ler_palavras
@@ -42,7 +48,7 @@ def problemas(dados) -> list[str]:
 
 def _telas_novas(pasta: Path, corte: Corte, receita: Receita, visual: dict, video: Path, nomes: list[str]) -> list[Cue] | None:
     """As telas no estilo novo. None: a pessoa mexeu na legenda de um jeito que não dá para repetir nas telas novas."""
-    palavras = ler_palavras(pasta)
+    palavras = palavras_da_receita(pasta, corte, receita, ler_palavras(pasta), nomes)
     trabalho = pasta_do_corte(pasta, corte) / TRABALHO
     geradas = nomes_certos.reaplicar(trabalho, cues_da_receita(palavras, corte, receita, nomes))
     if any(c.destaque for c in receita.legenda) and not resolver(config.atual(), receita.visual).enfase:

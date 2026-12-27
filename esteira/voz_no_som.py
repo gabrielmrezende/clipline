@@ -57,6 +57,7 @@ class Escuta:
     chance: object  # numpy, de 0 a 1
     volume: object  # numpy, em dB
     vazias: Sequence[Trecho] = ()  # ouvidas de novo pela transcrição, sem nenhuma palavra
+    da_transcricao: bool = False  # veio junto com as palavras, e o tempo delas já foi conferido nela
 
     @property
     def fim(self) -> float:
@@ -216,7 +217,7 @@ def ler(pasta: Path, video: Path) -> Escuta | None:
             if str(dados["de"]) != _de_qual(video):
                 return None
             return Escuta(float(dados["inicio"]), dados["chance"].astype(np.float32) / 255, -dados["volume"].astype(np.float32),
-                          [(float(a), float(b)) for a, b in dados["vazias"]])
+                          [(float(a), float(b)) for a, b in dados["vazias"]], da_transcricao=True)
     except (OSError, ValueError, KeyError, EOFError, zipfile.BadZipFile):
         return None
 

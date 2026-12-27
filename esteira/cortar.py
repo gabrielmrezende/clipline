@@ -105,19 +105,40 @@ def _com_enfase(cues: list, trecho: list[Palavra], faixas: list, video: Path, vi
         return cues
 
 
+def _na_voz(palavras: list[Palavra], corte: Corte, escuta: voz_no_som.Escuta | None) -> list[Palavra]:
+    """As mesmas palavras; em volta do corte, com o tempo conferido na voz, o que uma transcrição antiga não fez."""
+    perto = _perto(palavras, corte)
+    if escuta is None or escuta.da_transcricao or not perto:
+        return palavras
+    a, b = perto[0], perto[-1] + 1
+    return [*palavras[:a], *tempos_da_voz.acertar(palavras[a:b], escuta), *palavras[b:]]
+
+
+def _perto(palavras: list[Palavra], corte: Corte) -> list[int]:
+    return [i for i, p in enumerate(palavras) if p.fim > corte.inicio - EM_VOLTA and p.inicio < corte.fim + EM_VOLTA]
+
+
+def palavras_na_voz(pasta: Path, corte: Corte, palavras: list[Palavra]) -> list[Palavra]:
+    """As palavras com os tempos que o `preparar` usa hoje neste corte."""
+    try:
+        video = Path(json.loads((Path(pasta) / "episodio.json").read_text("utf-8"))["video"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return palavras
+    return _na_voz(palavras, corte, _escutar(pasta, video, corte))
+
+
 def _pela_voz(
     palavras: list[Palavra], corte: Corte, escuta: voz_no_som.Escuta,
 ) -> tuple[list[Palavra], float, tuple[float, float] | None]:
     """As palavras com o tempo conferido na voz, onde acaba a última, e onde o corte começa e acaba para nenhuma sair pela
     metade."""
-    perto = [i for i, p in enumerate(palavras) if p.fim > corte.inicio - EM_VOLTA and p.inicio < corte.fim + EM_VOLTA]
+    perto = _perto(palavras, corte)
     # Transcrito de novo, o vídeo devolve a última palavra acabando um pouco depois: ela continua sendo do corte.
     dentro = [i for i in perto if (palavras[i].inicio + palavras[i].fim) / 2 >= corte.inicio
               and palavras[i].inicio < corte.fim - 0.05 and palavras[i].fim <= corte.fim + tempos_da_voz.CAUDA]
     if not dentro:
         return palavras, corte.fim, None
-    a, b = perto[0], perto[-1] + 1
-    palavras = [*palavras[:a], *tempos_da_voz.acertar(palavras[a:b], escuta), *palavras[b:]]
+    palavras = _na_voz(palavras, corte, escuta)
     pontas = (tempos_da_voz.comeco_do_corte(palavras, dentro[0], escuta),
               max(corte.fim, tempos_da_voz.fim_do_corte(palavras, dentro[-1], escuta)))
     return palavras, max(corte.fim, palavras[dentro[-1]].fim), pontas
