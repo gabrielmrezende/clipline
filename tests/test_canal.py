@@ -182,7 +182,7 @@ def test_perguntas_preenchem_o_que_falta(repositorio_falso, capsys):
     assert perguntas[2] == ("Arroba nas redes", "@canaldaana")
     assert (repositorio_falso.parent / "Episódios").is_dir()
     saida = capsys.readouterr().out
-    assert "não é um número" in saida and "Próximos passos:" in saida and "doctor" in saida and "transcrever" in saida
+    assert "não é um número" in saida and "Próximos passos:" in saida and "doctor" in saida and "fazer" in saida
 
 
 def test_flags_nao_perguntam(repositorio_falso):

@@ -8,9 +8,10 @@ import re
 from dataclasses import asdict
 from pathlib import Path
 
-from esteira import config, fala, idiomas
+from esteira import config, idiomas
 from esteira.citacoes import citacoes_falsas, fichas, onde
 from esteira.creditos import para_colar, sem_creditos
+from esteira.fala import idioma as idioma_do_episodio
 from esteira.imagens_no_video import no_corte
 from esteira.publicar.post import ErroPost, Textos, hashtags, ler_post
 
@@ -54,7 +55,7 @@ def _primeira_linha(texto: str) -> str:
 
 def problemas_com_a_fala(campos: dict[str, str], fala: str, idioma: str | None = None, credito: str = "") -> list[str]:
     """O que precisa ser reescrito. `campos`: os textos pelo nome (os de `Textos`); vazio não é conferido."""
-    idioma = idioma or fala.idioma()
+    idioma = idioma or idioma_do_episodio()
     ditas, problemas = fichas(fala), []
     for campo, texto in campos.items():
         texto = _sem_credito(texto, credito)
@@ -70,7 +71,7 @@ def problemas_com_a_fala(campos: dict[str, str], fala: str, idioma: str | None =
 
 def avisos_com_a_fala(campos: dict[str, str], fala: str, idioma: str | None = None, credito: str = "") -> list[str]:
     """O que vale uma olhada, mas não impede nada."""
-    idioma = idioma or fala.idioma()
+    idioma = idioma or idioma_do_episodio()
     por_extenso = idiomas.NUMEROS.get(idioma, {})
     ditos = _numeros(fala) | {str(por_extenso[p]) for p in re.findall(r"\w+", fala.casefold()) if p in por_extenso}
     avisos = []

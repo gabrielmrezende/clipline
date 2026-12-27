@@ -115,3 +115,23 @@ def test_so_quem_transcreve_le_o_idioma_escrito():
     raiz = Path(fala.__file__).parent
     leem = {a.relative_to(raiz).as_posix() for a in raiz.rglob("*.py") if "transcricao_idioma" in a.read_text("utf-8")}
     assert leem <= podem, f"troque por fala.idioma(): {sorted(leem - podem)}"
+
+
+def test_ninguem_usa_o_nome_do_modulo_para_outra_coisa():
+    """`fala` como variável, na mesma função que chama fala.idioma(), quebra só na hora de rodar: o ruff não acusa."""
+    import ast
+    from pathlib import Path
+
+    erradas = []
+    for arquivo in Path(fala.__file__).parent.rglob("*.py"):
+        for funcao in ast.walk(ast.parse(arquivo.read_text("utf-8"))):
+            if not isinstance(funcao, (ast.FunctionDef, ast.Lambda)):
+                continue
+            dentro = list(ast.walk(funcao))
+            nomes = {a.arg for a in funcao.args.args + funcao.args.kwonlyargs}
+            nomes |= {n.id for n in dentro if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+            chama = any(isinstance(n, ast.Attribute) and n.attr == "idioma" and isinstance(n.value, ast.Name) and n.value.id == "fala"
+                        for n in dentro)
+            if "fala" in nomes and chama:
+                erradas.append(f"{arquivo.name}:{funcao.lineno}")
+    assert not erradas

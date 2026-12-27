@@ -323,14 +323,14 @@ def montar_cortes(
 
 def _entrar(saida: Escolhidos, corte: dict, palavras: list[Palavra], quantos: int | None) -> None:
     titulo, (inicio, fim), avisos = _texto(corte["titulo"]), corte["trecho"], list(corte["avisos"])
-    fala = " ".join(p.texto for p in palavras if p.fim > inicio and p.inicio < fim)
-    if citacoes_falsas(titulo, fala, fala.idioma()):
+    dito = " ".join(p.texto for p in palavras if p.fim > inicio and p.inicio < fim)
+    if citacoes_falsas(titulo, dito, fala.idioma()):
         titulo = titulo.translate({ord(c): None for c in ASPAS_DUPLAS})
         avisos.append("o título citava entre aspas algo que não foi dito assim: as aspas saíram")
     if corte["notas"]["gancho"] < NOTA_DE_GANCHO:
         porque = f"para chegar aos {quantos} pedidos" if quantos else "porque o episódio não teve nenhum melhor"
         avisos.append(f"começo fraco (gancho {corte['notas']['gancho']:g}, e o mínimo é {NOTA_DE_GANCHO}): entrou {porque}")
-    gancho, aviso = _gancho_que_vale(_texto(corte.get("gancho")), fala)
+    gancho, aviso = _gancho_que_vale(_texto(corte.get("gancho")), dito)
     if aviso:
         avisos.append(aviso)
     numero = len(saida.cortes) + 1

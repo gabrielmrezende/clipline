@@ -31,8 +31,8 @@ def validar_trecho(palavras: list[Palavra], corte: Corte, duracao_video: float) 
         return problemas + ["trecho sem palavras na transcrição"]
 
     if corte.gancho:
-        fala = " ".join(palavras[i].texto for i in indices)
-        problemas += [f"gancho: {p}" for p in citacoes_falsas(corte.gancho, fala, fala.idioma())]
+        dito = " ".join(palavras[i].texto for i in indices)
+        problemas += [f"gancho: {p}" for p in citacoes_falsas(corte.gancho, dito, fala.idioma())]
 
     primeira = min(indices, key=lambda i: abs(palavras[i].inicio - corte.inicio))
     ultima = min(indices, key=lambda i: abs(palavras[i].fim - corte.fim))
