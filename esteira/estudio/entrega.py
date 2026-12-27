@@ -17,6 +17,7 @@ RELATORIO = "video.json"
 CAPA = "capa.jpg"
 CREDITOS = "creditos.txt"
 VERSOES = "versoes"
+DIGITAL_DA_PREVIA = ".previa"  # de que edição é a prévia
 MAXIMO_DE_VERSOES = 3
 VOLUME_DESVIO = 1.5  # LUFS de diferença que já se ouve
 PICO_MAXIMO = -0.9  # dBTP
@@ -57,7 +58,15 @@ def _montar(p: projetos.Projeto, linha: Linha, nome: str, qualidade, avisar: Avi
 def previa(p: projetos.Projeto, avisar: Avisar = _nada, parar: Callable[[], bool] = lambda: False) -> Entrega:
     linha, _ = proposta.atual(p)
     r = _montar(p, linha, projetos.PREVIA, renderizar.PREVIA, avisar, parar)
+    caminhos.gravar_atomico(caminhos.garantir_escrita(p.pasta / DIGITAL_DA_PREVIA, base_extra=p.pasta), impressao(linha) + "\n", newline="\n")
     return Entrega(r.arquivo, r.segundos, r.volume.lufs, (), r.montados, r.guardados, r.tempo)
+
+
+def previa_em_dia(p: projetos.Projeto, linha: Linha) -> bool:
+    try:
+        return (p.pasta / DIGITAL_DA_PREVIA).read_text("utf-8").strip() == impressao(linha)
+    except OSError:
+        return False
 
 
 def conferir(arquivo: Path, linha: Linha) -> list[Achado]:

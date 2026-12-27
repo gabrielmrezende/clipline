@@ -332,7 +332,9 @@ class Historico:
         """Aplica em cima de `linha` (a atual) e guarda. Uma mudança nova encerra o que estava desfeito."""
         if mudanca.faz == "tirar_trecho" and not mudanca.fontes:
             mudanca = replace(mudanca, fontes=fontes_do_trecho(linha, mudanca.de, mudanca.ate))
-        if mudanca.faz in ("mudar", "tirar", "dividir") and (achado := linha.achar(mudanca.id)):
+        if mudanca.faz in ("mudar", "tirar", "dividir"):
+            if (achado := linha.achar(mudanca.id)) is None:
+                raise ErroMudanca(f"o item {mudanca.id} não está mais na linha do tempo")
             mudanca = replace(mudanca, era=_retrato(achado[1]))
         nova = aplicar(linha, mudanca)
         carimbo = datetime.now().astimezone().isoformat(timespec="seconds")

@@ -5,6 +5,7 @@ resposta gravada, `clipline criar --projeto <nome>` continua."""
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -19,14 +20,14 @@ ETAPAS = {
 }
 
 
-def _andamento(para) -> callable:
-    """Uma linha por etapa, e outra a cada quarto do caminho. Não enche a tela nem o registro de quem lê."""
+def _andamento(para, partes: int = 4) -> callable:
+    """Uma linha por etapa e outra a cada quarto do caminho: não enche a tela. O painel pede mais partes."""
     visto: dict = {}
 
     def avisar(etapa: str, *resto) -> None:
         quanto = float(resto[-1])
         arquivo = resto[0] if len(resto) == 2 else ""
-        passo = int(quanto * 4)
+        passo = int(quanto * partes)
         if visto.get((etapa, arquivo)) == passo:
             return
         novo = (etapa, arquivo) not in visto
@@ -34,8 +35,8 @@ def _andamento(para) -> callable:
         nome = ETAPAS.get(etapa, etapa)
         if novo:
             print(f"  {nome}{f' ({arquivo})' if arquivo else ''}...", file=para, flush=True)
-        elif 0 < passo < 4:
-            print(f"  {nome}: {passo * 25}%", file=para, flush=True)
+        elif 0 < passo < partes:
+            print(f"  {nome}: {passo * 100 // partes}%", file=para, flush=True)
 
     return avisar
 
@@ -139,12 +140,16 @@ def _projeto(args):
 
 def _motor(args):
     from esteira import agente, motor
+    from esteira.fazer import PEDIDO_DO_PAINEL
 
     ajustes = config.atual()
     if args.motor == "nenhum":
         return None
     try:
-        return motor.Motor(motor.escolher(args.motor or "", ajustes.auto_motor), args.modelo or ajustes.auto_modelo)
+        # Pedido no painel, não há conversa aberta para responder a uma pergunta.
+        do_painel = bool(os.environ.get(PEDIDO_DO_PAINEL)) and not args.motor
+        nome = motor.sem_conversa(ajustes.auto_motor) if do_painel else motor.escolher(args.motor or "", ajustes.auto_motor)
+        return motor.Motor(nome, args.modelo or ajustes.auto_modelo)
     except agente.ErroAgente:
         if args.motor:
             raise
@@ -170,7 +175,7 @@ def criar(args) -> int:
     from esteira.motor import Pendente
 
     para = sys.stderr if args.json else sys.stdout
-    avisar, comecou = _andamento(para), time.monotonic()
+    avisar, comecou = _andamento(para, 25 if args.json else 4), time.monotonic()
 
     def responder(estado: str, codigo: int, **campos) -> int:
         if args.json:
@@ -183,7 +188,7 @@ def criar(args) -> int:
         p = _projeto(args)
         print(f"Projeto: {p.pasta}", file=para)
         if not proposta.em_dia(p):
-            feita = proposta.propor(p, _motor(args), avisar)
+            feita = proposta.propor(p, _motor(args), avisar, mesmo_plano=args.mesmo_plano)
             print(f"  proposta: {feita.linha.segundos:.1f} s, decidida por {feita.origem}", file=para)
             for perdida in feita.perdidas:
                 print(f"  uma mudança sua não coube na proposta nova: {perdida}", file=para)
@@ -247,6 +252,7 @@ def registrar(comandos) -> None:
     c.add_argument("--mudar", action="append", metavar="JSON", help="mudança na linha do tempo, em JSON ou num arquivo .json")
     c.add_argument("--desfazer", type=int, metavar="N", help="desfaz as últimas N mudanças")
     c.add_argument("--outra", action="store_true", help="com --projeto: pede outra proposta; as suas mudanças continuam")
+    c.add_argument("--mesmo-plano", action="store_true", help="com --preset: muda o estilo sem perguntar de novo ao agente")
     qual = c.add_mutually_exclusive_group()
     qual.add_argument("--so-proposta", action="store_true", help="mostra as decisões e para, sem montar o vídeo")
     qual.add_argument("--previa", action="store_true", help="monta só a prévia leve")

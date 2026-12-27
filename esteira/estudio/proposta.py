@@ -185,13 +185,20 @@ def com_o_mesmo_plano(projeto: projetos.Projeto, avisar: Avisar = _nada, parar: 
     return linha
 
 
-def propor(projeto: projetos.Projeto, motor: Motor | None = None, avisar: Avisar = _nada, parar: Parar = lambda: False) -> Proposta:
-    """Mede, decide e monta a timeline. Com o motor "sessao", levanta Pendente até a resposta chegar."""
+def propor(
+    projeto: projetos.Projeto, motor: Motor | None = None, avisar: Avisar = _nada, parar: Parar = lambda: False, mesmo_plano: bool = False,
+) -> Proposta:
+    """Mede, decide e monta a timeline. Com o motor "sessao", levanta Pendente até a resposta chegar. `mesmo_plano`: a
+    pessoa escolheu uma versão que já viu, e o agente não é perguntado de novo."""
     c = contexto(projeto, avisar, parar)
     montagem = montagens.achar(c.skill.montagem)
     avisar("proposta", "", 0.0)
     recusadas = _recusadas(projeto)
-    plano, origem = _decidir(c, montagem, motor, recusadas)
+    guardado = ler_plano(projeto)
+    if mesmo_plano and isinstance(guardado.get("plano"), dict) and not (montagem.perguntar(c) and montagem.conferir(guardado["plano"], c)):
+        plano, origem = guardado["plano"], str(guardado.get("origem", ""))
+    else:
+        plano, origem = _decidir(c, montagem, motor, recusadas)
     antiga = _atual_ou_nada(projeto)
     nova = _com_os_travados(montagem.montar(c, plano), antiga)
     if ruins := erros(problemas(nova, projeto.pasta)):
