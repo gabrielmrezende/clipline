@@ -3,7 +3,7 @@ import shutil
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from esteira import config, fala, foto_em_cima, gancho, legenda_animada
+from esteira import audiograma, config, fala, foto_em_cima, gancho, legenda_animada
 from esteira.aparencia import Visual, resolver
 from esteira.caminhos import FONTES
 from esteira.enquadrar import TrechoVoz
@@ -325,7 +325,15 @@ def renderizar_final(
 
     quadro = list(partes)  # só o vídeo enquadrado, sem legenda nem imagem: é onde o cartão do gancho procura os rostos
     temporaria = saida.parent / ".legenda_tmp"
-    rotulo_video = "vprin"
+    rotulo_video = audiograma.com_a_onda(
+        partes, "vprin", segmentos, Fonte(origem.largura, origem.altura), resolver(ajustes).altura, visual.cor.replace("#", "0x"))
+    titulo = audiograma.titulo_dos_planos(receita.planos)
+    if titulo:
+        temporaria.mkdir(exist_ok=True)
+        titulo = gancho_do_corte(receita, visual) or titulo
+        entradas.append(["-i", str(audiograma.desenhar_titulo(titulo, temporaria / "titulo.png"))])
+        partes.append(audiograma.filtro_do_titulo(len(entradas) - 1, rotulo_video, "vtitulo"))
+        rotulo_video = "vtitulo"
     for ordem, imagem in enumerate(divididas):  # antes da legenda, que fica por cima da emenda
         temporaria.mkdir(exist_ok=True)
         foto = foto_em_cima.compor(Path(pasta) / imagem.arquivo, imagem.tipo, temporaria / f"foto{ordem}.png")
@@ -350,7 +358,7 @@ def renderizar_final(
         partes.append(FILTRO_DA_LEGENDA.format(entrada=rotulo_video))
         rotulo_video = "vass"
     alertas: list[str] = []
-    texto_do_gancho = gancho_do_corte(receita, visual)
+    texto_do_gancho = "" if titulo else gancho_do_corte(receita, visual)  # o título já diz o mesmo, o corte todo
     if texto_do_gancho:
         feito = _cartao_do_gancho(texto_do_gancho, visual, segmentos, quadro, entradas[0], temporaria)
         if feito:

@@ -24,12 +24,13 @@ from esteira.dividida import dividir_planos
 from esteira.leitura import ROSTOS, Leitura, achar_falas, gravar_falas, identificar, ler_corte, tamanho_do_video
 from esteira.midia import ErroMidia
 from esteira.modelos import Corte, Palavra
-from esteira.nitidez import olhar_cena
+from esteira.fonte import sem_capa
+from esteira.nitidez import corte_parado, olhar_cena
 from esteira.pessoas import folha_pessoas, gravar_pessoas, ler_pessoas, ligar
 from esteira.planos import Plano, gerar_folha, gravar_planos, ler_planos, limites_de_cena
 from esteira.quadro import (
     CARTAO, CONTEUDO, DIVIDIDA, FAIXA, INTEIRO, UM_QUADRO, Fonte, caixa_na_folha, disposicao, montar_quadros, mostrar_todos,
-    plano_em_pe, seguir_na_faixa,
+    plano_com_titulo, plano_de_cartao, plano_em_pe, seguir_na_faixa,
 )
 from esteira.quem_fala import NAO_SEI, Fala, como_vozes, juntar_trocas_rapidas
 from esteira.ritmo import alternar_zoom, fins_de_frase, pausas, planos_em_pe
@@ -213,6 +214,17 @@ def _vozes_nos_cortes(vozes: list[TrechoVoz], cortes: list[Corte]) -> list[Trech
     return recortados
 
 
+def _sem_ninguem_em_cena(pasta: Path, video: Path, leitura: Leitura, fonte: Fonte, cheio: bool) -> list[Plano] | None:
+    """O plano de um corte que é uma imagem parada do começo ao fim, ou só áudio. None: há o que enquadrar."""
+    corte = leitura.corte
+    if sem_capa(pasta):
+        return [plano_com_titulo(corte.inicio, corte.fim, corte.titulo)]
+    area = corte_parado(video, corte.inicio, corte.fim, leitura.bocas) if cheio else None
+    if area is None:
+        return None
+    return [plano_em_pe(corte.inicio, corte.fim, parada=True) if fonte.em_pe else plano_de_cartao(corte.inicio, corte.fim, area)]
+
+
 def _ler_rostos(destino: Path, corte: Corte) -> tuple[list[float], list[rostos.Deteccao]] | None:
     """Cache de `trabalho/rostos.json`; vale só se o corte tem os mesmos tempos."""
     arquivo = Path(destino) / TRABALHO / ROSTOS
@@ -350,7 +362,7 @@ def planejar_episodio(
                 planos = ler_planos(destino / TRABALHO)
                 resultado = MANTIDO
             else:
-                planos, alertas = None, []
+                planos, alertas = _sem_ninguem_em_cena(pasta, video, leitura, fonte, cheio), []
                 if planos is None:
                     if pela_boca:
                         planos, alertas = _enquadrar_quem_fala(corte, cenas, falas[corte.numero])
