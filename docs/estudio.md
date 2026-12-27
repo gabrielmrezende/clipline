@@ -24,7 +24,7 @@ O caminho é sempre o mesmo:
 | `midias/` | Os arquivos enviados |
 | `analise/` | As medidas de cada arquivo. Pode apagar: são refeitas |
 | `plano.json` | O que foi decidido na última proposta, por quem, com os avisos e os créditos |
-| `proposta.json` | A linha do tempo proposta |
+| `proposta.json` | A linha do tempo proposta. O formato está em [`esquemas/linha.schema.json`](esquemas/linha.schema.json), gerado por `python scripts/esquema_da_linha.py` |
 | `mudancas.json` | As suas mudanças, que se aplicam sobre a proposta. É daqui que sai o desfazer |
 | `.pedacos/` | Os pedaços já desenhados. Pode apagar: o próximo vídeo só demora mais |
 | `previa.mp4`, `video.mp4` | A prévia e o vídeo final |

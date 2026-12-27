@@ -231,6 +231,20 @@ def test_skill_nova_e_so_uma_pasta_e_o_pedido_da_pessoa_vence_o_preset(tmp_path)
         registro.achar("outra", tmp_path)
 
 
+def test_skill_que_e_uma_porta_para_os_cortes_nao_vira_projeto(tmp_path, monkeypatch):
+    from esteira.estudio import projeto as projetos
+
+    raiz = _pasta(tmp_path)
+    arquivo = raiz / "exemplo" / "skill.toml"
+    arquivo.write_text(arquivo.read_text("utf-8").replace('montagem = "fala"', 'porta = "cortes"'), "utf-8")
+    porta = registro.ler_skill(arquivo.parent)
+    assert porta.porta == "cortes"
+    monkeypatch.setattr(registro, "achar", lambda nome: porta)
+    with pytest.raises(projetos.ErroProjeto, match="clipline fazer"):
+        projetos.criar("exemplo", onde=tmp_path / "estudio")
+    assert not (tmp_path / "estudio").exists()
+
+
 @pytest.mark.parametrize(("de", "para", "campo"), [
     ('categoria = "texto"', 'categoria = "x"', "categoria"),
     ('formatos = ["9:16", "1:1"]', 'formatos = ["9:17"]', "formatos"),
@@ -257,3 +271,31 @@ def test_a_cor_vibrante_realca_o_produto_e_poupa_a_pele():
     ganho_da_pele = forca(tratar(pele, "vibrante")[0]) / forca(pele[0])
     ganho_do_azul = forca(tratar(azul, "vibrante")[0]) / forca(azul[0])
     assert ganho_da_pele < 1.12 < 1.2 < ganho_do_azul
+
+
+def _esquema():
+    import importlib.util
+    from pathlib import Path
+
+    caminho = Path(__file__).resolve().parents[1] / "scripts" / "esquema_da_linha.py"
+    spec = importlib.util.spec_from_file_location("esquema_da_linha", caminho)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def test_o_esquema_publicado_e_o_do_codigo():
+    assert _esquema().ARQUIVO.read_text("utf-8") == _esquema().texto(), "rode: python scripts/esquema_da_linha.py"
+
+
+def test_o_esquema_aceita_o_que_o_codigo_aceita_e_recusa_o_que_ele_recusa():
+    jsonschema = pytest.importorskip("jsonschema")
+    confere = jsonschema.Draft202012Validator(_esquema().esquema())
+    certo = json.loads(para_json(_linha()))
+    assert list(confere.iter_errors(certo)) == []
+    for campo, valor in (("duracao", 0), ("zoom", 99), ("encaixe", "torto"), ("nao_existe", 1)):
+        torto = json.loads(para_json(_linha()))
+        torto["trilhas"][0]["itens"][0][campo] = valor
+        assert list(confere.iter_errors(torto)), campo
+        with pytest.raises(ErroLinha):
+            de_dict(torto)

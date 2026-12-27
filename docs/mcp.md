@@ -97,6 +97,13 @@ variável `MCP_TOOL_TIMEOUT` (em milissegundos; veja o bloco de configuração a
 | `responder` | Guarda a resposta; depois da última, o trabalho continua sozinho | sim |
 | `refazer` | Outro começo ou fim, outra música, outras imagens, só no que o automático fez e ninguém tocou | sim |
 | `ver_corte` | Doze quadros do corte pronto, com a fala de cada um, e o que a conferência achou | não |
+| `tipos_de_video` | As Skills do Estúdio; com o nome de uma, o que recebe, os presets e os ajustes | não |
+| `criar_video` | Começa um vídeo com os arquivos da pessoa: mede, propõe e monta a prévia | sim |
+| `mudar_video` | Muda um item, um ajuste, o estilo, o formato ou o pedido, ou desfaz, e refaz a prévia | sim |
+| `ver_video` | Doze quadros da edição de agora e cada item da linha do tempo, com o motivo | não |
+| `exportar_video` | Monta o vídeo final e confere o arquivo pronto | sim |
+
+`andamento`, `ler_pergunta` e `responder` servem para os cortes e para o Estúdio.
 
 ### Regras das gravações
 
@@ -117,6 +124,7 @@ variável `MCP_TOOL_TIMEOUT` (em milissegundos; veja o bloco de configuração a
 - **Erros.** A recusa chega ao agente como uma frase (o que falta, o que fazer), nunca como um rastro de exceção.
 - **O que o dono liberou.** `fazer` baixa vídeo só de canal em `[automatico] canais` e foto só com `fotos_livres = true`,
   como no terminal. Não há parâmetro para autorizar: nome, clima ou busca com cara de opção (`--confirmar`) chega como texto.
+- **Arquivos do Estúdio.** `criar_video` recebe só vídeo, foto e som, pelo caminho completo. Texto vai escrito em `textos`.
 - **Uma de cada vez.** O servidor atende uma ferramenta por vez; `montar` pode segurar as outras por minutos.
 
 ### Tirar o shell do agente

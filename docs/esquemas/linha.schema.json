@@ -1,0 +1,690 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/gabrielmrezende/clipline/docs/esquemas/linha.schema.json",
+  "title": "linha.json e proposta.json (Clipline Estúdio)",
+  "description": "A linha do tempo de um vídeo do Estúdio. Tempo em quadros inteiros; ponto do arquivo de origem em microssegundos (`_us`); medidas na tela em fração da largura e da altura. O que falta vale o padrão de esteira/estudio/linha.py. Gerado por scripts/esquema_da_linha.py: não edite à mão.",
+  "type": "object",
+  "required": [
+    "versao"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "versao": {
+      "const": 1
+    },
+    "largura": {
+      "type": "integer",
+      "minimum": 16,
+      "maximum": 3840,
+      "multipleOf": 2
+    },
+    "altura": {
+      "type": "integer",
+      "minimum": 16,
+      "maximum": 3840,
+      "multipleOf": 2
+    },
+    "fps": {
+      "enum": [
+        24,
+        25,
+        30,
+        50,
+        60
+      ]
+    },
+    "duracao": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "fundo": {
+      "type": "string"
+    },
+    "skill": {
+      "type": "string"
+    },
+    "preset": {
+      "type": "string"
+    },
+    "lufs": {
+      "type": "number",
+      "minimum": -40,
+      "maximum": -5
+    },
+    "notas": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "trilhas": {
+      "type": "array",
+      "description": "De baixo para cima.",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "tipo",
+              "papel"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "nome": {
+                "type": "string"
+              },
+              "tipo": {
+                "const": "visual"
+              },
+              "papel": {
+                "enum": [
+                  "fundo",
+                  "principal",
+                  "apoio",
+                  "enfeite"
+                ]
+              },
+              "itens": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/visual"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "tipo",
+              "papel"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "nome": {
+                "type": "string"
+              },
+              "tipo": {
+                "const": "texto"
+              },
+              "papel": {
+                "enum": [
+                  "legenda",
+                  "titulo",
+                  "detalhe"
+                ]
+              },
+              "itens": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/texto"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "tipo",
+              "papel"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "nome": {
+                "type": "string"
+              },
+              "tipo": {
+                "const": "som"
+              },
+              "papel": {
+                "enum": [
+                  "voz",
+                  "musica",
+                  "efeito"
+                ]
+              },
+              "itens": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/som"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "caixa": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": -2,
+          "maximum": 3
+        },
+        "y": {
+          "type": "number",
+          "minimum": -2,
+          "maximum": 3
+        },
+        "w": {
+          "type": "number",
+          "minimum": 0.001,
+          "maximum": 4
+        },
+        "h": {
+          "type": "number",
+          "minimum": 0.001,
+          "maximum": 4
+        }
+      }
+    },
+    "movimento": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tipo": {
+          "enum": [
+            "parado",
+            "aproximar",
+            "afastar",
+            "esquerda",
+            "direita",
+            "subir",
+            "descer",
+            "pulso",
+            "flutuar",
+            "tremor"
+          ]
+        },
+        "forca": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "curva": {
+          "enum": [
+            "reta",
+            "suave",
+            "sai_rapido",
+            "chega_suave",
+            "mola"
+          ]
+        },
+        "fase": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "inteiro": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "transicao": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tipo": {
+          "enum": [
+            "corte",
+            "fusao",
+            "esquerda",
+            "direita",
+            "subir",
+            "descer",
+            "zoom",
+            "flash",
+            "cortina",
+            "circulo",
+            "chicote"
+          ]
+        },
+        "duracao": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "curva": {
+          "enum": [
+            "reta",
+            "suave",
+            "sai_rapido",
+            "chega_suave",
+            "mola"
+          ]
+        }
+      }
+    },
+    "mascara": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eixo": {
+          "enum": [
+            "x",
+            "y"
+          ]
+        },
+        "de": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "ate": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "inicio": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duracao": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "curva": {
+          "enum": [
+            "reta",
+            "suave",
+            "sai_rapido",
+            "chega_suave",
+            "mola"
+          ]
+        },
+        "linha": {
+          "type": "string"
+        }
+      }
+    },
+    "palavra": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "texto": {
+          "type": "string"
+        },
+        "quadro": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ate": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "destaque": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "texto",
+        "quadro",
+        "ate"
+      ]
+    },
+    "prova": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "arquivo": {
+          "type": "string"
+        },
+        "de_us": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ate_us": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "trecho": {
+          "type": "string"
+        }
+      }
+    },
+    "visual": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "inicio": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duracao": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "quem": {
+          "enum": [
+            "esteira",
+            "pessoa"
+          ]
+        },
+        "trava": {
+          "type": "boolean"
+        },
+        "motivo": {
+          "type": "string"
+        },
+        "prova": {
+          "$ref": "#/$defs/prova"
+        },
+        "arquivo": {
+          "type": "string"
+        },
+        "cor_lisa": {
+          "type": "string"
+        },
+        "entrada_us": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "velocidade": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 8
+        },
+        "repetir": {
+          "type": "boolean"
+        },
+        "caixa": {
+          "$ref": "#/$defs/caixa"
+        },
+        "encaixe": {
+          "enum": [
+            "cobrir",
+            "caber",
+            "desfocado"
+          ]
+        },
+        "foco": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            ],
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "description": "[quadro do item, x, y], em ordem de quadro."
+        },
+        "zoom": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 8
+        },
+        "giro": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        },
+        "movimento": {
+          "$ref": "#/$defs/movimento"
+        },
+        "cor": {
+          "type": "string"
+        },
+        "forca_da_cor": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "opacidade": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "raio": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5
+        },
+        "sombra": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "entrada": {
+          "$ref": "#/$defs/transicao"
+        },
+        "saida": {
+          "$ref": "#/$defs/transicao"
+        },
+        "mascara": {
+          "$ref": "#/$defs/mascara"
+        },
+        "volume_db": {
+          "type": "number",
+          "minimum": -60,
+          "maximum": 24
+        },
+        "cresce_na_batida": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "required": [
+        "id",
+        "inicio",
+        "duracao"
+      ]
+    },
+    "texto": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "inicio": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duracao": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "quem": {
+          "enum": [
+            "esteira",
+            "pessoa"
+          ]
+        },
+        "trava": {
+          "type": "boolean"
+        },
+        "motivo": {
+          "type": "string"
+        },
+        "prova": {
+          "$ref": "#/$defs/prova"
+        },
+        "texto": {
+          "type": "string"
+        },
+        "estilo": {
+          "type": "string"
+        },
+        "caixa": {
+          "$ref": "#/$defs/caixa"
+        },
+        "alinhar": {
+          "enum": [
+            "centro",
+            "esquerda",
+            "direita"
+          ]
+        },
+        "tamanho": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "cor": {
+          "type": "string"
+        },
+        "cor_de_destaque": {
+          "type": "string"
+        },
+        "fundo": {
+          "type": "string"
+        },
+        "maiusculas": {
+          "type": "boolean"
+        },
+        "modo": {
+          "enum": [
+            "fixo",
+            "acesa",
+            "uma_a_uma",
+            "acumular",
+            "karaoke"
+          ]
+        },
+        "palavras": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/palavra"
+          }
+        },
+        "entrada": {
+          "enum": [
+            "nenhuma",
+            "fusao",
+            "subir",
+            "pulo",
+            "mola",
+            "digitar",
+            "revelar",
+            "carimbo",
+            "desfoque"
+          ]
+        },
+        "saida": {
+          "enum": [
+            "nenhuma",
+            "fusao",
+            "subir",
+            "pulo",
+            "mola",
+            "digitar",
+            "revelar",
+            "carimbo",
+            "desfoque"
+          ]
+        },
+        "giro": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+        }
+      },
+      "required": [
+        "id",
+        "inicio",
+        "duracao"
+      ]
+    },
+    "som": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "inicio": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duracao": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "quem": {
+          "enum": [
+            "esteira",
+            "pessoa"
+          ]
+        },
+        "trava": {
+          "type": "boolean"
+        },
+        "motivo": {
+          "type": "string"
+        },
+        "prova": {
+          "$ref": "#/$defs/prova"
+        },
+        "arquivo": {
+          "type": "string"
+        },
+        "entrada_us": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "velocidade": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 8
+        },
+        "volume_db": {
+          "type": "number",
+          "minimum": -60,
+          "maximum": 24
+        },
+        "sobe": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "desce": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "repetir": {
+          "type": "boolean"
+        },
+        "abaixa_na_fala": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 40
+        }
+      },
+      "required": [
+        "id",
+        "inicio",
+        "duracao"
+      ]
+    }
+  }
+}

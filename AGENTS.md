@@ -16,6 +16,7 @@ Abra a sessão dentro desta pasta (a do `clipline.exemplo.toml`). As pastas do c
 | Pedido | Skill |
 |---|---|
 | Fazer os cortes, mudar um corte pronto | `editar-video` |
+| Um vídeo novo com os arquivos da pessoa (fala gravada, fotos, produto, antes e depois) | `criar-video` |
 | Instalar, consertar o ambiente | `preparar-ambiente` |
 | Ficar igual ao que o canal publica | `aprender-estilo` |
 | Escolher os trechos | `escolher-cortes` |
