@@ -20,6 +20,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 ### Cortes
 - `clipline kit "<pasta>"`: títulos, descrição, capítulos com o tempo, frases para citar, perguntas e carrossel do episódio inteiro.
   Cada frase citada é conferida contra a fala. Nada é publicado.
+- `clipline pacote "<pasta>"`: uma pasta por corte com o vídeo, a capa e o texto de cada rede, para postar à mão.
+- `[musica] efeitos`: um sopro baixo quando a imagem entra. Desligado por padrão.
 - `clipline procurar "a frase"`: em que episódio e segundo alguém disse isso, e se já virou corte.
 - `[legenda] palavrao`: palavrão com asteriscos na legenda ou, com `"som"`, também calado na voz. Desligado por padrão.
 - `[imagens] entrada`: a imagem aparece suave ou deslizando. Canal já configurado continua com o corte seco.

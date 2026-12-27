@@ -521,6 +521,12 @@ def _traduzir(args) -> int:
     return CODIGOS_DO_FAZER.get(r.estado, 1)
 
 
+def _pacote(args) -> int:
+    from esteira import pacote
+
+    return pacote.do_terminal(args)
+
+
 def _procurar(args) -> int:
     from esteira import procurar
 
@@ -981,6 +987,12 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--motor", choices=["claude", "codex", "sessao"])
     c.add_argument("--modelo")
     c.set_defaults(funcao=_traduzir)
+
+    c = comandos.add_parser("pacote", help="os cortes prontos para postar à mão: uma pasta por corte, com vídeo, capa e o texto de cada rede")
+    c.add_argument("pasta")
+    c.add_argument("--numero", type=_positivo, help="só este corte")
+    c.add_argument("--json", action="store_true")
+    c.set_defaults(funcao=_pacote)
 
     c = comandos.add_parser("procurar", help="em que episódio e segundo alguém disse isso, e se já virou corte")
     c.add_argument("texto", nargs="+", help='as palavras, na ordem; "impost*" vale para as variações')

@@ -88,6 +88,7 @@ class Config:
     enquadramento_quadro: str = "faixa"  # "faixa" (1080x1036 sobre o desfoque, como sempre) ou "cheio" (a tela inteira)
     enquadramento_aproximacao: str = "leve"  # a troca de zoom na câmera parada: "leve" (12%, como sempre) ou "forte" (25%)
     musica_na_batida: bool = False  # a música entra adiantada o bastante para a batida cair na primeira imagem do corte
+    musica_efeitos: bool = False  # um sopro curto quando a imagem entra, feito aqui (estudio/sons.py)
     extras: dict = field(default_factory=dict, compare=False)
     escritas: frozenset = field(default=frozenset(), compare=False)  # campos que o clipline.toml traz escritos
     # Entrada e idiomas (docs/entrada-e-idiomas.md)
@@ -146,6 +147,7 @@ SECOES = {
     ("enquadramento", "achar_quem_fala"): "enquadramento_achar_quem_fala",
     ("enquadramento", "quadro"): "enquadramento_quadro",
     ("enquadramento", "aproximacao"): "enquadramento_aproximacao", ("musica", "na_batida"): "musica_na_batida",
+    ("musica", "efeitos"): "musica_efeitos",
     ("imagens", "entrada"): "imagens_entrada",
 }
 SECOES.update({("transcricao", "idioma"): "transcricao_idioma", ("imagens", "licencas"): "imagens_licencas"})

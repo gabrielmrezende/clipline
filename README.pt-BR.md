@@ -100,8 +100,38 @@ De oito a dez cortes por episódio, se você não pedir outro número. Cada um t
 Você assiste aos cortes num painel no seu computador, ou no celular pela mesma Wi-Fi. Ali você aprova, baixa, copia os
 textos ou escreve o que mudar: "começa mais tarde e tira a segunda foto".
 
+Vai postar à mão? `pacote "<pasta>"` faz uma pasta por corte, com o vídeo, a capa e o texto de cada rede. `kit "<pasta>"` escreve títulos,
+descrição, capítulos e frases do episódio inteiro, e `procurar "as palavras"` acha quem disse aquilo, e quando.
+
 Quer só um assunto? `fazer "<link>" --sobre "impostos"`. Mais três cortes? `fazer "<pasta>" --mais 3`. Quer que os cortes de um episódio novo se façam sozinhos? O
 [`vigiar`](docs/vigiar.md) olha os canais que você liberou e avisa no celular quando eles ficam prontos.
+
+## Clipline Estúdio
+
+O Estúdio faz um vídeo curto com os seus arquivos, e não só a partir de uma gravação longa. Você escolhe uma Skill, manda os arquivos e
+recebe uma edição pronta numa linha do tempo que dá para mudar. É novo e experimental: cinematográfico, antes e depois, sem rosto e história
+ainda não foram usados com gravação de verdade.
+
+| Skill | O que você manda |
+|---|---|
+| Fala com legenda viva | um vídeo de alguém falando |
+| Cortes de um vídeo longo | um podcast, aula ou entrevista |
+| Vitrine de produto | fotos, nome e preço |
+| Anúncio de criador | vídeos de quem usa |
+| Montagem de cinema | vídeos, fotos e música |
+| Narração sem rosto | a sua narração ou um roteiro |
+| Tipografia animada | um texto ou uma fala |
+| Tela dividida e reação | dois vídeos |
+| História com virada | uma história, contada ou escrita |
+| Antes e depois | pares de imagens |
+
+```powershell
+.venv\Scripts\clipline skills
+.venv\Scripts\clipline criar antes-e-depois antes.jpg depois.jpg
+```
+
+Cada decisão diz o motivo e de que segundo do seu arquivo ela saiu. O que você muda continua lá quando a proposta é refeita.
+[Como o Estúdio funciona](docs/estudio.md).
 
 ## Como funciona
 
@@ -188,6 +218,7 @@ delas em arquivo.
 |---|---|
 | [Instalação](docs/instalacao.md) | Opções do instalador, Docker e o que o git não traz |
 | [Fazer sem parar](docs/automatico.md) | `fazer`, `refazer` e o que você libera uma vez só |
+| [Clipline Estúdio](docs/estudio.md) | As dez Skills, os projetos e como criar uma Skill |
 | [Todos os comandos](docs/comandos.md) | Cada comando e opção, etapa por etapa |
 | [Configuração](docs/configuracao.md) | O `clipline.toml`, chave por chave |
 | [Painel](docs/painel.md) | Revisar no computador e no celular |

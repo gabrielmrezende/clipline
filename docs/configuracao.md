@@ -239,6 +239,7 @@ Onde a pessoa fica na tela. Explicação, medidas e limites em [`enquadramento.m
 | Chave | Tipo | Padrão | O que faz |
 |---|---|---|---|
 | `na_batida` | sim/não | `false` | `true`: a música começa num ponto em que a batida forte cai na primeira imagem do corte. Música sem batida clara começa do início |
+| `efeitos` | sim/não | `false` | `true`: um sopro curto e baixo quando a imagem entra, no máximo um a cada 2,5 segundos. O som é feito pelo programa, sem licença de terceiros |
 
 ### `[imagens]`
 

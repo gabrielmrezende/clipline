@@ -261,6 +261,26 @@ def _comeco_da_musica(musica: Musica, imagens: Sequence[ImagemNoVideo], duracao:
     return next((round(f - alvo, 3) for f in fortes if f >= alvo), 0.0)
 
 
+EFEITO_DB = -20.0  # baixo: marca a troca sem disputar com a voz
+ENTRE_EFEITOS = 2.5  # segundos; mais perto que isso, o som vira cacoete
+
+
+def _efeitos(entrada: int, rotulo: str, saida: str, imagens: Sequence[ImagemNoVideo], ataque: float) -> str:
+    """O mesmo sopro em cada imagem que entra, com o ponto forte no quadro da troca."""
+    quando: list[float] = []
+    for i in imagens:
+        if i.inicio > ataque and (not quando or i.inicio - quando[-1] >= ENTRE_EFEITOS):
+            quando.append(i.inicio)
+    if not quando:
+        return f"[{rotulo}]anull[{saida}]"
+    partes = [f"[{entrada}:a]aresample={TAXA_DO_SOM},aformat=channel_layouts=stereo,volume={EFEITO_DB}dB,asplit={len(quando)}"
+              + "".join(f"[ef{n}]" for n in range(len(quando)))]
+    partes += [f"[ef{n}]adelay={round((t - ataque) * 1000)}:all=1[efa{n}]" for n, t in enumerate(quando)]
+    partes.append(f"[{rotulo}]" + "".join(f"[efa{n}]" for n in range(len(quando)))
+                  + f"amix=inputs={len(quando) + 1}:duration=first:normalize=0[{saida}]")
+    return ";".join(partes)
+
+
 def _filtro_musica(entrada: int, musica: Musica, duracao: float, comeco: float = 0.0) -> list[str]:
     saida_fade = max(0.0, duracao - FADE_MUSICA_SAIDA)
     return [
@@ -511,6 +531,12 @@ def renderizar_final(
         ganho = _ganho_do_som(do_som, rotulo_audio, entradas_do_som, esperado, lufs, temporaria)
         partes.append(filtro_do_acerto(rotulo_audio, "anoalvo", ganho))
         rotulo_audio = "anoalvo"
+    if ajustes.musica_efeitos and imagens:  # depois da conta do volume: um sopro não pode baixar a voz do corte
+        from esteira.estudio import sons
+
+        entradas.append(["-i", str(sons.garantir("sopro", temporaria.resolve()))])
+        partes.append(_efeitos(len(entradas) - 1, rotulo_audio, "acomefeito", imagens, sons.ATAQUE["sopro"]))
+        rotulo_audio = "acomefeito"
     if fim is not None:
         entradas.append(["-i", str(Path(cartao).resolve())])
         indice_cartao = len(entradas) - 1

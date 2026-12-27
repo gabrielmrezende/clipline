@@ -4,6 +4,8 @@ O Estúdio faz um vídeo curto a partir do que você envia. Você escolhe uma Sk
 arquivos e recebe uma edição completa numa linha do tempo que dá para mudar. Nada sai do seu computador, e nada é
 publicado.
 
+O que foi testado, o que não foi e os limites estão no [relatório técnico](estudio-relatorio.md).
+
 ## As dez Skills
 
 | Skill | O que você manda | O que sai | Presets |

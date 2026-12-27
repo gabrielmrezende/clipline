@@ -101,8 +101,37 @@ Eight to ten clips per episode, unless you ask for another number. Each one has 
 You watch the clips in a panel on your own computer, or on your phone over the same Wi-Fi. There you approve a clip,
 download it, copy its texts, or write what to change: "start later and remove the second photo".
 
+Posting by hand? `pacote "<folder>"` makes one folder per clip, with the video, the cover and the text for each network. `kit "<folder>"`
+writes titles, a description, chapters and quotes for the full episode, and `procurar "the words"` finds who said them, and when.
+
 Only one subject? `fazer "<link>" --sobre "taxes"`. Three more clips? `fazer "<folder>" --mais 3`. Want the clips of a new episode to make themselves?
 [`vigiar`](docs/vigiar.md) watches the channels you allowed and tells your phone when they are ready.
+
+## Clipline Studio
+
+The Studio makes a short video from your own files, not only from a long recording. Pick a Skill, send the files, and get a finished edit on
+a timeline you can change. It is new and experimental: cinematic, before and after, faceless and story have not been tried on real footage yet.
+
+| Skill | What you send |
+|---|---|
+| Talking video with live captions | one video of someone speaking |
+| Clips from a long video | a podcast, class or interview |
+| Product showcase | photos, name, price |
+| Creator-style ad | videos of people using it |
+| Cinematic montage | videos, photos, music |
+| Faceless narration | your narration or a script |
+| Kinetic typography | a text or a voice recording |
+| Split screen and reaction | two videos |
+| Story with a twist | a story, told or written |
+| Before and after | pairs of pictures |
+
+```powershell
+.venv\Scripts\clipline skills
+.venv\Scripts\clipline criar antes-e-depois before.jpg after.jpg
+```
+
+Every decision says why it was made and which second of your file it came from. Your own changes stay when a new proposal is made.
+[How the Studio works](docs/estudio.md).
 
 ## How it works
 
@@ -191,6 +220,7 @@ The commands have Portuguese names and the documentation is in Portuguese. The p
 |---|---|
 | [Installation](docs/instalacao.md) | Installer options, Docker, what git does not bring |
 | [Making clips without stopping](docs/automatico.md) | `fazer`, `refazer`, and what you can allow once |
+| [Clipline Studio](docs/estudio.md) | The ten Skills, projects, and how to add a Skill |
 | [Every command](docs/comandos.md) | All commands and options, step by step |
 | [Settings](docs/configuracao.md) | `clipline.toml`, key by key |
 | [Panel](docs/painel.md) | Reviewing on the computer and on the phone |

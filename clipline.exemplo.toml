@@ -105,6 +105,7 @@ tela_dividida = false              # true: diálogo rápido entre duas pessoas n
 
 # [musica]
 # na_batida = true                 # a batida da música cai na primeira imagem do corte
+# efeitos = true                   # um sopro baixo quando a imagem entra
 
 [automatico]                       # o que `clipline fazer` pode fazer sem perguntar; ver docs/automatico.md
 canais = []                        # IDs dos seus canais no YouTube (UC...): baixa os vídeos deles sem perguntar
