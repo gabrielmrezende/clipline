@@ -68,6 +68,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - Na imagem dividida, a foto é cortada em volta do que precisa aparecer (o rosto, o objeto, a placa com o texto todo), e o
   que não cabe entra inteiro. O último olhar mostra a foto nessa mesma tela, e não mais em tela cheia. A folha diz certo
   se a foto é vertical, quadrada ou horizontal.
+- Na imagem dividida, a foto entra e sai na troca de tela da legenda. Antes, a frase começava na emenda e pulava para o
+  lugar de sempre na última palavra. Corte já montado não muda nem aparece como desatualizado.
+- Num corte de muitos pedaços, a parte de cima não pisca mais preta por um quadro na entrada da foto.
 - O `fazer` diz na primeira linha o que vai acontecer com as fotos e como liberar. O instalador e o `init` perguntam uma
   vez, para canal novo, se as de licença livre podem entrar sozinhas; o Enter vale não. Sem a permissão, a proposta sai numa
   procura só, e o último olhar vem depois do ok.
@@ -91,6 +94,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `clipline conferir-corte`: mede o corte pronto (formato, volume, tela preta ou parada, rosto, legenda, pontas da frase,
   palavras perdidas, começo, ritmo e créditos) e diz o segundo e o conserto. O `fazer` confere cada corte e conserta
   sozinho o que sabe, no máximo duas vezes. Ver `docs/conferencia.md`.
+- O rosto é olhado no instante exato. Antes, o quadro vinha até 0,25 s depois, e na entrada e na saída de cada foto dividida a
+  conferência via a legenda em cima do rosto sem estar: o corte era remontado à toa e saía com falha.
 - `[legenda] altura` no `clipline.toml`: sobe ou desce a legenda. O padrão continua 1530.
 - `THIRD_PARTY_NOTICES.md` com o que foi adaptado de outros projetos.
 
