@@ -74,6 +74,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `publicar programar <pasta>` e `Programar os aprovados`, no painel: propõem uma data para cada corte e mostram o resumo
   antes. `[canal] fuso` define o fuso das datas (sem a chave, continua o de Brasília).
 - Os comandos `publicar` não aceitam mais opção abreviada: `--confirma` não vale como `--confirmar`.
+- Instagram: a versão da API passa a ser a 27, porque a 21 sai do ar em 21/01/2027. Vídeo com imagem de IA leva o rótulo do
+  próprio Instagram. `publicar conectar instagram` aceita também um token do Facebook, o único caminho em que a Meta
+  documenta o envio direto do arquivo. Vídeo fora dos limites do Reels (3 s a 15 min, 300 MB) é avisado antes.
 
 ### Conferência
 - `clipline conferir-corte`: mede o corte pronto (formato, volume, tela preta ou parada, rosto, legenda, pontas da frase,

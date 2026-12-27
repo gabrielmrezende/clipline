@@ -3,10 +3,10 @@ import urllib.parse
 
 import pytest
 
-from esteira.publicar import credenciais, http
+from esteira.publicar import credenciais, http, instagram
 from esteira.publicar.credenciais import ErroConexao
 from esteira.publicar.http import ErroRede, Resultado
-from esteira.publicar.instagram import Instagram
+from esteira.publicar.instagram import Instagram, conectar, problemas_do_video
 from tests.auxiliares_publicar import DATA, TEXTOS, Cofre, Resposta, Servidor, erro_http
 
 
@@ -32,7 +32,7 @@ def _preparar(monkeypatch, respostas, renovado_ha=60.0):
 
 def _sequencia(status_final="FINISHED"):
     return [
-        Resposta(200, {"id": "C1", "uri": "https://rupload.facebook.com/ig-api-upload/v21.0/C1"}),
+        Resposta(200, {"id": "C1", "uri": "https://rupload.facebook.com/ig-api-upload/v27.0/C1"}),
         Resposta(200, {"success": True}),
         Resposta(200, {"status_code": "IN_PROGRESS"}),
         Resposta(200, {"status_code": status_final}),
@@ -47,7 +47,7 @@ def test_reels_publicado(monkeypatch, video):
     r = Instagram(esperar=esperas.append).publicar(video, TEXTOS, DATA, "")
     assert r == Resultado("publicado", "https://www.instagram.com/reel/X/", "M1")
     criar = urllib.parse.parse_qs(servidor.pedidos[0].data.decode())
-    assert servidor.pedidos[0].full_url == "https://graph.instagram.com/v21.0/U1/media"
+    assert servidor.pedidos[0].full_url == "https://graph.instagram.com/v27.0/U1/media"
     assert criar["media_type"] == ["REELS"] and criar["upload_type"] == ["resumable"]
     assert "Ice Flow" in criar["caption"][0]
     envio = servidor.pedidos[1]
@@ -114,3 +114,54 @@ def test_media_publish_falha_e_incerto(monkeypatch, video):
     _preparar(monkeypatch, _sequencia()[:4] + [erro_http(503)])
     with pytest.raises(ErroIncerto):
         Instagram(esperar=lambda s: None).publicar(video, TEXTOS, DATA, "")
+
+
+def test_a_imagem_de_ia_vai_com_o_rotulo_do_instagram(monkeypatch, video):
+    for ia, esperado in ((True, ["true"]), (False, None)):
+        servidor, _ = _preparar(monkeypatch, _sequencia())
+        Instagram(esperar=lambda s: None).publicar(video, TEXTOS, DATA, "", ia=ia)
+        assert urllib.parse.parse_qs(servidor.pedidos[0].data.decode()).get("is_ai_generated") == esperado
+
+
+def test_com_a_conta_do_facebook_vai_pelo_caminho_que_a_meta_documenta(monkeypatch, video):
+    servidor, cofre = _preparar(monkeypatch, _sequencia(), renovado_ha=90000)
+    cofre.dados["instagram:token"] = "EAAtoken"
+    assert Instagram(esperar=lambda s: None).publicar(video, TEXTOS, DATA, "").estado == "publicado"
+    assert servidor.pedidos[0].full_url == "https://graph.facebook.com/v27.0/U1/media"  # e o token de Página não é renovado
+    assert servidor.pedidos[1].get_header("Authorization") == "OAuth EAAtoken"
+
+
+@pytest.mark.parametrize("resposta", [
+    erro_http(400, {"error": {"message": "Param upload_type must be one of {}", "code": 100}}), Resposta(200, {"id": "C1"})])
+def test_a_recusa_do_envio_direto_diz_como_trocar_e_nao_se_repete(monkeypatch, video, resposta):
+    _preparar(monkeypatch, [resposta])
+    with pytest.raises(ErroRede, match="token do Facebook") as erro:
+        Instagram(esperar=lambda s: None).publicar(video, TEXTOS, DATA, "")
+    assert not erro.value.temporario
+
+
+def _pagina(nome, conta):
+    return {"name": nome, "access_token": f"EAA-{nome}", **({"instagram_business_account": {"id": conta, "username": nome.lower()}} if conta else {})}
+
+
+def test_conectar_com_o_token_do_facebook_guarda_o_da_pagina(monkeypatch, capsys):
+    servidor, cofre = _preparar(monkeypatch, [Resposta(200, {"data": [_pagina("Loja", ""), _pagina("Canal", "I7"), _pagina("Outro", "I8")]})])
+    monkeypatch.setattr(instagram, "pedir_segredo", lambda rotulo: "EAAusuario")
+    monkeypatch.setattr("builtins.input", lambda pergunta: "2")
+    conectar()
+    assert servidor.pedidos[0].full_url.startswith("https://graph.facebook.com/v27.0/me/accounts?")
+    assert (cofre.dados["instagram:token"], cofre.dados["instagram:user_id"]) == ("EAA-Outro", "I8")
+    assert "EAA" not in capsys.readouterr().out
+
+
+def test_pagina_sem_instagram_diz_o_que_falta_e_nao_troca_a_conta(monkeypatch):
+    _, cofre = _preparar(monkeypatch, [Resposta(200, {"data": [_pagina("Loja", "")]})])
+    monkeypatch.setattr(instagram, "pedir_segredo", lambda rotulo: "EAAusuario")
+    with pytest.raises(ErroConexao, match="Instagram profissional"):
+        conectar()
+    assert cofre.dados["instagram:token"] == "TK"
+
+
+def test_video_fora_dos_limites_e_avisado_antes_de_enviar():
+    assert problemas_do_video(60, 20_000_000) == []
+    assert "3 s a 15 min" in problemas_do_video(2, 1)[0] and "300 MB" in problemas_do_video(60, 400 * 1024 * 1024)[0]
