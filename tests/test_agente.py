@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from esteira import agente
+from esteira import agente, caminhos
 from esteira.contrato import ErroContrato
 
 
@@ -70,3 +70,39 @@ def test_aprendizado_compara_proposta_e_final(episodio):
     assert "Propostos: 2; mantidos: 1 (50%)" in texto
     assert "- Tirado (200.0–260.0 s)" in texto and "(50%)." in texto
     assert "- Novo" in texto and "Pergunta? → Pergunta melhor?" in texto and "+1.0" in texto
+
+
+MODELOS = (caminhos.AUTOMACAO / "Contexto.exemplo", caminhos.AUTOMACAO / "Contexto.exemplo.en")
+
+
+@pytest.mark.parametrize("modelo", MODELOS, ids=("pt", "en"))
+def test_modelo_que_ninguem_editou_nao_vai_ao_agente_como_regra_do_canal(episodio, modelo):
+    pasta, contexto = episodio
+    for arquivo in modelo.glob("*.md"):
+        if arquivo.name != "canal.md":
+            (contexto / arquivo.name).write_bytes(arquivo.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n") + b"\r\n")
+    regras = agente._contexto(contexto)
+    assert regras.count("<arquivo") == 1 and "Regra X." in regras  # só a que a pessoa escreveu
+    (contexto / "canal.md").write_bytes((modelo / "canal.md").read_bytes())
+    assert agente._contexto(contexto) == agente.SEM_REGRAS
+
+
+def test_modelo_editado_vale_como_regra(episodio):
+    _, contexto = episodio
+    modelo = (MODELOS[0] / "estilo-dos-cortes.md").read_text("utf-8")
+    (contexto / "estilo-dos-cortes.md").write_text(modelo + "- Nunca comece com risada.\n", "utf-8")
+    assert "Nunca comece com risada." in agente._contexto(contexto) and "responde a uma pergunta" in agente._contexto(contexto)
+
+
+def test_leia_que_a_pessoa_escreveu_continua_indo(episodio):
+    _, contexto = episodio
+    (contexto / "LEIA.md").write_text("Neste canal, corte sem palavrão.\n", "utf-8")
+    assert "sem palavrão" in agente._contexto(contexto)
+
+
+def test_modelo_de_uma_versao_antiga_tambem_e_exemplo(episodio, monkeypatch):
+    _, contexto = episodio
+    antigo = "# O canal\n\nModelo de antes.\n"
+    monkeypatch.setattr(agente, "MODELOS_DE_ANTES", frozenset({agente._marca(antigo)}))
+    (contexto / "canal.md").write_text(antigo, "utf-8")
+    assert agente._contexto(contexto) == agente.SEM_REGRAS
