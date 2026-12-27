@@ -39,6 +39,7 @@ COMANDOS_PROIBIDOS = [
     (r"\b(Register|Unregister|Set|New)-ScheduledTask\b|\bcrontab\b|\bsystemctl\b|\blaunchctl\b",
      "Tarefas agendadas (Agendador, cron, systemd, launchd) são configuradas pelo dono."),
     (r"\bpublicar\s+desinstalar-tarefa\b", "A tarefa de publicação é do dono."),
+    (r"\bvigiar\b[^|;&\n]*--(des)?l", "Ligar e desligar a vigia muda o computador: peça ao dono para rodar o comando."),
 ]
 
 # Escrever ou apagar em pastas protegidas, pelo shell.
@@ -68,6 +69,7 @@ CAMINHOS_PROIBIDOS = [
     (r"(^|[\\/])postagens\.json$", "A fila de publicação só muda pelos comandos e pelo painel."),
     (r"(^|[\\/])aprovado\.json$", "O registro de aprovação só muda pelo painel."),
     (r"(^|[\\/])publicacao\.json$", "O modo de publicação é decisão do dono."),
+    (r"(^|[\\/])vigia\.json$", "O que a vigia já viu e o limite do dia só mudam por ela."),
     (r"(^|[\\/])\.claude[\\/](settings(\.local)?\.json|hooks[\\/])", "As travas do agente só mudam pelo dono."),
     (r"(^|[\\/])\.codex[\\/](hooks\.json|config\.toml)", "As travas do agente só mudam pelo dono."),
     (r"(^|[\\/])\.env($|\.)", "Arquivos de segredo não são editados pelo agente."),
@@ -85,6 +87,7 @@ ARQUIVOS_NO_SHELL = [
     (_ANTES + r"postagens\.json" + _DEPOIS, "A fila de publicação só muda pelos comandos e pelo painel."),
     (_ANTES + r"aprovado\.json" + _DEPOIS, "O registro de aprovação só muda pelo painel."),
     (_ANTES + r"publicacao\.json" + _DEPOIS, "O modo de publicação é decisão do dono."),
+    (_ANTES + r"vigia\.json" + _DEPOIS, "O que a vigia já viu e o limite do dia só mudam por ela."),
     (_ANTES + r"\.claude[\\/]+(settings(\.local)?\.json|hooks)" + r"\b", "As travas do agente só mudam pelo dono."),
     (_ANTES + r"\.codex[\\/]+(hooks\.json|config\.toml)" + _DEPOIS, "As travas do agente só mudam pelo dono."),
     (_ANTES + r"\.env(\.[\w-]+)?" + _DEPOIS, "Arquivos de segredo não são editados pelo agente."),

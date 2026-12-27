@@ -22,7 +22,9 @@ a esteira pode baixar e gastar sozinha, isso deixou de ser detalhe. A versão no
 - nega escrever pelo terminal (Bash e PowerShell) no `clipline.toml`, nas travas, na fila de publicação, no registro
   de aprovação, no modo de publicação e em `.env`, inclusive com `tee`, `sed -i`, `Add-Content` e `python -c`;
 - continua deixando ler esses arquivos (`cat clipline.toml`, `grep x clipline.toml > saida.txt`);
-- entende o `apply_patch`, a ferramenta de escrita do Codex.
+- entende o `apply_patch`, a ferramenta de escrita do Codex;
+- nega `vigiar --ligar` e `vigiar --desligar`, que mexem no agendador do seu computador, e escrever no `vigia.json`, que
+  guarda desde quando a vigia vale e quantos episódios ela já fez hoje. Rodar `vigiar` sozinho continua livre.
 
 Continua sendo uma lista de padrões: um script que monta o comando em partes passa. Por isso publicar, gastar e
 aprovar só acontecem de verdade no painel. Ver [`docs/seguranca-do-agente.md`](../docs/seguranca-do-agente.md).
