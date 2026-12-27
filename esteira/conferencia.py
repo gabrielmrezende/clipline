@@ -1,8 +1,8 @@
 """Conferência do corte pronto: o que dá para medir no corte.mp4 antes de a pessoa abrir.
 
-Formato, som, tela preta ou parada, rosto, legenda, pontas da fala, palavras perdidas, começo, ritmo e créditos. Cada
-item sai com o que foi medido, o que fazer e, quando a esteira sabe consertar, a ação (ver `consertos.py`). O contraste,
-a hora e a falta de legenda e o cartão do gancho são medidos em `conferencia_visual.py`.
+Formato, som, tela preta ou parada, rosto, enquadramento, legenda, pontas da fala, palavras perdidas, começo, ritmo e
+créditos. Cada item sai com o que foi medido, o que fazer e, quando a esteira sabe consertar, a ação (ver
+`consertos.py`). O contraste, a hora, a falta de legenda e o cartão do gancho são medidos em `conferencia_visual.py`.
 
 Os limites de som, tela preta, legenda sobre o rosto e fala ouvida de volta partem do quality-check do contentskills
 (MIT, Copyright (c) Blotato; ver THIRD_PARTY_NOTICES.md), ajustados ao formato daqui: faixa do vídeo no meio, legenda
@@ -21,10 +21,11 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
-from esteira import caminhos, config, fala, foto_em_cima, idiomas
+from esteira import caminhos, conferir_quadro, config, fala, foto_em_cima, idiomas
 from esteira.aparencia import resolver
 from esteira.caminhos import FONTES
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
+from esteira.conferir_quadro import Defeito
 from esteira.dividida import intervalos_na_saida
 from esteira.legenda import _chave
 from esteira.leitura import QuemOnde, falas_do_corte, tamanho_do_video
@@ -32,7 +33,7 @@ from esteira.midia import ErroMidia, executar_ffmpeg, saida_ffmpeg, sondar
 from esteira.modelos import Corte, Cue, Palavra
 from esteira.na_tela import janelas, onde_aparece
 from esteira.planos import Plano, dividir_em_segmentos
-from esteira.quadro import Fonte
+from esteira.quadro import FAIXA, Fonte, disposicao
 from esteira.receita import VOLUME_MINIMO, ImagemNoVideo, Receita, duracao_principal, ler_receita
 from esteira.transcrever import ler_palavras
 
@@ -55,6 +56,7 @@ ROSTO_VISIVEL = 0.8  # fração do rosto que precisa aparecer para contar
 PASSO_DE_QUEM_FALA = 0.25
 ROSTO_NA_BORDA = 0.2  # fração dos quadros com rosto em que ele encosta na borda
 COBERTURA_DO_ROSTO = 0.03
+BORDA_BORRADA = 14.0  # px da tela; ver `nitidez.largura_das_bordas`
 MARGEM_LATERAL = 40
 BASE_DOS_APPS = 1500  # y em que o Shorts e os Reels começam a cobrir o vídeo (o TikTok começa em 1440)
 PERDIDAS_SEGUIDAS = 3
@@ -323,10 +325,45 @@ def _fonte():
     return ImageFont.truetype(str(FONTES / "Montserrat-Bold.ttf"), CORPO_DA_FONTE)
 
 
-def caixa_da_legenda(cue: Cue, no_meio: bool, topo: int) -> Caixa:
+def julgar_quadro(
+    parte: float, cortados: list[Defeito], rapidos: list[Defeito], bordas: list[tuple[float, Plano, float]], consertavel: bool,
+) -> list[Item]:
+    """`parte`: dos momentos com rosto, em quantos todos aparecem inteiros. `bordas`: ver `conferir_quadro.medir_bordas`."""
+    conserto, acao = "ajuste o enquadramento no painel, em edição avançada", "quadro" if consertavel else ""
+    itens = []
+    tempos = [d.tempo for d in cortados]
+    seguidos = [(a, b) for a, b in _juntar_tempos(tempos, conferir_quadro.PASSO) if b - a > conferir_quadro.CORTADO_SEGUIDO]
+    if parte < conferir_quadro.ROSTO_INTEIRO or seguidos:
+        onde = _trechos(seguidos) if seguidos else _tempo(tempos[0])
+        itens.append(Item("quadro", FALHA, f"há rosto cortado pela borda em {1 - parte:.0%} do vídeo: {onde}", conserto, tempos[0], acao))
+    if rapidos:
+        itens.append(Item("quadro", FALHA, f"a imagem corre atrás da pessoa rápido demais em {_tempo(rapidos[0].tempo)}", conserto,
+                          rapidos[0].tempo, acao))
+    borrados = [(t, plano) for t, plano, borda in bordas if borda > BORDA_BORRADA]
+    if borrados:
+        ampliados = [t for t, plano in borrados if disposicao(plano) != FAIXA]
+        itens.append(Item("quadro", FALHA if ampliados and consertavel else AVISO, f"o rosto está borrado em {_tempo(borrados[0][0])}: o "
+                          "episódio tem pouca definição para esse tamanho", "use uma versão do episódio em mais qualidade, se houver",
+                          borrados[0][0], acao if ampliados else ""))
+    return itens or [Item("quadro", OK, f"rostos inteiros em {parte:.0%} do vídeo, sem movimento brusco")]
+
+
+def _juntar_tempos(tempos: list[float], passo: float) -> list[tuple[float, float]]:
+    """Os momentos seguidos, a cada `passo`, como trechos."""
+    trechos: list[list[float]] = []
+    for t in tempos:
+        if trechos and t - trechos[-1][1] <= passo:
+            trechos[-1][1] = t + passo / 2
+        else:
+            trechos.append([max(0.0, t - passo / 2), t + passo / 2])
+    return [(a, b) for a, b in trechos]
+
+
+def caixa_da_legenda(cue: Cue, emenda: float | None, topo: int) -> Caixa:
+    """`emenda`: a altura do meio da legenda num trecho de duas metades; None: ela começa em `topo`."""
     largura = max(_fonte().getlength(linha) for linha in cue.linhas)
     altura = TAMANHO_DA_FONTE * len(cue.linhas)
-    y = ALTURA / 2 - altura / 2 if no_meio else topo
+    y = topo if emenda is None else emenda - altura / 2
     return LARGURA / 2 - largura / 2, y, LARGURA / 2 + largura / 2, y + altura
 
 
@@ -339,7 +376,7 @@ def _cobertura(rosto: Caixa, outra: Caixa) -> float:
 
 def julgar_legenda(
     cues: list[Cue], divididos: list[tuple[float, float]], rostos: dict[float, list[Caixa]], topo: int,
-    caixas: list[Caixa] | None = None,
+    caixas: list[Caixa] | None = None, *, consertavel: bool = False,
 ) -> list[Item]:
     """`cues`: as telas que aparecem (sem as que uma imagem esconde). `caixas`: onde cada uma está, quando já se sabe."""
     if not cues:
@@ -348,7 +385,9 @@ def julgar_legenda(
     largas = []
     por_cima: list[float] = []
     for k, cue in enumerate(cues):
-        caixa = caixas[k] if caixas else caixa_da_legenda(cue, _dentro((cue.inicio + cue.fim) / 2, divididos), topo)
+        meio = (cue.inicio + cue.fim) / 2
+        caixa = caixas[k] if caixas else caixa_da_legenda(
+            cue, next((getattr(d, "y", ALTURA / 2) for d in divididos if _dentro(meio, [d])), None), topo)
         if caixa[0] < MARGEM_LATERAL:
             largas.append(cue)
         for t, faces in rostos.items():
@@ -359,7 +398,8 @@ def julgar_legenda(
                           "quebre a tela em duas no painel, em edição avançada", largas[0].inicio))
     if por_cima:
         itens.append(Item("legenda", FALHA, f"a legenda passa por cima do rosto em {len(por_cima)} momentos, o primeiro em "
-                          f"{_tempo(min(por_cima))}", "ajuste o enquadramento no painel, em edição avançada", min(por_cima)))
+                          f"{_tempo(min(por_cima))}", "ajuste o enquadramento no painel, em edição avançada", min(por_cima),
+                          "quadro" if consertavel else ""))
     base = topo + 2 * TAMANHO_DA_FONTE
     if base > BASE_DOS_APPS:
         itens.append(Item("legenda-apps", AVISO, f"a legenda vai até a altura {base}, e o Shorts e os Reels cobrem o vídeo a "
@@ -609,7 +649,7 @@ def conferir_corte(
     vistas = na_tela.vistas(com_a_fala, visual, idioma, cobertos, divididos)
     telas = [v.cue for v in vistas]
     relatorio = Relatorio(numero, video=marca_do_video(video), data=agora().isoformat(timespec="seconds"))
-    itens, caixas = relatorio.itens, {}
+    itens, caixas, vistos = relatorio.itens, {}, []
 
     def do_som() -> list[Item]:
         relatorio.medidas.update(medir_som(video, duracao))
@@ -626,10 +666,34 @@ def conferir_corte(
         quem = quem_fala(pasta, corte) if quem_fala else None
         if quem is None:
             return [Item("quem-fala", PULADO, "se quem fala está na tela: " + ("faltam os modelos de rosto (clipline doctor)" if quem_fala else "não foi pedido"))]
+        vistos.append(quem)
         instantes = acompanhar_quem_fala(quem, segmentos, _fonte_do_episodio(pasta), visual.altura)
         relatorio.medidas["quem_fala"] = [
             [round(i.tempo, 2), i.plano.inicio, i.pessoa, i.na_tela] for i in instantes if i.na_fonte and not i.na_tela]
         return julgar_quem_fala(instantes, cobertos, ajustes.acha_quem_fala)
+
+    def do_quadro() -> list[Item]:
+        if not vistos:
+            return [Item("quadro", PULADO, "se os rostos aparecem inteiros: não deu para ver os rostos do episódio")]
+        fonte, topo = _fonte_do_episodio(pasta), visual.altura
+        parte, cortados = conferir_quadro.rostos_cortados(vistos[0], segmentos, fonte, topo, lambda t: _dentro(t, cobertos))
+        rapidez, rapidos = conferir_quadro.recortes_rapidos(segmentos, fonte, topo)
+        bordas = conferir_quadro.medir_bordas(video, {t: c for t, c in caixas.items() if not _dentro(t, cobertos)}, segmentos)
+        borrados = [Defeito(conferir_quadro.BORRADO, plano.inicio, "", t) for t, plano, b in bordas if b > BORDA_BORRADA]
+        relatorio.medidas |= {
+            "rostos_inteiros": round(parte, 3), "rapidez": round(rapidez, 2), "bordas": [round(b, 1) for _, _, b in bordas],
+            "defeitos_do_quadro": [[d.motivo, d.plano, d.pessoa, round(d.tempo, 2)] for d in cortados + rapidos + borrados]}
+        return julgar_quadro(parte, cortados, rapidos, bordas, ajustes.acha_quem_fala)
+
+    def da_legenda() -> list[Item]:
+        if vistas and visual.nova:
+            achados = na_tela.julgar_lugar(vistas, caixas, consertavel=ajustes.acha_quem_fala)
+        else:
+            achados = julgar_legenda(telas, divididos, caixas, visual.altura, [v.caixa for v in vistas], consertavel=ajustes.acha_quem_fala)
+        em = [i.em for i in achados if i.acao == "quadro"]
+        planos = {plano.inicio for t, _, plano in conferir_quadro.momentos(segmentos) if em and abs(t - em[0]) <= conferir_quadro.PASSO}
+        relatorio.medidas.setdefault("defeitos_do_quadro", []).extend([conferir_quadro.LEGENDA, p, "", em[0]] for p in sorted(planos))
+        return achados
 
     def das_palavras() -> list[Item]:
         ouvidas = ouvir(video, duracao) if ouvir else None
@@ -637,11 +701,6 @@ def conferir_corte(
             return [Item("palavras", PULADO, "ouvir o corte de novo: " + ("o faster-whisper não está instalado" if ouvir else "não foi pedido"))]
         com_folga = receita.musica is not None and receita.musica.volume_db > VOLUME_MINIMO
         return julgar_palavras(receita.legenda, ouvidas, com_folga)
-
-    def da_legenda() -> list[Item]:
-        if vistas and visual.nova:
-            return na_tela.julgar_lugar(vistas, caixas)
-        return julgar_legenda(telas, divididos, caixas, visual.altura, [v.caixa for v in vistas])
 
     def da_fala_escrita() -> list[Item]:
         if not palavras:
@@ -659,6 +718,7 @@ def conferir_corte(
     _isolado(itens, "imagem", lambda: julgar_imagem(medir_imagem(video, duracao)))
     _isolado(itens, "rosto", dos_rostos)
     _isolado(itens, "quem-fala", de_quem_fala)
+    _isolado(itens, "quadro", do_quadro)
     _isolado(itens, "legenda", da_legenda)
     _isolado(itens, "contraste", lambda: na_tela.julgar_contraste(na_tela.medir_contraste(video, vistas)))
     if telas:

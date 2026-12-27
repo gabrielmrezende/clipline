@@ -164,7 +164,7 @@ def test_conserto_leva_o_quadro_para_quem_fala():
         return julgar_quem_fala(acompanhar_quem_fala(quem, [(p.inicio, p.fim, p) for p in lista], fonte, 1250), [], True)[0]
 
     assert (julgar(planos).estado, julgar(planos).acao) == (FALHA, "quadro")
-    novos = consertos.consertar_quadros(planos, {0: "P1"}, quem)
+    novos = consertos.consertar_quadros(planos, {0: "P1"}, quem, fonte, 1250)
     assert julgar(novos).estado == "ok" and novos[1] == planos[1]
 
 
@@ -176,7 +176,7 @@ def test_conserto_nao_mexe_no_enquadramento_do_dono(mesa, monkeypatch):
     gravar_receita(trabalho, Receita([(0.0, 20.0)], ruins, [], None))
     pessoa = ler_falas(trabalho.parent, corte).falando(15)
     relatorio = Relatorio(1, [Item("quem-fala", FALHA, "fora")], medidas={"quem_fala": [[12.0, 0, pessoa, False]]})
-    r = SimpleNamespace(destino=lambda c: trabalho.parent)
+    r = SimpleNamespace(destino=lambda c: trabalho.parent, pasta=mesa)
     monkeypatch.setattr(autoria, "e_nosso", lambda destino, arquivo: False)
     with pytest.raises(ValueError, match="mudado por você"):
         consertos._refazer_quadros(r, corte, relatorio)

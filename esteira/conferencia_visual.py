@@ -190,7 +190,7 @@ def julgar_contraste(medidos: list[tuple[float, Vista]]) -> list[Item]:
 # --- lugar ----------------------------------------------------------------------------------------------------------
 
 
-def julgar_lugar(telas: list[Vista], rostos: dict[float, list[Caixa]]) -> list[Item]:
+def julgar_lugar(telas: list[Vista], rostos: dict[float, list[Caixa]], *, consertavel: bool = False) -> list[Item]:
     """Só para os estilos novos: dentro da área livre dos aplicativos e fora do rosto."""
     itens, (esquerda, cima, direita, baixo) = [], AREA_LIVRE
     fora = [v for v in telas if v.caixa[0] < esquerda - 2 or v.caixa[2] > direita + 2]
@@ -202,7 +202,7 @@ def julgar_lugar(telas: list[Vista], rostos: dict[float, list[Caixa]]) -> list[I
     if por_cima:
         itens.append(Item("legenda", FALHA, f"a legenda passa por cima do rosto em {len(por_cima)} momentos, o primeiro em "
                           f"{_tempo(min(por_cima))}", "peça \"legenda mais para baixo\" em Refazer ou ajuste o enquadramento no painel",
-                          min(por_cima)))
+                          min(por_cima), "quadro" if consertavel else ""))
     fundo, topo = max(v.caixa[3] for v in telas), min(v.caixa[1] for v in telas)
     if fundo > baixo + 2:
         itens.append(Item("legenda-apps", AVISO, f"a legenda vai até a altura {fundo:.0f}, e o TikTok cobre o vídeo a partir de {baixo} com o "

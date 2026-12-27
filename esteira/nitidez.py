@@ -22,6 +22,7 @@ CORES_DO_DESENHO = 0.6  # desenho e tela: as 4 cores mais comuns cobrem mais que
 TRACOS_DO_DESENHO = 0.02  # ...e há mais que isso de traços fortes (câmera em fundo escuro tem poucas cores e poucos traços)
 TRACO_FORTE = 60  # diferença de cinza entre vizinhos
 MARGEM_DA_AREA = 0.03
+MOMENTOS_DA_AREA = (0.15, 0.5, 0.75, 0.95)  # fração da cena de desenho ou slide
 AREA_MINIMA = 0.55  # o recorte do conteúdo não aproxima mais que isso: cartão pequeno no meio da tela ficaria enorme
 
 
@@ -65,8 +66,8 @@ def borda_do_rosto(cinza, rosto: Rosto) -> float | None:
     return largura_das_bordas(recorte) if recorte.size else None
 
 
-def e_grafica(imagem) -> bool:
-    """Desenho, slide ou tela de computador: poucas cores e muitos traços fortes. `imagem`: PIL, em RGB."""
+def cores_e_tracos(imagem) -> tuple[float, float]:
+    """Quanto da imagem (PIL, em RGB) têm as 4 cores mais comuns, e quanto dela são traços fortes."""
     import numpy as np
 
     pequena = np.asarray(imagem.resize((640, 360)))
@@ -74,11 +75,20 @@ def e_grafica(imagem) -> bool:
     contagem = np.sort(np.bincount((tons[..., 0] * 256 + tons[..., 1] * 16 + tons[..., 2]).ravel()))[::-1]
     cinza = np.asarray(imagem.resize((640, 360)).convert("L")).astype(np.int32)
     tracos = (np.abs(np.diff(cinza, axis=1)) > TRACO_FORTE).mean()
-    return bool(contagem[:4].sum() / tons[..., 0].size >= CORES_DO_DESENHO and tracos >= TRACOS_DO_DESENHO)
+    return float(contagem[:4].sum() / tons[..., 0].size), float(tracos)
 
 
-def area_com_conteudo(cinza) -> tuple[float, float, float, float] | None:
-    """A parte do quadro com texto e figuras, sem as margens lisas. None: ela já ocupa quase tudo."""
+def e_grafica(medidas: list[tuple[float, float]]) -> bool:
+    """Desenho, slide ou tela de computador: poucas cores e muitos traços fortes, na média dos quadros da cena (um
+    desenho que está sendo feito começa quase sem traços)."""
+    if not medidas:
+        return False
+    cores, tracos = (sum(v) / len(medidas) for v in zip(*medidas))
+    return cores >= CORES_DO_DESENHO and tracos >= TRACOS_DO_DESENHO
+
+
+def _limites_do_conteudo(cinza) -> tuple[float, float, float, float] | None:
+    """x0, y0, x1, y1 (frações) de onde há traços; None: imagem lisa."""
     import numpy as np
 
     g = cinza.astype(np.int32)
@@ -91,16 +101,25 @@ def area_com_conteudo(cinza) -> tuple[float, float, float, float] | None:
     colunas, linhas = np.nonzero(tracos.sum(axis=0) >= 2)[0], np.nonzero(tracos.sum(axis=1) >= 2)[0]
     if not len(colunas) or not len(linhas):
         return None
+    return (float(colunas[0] + borda_x) / largura, float(linhas[0] + borda_y) / altura,
+            float(colunas[-1] + borda_x) / largura, float(linhas[-1] + borda_y) / altura)
 
-    def esticar(menor: float, maior: float) -> tuple[float, float]:
-        menor, maior = menor - MARGEM_DA_AREA, maior + MARGEM_DA_AREA
-        falta = max(0.0, AREA_MINIMA - (maior - menor)) / 2
-        menor, maior = menor - falta, maior + falta
-        menor, maior = menor - max(0.0, maior - 1), maior - min(0.0, menor)
-        return max(menor, 0.01), min(maior, 0.99)
 
-    x0, x1 = esticar((colunas[0] + borda_x) / largura, (colunas[-1] + borda_x) / largura)
-    y0, y1 = esticar((linhas[0] + borda_y) / altura, (linhas[-1] + borda_y) / altura)
+def _com_folga(menor: float, maior: float) -> tuple[float, float]:
+    menor, maior = menor - MARGEM_DA_AREA, maior + MARGEM_DA_AREA
+    falta = max(0.0, AREA_MINIMA - (maior - menor)) / 2
+    menor, maior = menor - falta, maior + falta
+    menor, maior = menor - max(0.0, maior - 1), maior - min(0.0, menor)
+    return max(menor, 0.01), min(maior, 0.99)
+
+
+def area_com_conteudo(cinzas: list) -> tuple[float, float, float, float] | None:
+    """A parte do quadro com texto e figuras em qualquer uma das imagens (numpy, em cinza), sem as margens lisas."""
+    limites = [achado for achado in map(_limites_do_conteudo, cinzas) if achado is not None]
+    if not limites:
+        return None
+    x0, x1 = _com_folga(min(v[0] for v in limites), max(v[2] for v in limites))
+    y0, y1 = _com_folga(min(v[1] for v in limites), max(v[3] for v in limites))
     return x0, y0, x1, y1
 
 
@@ -118,30 +137,42 @@ def _rosto_em(rosto: Rosto, tempo: float, amostras: dict[str, list[Amostra]]) ->
     return rosto if perto is None else Rosto(rosto.pessoa, perto.x, perto.y, rosto.largura, rosto.altura)
 
 
-def olhar_cena(video: Path, amostras: dict[str, list[Amostra]], cena: Cena, rostos: list[Rosto]) -> Olhar:
-    """Abre QUADROS_POR_CENA quadros da cena no tamanho original. Sem conseguir abrir, devolve o que não atrapalha."""
-    import numpy as np
+def _abrir_quadros(video: Path, tempos: list[float]) -> list:
+    """[(tempo, imagem em RGB)] no tamanho original, sem os que não abriram."""
     from PIL import Image
 
-    graficas, areas, bordas = [], [], {}
+    abertas = []
     with tempfile.TemporaryDirectory(prefix="quadro-") as pasta:
-        for i, tempo in enumerate(_tempos(cena, rostos, amostras)):
+        for i, tempo in enumerate(tempos):
             arquivo = Path(pasta) / f"{i}.png"
             try:
                 executar_ffmpeg(["-ss", f"{tempo:.3f}", "-i", str(video), "-frames:v", "1", str(arquivo)])
-                with Image.open(arquivo) as aberta:
-                    imagem = aberta.convert("RGB")
+                with Image.open(arquivo) as imagem:
+                    abertas.append((tempo, imagem.convert("RGB")))
             except (ErroMidia, OSError):
                 continue
-            cinza = np.asarray(imagem.convert("L"))
-            graficas.append(e_grafica(imagem))
-            if not rostos or graficas[-1]:
-                areas.append(area_com_conteudo(cinza))
-            for rosto in rostos:
-                medida = borda_do_rosto(cinza, _rosto_em(rosto, tempo, amostras))
-                if medida is not None:  # o quadro mais nítido: o outro pode ter pego a pessoa em movimento
-                    bordas[rosto.pessoa] = min(medida, bordas.get(rosto.pessoa, medida))
-    return Olhar(bool(graficas) and all(graficas), _uniao(areas), bordas)
+    return abertas
+
+
+def olhar_cena(video: Path, amostras: dict[str, list[Amostra]], cena: Cena, rostos: list[Rosto]) -> Olhar:
+    """Abre QUADROS_POR_CENA quadros da cena no tamanho original. Sem conseguir abrir, devolve o que não atrapalha."""
+    import numpy as np
+
+    quadros = _abrir_quadros(video, _tempos(cena, rostos, amostras))
+    grafica = e_grafica([cores_e_tracos(imagem) for _, imagem in quadros])
+    if grafica or not rostos:
+        # o desenho cresce e o slide ganha itens: a área é a de tudo o que aparece até o fim da cena
+        duracao = cena.fim - cena.inicio
+        quadros += _abrir_quadros(video, [cena.inicio + duracao * f for f in MOMENTOS_DA_AREA]) if grafica else []
+        return Olhar(grafica, area_com_conteudo([np.asarray(imagem.convert("L")) for _, imagem in quadros]))
+    bordas: dict[str, float] = {}
+    for tempo, imagem in quadros:
+        cinza = np.asarray(imagem.convert("L"))
+        for rosto in rostos:
+            medida = borda_do_rosto(cinza, _rosto_em(rosto, tempo, amostras))
+            if medida is not None:  # o quadro mais nítido: o outro pode ter pego a pessoa em movimento
+                bordas[rosto.pessoa] = min(medida, bordas.get(rosto.pessoa, medida))
+    return Olhar(False, None, bordas)
 
 
 QUADROS_POR_SEGUNDO = 5
@@ -195,9 +226,3 @@ def com_transicoes(limites: list[float], trocas: list[float]) -> list[float]:
     """Os limites de cena mais as trocas que não estão coladas em nenhum deles."""
     novas = [t for t in trocas if all(abs(t - limite) >= DISTANCIA_DOS_LIMITES for limite in limites)]
     return sorted([*limites, *novas])
-
-
-def _uniao(areas: list) -> tuple[float, float, float, float] | None:
-    if not areas or None in areas:
-        return None
-    return (min(a[0] for a in areas), min(a[1] for a in areas), max(a[2] for a in areas), max(a[3] for a in areas))
