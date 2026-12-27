@@ -292,11 +292,24 @@ Extrai o áudio em WAV mono 16 kHz, separa as vozes e renomeia os rótulos para
 Sem nenhum dos dois, ou com falha do modelo, para com mensagem clara (o token nunca aparece).
 
 Medido com o pyannote na GPU: 127 s para 45 min de episódio, 3 vozes, 492 trechos.
-Medido com o local num podcast da NASA de 58 min, contra a transcrição oficial com nomes: 98% do tempo de fala na
-pessoa certa, as quatro vozes achadas sem dizer quantas eram, e todos os 144 turnos de 3 s ou mais certos.
-Interjeição de menos de 0,5 s ("yeah") quase sempre fica com quem falava em volta (7 de 40 certas): não troca o
-enquadramento, mas aparece no nome errado em `texto-falantes.md`. Levou 2 min 30 s em 4 núcleos de um computador
-de 16.
+O caminho local foi medido em dois programas, sem dizer quantas pessoas eram:
+
+| | Podcast da NASA, 58 min, inglês | NBR Entrevista, 24 min, português |
+|---|---|---|
+| Papel | os limites de junção foram **ajustados nele** | só conferência: nada foi ajustado para ele |
+| Referência | transcrição oficial com nomes | nomes postos à mão, pelo texto e pela imagem |
+| Tempo de fala na pessoa certa | 98% | 97,5% |
+| Vozes achadas | 4 de 4 | 7 de 8 |
+| Turnos de 3 s ou mais certos | 144 de 144 | 56 de 58 |
+| Tempo na CPU (4 núcleos) | 2 min 30 s | 2 min 6 s |
+
+Dois programas são pouco: num estúdio diferente o número pode ser outro. O que já se viu errar:
+
+- **Quem fala muito pouco pode ser juntado a outra pessoa.** No programa em português, dois homens com 9 s e 6 s de
+  fala viraram uma voz só. Num corte com os dois, a fala de um conta como do outro. Com gente assim no corte, confira o
+  enquadramento.
+- **Interjeição de menos de 0,5 s** ("yeah") quase sempre fica com quem falava em volta (7 de 40 certas na NASA). Não
+  troca o enquadramento, mas aparece no nome errado em `texto-falantes.md`.
 
 ### 7.3 Escolha dos cortes (Claude)
 
