@@ -2,18 +2,18 @@
 # Sem GPU e sem faster-whisper/pyannote: os testes usam falsos para os modelos e para as APIs.
 # Versões fixas para a CI ser reproduzível; o Dependabot propõe as novas uma vez por mês.
 # Uso: python -m pip install -r requirements-ci.txt
-fastapi==0.165.0
+fastapi==0.168.4
 httpx==0.29.0
 keyring==25.7.0
 numpy==2.5.5
 opencv-python-headless==5.1.0.95
 pillow==13.0.0
 pytest==9.2.0
-pytest-xdist==3.8.0
-ruff==0.17.6
+pytest-xdist==3.9.0
+ruff==0.17.8
 tzdata==2026.6; platform_system == "Windows"
-uvicorn==0.54.0
+uvicorn==0.58.0
 # Extras opcionais (entrada, mcp e ia): sem eles, os testes que os usam são pulados.
-anthropic==2.14.0
-mcp==2.3.0
-yt-dlp==2026.11.23
+anthropic==2.25.0
+mcp==2.4.1
+yt-dlp==2026.12.12
