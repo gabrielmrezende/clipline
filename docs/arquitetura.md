@@ -269,7 +269,7 @@ python -m esteira transcrever "<video>" --quadro "Meu Podcast" --numero 3 --conv
 4. Grava `texto.md` e `palavras.json` de forma atômica (arquivo `.tmp` e
    depois `replace`), para não deixar transcrição parcial.
 
-As DLLs CUDA (cuBLAS, cuDNN) vêm de pacotes pip da NVIDIA e são registradas
+As bibliotecas CUDA (cuBLAS, cuDNN) vêm de pacotes pip da NVIDIA (extra `gpu`) e são registradas
 em tempo de execução (`_registrar_dlls_nvidia`).
 
 ### 7.2 `vozes`
