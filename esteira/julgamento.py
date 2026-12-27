@@ -11,8 +11,8 @@ from pathlib import Path
 
 from esteira import caminhos, config, idiomas
 from esteira.agente import LIMITE_TRANSCRICAO, _contexto
-from esteira.citacoes import achar, fichas
-from esteira.contrato import conferir_aprovados, conferir_pedidos
+from esteira.citacoes import ASPAS_DUPLAS, achar, citacoes_falsas
+from esteira.contrato import LIMITE_DO_GANCHO, conferir_aprovados, conferir_pedidos
 from esteira.modelos import Palavra
 from esteira.motor import Pergunta
 from esteira.musica import CLIMAS_VALIDOS
@@ -26,6 +26,7 @@ SKILLS = caminhos.AUTOMACAO / "skills"  # a fonte; .claude/skills e .agents/skil
 CRITERIOS = {"gancho": "gancho", "autonomia": "autonomia", "clareza": "clareza", "contexto": "risco de contexto",
              "interesse": "interesse"}
 NOTA_DE_CONTEXTO = 7  # abaixo disto, um corte automático não sai: alguém precisa ler e justificar
+NOTA_DE_GANCHO = 6  # abaixo disto, o começo não segura ninguém: só entra se faltar corte melhor, e com aviso
 FOLGA_DO_TRECHO = 12.0  # segundos que o código pode mexer em cada ponta para cair em fronteira de frase
 JANELA_DA_FALA = 30.0  # o agente só vê o segundo em que cada bloco começa: a frase copiada pode estar mais adiante
 PAUSA_DA_MULETA = 1.0  # "Right." no começo sai se a frase seguinte vem logo
@@ -109,11 +110,16 @@ frase do corte, e é por elas que a esteira acha o ponto exato (a transcrição 
 termine num "certo" ou "é" solto de quem está ouvindo.
 
 Dê as cinco notas da skill (0 a 10). Em "contexto", 10 é nenhum risco de o recorte mudar o sentido da fala: leia o que
-vem antes e depois. Um corte com "contexto" abaixo de {NOTA_DE_CONTEXTO} não entra no automático."""
+vem antes e depois. Um corte com "contexto" abaixo de {NOTA_DE_CONTEXTO} não entra no automático. A nota de "gancho" é
+da abertura copiada, não do assunto: abaixo de {NOTA_DE_GANCHO}, o corte só entra se não houver nada melhor. Menos cortes
+é melhor do que corte para completar a conta.
+
+O texto de "gancho" aparece na tela nos primeiros segundos: até 8 palavras e {LIMITE_DO_GANCHO} caracteres. Entre aspas, só o que
+foi dito no corte, com as mesmas palavras."""
     resposta = f"""{{"cortes": [{{"titulo": "até {LIMITE_TITULO} caracteres", "inicio": 724.1, "fim": 801.4,
   "clima": "{'|'.join(CLIMAS_VALIDOS)}", "instagram": true,
   "notas": {{"gancho": 8, "autonomia": 9, "clareza": 7, "contexto": 9, "interesse": 8}},
-  "abertura": "primeira frase, copiada", "encerramento": "última frase, copiada", "gancho": "até 8 palavras",
+  "abertura": "primeira frase, copiada", "encerramento": "última frase, copiada", "gancho": "até {LIMITE_DO_GANCHO} caracteres",
   "porque": "por que funciona", "riscos": "o que conferir"}}],
  "descartados": [{{"titulo": "...", "inicio": 0.0, "fim": 0.0, "motivo": "..."}}]}}"""
     dados = f"<episodio>{json.dumps(ficha, ensure_ascii=False)}</episodio>\n\n<transcricao>\n{texto[:LIMITE_TRANSCRICAO]}{aviso}\n</transcricao>"
@@ -241,48 +247,87 @@ def _comum(a: tuple[float, float], b: tuple[float, float]) -> float:
     return max(0.0, dentro) / max(1e-9, min(a[1] - a[0], b[1] - b[0]))
 
 
+def _gancho_que_vale(texto: str, fala: str) -> tuple[str, str]:
+    """(o texto para a tela, o que avisar). Gancho que não passa não é gravado, mas o corte entra do mesmo jeito."""
+    if not texto:
+        return "", ""
+    if len(texto) > LIMITE_DO_GANCHO:
+        return "", f"o texto de gancho passou de {LIMITE_DO_GANCHO} caracteres e ficou de fora: “{texto}”"
+    problemas = problemas_com_a_fala({"gancho": texto}, fala)
+    return ("", f"o texto de gancho ficou de fora ({problemas[0].removeprefix('gancho: ')})") if problemas else (texto, "")
+
+
 def montar_cortes(
     dados: dict, palavras: list[Palavra], minimo: float, maximo: float, quantos: int | None = None,
 ) -> tuple[Escolhidos, list[str]]:
     """Os cortes prontos para o aprovados.json e o que impediu cada um dos outros de entrar."""
-    saida, problemas = Escolhidos(), []
+    saida, problemas, cabem = Escolhidos(), [], []
     lista = dados.get("cortes")
     if not isinstance(lista, list) or not lista:
         return saida, ['falta a lista "cortes", com pelo menos um corte']
+
+    def descartar(corte: dict, motivo: str) -> None:
+        saida.descartados.append({"titulo": _texto(corte["titulo"]), "inicio": float(corte["inicio"]),
+                                  "fim": float(corte["fim"]), "motivo": motivo})
+
     for posicao, corte in enumerate(lista, 1):
         erro = _problema_do_corte(corte)
         if erro:
             problemas.append(f"corte {posicao}: {erro}")
             continue
-        titulo = _texto(corte["titulo"])
-        inicio, fim = float(corte["inicio"]), float(corte["fim"])
         trecho, avisos = localizar(palavras, corte, minimo, maximo)
-        motivo = ""
         if trecho is None:
-            motivo = (f"nenhuma frase começa perto de {inicio:g} s e termina perto de {fim:g} s com {minimo:g} a "
-                      f"{maximo:g} s de duração")
-            problemas.append(f"corte {posicao} ({titulo}): {motivo}")
+            motivo = (f"nenhuma frase começa perto de {corte['inicio']:g} s e termina perto de {corte['fim']:g} s com "
+                      f"{minimo:g} a {maximo:g} s de duração")
+            problemas.append(f"corte {posicao} ({_texto(corte['titulo'])}): {motivo}")
+            descartar(corte, motivo)
         elif corte["notas"]["contexto"] < NOTA_DE_CONTEXTO:
-            motivo = f"risco de contexto {corte['notas']['contexto']:g}: recortado assim, a fala pode mudar de sentido"
-        elif any(_comum(trecho, (c["inicio"], c["fim"])) > SOBREPOSICAO_MAXIMA for c in saida.cortes):
-            motivo = "repete um trecho de outro corte escolhido"
-        elif quantos and len(saida.cortes) >= quantos:
-            motivo = f"passou dos {quantos} cortes pedidos"
-        if motivo:
-            saida.descartados.append({"titulo": titulo, "inicio": inicio, "fim": fim, "motivo": motivo})
-            continue
-        saida.cortes.append({
-            "numero": len(saida.cortes) + 1, "titulo": titulo, "inicio": trecho[0], "fim": trecho[1],
-            "clima": corte["clima"], "instagram": corte.get("instagram") is True,
-        })
-        saida.candidatos.append({**corte, "avisos": avisos})
-        saida.avisos += [f"corte {len(saida.cortes)} ({titulo}): {a}" for a in avisos]
+            descartar(corte, f"risco de contexto {corte['notas']['contexto']:g}: recortado assim, a fala pode mudar de sentido")
+        else:
+            cabem.append({**corte, "trecho": trecho, "avisos": avisos})
+
+    # Gancho fraco só tenta entrar depois dos bons: para chegar aos cortes pedidos, ou o melhor deles quando o episódio
+    # não tem nenhum bom. Assim ele não sai vazio, nem cheio de corte que ninguém assiste.
+    fortes = [c for c in cabem if c["notas"]["gancho"] >= NOTA_DE_GANCHO]
+    fracos = sorted((c for c in cabem if c["notas"]["gancho"] < NOTA_DE_GANCHO), key=lambda c: -c["notas"]["gancho"])
+    limite, aceita_fraco = quantos or len(fortes) or 1, bool(quantos) or not fortes
+    for corte in fortes + fracos:
+        nota = corte["notas"]["gancho"]
+        cheio = len(saida.cortes) >= limite
+        if any(_comum(corte["trecho"], (c["inicio"], c["fim"])) > SOBREPOSICAO_MAXIMA for c in saida.cortes):
+            descartar(corte, "repete um trecho de outro corte escolhido")
+        elif nota < NOTA_DE_GANCHO and (cheio or not aceita_fraco):
+            descartar(corte, f"gancho {nota:g}: o começo não segura quem assiste (o mínimo é {NOTA_DE_GANCHO})")
+        elif cheio:
+            descartar(corte, f"passou dos {quantos} cortes pedidos")
+        else:
+            _entrar(saida, corte, palavras, quantos)
     for item in dados.get("descartados") or []:
         if isinstance(item, dict) and _texto(item.get("titulo")) and _numero(item.get("inicio")) is not None \
                 and _numero(item.get("fim")) is not None:
-            saida.descartados.append({"titulo": _texto(item["titulo"]), "inicio": float(item["inicio"]),
-                                      "fim": float(item["fim"]), "motivo": _texto(item.get("motivo")) or "sem motivo escrito"})
+            descartar(item, _texto(item.get("motivo")) or "sem motivo escrito")
     return saida, problemas
+
+
+def _entrar(saida: Escolhidos, corte: dict, palavras: list[Palavra], quantos: int | None) -> None:
+    titulo, (inicio, fim), avisos = _texto(corte["titulo"]), corte["trecho"], list(corte["avisos"])
+    fala = " ".join(p.texto for p in palavras if p.fim > inicio and p.inicio < fim)
+    if citacoes_falsas(titulo, fala, config.atual().transcricao_idioma):
+        titulo = titulo.translate({ord(c): None for c in ASPAS_DUPLAS})
+        avisos.append("o título citava entre aspas algo que não foi dito assim: as aspas saíram")
+    if corte["notas"]["gancho"] < NOTA_DE_GANCHO:
+        porque = f"para chegar aos {quantos} pedidos" if quantos else "porque o episódio não teve nenhum melhor"
+        avisos.append(f"começo fraco (gancho {corte['notas']['gancho']:g}, e o mínimo é {NOTA_DE_GANCHO}): entrou {porque}")
+    gancho, aviso = _gancho_que_vale(_texto(corte.get("gancho")), fala)
+    if aviso:
+        avisos.append(aviso)
+    numero = len(saida.cortes) + 1
+    saida.cortes.append({
+        "numero": numero, "titulo": titulo, "inicio": inicio, "fim": fim, "clima": corte["clima"],
+        "instagram": corte.get("instagram") is True, **({"gancho": gancho} if gancho else {}),
+    })
+    saida.candidatos.append({**corte, "avisos": avisos})
+    saida.avisos += [f"corte {numero} ({titulo}): {a}" for a in avisos]
 
 
 def conferir_cortes(

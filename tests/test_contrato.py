@@ -15,7 +15,7 @@ def _corte(**extra):
 
 
 def test_aprovados_valido_sem_problemas():
-    assert contrato.conferir_aprovados({"cortes": [_corte(instagram=True, data="2026-12-01 18:00")]}) == []
+    assert contrato.conferir_aprovados({"cortes": [_corte(instagram=True, data="2026-12-01 18:00", gancho="g" * 60)]}) == []
 
 
 def test_aprovados_aceita_origem():
@@ -32,6 +32,8 @@ def test_aprovados_aceita_origem():
     (_corte(data="amanhã 18h"), "cortes[0].data", "AAAA-MM-DD HH:MM"),
     (_corte(numero=0), "cortes[0].numero", "maior que zero"),
     (_corte(titulo="  "), "cortes[0].titulo", "vazio"),
+    (_corte(gancho="g" * 61), "cortes[0].gancho", "até 60 caracteres"),
+    (_corte(gancho="duas\nlinhas"), "cortes[0].gancho", "uma linha"),
 ])
 def test_aprovados_diz_campo_e_correcao(corte, campo, trecho):
     problemas = contrato.conferir_aprovados({"cortes": [corte]})

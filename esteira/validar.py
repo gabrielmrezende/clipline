@@ -1,4 +1,5 @@
 from esteira import config
+from esteira.citacoes import citacoes_falsas
 from esteira.modelos import Corte, Palavra
 from esteira.musica import CLIMAS_VALIDOS
 
@@ -28,6 +29,10 @@ def validar_trecho(palavras: list[Palavra], corte: Corte, duracao_video: float) 
     ]
     if not indices:
         return problemas + ["trecho sem palavras na transcrição"]
+
+    if corte.gancho:
+        fala = " ".join(palavras[i].texto for i in indices)
+        problemas += [f"gancho: {p}" for p in citacoes_falsas(corte.gancho, fala, config.atual().transcricao_idioma)]
 
     primeira = min(indices, key=lambda i: abs(palavras[i].inicio - corte.inicio))
     ultima = min(indices, key=lambda i: abs(palavras[i].fim - corte.fim))

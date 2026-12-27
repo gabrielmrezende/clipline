@@ -122,3 +122,74 @@ def test_a_pergunta_diz_que_as_frases_sao_copiadas(tmp_path):
     (tmp_path / "episodio.json").write_text("{}", "utf-8")
     texto = julgamento.pergunta_cortes(tmp_path, 60, 120, contexto=tmp_path).texto
     assert 'Copie "abertura" e "encerramento" da transcrição palavra por palavra' in texto
+
+
+# --- a barra do gancho ------------------------------------------------------------------------------------------
+
+
+FRASES = _fala("Cada frase tem cinco palavras. " * 12)  # uma frase a cada 2,5 s
+
+
+def _com_gancho(nota, posicao, **extra):
+    """Um corte de quatro frases (10 s) com essa nota de gancho, sem encostar nos outros."""
+    return _corte(posicao * 10.0, posicao * 10.0 + 10, titulo=f"corte {posicao}", notas={**NOTAS, "gancho": nota}, **extra)
+
+
+def _montar(cortes, quantos=None):
+    escolhidos, problemas = julgamento.montar_cortes({"cortes": cortes}, FRASES, 5, 12, quantos)
+    assert problemas == []
+    return escolhidos
+
+
+def test_gancho_fraco_nao_entra_quando_ha_coisa_melhor():
+    escolhidos = _montar([_com_gancho(8, 0), _com_gancho(5, 1)])
+    assert [c["titulo"] for c in escolhidos.cortes] == ["corte 0"]
+    assert escolhidos.descartados[0]["motivo"] == "gancho 5: o começo não segura quem assiste (o mínimo é 6)"
+
+
+def test_com_numero_pedido_o_fraco_completa_a_conta_depois_dos_bons_e_vai_marcado():
+    escolhidos = _montar([_com_gancho(3, 0), _com_gancho(5, 1), _com_gancho(7, 2)], quantos=2)
+    assert [c["titulo"] for c in escolhidos.cortes] == ["corte 2", "corte 1"]
+    assert [d["titulo"] for d in escolhidos.descartados] == ["corte 0"]
+    marcas = [a for a in escolhidos.avisos if "começo fraco" in a]
+    assert marcas == ["corte 2 (corte 1): começo fraco (gancho 5, e o mínimo é 6): entrou para chegar aos 2 pedidos"]
+    assert "Conferir: começo fraco" in julgamento.texto_dos_candidatos(escolhidos)
+
+
+def test_episodio_so_com_ganchos_fracos_nao_sai_vazio():
+    escolhidos = _montar([_com_gancho(2, 0), _com_gancho(5, 1), _com_gancho(4, 2)])
+    assert [c["titulo"] for c in escolhidos.cortes] == ["corte 1"]
+    assert any("não teve nenhum melhor" in a for a in escolhidos.avisos)
+
+
+def test_o_fraco_nao_toma_a_vaga_de_um_bom_que_se_repete():
+    """Dois bons no mesmo trecho: um sai, e a vaga não passa para o fraco."""
+    escolhidos = _montar([_com_gancho(8, 0), _com_gancho(8, 0), _com_gancho(4, 1)])
+    assert len(escolhidos.cortes) == 1 and len(escolhidos.descartados) == 2
+
+
+# --- o texto de gancho ------------------------------------------------------------------------------------------
+
+
+def test_o_gancho_vai_para_o_aprovados(ingles):
+    pedido = _corte(1374.0, 1455.0, "And I was so nervous that I would get the call", "I can't imagine anyone saying no at that point.",
+                    gancho="NASA called. She missed it by 4 minutes.")
+    escolhidos, _ = julgamento.montar_cortes({"cortes": [pedido]}, _palavras("ligacao da NASA"), 60, 120)
+    assert escolhidos.cortes[0]["gancho"] == "NASA called. She missed it by 4 minutes." and escolhidos.avisos == []
+
+
+@pytest.mark.parametrize("gancho, motivo", [
+    ("“Eu nunca disse isso aqui”", "não está na fala"), ("palavra " * 9, "passou de 60 caracteres"),
+    ("Você não vai acreditar", "promete o que o corte não diz"),
+])
+def test_gancho_que_nao_vale_fica_de_fora_e_o_corte_entra(gancho, motivo):
+    escolhidos = _montar([_com_gancho(8, 0, gancho=gancho)])
+    assert "gancho" not in escolhidos.cortes[0] and any(motivo in a for a in escolhidos.avisos)
+
+
+def test_titulo_com_citacao_inventada_perde_as_aspas():
+    corte = {**_com_gancho(8, 0), "titulo": "Ela disse “nunca mais”?"}
+    escolhidos = _montar([corte])
+    assert escolhidos.cortes[0]["titulo"] == "Ela disse nunca mais?" and any("as aspas saíram" in a for a in escolhidos.avisos)
+    corte["titulo"] = "O que são “cinco palavras”?"
+    assert _montar([corte]).cortes[0]["titulo"] == "O que são “cinco palavras”?"

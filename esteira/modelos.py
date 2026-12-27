@@ -17,6 +17,7 @@ class Corte:
     clima: str
     instagram: bool = False
     data: str = ""
+    gancho: str = ""  # o texto dos primeiros segundos; vazio: o corte não tem
 
 
 @dataclass

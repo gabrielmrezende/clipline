@@ -39,8 +39,18 @@ Para cada candidato, escolhido ou descartado, dê uma nota de 0 a 10 em cada cri
 | Risco de contexto | Recortado assim, alguém pode acusar distorção? (10 = nenhum risco) |
 | Interesse | O tema importa para o público do canal agora? |
 
-A nota orienta, não decide: um corte com risco de contexto abaixo de 7 só entra com a justificativa escrita.
-Sugira também um **texto de gancho** de até 8 palavras para os primeiros segundos.
+Dê a nota de gancho lendo só a frase de abertura, como quem não sabe do que se trata:
+
+- 8 a 10: nome, número, conflito ou pergunta já na primeira frase. A pessoa precisa saber o resto.
+- 6 e 7: o assunto fica claro em três segundos e interessa.
+- 0 a 5: saudação, contexto, "então, como eu dizia". Antes de dar essa nota, procure uma frase melhor logo adiante.
+
+A nota orienta, mas há dois mínimos. Risco de contexto abaixo de 7: o automático não usa, e à mão só entra com a
+justificativa escrita. Gancho abaixo de 6: só entra se o dono pediu um número de cortes e não há nada melhor, ou se o
+episódio não teve nenhum outro, e sai marcado no `candidatos.md`.
+
+Sugira também um **texto de gancho** para os primeiros segundos (campo `gancho`): até 8 palavras e 60 caracteres, no idioma
+do canal. Entre aspas, só o que foi dito no corte, com as mesmas palavras.
 
 ## Gravar
 
@@ -50,7 +60,8 @@ Sugira também um **texto de gancho** de até 8 palavras para os primeiros segun
 {
   "origem": {"modelo": "<modelo desta sessão>", "data": "2026-11-11T10:00", "regras": "<esteira status --regras>"},
   "cortes": [
-    {"numero": 1, "titulo": "Pergunta curta?", "inicio": 724.12, "fim": 801.40, "clima": "leve", "instagram": true}
+    {"numero": 1, "titulo": "Pergunta curta?", "inicio": 724.12, "fim": 801.40, "clima": "leve", "instagram": true,
+     "gancho": "Texto dos primeiros segundos"}
   ]
 }
 ```
@@ -67,6 +78,7 @@ Gancho na tela: "..."
 Por que funciona: ...
 Riscos: ...
 Clima da música: ...
+Conferir: o que o dono precisa ver (só se houver)
 Descartado: motivo (só nos descartados)
 ```
 

@@ -265,8 +265,8 @@ class Ferramentas:
         episodio: Episodio,
         cortes: Annotated[list[dict[str, Any]], Field(description=(
             'Lista de cortes: {"numero": 1, "titulo": "...", "inicio": 724.12, "fim": 801.4, '
-            '"clima": "leve|tenso|inspirador|reflexivo", "instagram": true, "data": "AAAA-MM-DD HH:MM"}. '
-            "instagram e data são opcionais."))],
+            '"clima": "leve|tenso|inspirador|reflexivo", "instagram": true, "data": "AAAA-MM-DD HH:MM", '
+            '"gancho": "texto dos primeiros segundos, até 60 caracteres"}. instagram, data e gancho são opcionais.'))],
         versao: Versao = "",
         modelo: Modelo = "",
     ) -> dict:
