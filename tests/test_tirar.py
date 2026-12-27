@@ -7,7 +7,7 @@ import wave
 
 import pytest
 
-from esteira import ajustes, autoria, emenda, frases, recomecos, sentido, tiradas, tirar
+from esteira import ajustes, autoria, emenda, frases, recomecos, sentido, soltas, tiradas, tirar
 from esteira.cli import criar_parser
 from esteira.limpeza import planejar_limpeza
 from esteira.midia import executar_ffmpeg, sondar
@@ -61,6 +61,46 @@ def test_recomeco_e_da_mesma_pessoa_e_logo_em_seguida():
     for p in longe[3:]:
         p.inicio, p.fim = p.inicio + 2, p.fim + 2
     assert "pausa" in recomecos.por_que_nao(longe, 0, 2, "pt")
+
+
+# --- uma palavra só ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("texto, saem, idioma", [
+    ("Então, eu fui na padaria.", ["Então,"], "pt"),
+    ("O pão, né, ficou caro.", ["né,"], "pt"),
+    ("Olha só, tipo assim, ficou caro.", ["Olha só,", "tipo assim,"], "pt"),
+    ("Ficou muito, muito, muito caro.", ["muito,", "muito,"], "pt"),
+    ("Well, you know, it got it got expensive.", ["Well,", "you know,"], "en"),
+    ("Bueno, ha sido muy muy caro.", ["Bueno,", "muy"], "es"),
+])
+def test_a_muleta_solta_e_a_repetida_podem_sair(texto, saem, idioma):
+    palavras = _palavras(texto)
+    assert [frases.texto(palavras[a:b + 1]) for a, b in soltas.achar(palavras, 0, len(palavras) - 1, idioma)] == saem
+
+
+@pytest.mark.parametrize("texto, idioma", [
+    ("Esse tipo de pão ficou caro assim que ele chegou.", "pt"),  # aqui elas dizem alguma coisa
+    ("Quase todos acham que ele supostamente pagou.", "pt"),
+    ("Tipo, dez pessoas foram.", "pt"),  # umas dez
+    ("Ele pagou a conta, né?", "pt"),  # sem ela, a pergunta vira afirmação
+    ("Devolve para ele, ele joga.", "pt"),  # duas pessoas
+    ("Foram dois dois sete.", "pt"),
+    ("Foi, quer dizer, voltou.", "pt"), ("It was five, I mean, six.", "en"), ("She had had enough.", "en"),
+    ("Bom.", "pt"),  # a frase inteira tem a regra dela
+    ("Bon, ben, je sais pas.", "fr"),
+])
+def test_o_que_muda_a_fala_nao_sai_sozinho(texto, idioma):
+    palavras = _palavras(texto)
+    assert soltas.achar(palavras, 0, len(palavras) - 1, idioma) == []
+
+
+def test_repeticao_de_duas_pessoas_ou_depois_de_uma_pausa_fica():
+    palavras = _palavras("sim sim eu vou.")
+    assert soltas.achar(palavras, 0, 3, "pt", ["V1", "V2", "V2", "V2"]) == [] and soltas.achar(palavras, 0, 3, "pt") == [(0, 0)]
+    for p in palavras[1:]:
+        p.inicio, p.fim = p.inicio + 2, p.fim + 2
+    assert soltas.achar(palavras, 0, 3, "pt") == []
 
 
 # --- a trava de sentido -----------------------------------------------------------------------------------------
@@ -322,6 +362,19 @@ def test_pelo_painel_a_frase_vem_pelo_tempo():
         tirar.escolher(falas, [(90.0, 91.0)])
 
 
+def test_a_palavra_tocada_sai_e_as_outras_recusam():
+    falas = _falas("Então, o pão, né, ficou quase de graça. Vamos lá agora.")
+    p = falas.palavras
+    assert tirar.escolher(falas, [(p[0].inicio, p[0].fim), (p[3].inicio, p[3].fim)]) == [(0, 0), (3, 3)]
+    with pytest.raises(tirar.ErroFrase, match="só um pedaço"):
+        tirar.escolher(falas, [(p[5].inicio, p[5].fim)])  # quase
+    muito = _falas("Ficou muito, muito, muito caro. Vamos lá.")
+    q = muito.palavras
+    assert tirar.escolher(muito, [(q[1].inicio, q[1].fim), (q[2].inicio, q[2].fim)]) == [(1, 2)]
+    with pytest.raises(tirar.ErroFrase):
+        tirar.escolher(muito, [(q[1].inicio, q[3].fim)])  # as três: a frase perderia o "muito"
+
+
 def test_a_frase_tirada_continua_fora_quando_o_comeco_muda(pronto):
     pronto.aplicar(tirar_frases=("deixa eu beber uma água",))
     r = pronto.aplicar(inicio=8.0)
@@ -389,6 +442,8 @@ def test_a_tela_mostra_cada_frase_e_o_que_da_para_fazer(pronto):
     assert itens["Deixa eu beber uma água."]["porque_fica"] == ""
     conta = itens["Eu acho que, eu acho que a conta não fecha."]
     assert "não" in conta["porque_fica"] and conta["recomeco"]["texto"] == "Eu acho que,"
+    assert [p["texto"] for p in conta["palavras"]] == conta["texto"].split() and conta["soltas"] == []
+    assert conta["palavras"][0]["inicio"] == conta["inicio"] and conta["palavras"][-1]["fim"] == conta["fim"]
     agua = itens["Deixa eu beber uma água."]
     pronto.aplicar(tirar_frases=((agua["inicio"], agua["fim"]),))
     itens = tirar.para_a_tela(pronto.pasta, corte, [])

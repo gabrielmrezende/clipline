@@ -1,5 +1,6 @@
 import "./esqueleto.css";
 import { CSSProperties, ReactNode } from "react";
+import { textos } from "../textos";
 
 // Esqueletos de carregamento: a forma do que vem, no lugar do texto "Carregando…". O leitor de tela
 // continua ouvindo o texto (escondido da vista); as formas ficam fora da árvore de acessibilidade.
@@ -48,7 +49,7 @@ export function EsqueletoLinhas({
 /** A lista de episódios: nome, contagem e a barra de progresso. */
 export function EsqueletoEpisodios() {
   return (
-    <Carregando rotulo="Carregando os episódios…" className="esqueleto-episodios">
+    <Carregando rotulo={textos().tela.carregandoEpisodios} className="esqueleto-episodios">
       {[0, 1, 2].map((i) => (
         <div key={i} className="esqueleto-episodio">
           <Osso largura={LARGURAS[i + 1]} altura="1.25rem" />
@@ -63,7 +64,7 @@ export function EsqueletoEpisodios() {
 /** Os cartões dos cortes de um episódio. */
 export function EsqueletoCartoes({ quantos = 6 }: { quantos?: number }) {
   return (
-    <Carregando rotulo="Carregando os cortes…">
+    <Carregando rotulo={textos().tela.carregandoCortes}>
       <div className="cartoes grade">
         {Array.from({ length: quantos }, (_, i) => (
           <div key={i} className="cartao esqueleto-cartao">
@@ -89,7 +90,7 @@ export function EsqueletoCorte({ voltar }: { voltar?: ReactNode }) {
       </div>
       <div className="folha">
         {voltar}
-        <Carregando rotulo="Carregando o corte…" className="esqueleto-folha">
+        <Carregando rotulo={textos().tela.carregandoCorte} className="esqueleto-folha">
           <Osso largura="70%" altura="2.25rem" />
           <Osso largura="9rem" altura="1.75rem" className="osso-pilula" />
           <div className="esqueleto-secao">
@@ -113,7 +114,7 @@ export function EsqueletoCorte({ voltar }: { voltar?: ReactNode }) {
 export function EsqueletoTela() {
   return (
     <main className="coluna" aria-busy="true">
-      <Carregando rotulo="Carregando…">
+      <Carregando rotulo={textos().tela.carregando}>
         <Osso largura="45%" altura="2.25rem" />
         <Osso largura="92%" />
         <Osso largura="80%" />

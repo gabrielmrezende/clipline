@@ -128,3 +128,49 @@ for (const corte of prontos) {
   });
   copyFileSync(post, join(pasta, "post.md"));
 }
+
+// Outro episódio, só do corte.spec.ts: o vídeo do episódio também é de verdade (imagem de teste), porque o
+// enquadramento, a aparência e a capa leem quadros dele.
+const daTela = join(raiz, "Meu Podcast 97 - Tela do corte (teste)");
+const pastaDoCorte = join(daTela, "01-o-preco-do-pao");
+mkdirSync(join(daTela, "transcricao"), { recursive: true });
+mkdirSync(join(pastaDoCorte, "trabalho"), { recursive: true });
+const doEpisodio = join(raiz, "episodio-de-teste.mp4");
+const filmar = (tamanho, segundos, quadros, saida) =>
+  execFileSync(ffmpeg, [
+    "-v", "error", "-y", "-f", "lavfi", "-i", `testsrc2=s=${tamanho}:r=${quadros}:d=${segundos}`, "-f", "lavfi", "-i", `anullsrc=r=48000:d=${segundos}`,
+    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", saida,
+  ]);
+filmar("640x360", 80, 10, doEpisodio);
+filmar("1080x1920", 6, 30, join(pastaDoCorte, "corte.mp4"));
+gravar(join(daTela, "episodio.json"), {
+  video: doEpisodio, quadro: "Meu Podcast", numero: 97, convidado: "Tela do corte (teste)", duracao: 80, tamanho: 0, modificado: 0, idioma: "pt",
+});
+const dias = ["segunda", "terça", "quarta", "quinta", "sexta"].flatMap((dia) => [`Na ${dia} a fila cresce.`, `O padeiro de ${dia} acorda cedo.`, `${dia} vende bastante.`]);
+const falas = ["O pão, né, subiu de preço. A farinha vem de fora. O dólar também subiu.", ...dias, ...dias.map((d) => `Aqui: ${d}`)].join(" ").split(" ").slice(0, 156);
+gravar(join(daTela, "transcricao", "palavras.json"), falas.map((texto, i) => ({ texto, inicio: 0.5 + i * 0.5, fim: 0.9 + i * 0.5 })));
+gravar(join(daTela, "aprovados.json"), {
+  cortes: [{
+    numero: 1, titulo: "O preço do pão", inicio: 0.3, fim: 77, clima: "tenso", instagram: true, data: "",
+    gancho: "O pão subiu",
+  }],
+});
+gravar(join(pastaDoCorte, "trabalho", "registro.json"), { resultado: "ok", alertas: [] });
+gravar(join(pastaDoCorte, "trabalho", "nomes.json"), {
+  versao: 1, trocas: [{ ouvido: "Farina", certo: "farinha", tempos: [3.4], fonte: "confere com o glossário" }], recusadas: [],
+});
+gravar(join(pastaDoCorte, "trabalho", "montagem.json"), {
+  faixas: [[0.3, 77]], planos: [], encerramento: false, versao: 1, gancho: "O pão subiu",
+  legenda: [
+    { inicio: 0.2, fim: 1.8, linhas: ["o pão, né, subiu"], destaque: null, palavras: [[0.2, 0.5], [0.6, 0.9], [1, 1.3], [1.4, 1.7]] },
+    { inicio: 2.6, fim: 3.3, linhas: ["a farinha"], destaque: null, palavras: [[2.6, 2.9], [3, 3.3]] },
+  ],
+  musica: { arquivo: join(musicas, ICE_FLOW), volume_db: -26.0, titulo: "Ice Flow", credito },
+});
+gravar(join(pastaDoCorte, "trabalho", "pedidos.json"), {
+  momentos: [{
+    inicio: 3, fim: 5, fala: "a farinha vem de fora", tipo: "foto", nome: "Farinha", busca: "farinha", candidatas: [], escolhas: [],
+    descartar: true, motivo: "só havia logotipos",
+  }],
+});
+copyFileSync(post, join(pastaDoCorte, "post.md"));

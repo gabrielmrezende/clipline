@@ -162,7 +162,7 @@
 .capa-nota {
   font-weight: 650;
 }
-.capa[data-estado="para ver"] .capa-estado {
+.capa:is([data-estado="para ver"], [data-estado="revisar"]) .capa-estado {
   color: var(--alerta);
   font-weight: 650;
 }

@@ -8,7 +8,7 @@ from esteira.cortar import IMAGENS_SUGERIDAS, pasta_do_corte
 from esteira.fluxo_imagens import chave_momento
 from esteira.modelos import Corte
 from esteira.painel.app import criar_app
-from esteira.pedidos import Momento, ler_pedidos
+from esteira.pedidos import Momento, gravar_pedidos, ler_pedidos
 from esteira.wikimedia import Candidata
 from tests.auxiliares_painel import criar_episodio
 
@@ -275,6 +275,23 @@ def test_put_escolhas_invalidas(ambiente, escolhas, mensagem):
     resposta = cliente.put(_url(f"/{CHAVE_FOTO}"), json={"versao": dados["versao"], "escolhas": escolhas})
     assert resposta.status_code == 422 and resposta.json()["detail"] == mensagem
     assert (trabalho / "pedidos.json").read_bytes() == antes
+
+
+def test_o_motivo_da_foto_aparece_e_sai_quando_a_pessoa_troca(ambiente):
+    cortes, _, trabalho = ambiente
+    lista = ler_pedidos(trabalho)
+    lista[0].vejo, lista[0].combina, lista[0].escolhas = "um prédio branco", "é o ministério de que ele fala", [1, 2]
+    gravar_pedidos(trabalho, lista)
+    cliente = _cliente(cortes)
+    corpo = cliente.get(f"/api/episodios/{quote(NOME)}/cortes/1/momentos").json()
+    foto = corpo["momentos"][0]
+    assert (foto["vejo"], foto["combina"]) == ("um prédio branco", "é o ministério de que ele fala")
+    url = f"/api/episodios/{quote(NOME)}/cortes/1/momentos/{foto['chave']}"
+    mesma = cliente.put(url, json={"versao": corpo["versao"], "escolhas": [1]}).json()
+    assert mesma["momento"]["combina"] == "é o ministério de que ele fala"
+    outra = cliente.put(url, json={"versao": mesma["versao"], "escolhas": [2]}).json()
+    assert (outra["momento"]["vejo"], outra["momento"]["combina"]) == ("", "")
+    assert ler_pedidos(trabalho)[0].combina == ""
 
 
 def test_put_escolhas_vazias_sao_aceitas(ambiente):

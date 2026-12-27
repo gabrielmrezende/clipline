@@ -1,13 +1,15 @@
 import { useCallback, useRef, useState } from "react";
-import { ErroApi, OrcamentoIa, Pedido, ResumoFotos, cancelarTarefa, formatarDolar, formatarMb, plural } from "../api";
+import { ErroApi, OrcamentoIa, Pedido, ResumoFotos, cancelarTarefa, formatarDolar, formatarMb } from "../api";
+import { doServidor } from "../servidor";
+import { textos } from "../textos";
 import { ESPERA_CONSULTA_MS, useAcompanharPedido } from "../useTarefas";
 import type { OpcoesConfirmacao } from "./Confirmacao";
 
-export const PEDIDO_PERDIDO = "O pedido se perdeu (o painel foi reiniciado?). Confira as imagens e peça de novo se precisar.";
+export const PEDIDO_PERDIDO = textos().imagens.perdido;
 
 export const ativo = (p: Pedido | null) => p !== null && (p.estado === "na fila" || p.estado === "montando");
 export const ehDeImagens = (p: Pedido) => p.tipo === "fotos" || p.tipo === "ia" || p.tipo === "montar";
-export const NADA_PARA_REFAZER = "Não há nada pendente para refazer: confira as escolhas e as aprovações.";
+export const NADA_PARA_REFAZER = textos().imagens.nadaPendente;
 
 /**
  * Entre os pedidos de um bloco (os mais recentes primeiro): o que ainda anda ou, se o último foi interrompido pelo
@@ -17,43 +19,39 @@ export function paraRetomar(pedidos: Pedido[]): Pedido | undefined {
   return pedidos.find(ativo) ?? (pedidos[0]?.estado === "interrompido" ? pedidos[0] : undefined);
 }
 
-const EM_ANDAMENTO: Record<string, string> = { ia: "Gerando…", montar: "Montando…" };
-
 export function mensagem(x: unknown): string {
-  return x instanceof ErroApi ? x.detail : "Erro inesperado.";
+  return x instanceof ErroApi ? doServidor(x.detail) : textos().imagens.inesperado;
 }
 
 /** Confirmação de baixar fotos; `substituidas` diz o que acontece com as fotos de antes. */
 export function confirmacaoDeFotos(r: ResumoFotos, substituidas: string): OpcoesConfirmacao {
+  const t = textos().imagens;
   return {
-    titulo: `Baixar ${plural(r.fotos, "foto", "fotos")} (${formatarMb(r.megabytes)}) de ${r.origem}?`,
+    titulo: t.perguntaFotos(t.fotos(r.fotos), formatarMb(r.megabytes), r.origem),
     resumo: substituidas,
     itens: r.avisos,
-    confirmar: "Baixar",
+    confirmar: t.baixar,
   };
 }
 
 /** Confirmação de gerar imagens de IA: gasta dinheiro, então o custo vai em destaque. */
 export function confirmacaoDeIa(o: OrcamentoIa): OpcoesConfirmacao {
+  const t = textos().imagens;
   return {
-    titulo:
-      `Gerar ${plural(o.imagens, "imagem", "imagens")} com ${o.provedor} (${o.modelo}), ` +
-      `${formatarDolar(o.custo_usd)}?`,
+    titulo: t.perguntaIa(t.imagens(o.imagens), o.provedor, o.modelo, formatarDolar(o.custo_usd)),
     custo: formatarDolar(o.custo_usd),
-    confirmar: "Gerar",
+    confirmar: t.gerar,
   };
 }
 
 export function rotuloDeFotos(r: ResumoFotos | null): string {
-  return r
-    ? `Baixar as fotos escolhidas (${plural(r.fotos, "foto", "fotos")}, ${formatarMb(r.megabytes)})`
-    : "Baixar as fotos escolhidas";
+  const t = textos().imagens;
+  return r ? `${t.baixarEscolhidas} (${t.fotos(r.fotos)}, ${formatarMb(r.megabytes)})` : t.baixarEscolhidas;
 }
 
 export function rotuloDeIa(o: OrcamentoIa | null): string {
-  return o
-    ? `Gerar as aprovadas (${plural(o.imagens, "imagem", "imagens")}, ${formatarDolar(o.custo_usd)})`
-    : "Gerar as aprovadas";
+  const t = textos().imagens;
+  return o ? `${t.gerarAprovadas} (${t.imagens(o.imagens)}, ${formatarDolar(o.custo_usd)})` : t.gerarAprovadas;
 }
 
 /**
@@ -81,10 +79,10 @@ export function useUmaPorVez(): [boolean, (acao: () => Promise<void>) => Promise
 export function AvisosDoResumo({ resumo }: { resumo: ResumoFotos | null }) {
   if (!resumo || resumo.avisos.length === 0) return null;
   return (
-    <ul className="alertas" aria-label="Avisos das fotos">
+    <ul className="alertas" aria-label={textos().imagens.avisos}>
       {resumo.avisos.map((a, i) => (
         <li key={i} className="aviso">
-          ⚠ {a}
+          ⚠ {doServidor(a)}
         </li>
       ))}
     </ul>
@@ -123,25 +121,26 @@ interface PropsAndamento {
 }
 
 export function AndamentoPedido({ pedido, aoMudar, aoTentarDeNovo }: PropsAndamento) {
+  const t = textos().imagens;
   const [erro, setErro] = useState<string | null>(null);
   const [cancelando, setCancelando] = useState(false);
   const texto: Record<Pedido["estado"], string> = {
-    "na fila": "Na fila",
+    "na fila": t.naFila,
     montando: pedido.cancelando
-      ? "Parando antes da próxima imagem…"
-      : pedido.progresso || EM_ANDAMENTO[pedido.tipo ?? ""] || "Baixando…",
-    pronto: "Pronto",
-    erro: `Erro: ${pedido.mensagem}`,
-    interrompido: `Interrompido: ${pedido.mensagem}.`,
-    cancelado: frase(pedido.mensagem),
+      ? t.parandoIa
+      : doServidor(pedido.progresso ?? "") || t.andamento[pedido.tipo ?? ""] || t.andamento.fotos,
+    pronto: t.pronto,
+    erro: t.erro(doServidor(pedido.mensagem)),
+    interrompido: t.interrompido(doServidor(pedido.mensagem)),
+    cancelado: frase(doServidor(pedido.mensagem)),
   };
   const podeParar = pedido.estado === "montando" && PARA_NO_MEIO.includes(pedido.tipo ?? "") && !pedido.cancelando;
   const rotuloCancelar =
     pedido.estado === "na fila"
-      ? "Cancelar o pedido"
+      ? t.cancelarPedido
       : pedido.estado === "interrompido"
-        ? "Descartar o pedido"
-        : "Parar antes da próxima imagem";
+        ? t.descartarPedido
+        : t.pararIa;
 
   async function cancelar() {
     if (!aoMudar) return;
@@ -161,26 +160,26 @@ export function AndamentoPedido({ pedido, aoMudar, aoTentarDeNovo }: PropsAndame
       <p className={pedido.estado === "erro" ? "mensagem-erro" : undefined}>{texto[pedido.estado]}</p>
       {pedido.estado === "interrompido" && aoTentarDeNovo ? (
         <button type="button" onClick={aoTentarDeNovo}>
-          Tentar de novo
+          {t.deNovo}
         </button>
       ) : null}
       {aoMudar && (pedido.estado === "na fila" || pedido.estado === "interrompido" || podeParar) ? (
         <button
           type="button"
           disabled={cancelando}
-          title={podeParar ? "As imagens já geradas ficam." : undefined}
+          title={podeParar ? t.ficam : undefined}
           onClick={() => void cancelar()}
         >
           {rotuloCancelar}
         </button>
       ) : null}
       <Alerta texto={erro} />
-      {pedido.estado === "pronto" && pedido.mensagem ? <p>{pedido.mensagem}</p> : null}
+      {pedido.estado === "pronto" && pedido.mensagem ? <p>{doServidor(pedido.mensagem)}</p> : null}
       {pedido.avisos.length > 0 ? (
         <ul className="alertas">
           {pedido.avisos.map((a, i) => (
             <li key={i} className="aviso">
-              ⚠ {a}
+              ⚠ {doServidor(a)}
             </li>
           ))}
         </ul>

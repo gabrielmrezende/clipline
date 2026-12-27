@@ -1,6 +1,9 @@
 import { ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 import { CamposPost, ErroApi, Post, caminhoCorte, enviarJson, pedir } from "../api";
 import { copiarTexto } from "../copiar";
+import { explicar } from "../motivos";
+import { doServidor } from "../servidor";
+import { lerIdioma, textos } from "../textos";
 import { useConfirmar } from "./Confirmacao";
 import { EsqueletoLinhas } from "./Esqueleto";
 
@@ -11,21 +14,24 @@ interface Props {
   recarregarSinal: number;
 }
 
-const CAMPOS: { chave: keyof CamposPost; rotulo: string; limite: number; linhas: number }[] = [
-  { chave: "youtube_titulo", rotulo: "Título do YouTube", limite: 100, linhas: 2 },
-  { chave: "youtube_descricao", rotulo: "Descrição do YouTube", limite: 5000, linhas: 8 },
-  { chave: "instagram", rotulo: "Legenda do Instagram", limite: 2200, linhas: 8 },
-  { chave: "tiktok", rotulo: "Legenda do TikTok", limite: 2200, linhas: 6 },
+const CAMPOS: { chave: keyof CamposPost; limite: number; linhas: number }[] = [
+  { chave: "youtube_titulo", limite: 100, linhas: 2 },
+  { chave: "youtube_descricao", limite: 5000, linhas: 8 },
+  { chave: "instagram", limite: 2200, linhas: 8 },
+  { chave: "tiktok", limite: 2200, linhas: 6 },
 ];
 
 const VAZIO: CamposPost = { youtube_titulo: "", youtube_descricao: "", instagram: "", tiktok: "" };
 const ESPERA_MS = 400;
 
 function mensagem(x: unknown): string {
-  return x instanceof ErroApi ? x.detail : "Erro inesperado.";
+  return x instanceof ErroApi ? doServidor(x.detail) : textos().imagens.inesperado;
 }
 
+const avisoDito = (aviso: string) => (lerIdioma() === "pt" ? aviso : explicar(aviso));
+
 export function EditorPost({ ep, n, recarregarSinal }: Props) {
+  const t = textos().editor;
   const caminho = `${caminhoCorte(ep, n)}/post`;
   const [carregando, setCarregando] = useState(true);
   const [post, setPost] = useState<Post | null>(null);
@@ -75,7 +81,7 @@ export function EditorPost({ ep, n, recarregarSinal }: Props) {
       const dados = await pedir<Post>(caminho);
       if (dados.erro || !dados.campos) {
         setPost(null);
-        setErroLeitura(dados.erro ?? "O post.md não pôde ser lido.");
+        setErroLeitura(dados.erro ?? t.ilegivel);
         setVersao(null);
       } else {
         aplicar({ ...dados, campos: dados.campos });
@@ -88,7 +94,7 @@ export function EditorPost({ ep, n, recarregarSinal }: Props) {
     setErroSalvar(null);
     limparConflito();
     setCarregando(false);
-  }, [caminho, aplicar, limparConflito]);
+  }, [caminho, aplicar, limparConflito, t.ilegivel]);
 
   useEffect(() => {
     setCarregando(true);
@@ -135,7 +141,7 @@ export function EditorPost({ ep, n, recarregarSinal }: Props) {
     try {
       const dados = await pedir<Post>(caminho);
       if (dados.erro || !dados.campos || dados.versao === null) {
-        setErroDisco(dados.erro ?? "O post.md não pôde ser lido.");
+        setErroDisco(dados.erro ?? t.ilegivel);
       } else {
         setDisco(dados);
       }
@@ -172,8 +178,8 @@ export function EditorPost({ ep, n, recarregarSinal }: Props) {
     const doDisco = disco;
     if (!doDisco?.campos) return;
     const sim = await confirmar({
-      titulo: "Descartar o que você escreveu e usar a versão do arquivo?",
-      confirmar: "Descartar e usar o arquivo",
+      titulo: t.descartar,
+      confirmar: t.descartarBotao,
       tom: "irreversivel",
     });
     if (!sim || !doDisco.campos) return;
@@ -186,20 +192,20 @@ export function EditorPost({ ep, n, recarregarSinal }: Props) {
   async function copiarCredito() {
     try {
       await copiarTexto(post?.credito ?? "");
-      setCopia("Crédito copiado.");
+      setCopia(t.creditoCopiado);
     } catch {
-      setCopia("Não consegui copiar. Selecione o texto e copie à mão.");
+      setCopia(t.naoCopiou);
     }
   }
 
-  if (carregando) return <EsqueletoLinhas rotulo="Carregando o post…" linhas={4} className="esqueleto-post" />;
+  if (carregando) return <EsqueletoLinhas rotulo={t.carregando} linhas={4} className="esqueleto-post" />;
 
   const quebrado = erroLeitura !== null;
   const leitura = Object.entries(post?.somente_leitura ?? {});
 
   return (
     <section aria-labelledby="titulo-post" className="editor-post">
-      <h2 id="titulo-post">Post</h2>
+      <h2 id="titulo-post">{t.titulo}</h2>
       {quebrado ? (
         <p role="alert" className="mensagem-erro">
           {erroLeitura}
@@ -207,15 +213,15 @@ export function EditorPost({ ep, n, recarregarSinal }: Props) {
       ) : null}
       {creditoMudou ? (
         <p role="status" className="aviso">
-          O crédito da música mudou no post.md
+          {t.creditoMudou}
         </p>
       ) : null}
-      {CAMPOS.map(({ chave, rotulo, limite, linhas }) => {
+      {CAMPOS.map(({ chave, limite, linhas }) => {
         const tamanho = campos[chave].length;
         const acima = tamanho > limite;
         return (
           <div key={chave} className="campo">
-            <label htmlFor={`campo-${chave}`}>{rotulo}</label>
+            <label htmlFor={`campo-${chave}`}>{t.campos[chave]}</label>
             <textarea
               id={`campo-${chave}`}
               rows={linhas}
@@ -230,7 +236,7 @@ export function EditorPost({ ep, n, recarregarSinal }: Props) {
             </span>
             {disco?.campos && disco.campos[chave] !== campos[chave] ? (
               <div className="no-arquivo">
-                <span>No arquivo agora:</span>
+                <span>{t.noArquivo}</span>
                 <pre>{disco.campos[chave]}</pre>
               </div>
             ) : null}
@@ -240,11 +246,11 @@ export function EditorPost({ ep, n, recarregarSinal }: Props) {
       <div className="avisos-post" role="status">
         {avisos.length > 0 ? (
           <>
-            <h3>Avisos</h3>
+            <h3>{t.avisos}</h3>
             <ul>
               {avisos.map((a, i) => (
                 <li key={i} className="aviso">
-                  ⚠ {a}
+                  ⚠ {avisoDito(a)}
                 </li>
               ))}
             </ul>
@@ -253,7 +259,7 @@ export function EditorPost({ ep, n, recarregarSinal }: Props) {
       </div>
       {leitura.length > 0 ? (
         <div className="somente-leitura">
-          <h3>Só leitura</h3>
+          <h3>{t.leitura}</h3>
           {leitura.map(([titulo, texto]) => (
             <details key={titulo}>
               <summary>{titulo}</summary>
@@ -264,10 +270,10 @@ export function EditorPost({ ep, n, recarregarSinal }: Props) {
       ) : null}
       {post?.credito ? (
         <div className="credito">
-          <h3>Crédito</h3>
+          <h3>{t.credito}</h3>
           <pre>{post.credito}</pre>
           <button type="button" className="discreto" onClick={copiarCredito}>
-            Copiar crédito
+            {t.copiarCredito}
           </button>
           <span role="status" className="suave">
             {copia}
@@ -276,21 +282,21 @@ export function EditorPost({ ep, n, recarregarSinal }: Props) {
       ) : null}
       <div className="acoes-post">
         <button type="button" className="primario" onClick={() => void salvar(versao)} disabled={quebrado || salvando}>
-          Salvar
+          {t.salvar}
         </button>
-        <span role="status">{salvo ? "Salvo." : ""}</span>
+        <span role="status">{salvo ? t.salvo : ""}</span>
       </div>
       {conflito ? (
         <div role="alert" className="mensagem-erro conflito">
-          <p>O post.md mudou desde que você abriu.</p>
+          <p>{t.mudou}</p>
           {erroDisco ? <p>{erroDisco}</p> : null}
           {disco ? (
             <div className="acoes-conflito">
               <button type="button" onClick={() => void usarArquivo()} disabled={salvando}>
-                Usar a versão do arquivo
+                {t.usarArquivo}
               </button>
               <button type="button" onClick={() => void salvar(disco.versao)} disabled={salvando}>
-                Salvar o meu por cima
+                {t.porCima}
               </button>
             </div>
           ) : null}

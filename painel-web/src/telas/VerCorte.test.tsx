@@ -1,6 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, vi } from "vitest";
+import { ProvedorConfirmacao } from "../componentes/Confirmacao";
+import { abrirAjuste } from "../testes/abrir";
+import { haDialogo, responderDialogo } from "../testes/dialogo";
+import { gravarIdioma } from "../textos";
 import { VerCorte, nomeDoArquivo } from "./VerCorte";
 
 const BASE = "/api/episodios/Ep%201/cortes/2";
@@ -77,9 +81,11 @@ afterEach(() => {
 async function abrir() {
   render(
     <MemoryRouter initialEntries={["/episodios/Ep%201/cortes/2"]}>
-      <Routes>
-        <Route path="/episodios/:ep/cortes/:n" element={<VerCorte />} />
-      </Routes>
+      <ProvedorConfirmacao>
+        <Routes>
+          <Route path="/episodios/:ep/cortes/:n" element={<VerCorte />} />
+        </Routes>
+      </ProvedorConfirmacao>
     </MemoryRouter>,
   );
   await screen.findByRole("heading", { level: 1, name: "Por que ela mudou" });
@@ -215,8 +221,79 @@ describe("Tela do corte", () => {
     tarefas = [pedido()];
     tarefa = pedido({ estado: "erro", mensagem: "não há outra música baixada" });
     await abrir();
-    expect(await screen.findByText("não há outra música baixada", {}, { timeout: 4000 })).toBeTruthy();
+    expect(await screen.findByText("Não há outra música baixada", {}, { timeout: 4000 })).toBeTruthy();
     expect(screen.getByText(/O corte continua como estava/)).toBeTruthy();
+  });
+
+  it("precisa de revisão: o motivo abre o aviso, em uma frase e sem repetir na lista", async () => {
+    const motivo = "não se ouve \"o pão\" em 0:06.2";
+    noEpisodio = { cortes: [naFita(1, "Um", "para ver"), { ...naFita(2, "Por que ela mudou", "revisar"), motivo }] };
+    conferencia = { feita: true, itens: [{ grave: true, mensagem: motivo, conserto: "", em: 6.2 }, { grave: false, mensagem: "o corte está mudo", conserto: "", em: null }] };
+    await abrir();
+    const aviso = await screen.findByRole("region", { name: "Precisa de revisão" });
+    expect(aviso.querySelector("p")!.textContent).toBe("Não se ouve \"o pão\" em 0:06.2");
+    expect(within(aviso).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["O corte está mudo"]);
+    expect(screen.getByRole("button", { name: "Aprovar" })).toBeTruthy(); // quem decide é a pessoa
+  });
+
+  it("precisa de revisão sem motivo gravado ainda diz o que fazer", async () => {
+    noEpisodio = { cortes: [naFita(2, "Por que ela mudou", "revisar")] };
+    await abrir();
+    expect(screen.getByRole("region", { name: "Precisa de revisão" }).querySelector("p")!.textContent).toBeTruthy();
+  });
+
+  it("o que a esteira corrigiu na legenda aparece com o motivo e o tempo; sem correções, nada", async () => {
+    detalhe = { ...detalhe, correcoes: [
+      { tempo: 12, antes: "Wikipedia", depois: "Wikipédia", motivo: "confere com o glossário" },
+      { tempo: null, antes: "Jáder", depois: "Jader", motivo: "" },
+    ] };
+    await abrir();
+    const secao = screen.getByRole("region", { name: /legenda/i });
+    expect(secao.textContent).toContain("Wikipedia");
+    expect(secao.textContent).toContain("Wikipédia");
+    expect(secao.textContent).toMatch(/confere com o glossário/i);
+    fireEvent.click(within(secao).getByRole("button", { name: "Ir para 0:12" }));
+    expect(document.querySelector("video")!.currentTime).toBe(11.5);
+    expect(within(secao).getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("sem o campo de correções, a tela não fala delas", async () => {
+    await abrir();
+    expect(document.querySelector(".ver-corrigi")).toBeNull();
+  });
+
+  it("o pacote para postar à mão é um arquivo só", async () => {
+    await abrir();
+    const pacote = screen.getByRole("link", { name: "Baixar tudo para postar à mão" });
+    expect(pacote.getAttribute("href")).toContain(`${BASE}/pacote.zip`);
+    expect(pacote.hasAttribute("download")).toBe(true);
+  });
+
+  it("num corte aprovado, mudar a fala pede confirmação antes", async () => {
+    detalhe = { ...detalhe, bloco: bloco({ video_final: ["corte-aprovado.mp4"] }), aprovacao: { estado: "aprovado", motivo: null } };
+    await abrir();
+    await abrirAjuste("O que é dito");
+    fireEvent.click(await screen.findByRole("button", { name: /Deixa eu beber água/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Tirar a frase" }));
+    await waitFor(() => expect(haDialogo()).toBe(true));
+    responderDialogo(false);
+    await waitFor(() => expect(haDialogo()).toBe(false));
+    expect(chamadas).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Tirar a frase" }));
+    await waitFor(() => expect(haDialogo()).toBe(true));
+    responderDialogo(true);
+    await waitFor(() => expect(chamadas).toEqual([{ url: `${BASE}/frases`, corpo: { confirmado: true, tirar: [[5, 7]] } }]));
+  });
+
+  it("em inglês, o que o servidor escreveu também muda de idioma", async () => {
+    gravarIdioma("en");
+    noEpisodio = { cortes: [{ ...naFita(2, "Por que ela mudou", "revisar"), motivo: "o corte está mudo" }] };
+    tarefas = [pedido()];
+    tarefa = pedido({ estado: "erro", mensagem: "não há outra música baixada para o clima leve" });
+    await abrir();
+    expect(await screen.findByText("Changing the music")).toBeTruthy();
+    expect(await screen.findByText("There is no other downloaded music for the mood leve", {}, { timeout: 4000 })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Needs review" }).textContent).toContain("The clip is silent");
   });
 
   it("conferência: o tempo leva o vídeo até lá", async () => {
@@ -229,10 +306,11 @@ describe("Tela do corte", () => {
 
   it("problema grave: o corte precisa de revisão, e a tela diz o que fazer", async () => {
     const mensagem = "a pessoa errada está na tela em 0:41: aparece quem ouve";
+    noEpisodio = { cortes: [{ ...naFita(2, "Por que ela mudou", "revisar"), motivo: mensagem }] };
     conferencia = { feita: true, itens: [{ grave: true, mensagem, conserto: "ajuste o enquadramento", em: 41 }] };
     await abrir();
     const secao = await screen.findByRole("region", { name: "Precisa de revisão" });
-    expect(within(secao).getByText(/a pessoa errada está na tela.*O que fazer: ajuste o enquadramento\./)).toBeTruthy();
+    expect(within(secao).getByText(/A pessoa errada está na tela.*O que fazer: ajuste o enquadramento\./)).toBeTruthy();
   });
 
   it("textos por rede, com copiar", async () => {

@@ -52,6 +52,7 @@ class Momento:
     identidade: str = ""  # quem o Wikidata confirmou, com a descrição dele
     aviso: str = ""  # o que o dono precisa conferir (nome corrigido pela identidade)
     vejo: str = ""  # o que quem escolheu viu na foto
+    combina: str = ""  # por que ela mostra o que a fala diz: o motivo que o painel conta ao dono
     rodada: int = 0  # quantas vezes já se procurou com termos novos
     recusadas: list[str] = field(default_factory=list)  # páginas das fotos que quem escolhe já viu e não quis
     olhada: bool = False  # o quadro pronto já passou pelo último olhar
@@ -64,7 +65,7 @@ class Momento:
 LISTAS_DA_BUSCA = ("candidatas", "url", "bytes", "resumidas", "recusadas")
 O_QUE_MOSTRAR = ("quem", "o_que", "contexto", "buscas")
 RESULTADO_DA_BUSCA = {
-    "identidade": "", "aviso": "", "vejo": "", "rodada": 0, "olhada": False, "faltou": "", "pendente": "",
+    "identidade": "", "aviso": "", "vejo": "", "combina": "", "rodada": 0, "olhada": False, "faltou": "", "pendente": "",
 }
 
 

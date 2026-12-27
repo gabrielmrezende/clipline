@@ -25,6 +25,7 @@ function paraCampos(config: ConfigImagens): Record<string, Campos> {
 }
 
 export function Configuracoes() {
+  const t = textos().ia;
   const [config, setConfig] = useState<ConfigImagens | null>(null);
   const [provedor, setProvedor] = useState("openai");
   const [campos, setCampos] = useState<Record<string, Campos>>({});
@@ -59,7 +60,7 @@ export function Configuracoes() {
       const c = campos[p];
       const preco = c.preco.trim() === "" ? NaN : Number(c.preco);
       if (!Number.isFinite(preco) || preco < 0) {
-        setErro(`Informe o preço por imagem de ${p} (um número igual ou maior que zero).`);
+        setErro(t.semPreco(p));
         return;
       }
       provedores[p] = { modelo: c.modelo, qualidade: c.qualidade, preco_usd: preco };
@@ -92,7 +93,7 @@ export function Configuracoes() {
           {erro}
         </p>
       ) : null}
-      {salvo ? <p role="status">Configurações salvas.</p> : null}
+      {salvo ? <p role="status">{t.salvas}</p> : null}
       {config ? (
         <form
           className="configuracoes"
@@ -102,9 +103,9 @@ export function Configuracoes() {
             void salvar();
           }}
         >
-          <h2>Imagens de IA</h2>
+          <h2>{t.titulo}</h2>
           <label>
-            Provedor
+            {t.provedor}
             <select value={provedor} onChange={(e) => (setSalvo(false), setProvedor(e.target.value))}>
               {PROVEDORES.map((p) => (
                 <option key={p} value={p}>
@@ -117,11 +118,11 @@ export function Configuracoes() {
             <fieldset key={p}>
               <legend>{p}</legend>
               <label>
-                Modelo ({p})
+                {t.modelo(p)}
                 <input type="text" value={campos[p]?.modelo ?? ""} onChange={(e) => mudar(p, "modelo", e.target.value)} />
               </label>
               <label>
-                Qualidade ({p})
+                {t.qualidade(p)}
                 <input
                   type="text"
                   value={campos[p]?.qualidade ?? ""}
@@ -129,7 +130,7 @@ export function Configuracoes() {
                 />
               </label>
               <label>
-                Preço por imagem em US$ ({p})
+                {t.preco(p)}
                 <input
                   type="number"
                   min="0"
@@ -139,12 +140,12 @@ export function Configuracoes() {
                 />
               </label>
               <p className="chave">
-                {config.chaves?.[p] ? "Conectado" : `Rode python -m esteira imagens conectar ${p}`}
+                {config.chaves?.[p] ? t.conectado : t.conectar(`python -m esteira imagens conectar ${p}`)}
               </p>
             </fieldset>
           ))}
           <button type="submit" disabled={salvando}>
-            Salvar
+            {t.salvar}
           </button>
         </form>
       ) : null}

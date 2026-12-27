@@ -18,9 +18,8 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from esteira import ajustes, assunto, capa as capas, caminhos, conferencia, config, entrada, motor, tirar
+from esteira import ajustes, assunto, capa as capas, caminhos, conferencia, config, entrada, motor, mudar_visual, tirar
 from esteira.agente import ErroAgente
-from esteira.aparencia import resolver
 from esteira.aprovacao import DO_DONO, esta_aprovado, estado_aprovacao
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.fazer import ARQUIVO as ANDAMENTO
@@ -28,11 +27,11 @@ from esteira.fazer import FAZENDO, IDADE_DA_TRAVA, PASSOS, TRAVA, Dependencias, 
 from esteira.midia import ErroMidia, executar_ffmpeg
 from esteira.modelos import Corte
 from esteira.painel.fila import PedidoAtivo
-from esteira.painel.leitura import NaoEncontrado, resolver_episodio
+from esteira.painel.leitura import NaoEncontrado, motivo_curto, resolver_episodio
 from esteira.painel.producao import INTERROMPIDO, JaPedido, Producao
 from esteira.painel.rotas import _pasta_do_corte
 from esteira.painel.troca_musica import Resultado
-from esteira.pedidos_visuais import BOTOES, do_botao
+from esteira.pedidos_visuais import BOTOES
 from esteira.publicar.fila import ler_fila, travada
 from esteira.publicar.lote import falta_agendar, redes_ativas
 from esteira.receita import NOME_ARQUIVO, VOLUME_MINIMO, ler_receita
@@ -41,6 +40,7 @@ roteador = APIRouter(prefix="/api")
 
 TIPO = "refazer"
 TIPO_CAPAS = "capas"
+REVISAR = "revisar"  # há vídeo, mas a conferência achou um problema grave nele e diz qual
 CAPA = "capa.jpg"
 LARGURA_DA_CAPA = 360
 MENOS_VOLUME = 4.0  # dB
@@ -55,15 +55,18 @@ _TRAVA_DA_CAPA = threading.Lock()
 # --- a tela inicial ---------------------------------------------------------------------------------------------
 
 
-def _estado_do_corte(pasta: Path, corte: Corte, andamento: dict, montando: bool, vivo: bool) -> str:
-    """Uma palavra para a pessoa: "para ver", "aprovado", "fazendo" ou "erro"."""
+def _estado_do_corte(pasta: Path, corte: Corte, andamento: dict, montando: bool, vivo: bool) -> tuple[str, str]:
+    """Uma palavra para a pessoa ("para ver", "revisar", "aprovado", "fazendo" ou "erro") e o motivo do "revisar"."""
     destino = pasta_do_corte(pasta, corte)
+    contado = (andamento.get("cortes") or {}).get(str(corte.numero)) or {}
     if montando:
-        return "fazendo"
+        return "fazendo", ""
     if not (destino / CORTE_MP4).is_file():
-        contado = (andamento.get("cortes") or {}).get(str(corte.numero)) or {}
-        return "erro" if contado.get("estado") == "erro" or not vivo else "fazendo"
-    return "aprovado" if esta_aprovado(destino) else "para ver"
+        return "erro" if contado.get("estado") == "erro" or not vivo else "fazendo", ""
+    if esta_aprovado(destino):
+        return "aprovado", ""
+    motivo = _revisao(pasta, corte)
+    return (REVISAR, motivo) if motivo else ("para ver", "")
 
 
 def _revisao(pasta: Path, corte: Corte) -> str:
@@ -143,11 +146,12 @@ def resumo_da_tela(pasta: Path, montando: Callable[[str, int], bool]) -> dict:
     itens, opinioes = [], _opinioes(pasta)
     for c in cortes:
         video = pasta_do_corte(pasta, c) / CORTE_MP4
+        estado, motivo = _estado_do_corte(pasta, c, andamento, montando(pasta.name, c.numero), vivo)
         itens.append({
             "numero": c.numero, "titulo": c.titulo, "inicio": c.inicio, "fim": c.fim, "data": c.data or "",
-            "estado": _estado_do_corte(pasta, c, andamento, montando(pasta.name, c.numero), vivo),
+            "estado": estado, "motivo": motivo,
             "video": str(video.stat().st_mtime_ns) if video.is_file() else None,  # muda quando o corte é refeito
-            "revisao": _revisao(pasta, c), "nota": None, "porque": "", **opinioes.get(c.numero, {}),
+            "nota": None, "porque": "", **opinioes.get(c.numero, {}),
         })
     return {
         "nome": pasta.name, "duracao": _duracao(pasta), "cortes": itens, "aviso": aviso, **_programacao(pasta, itens),
@@ -331,20 +335,22 @@ def gerar_capa(video: Path, destino: Path) -> None:
     provisorio.replace(destino)
 
 
-def _capas_do_corte(ep: str, n: int, dados: dict | None) -> dict:
+def _capas_do_corte(ep: str, n: int, dados: dict | None, mudou: bool = False) -> dict:
     if dados is None:
-        return {"prontas": False, "escolhida": None, "capas": []}
+        return {"prontas": False, "mudou": mudou, "escolhida": None, "capas": []}
     endereco = f"/api/episodios/{quote(ep)}/cortes/{n}/capas"
-    return {"prontas": True, "escolhida": dados["escolhida"], "capas": [
+    return {"prontas": True, "mudou": False, "escolhida": dados["escolhida"], "capas": [
         {"numero": c["numero"], "tempo": c["tempo_ms"] / 1000, "nota": c["nota"], "rosto": c["rosto"], "olhos": c["olhos"],
          "imagem": f"{endereco}/{c['numero']}.jpg?v={dados['video'][:12]}"} for c in dados["capas"]]}
 
 
 @roteador.get("/episodios/{ep}/cortes/{n}/capas")
 def listar_capas(ep: str, n: int, requisicao: Request) -> dict:
-    """Os três quadros para escolher. `prontas` falso: ninguém separou ainda, ou o vídeo mudou (peça com POST)."""
+    """Os três quadros para escolher. `prontas` falso: ninguém separou ainda ou, com `mudou`, o vídeo não é mais o
+    dos quadros guardados (peça com POST)."""
     pasta, bloco = _pasta_do_corte(requisicao, ep, n)
-    return _capas_do_corte(ep, n, capas.ler(pasta / bloco.pasta))
+    destino = pasta / bloco.pasta
+    return _capas_do_corte(ep, n, capas.ler(destino), capas.de_outra_versao(destino))
 
 
 @roteador.post("/episodios/{ep}/cortes/{n}/capas", status_code=202)
@@ -358,7 +364,7 @@ def separar_capas(ep: str, n: int, corpo: Clique, requisicao: Request):
         try:
             quantas = len(capas.garantir(pasta / bloco.pasta, base=estado.cortes)["capas"])
         except (ErroMidia, OSError, ValueError, ImportError) as erro:
-            return Resultado("erro", f"não separei quadros para a capa: {erro}", [], None)
+            return Resultado("erro", f"não separei quadros para a capa: {motivo_curto(erro)}", [], None)
         return Resultado("pronto", f"{quantas} {'quadro separado' if quantas == 1 else 'quadros separados'} para a capa", [], None)
 
     try:
@@ -401,10 +407,18 @@ def conferido(ep: str, n: int, requisicao: Request) -> dict:
 
 
 class PedidoRefazer(BaseModel):
-    """Um dos dois: o botão pronto ou o pedido com as palavras da pessoa."""
+    """Um só: o botão pronto, vários botões da aparência (montados de uma vez) ou o pedido com as palavras da pessoa."""
 
     botao: Literal["outra-musica", "musica-mais-baixa", "sem-imagens", *BOTOES] | None = None
+    botoes: list[Literal[*BOTOES]] = Field(default_factory=list, max_length=40)
     texto: str = Field("", max_length=2000)
+
+
+def _da_aparencia(botoes: list[str], pasta: Path, corte: Corte) -> ajustes.Ajuste:
+    receita = ler_receita(pasta_do_corte(pasta, corte) / TRABALHO)
+    if "com-gancho" in botoes and not (receita.gancho or receita.visual.get("gancho_texto")):
+        raise HTTPException(422, "Este corte ainda não tem um gancho. Escreva: muda o gancho para \"a sua frase\".")
+    return ajustes.Ajuste(visual=mudar_visual.dos_botoes(botoes, receita.visual))
 
 
 def _do_botao(botao: str, pasta: Path, corte: Corte) -> ajustes.Ajuste:
@@ -413,10 +427,7 @@ def _do_botao(botao: str, pasta: Path, corte: Corte) -> ajustes.Ajuste:
     if botao == "outra-musica":
         return ajustes.Ajuste(clima=corte.clima)
     if botao in BOTOES:
-        receita = ler_receita(pasta_do_corte(pasta, corte) / TRABALHO)
-        if botao == "com-gancho" and not (receita.gancho or receita.visual.get("gancho_texto")):
-            raise HTTPException(422, "Este corte ainda não tem um gancho. Escreva: muda o gancho para \"a sua frase\".")
-        return ajustes.Ajuste(visual=do_botao(botao, resolver(config.atual(), receita.visual)))
+        return _da_aparencia([botao], pasta, corte)
     musica = ler_receita(pasta_do_corte(pasta, corte) / TRABALHO).musica
     if musica is None:
         raise HTTPException(422, "Este corte está sem música.")
@@ -435,7 +446,7 @@ def refazer(ep: str, n: int, corpo: PedidoRefazer, requisicao: Request):
     pasta, _ = _pasta_do_corte(requisicao, ep, n)
     estado = requisicao.app.state
     texto = " ".join(corpo.texto.split())
-    if bool(corpo.botao) == bool(texto):
+    if [bool(corpo.botao), bool(corpo.botoes), bool(texto)].count(True) != 1:
         raise HTTPException(422, "Escreva o que mudar ou escolha um dos botões.")
     corte = next(c for c in ler_aprovados(pasta) if c.numero == n)
     entendido = ajustes.sem_agente(pasta, n, texto) if texto else None
@@ -443,7 +454,11 @@ def refazer(ep: str, n: int, corpo: PedidoRefazer, requisicao: Request):
         escolhido = estado.escolher_motor() if texto and entendido is None else motor.Motor("sessao")
     except ErroAgente as erro:
         raise HTTPException(422, SEM_AGENTE) from erro
-    return _refazer_na_fila(estado, pasta, n, entendido or texto or _do_botao(corpo.botao, pasta, corte), escolhido)
+    if texto:
+        pedido = entendido or texto
+    else:
+        pedido = _da_aparencia(corpo.botoes, pasta, corte) if corpo.botoes else _do_botao(corpo.botao, pasta, corte)
+    return _refazer_na_fila(estado, pasta, n, pedido, escolhido)
 
 
 def _refazer_na_fila(estado, pasta: Path, n: int, pedido: ajustes.Ajuste | str, escolhido: motor.Motor):

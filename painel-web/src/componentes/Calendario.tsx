@@ -1,4 +1,6 @@
 import type { ItemCalendario } from "../api";
+import { diaCurto, diaDaSemana } from "../quando";
+import { textos } from "../textos";
 
 function hora(data: string): string {
   return data.slice(11, 16);
@@ -6,12 +8,8 @@ function hora(data: string): string {
 
 /** "2026-11-08" vira "8 de nov." e "domingo"; uma data ilegível fica como veio. */
 function rotuloDoDia(dia: string): { data: string; semana: string } {
-  const d = new Date(`${dia}T12:00:00`);
-  if (Number.isNaN(d.getTime())) return { data: dia, semana: "" };
-  return {
-    data: new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" }).format(d),
-    semana: new Intl.DateTimeFormat("pt-BR", { weekday: "long" }).format(d),
-  };
+  const semana = diaDaSemana(`${dia}T12:00`);
+  return { data: semana ? diaCurto(`${dia}T12:00`) : dia, semana };
 }
 
 function Linha({ rotulo, id, itens }: { rotulo: string; id: string; itens: ItemCalendario[] }) {
@@ -31,6 +29,7 @@ function Linha({ rotulo, id, itens }: { rotulo: string; id: string; itens: ItemC
 }
 
 export function Calendario({ itens }: { itens: ItemCalendario[] }) {
+  const t = textos().episodio;
   const dias = new Map<string, ItemCalendario[]>();
   const semData: ItemCalendario[] = [];
   for (const item of itens) {
@@ -44,7 +43,7 @@ export function Calendario({ itens }: { itens: ItemCalendario[] }) {
   const ordenados = [...dias.keys()].sort();
   const porHora = (a: ItemCalendario, b: ItemCalendario) => a.data.localeCompare(b.data);
 
-  if (itens.length === 0) return <p>Nenhum corte neste episódio.</p>;
+  if (itens.length === 0) return <p>{t.nenhum}</p>;
 
   return (
     <div className="calendario">
@@ -58,7 +57,7 @@ export function Calendario({ itens }: { itens: ItemCalendario[] }) {
               {semana ? <span className="cal-semana">{semana}</span> : null}
             </h3>
             <div className="cal-linhas">
-              <Linha rotulo="TikTok e Shorts" id="linha-tiktok" itens={doDia} />
+              <Linha rotulo="TikTok, Shorts" id="linha-tiktok" itens={doDia} />
               <Linha
                 rotulo="Instagram"
                 id="linha-instagram"
@@ -69,9 +68,9 @@ export function Calendario({ itens }: { itens: ItemCalendario[] }) {
         );
       })}
       {semData.length > 0 ? (
-        <section className="cal-dia" aria-label="Sem data">
+        <section className="cal-dia" aria-label={t.semData}>
           <h3 className="cal-data">
-            <span className="cal-data-dia">Sem data</span>
+            <span className="cal-data-dia">{t.semData}</span>
           </h3>
           <ul>
             {semData.map((i) => (

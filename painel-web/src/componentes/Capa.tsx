@@ -94,8 +94,8 @@ export function Capa({ ep, corte, aoApontar }: Props) {
         {corte.numero}. {corte.titulo}
       </span>
       <span className="capa-pe">
-        <span className="capa-estado" title={corte.revisao || undefined}>
-          {t.estados[corte.estado === "para ver" && corte.revisao ? "revisao" : corte.estado]}
+        <span className="capa-estado" title={corte.motivo || undefined}>
+          {t.estados[corte.estado]}
         </span>
         {corte.nota != null ? (
           <span className="capa-nota" title={t.corte.nota(numero(corte.nota))}>

@@ -16,6 +16,7 @@ from esteira.painel.leitura import (
     _credito,
     avisos_post,
     bloco_json,
+    correcoes_da_legenda,
     listar_episodios,
     mensagem_post,
     resolver_arquivo,
@@ -144,6 +145,7 @@ def corte(ep: str, n: int, requisicao: Request) -> dict:
         "imagens": nomes,
         "aprovacao": asdict(estado_aprovacao(destino, montando)),
         "montagem_desatualizada": montagem_desatualizada(destino),
+        "correcoes": correcoes_da_legenda(destino),
     }
 
 

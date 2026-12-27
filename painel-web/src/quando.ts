@@ -16,6 +16,13 @@ export const diaDaSemana = (data: string) =>
 /** "2 de nov." */
 export const diaCurto = (data: string) => comoUtc(data).toLocaleDateString(local(), { day: "numeric", month: "short", timeZone: "UTC" });
 
+/** "2 de nov., 18:00"; uma data ilegível fica como veio. */
+export function quandoCurto(data: string): string {
+  const lida = comoUtc(data.replace(" ", "T"));
+  if (Number.isNaN(lida.getTime())) return data;
+  return lida.toLocaleString(local(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+}
+
 /** "segunda-feira, 2 de novembro às 18:00"; vazio se a data está incompleta. */
 export function quando(data: string): string {
   if (Number.isNaN(comoUtc(data).getTime())) return "";

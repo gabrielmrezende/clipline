@@ -26,13 +26,17 @@ from esteira.painel.leitura import CaminhoProibido, NaoEncontrado
 from esteira.painel.fila import ARQUIVO as ARQUIVO_FILA
 from esteira.painel.fila import Fila
 from esteira.painel.rotas import _TRAVA_GRAVACAO, roteador
+from esteira.painel.rotas_aparencia import roteador as roteador_aparencia
 from esteira.painel.rotas_editor import roteador as roteador_editor
 from esteira.painel.rotas_fazer import preparar_estado
 from esteira.painel.rotas_fazer import roteador as roteador_fazer
 from esteira.painel.rotas_imagens import roteador as roteador_imagens
 from esteira.painel.rotas_musica import roteador as roteador_musica
+from esteira.painel.rotas_pacote import roteador as roteador_pacote
 from esteira.painel.rotas_programar import roteador as roteador_programar
 from esteira.painel.rotas_publicar import roteador as roteador_publicar
+from esteira.painel.rotas_quadro import roteador as roteador_quadro
+from esteira.painel.rotas_quadro import tirar_quadro
 from esteira.painel.rotas_tarefas import avisar_ao_fechar, fechar_eventos
 from esteira.painel.rotas_vigia import roteador as roteador_vigia
 from esteira.painel.rotas_tarefas import roteador as roteador_tarefas
@@ -121,6 +125,7 @@ def criar_app(
     app.state.tem_chave = tem_chave
     app.state.config_ia = Path(config_ia)
     app.state.montar = montar
+    app.state.tirar_quadro = tirar_quadro
     app.state.fechando = threading.Event()
     if fila is None:
         fila = Fila(executar=functools.partial(
@@ -167,6 +172,9 @@ def criar_app(
     app.include_router(roteador_editor)
     app.include_router(roteador_revisao)
     app.include_router(roteador_fazer)
+    app.include_router(roteador_aparencia)
+    app.include_router(roteador_quadro)
+    app.include_router(roteador_pacote)
     app.include_router(roteador_vigia)
 
     if estatico is not None and (Path(estatico) / "index.html").is_file():

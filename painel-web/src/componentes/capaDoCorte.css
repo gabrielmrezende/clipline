@@ -1,0 +1,43 @@
+.ver-capa {
+  margin-top: 2.25rem;
+}
+.ver-capa h2 {
+  margin: 0;
+}
+.ver-capa > .ver-suave {
+  margin: 0.25rem 0 1rem;
+}
+.capa-opcoes {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.capa-opcoes .opcao {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: fit-content;
+  min-height: 44px;
+  margin: 0.75rem 0 0;
+  font-weight: 560;
+}
+.capa-opcoes .ver-suave {
+  margin: 0;
+}
+/* Fora do 3 por 4 do meio, que é o que a grade do perfil mostra: um oitavo em cima e um oitavo embaixo. */
+.capa-recorte::before,
+.capa-recorte::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  left: 0;
+  height: 12.5%;
+  background: rgba(8, 14, 32, 0.68);
+}
+.capa-recorte::before {
+  top: 0;
+}
+.capa-recorte::after {
+  bottom: 0;
+}

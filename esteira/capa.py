@@ -303,6 +303,11 @@ def ler(pasta_corte: Path) -> dict | None:
     return dados if dados and video and dados.get("video") == _marca(video) else None
 
 
+def de_outra_versao(pasta_corte: Path) -> bool:
+    """Há capas guardadas, mas o vídeo mudou depois delas."""
+    return ler(pasta_corte) is None and _ler(pasta_corte) is not None
+
+
 def garantir(pasta_corte: Path, base: Path | None = None) -> dict:
     return ler(pasta_corte) or gerar(pasta_corte, base)
 

@@ -143,7 +143,7 @@ def _guardar_achados(corte: Corte, destino: Path, momentos: list[Momento], achad
         montar_folha(f"Corte {corte.numero:02d} · momento {posicao} · {m.nome}", achado.candidatas, achado.miniaturas, folha)
         m.candidatas = [asdict(replace(c, descricao_inteira="")) for c in achado.candidatas]
         m.escolhas, m.url, m.bytes, m.resumidas, m.motivo = [], [], [], [], ""
-        m.pendente, m.vejo, m.olhada = achado.pendente, "", False
+        m.pendente, m.vejo, m.combina, m.olhada = achado.pendente, "", "", False
         m.faltou = achado.incompleta if achado.candidatas and config.atual().imagens_busca == "conferida" else ""
         if quem := achado.identidade:
             m.identidade, m.aviso = f"{quem.nome}{f' ({quem.descricao})' if quem.descricao else ''}", quem.aviso

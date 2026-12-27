@@ -220,6 +220,7 @@ flowchart TB
 | `limpeza.py` | Decide o que remover (pausas, hesitações, repetições) e remapeia tempos. |
 | `tirar.py` / `tiradas.py` | Tira uma frase do meio do corte e traz de volta; a lista fica em `trabalho/tiradas.json`. |
 | `sentido.py` / `recomecos.py` | O que não pode sair (negação, ressalva, resposta sem pergunta) e o que é mesmo recomeço. |
+| `soltas.py` | A muleta e a palavra repetida que podem sair sozinhas, sem mudar a fala. |
 | `emenda.py` | Acha no áudio o silêncio mais próximo para a emenda. |
 | `mais_cortes.py` | `fazer --mais`: cortes novos num episódio pronto, sem repetir trecho nem mudar os que existem. |
 | `assunto.py` / `escolha_dos_cortes.py` / `frases.py` | A escolha sobre um assunto (`--sobre`) e a comparação de frases com a fala. |
@@ -231,6 +232,7 @@ flowchart TB
 | `gancho.py` | O cartão do gancho: lugar livre de rosto, entrada e saída. |
 | `pedidos_visuais.py` / `mudar_visual.py` | Os pedidos de aparência do `refazer`: entender e gravar no corte. |
 | `amostra.py` | Comando `estilos`: a folha e os vídeos de 4 segundos. |
+| `previa_visual.py` | A abertura do corte em cada aparência, num quadro parado, para o painel mostrar antes de montar. |
 | `conferencia_visual.py` | Contraste, lugar, hora e falta de legenda e o cartão do gancho, medidos no corte pronto. |
 | `receita.py` | O `montagem.json`: tudo o que o render precisa. |
 | `musica.py` | Biblioteca de música: proposta, download, normalização, escolha por clima. |

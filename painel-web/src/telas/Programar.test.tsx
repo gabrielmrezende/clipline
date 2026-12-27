@@ -249,9 +249,20 @@ describe("Programar", () => {
     await screen.findByRole("heading", { level: 1, name: "Schedule the clips" });
     expect(screen.getByText("New York time")).toBeTruthy();
     expect(screen.getByText("The approved video is no longer in the folder. Approve the clip again.")).toBeTruthy();
+    resumo = { status: 200, corpo: { marca: "m1", modos: { youtube: "privado", tiktok: "rascunho" }, itens: [{
+      numero: 2, titulo: "Corte B", data: "2026-11-03T18:00", redes: ["youtube", "tiktok"],
+      resumo: "Corte 2: Corte B\nVídeo: v.mp4 (0:42, 1080x1920)\nData: terça-feira, 03/11/2026 às 18:00 (Nova York)\nCapa: nenhuma escolhida; YouTube: a que ele escolher.\n\n" +
+        "== YouTube (privado: você muda para agendado no Studio)\nTítulo: O pão\n\nTítulo: isto é a descrição\n\n== TikTok (rascunho: o texto não vai junto; cole no app)\nVídeo: minha legenda",
+    }] } };
     fireEvent.click(screen.getByRole("button", { name: "See the summary" }));
     expect(await screen.findByRole("button", { name: "Schedule 1 clip" })).toBeTruthy();
-    expect(screen.getByText(/Tuesday, November 3 at 6:00\sPM/)).toBeTruthy();
+    expect(document.querySelector(".prog-alto")!.textContent).toMatch(
+      /^Video: v\.mp4 \(0:42, 1080x1920\)\nDate: Tuesday, November 3, 2026 at 6:00\sPM \(New York\)\nCover: none chosen; YouTube: the one it picks\.$/,
+    );
+    expect(screen.getByText("TikTok (draft: the text doesn't go along; paste it in the app)")).toBeTruthy();
+    // O que vai para a rede é do dono: só os rótulos de campo mudam de idioma.
+    expect(screen.getByText(/^Title: O pão\s+Título: isto é a descrição$/)).toBeTruthy();
+    expect(screen.getByText("Vídeo: minha legenda")).toBeTruthy();
   });
 });
 

@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, vi } from "vitest";
 import type { Bloco, Momento, Pedido } from "../api";
 import { haDialogo, responderDialogo, textoDoDialogo, tituloDoDialogo } from "../testes/dialogo";
+import { gravarIdioma } from "../textos";
 import { ProvedorConfirmacao } from "./Confirmacao";
 import { ImagensDoEpisodio } from "./ImagensDoEpisodio";
 
@@ -92,7 +93,7 @@ beforeEach(() => {
       if (m) return porCorte[Number(m[1])]();
       if (url === `${EP}/fotos/resumo`) return resposta(resumo);
       if (url === `${EP}/ia/orcamento`)
-        return orcamento === "erro" ? resposta({ detail: "imagens-ia.json ilegível" }, 422) : resposta(orcamento);
+        return typeof orcamento === "string" ? resposta({ detail: orcamento }, 422) : resposta(orcamento);
       if (url === "/api/tarefas") return resposta(tarefasLista);
       if (url.startsWith("/api/tarefas/")) return resposta(tarefa.length > 1 ? tarefa.shift() : tarefa[0]);
       if (url === `${EP}/fotos` && metodo === "POST") return postFotos();
@@ -241,11 +242,20 @@ describe("ImagensDoEpisodio", () => {
 
   it("mostra os avisos do resumo, o erro do orçamento e o aviso do glossário", async () => {
     resumo = { fotos: 0, megabytes: 0, origem: "Wikimedia Commons", avisos: ["Corte 1: erro: 0:01 x: escolhas inválidas"] };
-    orcamento = "erro";
+    orcamento = "imagens-ia.json ilegível";
     avisoGlossario = "Não consegui ler o glossário (Contexto/glossario.md): nada foi aprovado nem gerado.";
     await montar();
     expect(screen.getByText(/Corte 1: erro: 0:01 x: escolhas inválidas/)).toBeTruthy();
     expect(screen.getByText("imagens-ia.json ilegível")).toBeTruthy();
     expect(screen.getAllByText(avisoGlossario)).toHaveLength(1);
+  });
+
+  it.each(["pt", "en"] as const)("diz uma vez só que falta o glossário, e no idioma do painel (%s)", async (idioma) => {
+    gravarIdioma(idioma);
+    avisoGlossario = "Não consegui ler o glossário (Contexto/glossario.md): nada foi aprovado nem gerado.";
+    orcamento = avisoGlossario; // sem o glossário, o orçamento falha pelo mesmo motivo
+    await montar();
+    expect(screen.getAllByText(idioma === "pt" ? avisoGlossario : /^I couldn't read the glossary/)).toHaveLength(1);
+    gravarIdioma("pt");
   });
 });

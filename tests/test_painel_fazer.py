@@ -387,6 +387,16 @@ def test_capa_refeita_so_quando_o_corte_muda(tela):
     assert cliente.get(_url("/cortes/2/capa")).status_code == 404
 
 
+def test_o_erro_da_capa_cabe_numa_frase_e_nao_mostra_o_caminho_do_computador(tela):
+    cliente, cortes, _ = tela
+    destino = pasta_do_corte(_corte(cortes), Corte(1, "Um", 10, 20, "tenso"))
+    (destino / "corte.mp4").write_bytes(b"")
+    id = cliente.post(_url("/cortes/1/capas"), json={"confirmado": True}).json()["id"]
+    _esperar(lambda: cliente.get(f"/api/tarefas/{id}").json()["estado"] == "erro")
+    assert cliente.get(f"/api/tarefas/{id}").json()["mensagem"] == (
+        "não separei quadros para a capa: não consegui ler o vídeo do corte")
+
+
 def test_escolher_a_capa_pelo_painel(tela, monkeypatch):
     cliente, cortes, app = tela
     destino = pasta_do_corte(_corte(cortes), Corte(1, "Um", 10, 20, "tenso"))
@@ -409,7 +419,7 @@ def test_escolher_a_capa_pelo_painel(tela, monkeypatch):
             return imagem.convert("RGB").getpixel((100, 100))
 
     monkeypatch.setattr(capa, "gerar", gerar)
-    assert cliente.get(_url("/cortes/1/capas")).json() == {"prontas": False, "escolhida": None, "capas": []}
+    assert cliente.get(_url("/cortes/1/capas")).json() == {"prontas": False, "mudou": False, "escolhida": None, "capas": []}
     assert cliente.put(_url("/cortes/1/capas"), json={"numero": 1}).status_code == 409  # nada separado ainda
     assert cliente.post(_url("/cortes/1/capas")).status_code == 422  # sem o corpo do clique, nada começa
     assert cliente.post(_url("/cortes/1/capas"), json={"confirmado": True}).status_code == 202
@@ -424,7 +434,8 @@ def test_escolher_a_capa_pelo_painel(tela, monkeypatch):
     assert cliente.put(_url("/cortes/1/capas"), json={"numero": None}).json()["escolhida"] is None
     assert cliente.get(_url("/cortes/1/capas/9.jpg")).status_code == 404
     (destino / "corte.mp4").write_bytes(b"outra montagem")
-    assert cliente.get(_url("/cortes/1/capas")).json()["prontas"] is False
+    depois = cliente.get(_url("/cortes/1/capas")).json()
+    assert depois["prontas"] is False and depois["mudou"] is True
 
 
 def test_capa_de_video_ilegivel_e_404(tela):
@@ -445,7 +456,7 @@ def test_conferencia_em_frases(tela, monkeypatch):
         {"grave": True, "mensagem": "mudo", "conserto": "", "em": None},
         {"grave": False, "mensagem": "30 s sem mudar", "conserto": "ponha uma imagem", "em": 12.0}]}
     na_fita, *_ = cliente.get("/api/inicio").json()["episodios"][0]["cortes"]
-    assert na_fita["revisao"] == "mudo"
+    assert (na_fita["estado"], na_fita["motivo"]) == ("revisar", "mudo")
 
 
 @pytest.fixture

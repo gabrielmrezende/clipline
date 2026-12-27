@@ -230,7 +230,7 @@ describe("Tela inicial", () => {
   });
 
   it("o corte que precisa de revisão diz isso na capa, com o motivo", async () => {
-    inicio = dados({ episodios: [episodio({ cortes: [corte(1, "para ver", { revisao: "a tela está vazia em 0:12" }), corte(2, "para ver")] })] });
+    inicio = dados({ episodios: [episodio({ cortes: [corte(1, "revisar", { motivo: "a tela está vazia em 0:12" }), corte(2, "para ver")] })] });
     abrir();
     expect((await screen.findByText("Precisa de revisão")).title).toBe("a tela está vazia em 0:12");
     expect(screen.getAllByText("Para ver")).toHaveLength(1);

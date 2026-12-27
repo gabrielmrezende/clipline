@@ -1,8 +1,9 @@
 """Tirar uma frase do meio de um corte pronto e trazer de volta.
 
-A pessoa diz a frase como foi dita (`refazer --tirar "..."`) ou toca nela no painel. Só sai frase inteira ou recomeço, e a
-trava de `sentido.py` segura negação, ressalva, pergunta e resposta. A troca em si é a do `troca_trecho.py`: a mesma
-receita de pausas, a música, a legenda corrigida e as imagens continuam, e se a montagem falha o corte volta ao que era.
+A pessoa diz a frase como foi dita (`refazer --tirar "..."`) ou toca nela no painel. Só sai frase inteira, recomeço ou
+palavra que não muda a fala (`soltas.py`), e a trava de `sentido.py` segura negação, ressalva, pergunta e resposta. A
+troca em si é a do `troca_trecho.py`: a mesma receita de pausas, a música, a legenda corrigida e as imagens continuam, e
+se a montagem falha o corte volta ao que era.
 """
 
 import re
@@ -10,7 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from esteira import config, emenda, fala, frases, recomecos, sentido, tiradas
+from esteira import config, emenda, fala, frases, recomecos, sentido, soltas, tiradas
 from esteira.cortar import TRABALHO, pasta_do_corte
 from esteira.falantes import rotular
 from esteira.fluxo_imagens import chave_momento
@@ -61,10 +62,13 @@ class Falas:
     def frases(self) -> list[tuple[int, int]]:
         return frases.dividir(self.palavras)
 
+    def soltas(self, a: int, b: int) -> list[tuple[int, int]]:
+        return soltas.achar(self.palavras, a, b, self.idioma, self.vozes)
+
     def por_que_nao(self, a: int, b: int) -> str:
         """Por que o trecho de `a` a `b` precisa ficar; vazio se pode sair."""
         motivo = recomecos.por_que_nao(self.palavras, a, b, self.idioma, self.vozes)
-        if not motivo:
+        if not motivo or any((a, b) in self.soltas(i, j) for i, j in self.frases() if i <= a and b <= j):
             return ""
         inteiras = [(i, j) for i, j in self.frases() if i <= b and j >= a]
         if inteiras[0][0] != a or inteiras[-1][1] != b:
@@ -124,7 +128,8 @@ def achar(falas: Falas, alvo: Alvo) -> tuple[int, int]:
 def para_a_tela(pasta: Path, corte: Corte, nomes: list[str]) -> list[dict]:
     """Cada frase do corte, na ordem: as que se ouvem, com o que dá para fazer, e as tiradas, que podem voltar."""
     falas = ler_falas(pasta, corte, nomes)
-    itens = [{"inicio": t.inicio, "fim": t.fim, "texto": t.texto, "fora": True, "em": None, "porque_fica": "", "recomeco": None}
+    itens = [{"inicio": t.inicio, "fim": t.fim, "texto": t.texto, "fora": True, "em": None, "porque_fica": "", "recomeco": None,
+              "palavras": [], "soltas": []}
              for t in tiradas.valendo(pasta_do_corte(pasta, corte) / TRABALHO) if t.fim > corte.inicio and t.inicio < corte.fim]
     for a, b in falas.frases():
         repetido = recomecos.achar(falas.palavras, a, b, falas.idioma, falas.vozes)
@@ -132,7 +137,9 @@ def para_a_tela(pasta: Path, corte: Corte, nomes: list[str]) -> list[dict]:
                                "texto": falas.texto(*repetido)}
         itens.append({"inicio": falas.palavras[a].inicio, "fim": falas.palavras[b].fim, "texto": falas.texto(a, b), "fora": False,
                       "em": round(remapear(_meio(falas.palavras[a]), falas.receita.faixas) or 0.0, 2),
-                      "porque_fica": falas.por_que_nao(a, b), "recomeco": comeco if repetido != (a, b) else None})
+                      "porque_fica": falas.por_que_nao(a, b), "recomeco": comeco if repetido != (a, b) else None,
+                      "palavras": [{"texto": p.texto, "inicio": p.inicio, "fim": p.fim} for p in falas.palavras[a:b + 1]],
+                      "soltas": [[i - a, j - a] for i, j in falas.soltas(a, b)]})
     return sorted(itens, key=lambda i: i["inicio"])
 
 

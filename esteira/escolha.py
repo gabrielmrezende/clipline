@@ -234,7 +234,7 @@ def aplicar_escolhas(dados: dict, momentos: dict[int, Momento], segunda: bool = 
         r = dados["fotos"][str(p)]
         numeros = [n for n in r["escolhas"] if not m.quem or m.candidatas[n - 1].get("prova")]
         if numeros:
-            m.escolhas, m.vejo = numeros, _frase(r, "vejo")
+            m.escolhas, m.vejo, m.combina = numeros, _frase(r, "vejo"), _frase(r, "combina")
             if (caixa := _caixa(r.get("onde"))) and numeros[0] == r["escolhas"][0]:
                 m.candidatas[numeros[0] - 1]["onde"] = caixa
             continue
@@ -316,4 +316,6 @@ def aplicar_quadros(dados: dict, momentos: dict[int, Momento]) -> None:
         if r["fica"] is None:
             _sem_foto(m, _frase(r, "porque"))
         else:
+            if r["fica"] != 1:  # o que se viu e o motivo eram da foto que perdeu o lugar
+                m.vejo, m.combina = "", _frase(r, "porque")
             m.escolhas.insert(0, m.escolhas.pop(r["fica"] - 1))

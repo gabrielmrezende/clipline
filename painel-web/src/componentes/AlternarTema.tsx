@@ -1,4 +1,5 @@
 import "./tema.css";
+import { textos } from "../textos";
 import { ReactNode, useEffect, useState } from "react";
 
 export type Tema = "claro" | "escuro" | "sistema";
@@ -45,10 +46,9 @@ const icone = (desenho: ReactNode) => (
   </svg>
 );
 
-const OPCOES: { tema: Tema; nome: string; desenho: ReactNode }[] = [
+const OPCOES: { tema: Tema; desenho: ReactNode }[] = [
   {
     tema: "claro",
-    nome: "Claro",
     desenho: (
       <>
         <circle cx="12" cy="12" r="4" />
@@ -58,12 +58,10 @@ const OPCOES: { tema: Tema; nome: string; desenho: ReactNode }[] = [
   },
   {
     tema: "escuro",
-    nome: "Escuro",
     desenho: <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" />,
   },
   {
     tema: "sistema",
-    nome: "Do sistema",
     desenho: (
       <>
         <rect x="3" y="4" width="18" height="12" rx="2" />
@@ -75,6 +73,7 @@ const OPCOES: { tema: Tema; nome: string; desenho: ReactNode }[] = [
 
 /** Claro, escuro ou do sistema. A escolha fica no navegador e vale para as outras abas do painel. */
 export function AlternarTema() {
+  const t = textos().tela;
   const [tema, setTema] = useState<Tema>(lerTema);
 
   useEffect(() => {
@@ -94,17 +93,17 @@ export function AlternarTema() {
   }
 
   return (
-    <div className="alternar-tema" role="group" aria-label="Tema">
+    <div className="alternar-tema" role="group" aria-label={t.tema}>
       {OPCOES.map((o) => (
         <button
           key={o.tema}
           type="button"
           aria-pressed={tema === o.tema}
-          title={`Tema: ${o.nome.toLowerCase()}`}
+          title={t.temaDe(t.temas[o.tema])}
           onClick={() => escolher(o.tema)}
         >
           {icone(o.desenho)}
-          <span className="so-leitor">{o.nome}</span>
+          <span className="so-leitor">{t.temas[o.tema]}</span>
         </button>
       ))}
     </div>
