@@ -70,6 +70,16 @@ def test_arquivo_que_nao_e_midia_e_skill_que_nao_existe_nao_comecam(servidor, tm
     assert f.computador.linhas == []
 
 
+def test_um_video_novo_a_partir_de_outro(servidor, video):
+    p = projetos.criar("fala-com-legenda", "Meu vídeo", [video])
+    f = servidor()
+    f.criar_video("fala-com-legenda", a_partir_de=p.id, usar="video", preset="aula")
+    [lida] = _lidas(f)
+    assert (lida.projeto, lida.em, lida.usar, lida.preset, lida.skill) == (p.id, "fala-com-legenda", "video", "aula", None)
+    with pytest.raises(ErroFerramenta, match="material"):
+        f.criar_video("fala-com-legenda", a_partir_de=p.id, usar="tudo")
+
+
 def test_a_resposta_continua_o_mesmo_video_sem_criar_outro(servidor, video):
     p = projetos.criar("fala-com-legenda", "Meu vídeo", [video])
     (p.pasta / "agente").mkdir()

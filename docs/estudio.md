@@ -16,6 +16,12 @@ O caminho é sempre o mesmo:
 5. **Prévia e exportação.** O vídeo é desenhado em pedaços de dois segundos. Depois de um ajuste, só os pedaços que
    mudaram são refeitos.
 
+## Um vídeo a partir de outro
+
+As Skills se combinam. Com um vídeo já começado, `clipline criar --projeto "meu-video" --em anuncio-de-criador` faz outro,
+noutra Skill, com os mesmos arquivos. Com `--usar video`, o arquivo de partida é o vídeo pronto. O primeiro não muda. Se o
+vídeo pronto já tem legenda, o novo começa sem outra por cima. No painel, é o botão "Usar em outro tipo de vídeo".
+
 ## Os arquivos de um projeto
 
 | Arquivo | O que é |

@@ -109,6 +109,13 @@ class Mudado(BaseModel):
     ajustes: dict[str, object] | None = None
 
 
+class Aproveitado(BaseModel):
+    skill: str
+    usar: Literal["material", "video"] = "material"
+    nome: str = Field("", max_length=120)
+    preset: str = ""
+
+
 class Digitado(BaseModel):
     papel: str = Field(pattern=r"[a-z_]{2,30}")
     texto: str = Field(max_length=50_000)
@@ -190,6 +197,16 @@ def criar(requisicao: Request, novo: Novo) -> dict:
 @roteador.get("/projetos/{id}")
 def ver(requisicao: Request, id: str) -> dict:
     return _inteiro(requisicao, _projeto(id))
+
+
+@roteador.post("/projetos/{id}/aproveitar", status_code=201)
+def aproveitar(requisicao: Request, id: str, novo: Aproveitado) -> dict:
+    """Outro vídeo, noutra Skill, com os mesmos arquivos ou com o vídeo pronto deste. Este não muda."""
+    try:
+        p, sobraram = projetos.aproveitar(_projeto(id), novo.skill, novo.usar, novo.nome, preset=novo.preset)
+    except (projetos.ErroProjeto, registro.ErroSkill) as erro:
+        raise _recusar(erro) from None
+    return _inteiro(requisicao, p) | {"sobraram": sobraram}
 
 
 @roteador.get("/projetos/{id}/andamento")
