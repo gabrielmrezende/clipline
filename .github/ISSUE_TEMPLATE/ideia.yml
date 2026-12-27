@@ -1,21 +1,21 @@
-name: Ideia
-description: Uma funcionalidade nova ou uma mudança de comportamento.
-labels: [ideia]
+name: Idea / Ideia
+description: "A new feature or a change in behaviour. Uma função nova ou uma mudança de comportamento."
+labels: [enhancement]
 body:
   - type: textarea
     id: problema
     attributes:
-      label: Que problema isto resolve
+      label: What problem does it solve? / Que problema isto resolve?
     validations:
       required: true
   - type: textarea
     id: proposta
     attributes:
-      label: Como você imagina
+      label: How do you imagine it? / Como você imagina?
   - type: checkboxes
     id: principios
     attributes:
-      label: Princípios do projeto
+      label: Project principles / Princípios do projeto
       options:
-        - label: Mantém a aprovação humana antes de publicar ou gastar.
-        - label: Não põe regra editorial do canal dentro do código.
+        - label: A person still approves before anything is published or paid for. / Uma pessoa continua aprovando antes de publicar ou gastar.
+        - label: No channel's editorial rules inside the code. / Nenhuma regra editorial de canal dentro do código.
