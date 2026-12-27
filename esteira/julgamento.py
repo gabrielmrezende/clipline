@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import date
 from pathlib import Path
 
-from esteira import assunto, caminhos, certeza, config, escolha, fala, idiomas, mais_cortes, nomes, recomecos
+from esteira import assunto, caminhos, certeza, config, escolha, fala, idiomas, julgar_escuta, mais_cortes, nomes, recomecos
 from esteira.agente import LIMITE_TRANSCRICAO, _contexto
 from esteira.citacoes import ASPAS_DUPLAS, achar, citacoes_falsas
 from esteira.contrato import LIMITE_DO_GANCHO, conferir_aprovados, conferir_pedidos
@@ -446,7 +446,15 @@ def texto_dos_candidatos(escolhidos: Escolhidos) -> str:
     return "\n\n".join(blocos) + "\n"
 
 
-# --- 2. imagens e textos de um corte ----------------------------------------------------------------------------
+# --- 2. o que as escutas não ouviram igual ----------------------------------------------------------------------
+
+
+def pergunta_escuta(trecho: julgar_escuta.Trecho, contexto: Path | None = None) -> Pergunta:
+    tarefa, resposta, dados = julgar_escuta.textos_da_pergunta(trecho)
+    return Pergunta(f"{trecho.corte.numero:02d}-{julgar_escuta.CHAVE}", _pedido(tarefa, resposta, (), dados, contexto))
+
+
+# --- 3. imagens e textos de um corte ----------------------------------------------------------------------------
 
 
 @dataclass
@@ -596,7 +604,7 @@ A decidir no painel, depois de aprovar o corte.
 """
 
 
-# --- 3. as fotos ------------------------------------------------------------------------------------------------
+# --- 4. as fotos ------------------------------------------------------------------------------------------------
 
 
 def fotos_por_escolher(momentos: list[Momento]) -> list[int]:

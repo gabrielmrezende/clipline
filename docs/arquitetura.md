@@ -221,6 +221,9 @@ flowchart TB
 | `tirar.py` / `tiradas.py` | Tira uma frase do meio do corte e traz de volta; a lista fica em `trabalho/tiradas.json`. |
 | `sentido.py` / `recomecos.py` | O que não pode sair (negação, ressalva, resposta sem pergunta) e o que é mesmo recomeço. |
 | `soltas.py` | A muleta e a palavra repetida que podem sair sozinhas, sem mudar a fala. |
+| `segunda_escuta.py` / `escutas.py` | Ouve de novo só o trecho de cada corte, de outros jeitos, e guarda em `trabalho/escuta.json` os pontos em que as escutas não combinam. |
+| `julgar_escuta.py` / `pronuncia.py` | A pergunta sobre esses pontos e o que vale da resposta: o que alguma escuta ouviu ou o que soa parecido no idioma. |
+| `correcoes.py` | A fala corrigida (`transcricao/correcoes.json`): entra em `ler_palavras` e aparece no relatório e no `edicoes.md`. |
 | `emenda.py` | Acha no áudio o silêncio mais próximo para a emenda. |
 | `mais_cortes.py` | `fazer --mais`: cortes novos num episódio pronto, sem repetir trecho nem mudar os que existem. |
 | `assunto.py` / `escolha_dos_cortes.py` / `frases.py` | A escolha sobre um assunto (`--sobre`) e a comparação de frases com a fala. |

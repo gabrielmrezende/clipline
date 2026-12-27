@@ -8,7 +8,7 @@ from datetime import datetime
 
 import pytest
 
-from esteira import autoria, caminhos, config, entrada, fazer
+from esteira import autoria, caminhos, config, entrada, fala, fazer
 from esteira.cli import principal
 from esteira.cortar import ler_aprovados, pasta_do_corte, preparar_episodio, registrar
 from esteira.entrada import Origem
@@ -16,7 +16,7 @@ from esteira.fluxo_imagens import buscar_episodio, resumir_episodio, sugerir_epi
 from esteira.fluxo_planos import planejar_episodio
 from esteira.imagens_no_video import imagens_do_corte
 from esteira.midia import sondar
-from esteira.modelos import Corte
+from esteira.modelos import Corte, Palavra
 from esteira.montar import montar_episodio
 from esteira.motor import Motor
 from esteira.publicar.post import conferir_textos, ler_post
@@ -51,9 +51,10 @@ class Agente:
         texto = entrada_
         if "stream-json" in comando:
             texto = json.loads(entrada_)["message"]["content"][0]["text"]
-        qual = "cortes" if "<transcricao>" in texto else "corte" if "<legenda>" in texto else "fotos"
+        qual = ("cortes" if "<transcricao>" in texto else "escuta" if "<pontos>" in texto
+                else "corte" if "<legenda>" in texto else "fotos")
         self.perguntas.append(qual)
-        padrao = {"cortes": CORTES, "corte": CORTE, "fotos": {"escolhas": {"1": [2]}}}[qual]
+        padrao = {"cortes": CORTES, "corte": CORTE, "fotos": {"escolhas": {"1": [2]}}, "escuta": {}}[qual]
         resposta = self.trocas.get(qual, padrao)
         resposta = resposta(texto) if callable(resposta) else resposta
         return json.dumps({"type": "result", "result": json.dumps(resposta)})
@@ -123,7 +124,8 @@ def mundo(tmp_path, monkeypatch, videos):
         planejar=lambda p, ns: planejar_episodio(p, ns, detectar=detectar, sem_vozes=True),
         preparar=lambda p, n: preparar_episodio(p, {n}, nomes=[], pasta_musicas=musicas)[n],
         buscar=lambda p, n, pessoas: buscar_episodio(p, {n}, pessoas, wikimedia_falso, baixar_foto)[n],
-        baixar_fotos=baixar_fotos, montar=montar, conferir=None, olhar=None, capas=None, resultados=lambda *_: None, pasta_musicas=musicas,
+        baixar_fotos=baixar_fotos, montar=montar, escutar=None, conferir=None, olhar=None, capas=None,
+        resultados=lambda *_: None, pasta_musicas=musicas,
         remontar=lambda p, n: fazer._remontar(p, n, lambda ep, k: montar(ep, k, True)),
         refazer_video=lambda p, n: montar(p, n, True),
         replanejar=lambda p, ns: planejar_episodio(p, ns, forcar=True, detectar=detectar, sem_vozes=True),
@@ -187,6 +189,127 @@ def test_rodar_de_novo_nao_repete_nada(mundo):
     r = mundo.rodar(agente=agente)
     assert r.estado == "pronto" and r.pasta == primeiro.pasta
     assert mundo.chamadas == feitas and agente.perguntas == []
+
+
+# --- ouvir o trecho de novo ---------------------------------------------------------------------------------------
+
+
+ESCOLHE_B = {"pontos": {"1": "b"}, "outras": [], "duvidas": []}
+
+
+def _dita(segundo, **outras):
+    """Uma palavra por segundo, sem repetir. Aos 5 s a transcrição escreveu "mi fecha."; a pessoa disse "mi jefa."."""
+    letras = "abcdefghijklmnopqrstuvwxyz"
+    texto = {5: "mi", 6: "fecha.", **{int(k[1:]): v for k, v in outras.items()}}.get(
+        segundo, f"fala{letras[segundo % 26]}{letras[segundo // 26]}.")
+    return Palavra(texto, segundo + 0.0, segundo + 0.9)
+
+
+@pytest.fixture
+def ouvindo(mundo):
+    original = mundo.deps.transcrever
+
+    def transcrever(video, pasta, progresso):
+        original(video, pasta, progresso)
+        (pasta / "transcricao" / "palavras.json").write_text(
+            json.dumps([dataclasses.asdict(_dita(t)) for t in range(1, 58)]), "utf-8")
+
+    def escutar(video, inicio, fim):
+        assert video == mundo.video
+        mundo.chamadas.append(f"escutar {inicio:g}-{fim:g}")
+        return [[_dita(t, **mundo.ouvidas) for t in range(1, 58)] for _ in range(5)]
+
+    mundo.ouvidas = {"t6": "jefa."}
+    mundo.deps.transcrever, mundo.deps.escutar = transcrever, escutar
+    mundo.escutadas = lambda: [c for c in mundo.chamadas if c.startswith("escutar")]
+    return mundo
+
+
+def test_a_segunda_escuta_corrige_a_legenda_e_a_pessoa_ve_o_que_mudou(ouvindo):
+    agente = Agente(escuta=ESCOLHE_B)
+    r = ouvindo.rodar(agente=agente)
+    assert r.estado == "pronto", r.mensagem
+    assert ouvindo.escutadas() == ["escutar 2-9.9", "escutar 20-27.9"]
+    assert agente.perguntas.count("escuta") == 1  # no segundo corte, todas ouviram o mesmo
+    trabalho = r.pasta / "01-o-primeiro" / "trabalho"
+    legenda = (trabalho / "legenda.srt").read_text("utf-8")
+    assert "mi jefa" in legenda and "fecha" not in legenda
+    assert "jefa" not in (r.pasta / "transcricao" / "palavras.json").read_text("utf-8")
+    assert "ouvi “fecha.”, corrigi para “jefa.”" in (trabalho / "edicoes.md").read_text("utf-8")
+    assert any("corrigida em 1 ponto" in a for a in r.cortes[1]["avisos"])
+    assert not any("corrigida" in a for a in r.cortes[2]["avisos"])
+    assert any("corrigi para “jefa.”" in f for f in ouvindo.falas)
+    de_novo = Agente()
+    assert ouvindo.rodar(agente=de_novo).estado == "pronto"
+    assert len(ouvindo.escutadas()) == 2 and de_novo.perguntas == []
+
+
+def test_a_segunda_escuta_ouve_no_idioma_do_episodio(ouvindo):
+    """Num canal que descobre o idioma, um episódio em espanhol era ouvido de novo em português."""
+    ouvindo.ajustar(transcricao_idioma=fala.AUTO)
+    transcrever, escutar, idiomas = ouvindo.deps.transcrever, ouvindo.deps.escutar, []
+
+    def em_espanhol(video, pasta, progresso):
+        transcrever(video, pasta, progresso)
+        fala.guardar(pasta, "es", .99)
+
+    def anotar(*args):
+        idiomas.append(fala.idioma())
+        return escutar(*args)
+
+    ouvindo.deps.transcrever, ouvindo.deps.escutar = em_espanhol, anotar
+    assert ouvindo.rodar(agente=Agente(escuta=ESCOLHE_B)).estado == "pronto"
+    assert idiomas == ["es", "es"]
+
+
+def test_na_sessao_a_pergunta_da_escuta_vem_antes_de_preparar_e_nao_muda(ouvindo):
+    def rodar():
+        return fazer.fazer(str(ouvindo.video), Motor("sessao"), fazer.Opcoes(quantos=2), ouvindo.deps)
+
+    rodar().pedidos[0].resposta.write_text(json.dumps(CORTES), "utf-8")
+    r = rodar()
+    assert [p.chave for p in r.pedidos] == ["01-escuta"] and not list(r.pasta.glob("*/trabalho/montagem.json"))
+    pedido = r.pedidos[0].pedido.read_text("utf-8")
+    assert "mi [1: fecha.]" in pedido and "jefa. | 5 de 5 escutas" in pedido
+    r = rodar()
+    assert [p.chave for p in r.pedidos] == ["01-escuta"] and r.pedidos[0].pedido.read_text("utf-8") == pedido
+    r.pedidos[0].resposta.write_text(json.dumps({"pontos": {"1": {"texto": "qualquer outra coisa"}}}), "utf-8")
+    r = rodar()
+    assert [p.chave for p in r.pedidos] == ["01-escuta"] and "não soa como" in r.pedidos[0].pedido.read_text("utf-8")
+    r.pedidos[0].resposta.write_text(json.dumps(ESCOLHE_B), "utf-8")
+    r = rodar()
+    assert [p.chave for p in r.pedidos] == ["01-corte", "02-corte"] and len(ouvindo.escutadas()) == 2
+    assert "mi jefa" in r.pedidos[0].pedido.read_text("utf-8")  # os textos das redes já nascem com a fala certa
+
+
+def test_sem_como_ouvir_de_novo_avisa_e_segue(mundo):
+    from esteira.segunda_escuta import SemEscuta
+
+    def escutar(*_):
+        mundo.chamadas.append("escutar")
+        raise SemEscuta("o programa que transcreve não está instalado neste computador")
+
+    mundo.deps.escutar = escutar
+    r = mundo.rodar()
+    assert r.estado == "pronto" and mundo.chamadas.count("escutar") == 1
+    aviso, = [a for a in fazer.ler_andamento(r.pasta)["avisos"] if "ouvir os trechos de novo" in a]
+    assert "primeira escuta" in aviso and "não está instalado" in aviso
+
+
+def test_segunda_escuta_desligada_no_clipline_toml(ouvindo):
+    ouvindo.ajustar(legenda_segunda_escuta=False)
+    assert ouvindo.rodar().estado == "pronto" and ouvindo.escutadas() == []
+
+
+def test_o_gancho_que_cita_a_fala_errada_e_acertado(ouvindo):
+    ouvindo.ouvidas = {"t5": "la", "t6": "jefa."}
+    citando = {"cortes": [_corte("Y la fecha?", 2.4, 10.3, gancho="Mi fecha, siempre")]}
+    r = ouvindo.rodar(agente=Agente(cortes=citando, escuta=ESCOLHE_B))
+    aprovado, = json.loads((r.pasta / "aprovados.json").read_text("utf-8"))["cortes"]
+    assert aprovado["gancho"] == "La jefa, siempre"
+    assert any("o título do corte usa uma fala corrigida" in a for a in r.cortes[1]["avisos"])  # o título só avisa
+    receita = json.loads(next(r.pasta.glob("*/trabalho/montagem.json")).read_text("utf-8"))
+    assert receita["gancho"] == aprovado["gancho"]
 
 
 # --- nomes que a transcrição errou ------------------------------------------------------------------------------

@@ -71,6 +71,8 @@ class Decisao:
 
 # --- palavras ---------------------------------------------------------------------------------------------------
 
+ENDERECO = re.compile(r"[#@]\w|://|\bwww\.|\w\.[a-z]{2,}")
+
 
 def _partes(palavra: str) -> tuple[str, str, str]:
     """(o que vem antes, o nome, o que vem depois): "“Johnny's" vira ("“", "Johnny", "'s")."""
@@ -270,9 +272,10 @@ def _trocar(textos: list[str], par: Par) -> dict[int, tuple[int, str]] | None:
 
 
 def trocar_no_texto(texto: str, pares: Iterable[Par]) -> str:
+    """O nome certo no texto corrido. Hashtag, @ e endereço ficam: "#Wikipédia" é outra página, e o link deixa de abrir."""
     for par in pares:
         pedacos = re.split(r"(\s+)", texto)  # palavra, espaço, palavra...
-        trocas = _trocar(pedacos[::2], par) or {}
+        trocas = _trocar(["" if ENDERECO.search(p) else p for p in pedacos[::2]], par) or {}
         for lugar in sorted(trocas, reverse=True):
             tamanho, nova = trocas[lugar]
             pedacos[2 * lugar:2 * (lugar + tamanho) - 1] = [nova]

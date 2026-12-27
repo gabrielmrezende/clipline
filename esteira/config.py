@@ -62,6 +62,7 @@ class Config:
     # Gancho escrito na tela nos primeiros segundos (cartao.py)
     gancho_ligado: bool = False
     gancho_cartao: str = "papel"
+    legenda_segunda_escuta: bool = True  # ouve cada corte de novo e pergunta ao agente onde as escutas não combinam
     legenda_corrigir_nomes: bool = False  # troca o nome próprio que a transcrição errou, se outra fonte confirmar
     # Áudio: normalizar a voz para o mesmo volume percebido em todos os cortes
     normalizar_voz: bool = False
@@ -129,6 +130,7 @@ SECOES = {
     ("legenda", "enfase"): "legenda_enfase", ("legenda", "quebra"): "legenda_quebra",
     ("legenda", "sobre_imagens"): "legenda_sobre_imagens", ("legenda", "corrigir_nomes"): "legenda_corrigir_nomes",
     ("legenda", "queimada"): "legenda_queimada",
+    ("legenda", "segunda_escuta"): "legenda_segunda_escuta",
     ("visual", "estilo"): "visual_estilo", ("gancho", "ligado"): "gancho_ligado", ("gancho", "cartao"): "gancho_cartao",
     ("voz", "normalizar"): "normalizar_voz", ("voz", "lufs"): "voz_lufs",
     ("voz", "por_pessoa"): "voz_por_pessoa", ("voz", "juntar_lados"): "voz_juntar_lados",

@@ -16,11 +16,14 @@ O `fazer` já roda isto em cada corte e conserta o que sabe. Use a skill para co
    bem enquadrado? A legenda se lê? Isso o número não vê.
 3. **Leia a primeira frase da legenda.** Ela prende? Se não, skill `gancho-e-ritmo`.
 4. **Leia o corte inteiro no `trabalho/legenda.srt`.** Ele diz o mesmo que a pessoa disse no episódio? Na dúvida, compare
-   com `esteira trecho`, 30 s antes e 30 s depois.
+   com `esteira trecho`, 30 s antes e 30 s depois. Frase sem sentido ou palavra que não existe é erro de transcrição.
+5. **Mostre ao dono a lista "legenda corrigida depois de ouvir de novo"**, com o segundo de cada troca. A que traz
+   `[muda o sentido]` ele precisa ouvir antes de aprovar.
 
 ## Responder
 
 - Falhou: o que é, em que segundo, e o conserto. Se o conserto é `refazer`, faça; se é decisão do dono, diga qual.
+- "a legenda diz X, e não ouvi isso nem no vídeo original": o erro é da legenda, e baixar a música não resolve.
 - Passou: diga que passou e cite os avisos, se houver. **Não conferido não é aprovado**: diga o que não deu para medir.
 - Quem aprova é o dono, no painel. Você nunca diz que publicou nem marca um corte como aprovado.
 

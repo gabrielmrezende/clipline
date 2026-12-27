@@ -40,6 +40,12 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `[transcricao] idioma = "auto"`: o idioma é descoberto em cada vídeo. É o padrão de canal novo.
 - `[legenda] corrigir_nomes`: o nome próprio que a transcrição ouviu errado sai certo, depois de confirmado em outra fonte,
   e continua certo quando você tira uma frase, muda o trecho ou troca a aparência.
+- `[legenda] segunda_escuta`, **ligada para todos os canais**: antes de preparar os cortes, o `fazer` ouve de novo só os
+  trechos escolhidos, de outros jeitos. Onde as escutas não combinam, o agente diz o que a pessoa falou, e a legenda, os
+  textos e o gancho saem com a fala certa. Só vale o que alguma escuta ouviu ou o que soa parecido no idioma; "não" e
+  número só mudam se alguma escuta ouviu. O que mudou aparece nos avisos, no `edicoes.md` e na conferência. Demora mais:
+  de 15 a 30 segundos por minuto de corte na placa. `segunda_escuta = false` volta ao que era.
+- O nome certo não é mais posto dentro de hashtag, @ ou link dos textos: `#wikipedia` virava `#Wikipédia`.
 - As palavras em que o modelo ficou na dúvida são guardadas: o agente não abre um corte num trecho confuso, e a
   conferência lista as que foram para a legenda.
 - O modo de cálculo é escolhido pela memória livre da placa: com outro programa usando a placa, a transcrição não cai mais.

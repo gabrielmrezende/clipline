@@ -203,6 +203,16 @@ def test_no_texto_so_o_nome_muda():
     assert trocar_no_texto(texto, pares) == "“Kjell Lindgren started laughing”\n\nKjell's joke, com Kjell Lindgren. #nasa"
 
 
+def test_hashtag_arroba_e_link_ficam_como_estao():
+    texto = "A wikipedia mudou. (Wikipedia, e a wikipedia's.)\n#wikipedia #Wikipedia, @wikipedia https://pt.wikipedia.org/wiki " \
+            "wikipedia.org ajuda@wikipedia.org www.wikipedia/x"
+    certo = trocar_no_texto(texto, [Par("wikipedia", "Wikipédia", "Wikipédia")])
+    assert certo == texto.replace("A wikipedia mudou. (Wikipedia, e a wikipedia's.)",
+                                  "A Wikipédia mudou. (Wikipédia, e a Wikipédia's.)")
+    partes = trocar_no_texto("fui à Wiki #Pedia", [Par("Wiki Pedia", "Wikipédia", "Wikipédia")])
+    assert partes == "fui à Wiki #Pedia"
+
+
 def test_corte_preparado_de_novo_continua_com_o_nome_certo(tmp_path):
     receita = Receita([(FALA[0].inicio, FALA[-1].fim)], [], _legenda())
     nomes.corrigir(tmp_path, receita, _decidir(KJELL), base=tmp_path)

@@ -33,6 +33,7 @@ maxima = 120
                                    # lugar; "desviar" deixa as duas, longe uma da outra; "original" deixa só a que já vinha
 # quebra = "simples"               # "equilibrada": não deixa palavra sozinha nem termina a tela em artigo ou preposição
 # corrigir_nomes = false           # true: nome próprio que a transcrição errou sai certo na legenda, depois de confirmado
+# segunda_escuta = true            # ouve cada corte de novo e acerta a fala que a transcrição errou; false = desliga
                                    # no glossário, no título ou na descrição do vídeo, ou na Wikipédia
 
 [gancho]

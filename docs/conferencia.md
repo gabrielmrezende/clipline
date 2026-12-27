@@ -24,7 +24,7 @@ folha com 8 quadros, `trabalho/conferencia.jpg`, com os pontos ruins marcados em
 | Leitura | | tela com menos de 0,35 s, na quebra equilibrada (a frase que só muda de altura com o plano é uma tela só) |
 | Gancho na tela | o cartão passa por cima de um rosto ou tapa um texto da imagem | há frase de gancho e o cartão não apareceu |
 | Pontas | começa ou termina no meio de uma frase, ou parte uma palavra | |
-| Palavras | três ou mais palavras seguidas da legenda não se ouvem; mais de 15% diferente | mais de 8% diferente |
+| Palavras | três ou mais palavras seguidas da legenda não se ouvem, ou se ouvem e faltam nela; "não" ou número diferente do que se ouve; mais de 15% diferente | mais de 8% diferente; as escutas não combinam num "não" ou num número |
 | Começo | | fala depois de 0,6 s, menos de 5 palavras em 3 s, abre com muleta ("então", "bom") |
 | Ritmo | pausa acima de 2,5 s, sem voz nenhuma | pausa acima de 1,5 s, mais de 25 s sem trocar de plano nem mostrar imagem |
 | Créditos | foto sem origem ou licença, texto de uma rede sem o crédito da música (título, autor e licença, em qualquer idioma) | |
@@ -35,8 +35,34 @@ dela, então acusa também a legenda que não foi desenhada. Interjeição que a
 Rosto, quem fala e enquadramento só valem quando há alguém na imagem. Num episódio só de áudio, a esteira nem procura rosto;
 numa imagem parada (a capa do programa) ou numa foto com um enfeite que se mexe, ela não reclama de não saber quem fala.
 
-"Palavras" transcreve o corte pronto de novo e compara com a legenda; `--sem-ouvir` pula essa parte. O que não pôde ser
-medido (falta o Whisper ou os modelos de rosto) sai como **não conferido**, nunca como aprovado.
+"Palavras" transcreve o corte pronto de novo e compara com a legenda, nos dois sentidos; `--sem-ouvir` pula essa parte.
+Essa escuta também erra. Antes de acusar um ponto, a esteira ouve de novo só ele, no corte e no vídeo original, sem a
+música: se as palavras estão lá, não há defeito; se só se ouvem no original, é a música que cobre; se não estão em nenhum
+dos dois, a legenda está errada, e baixar a música não resolve. As trocas de uma ou duas palavras vão na mensagem, para
+você conferir. O que não pôde ser medido (falta o Whisper ou os modelos de rosto) sai como **não conferido**, nunca como
+aprovado.
+
+O relatório traz também a lista do que a segunda escuta corrigiu na legenda (`fala`, no `conferencia.json`): o segundo, o
+que a transcrição tinha ouvido, o que ficou e por quê. Ver [Fala que a transcrição errou](automatico.md#fala-que-a-transcrição-errou).
+
+### Por que cinco escutas, e quais
+
+Medido em nove cortes de seis vídeos (espanhol, português, inglês e francês), com 34 erros conhecidos da transcrição:
+
+| O que se ouve de novo | Erros apontados | Outros pontos apontados |
+|---|---|---|
+| Uma vez, igual à transcrição | 15 de 34 | 55 |
+| Uma vez, com o volume nivelado | 23 de 34 | 63 |
+| Três vezes, sem sorteio | 22 de 34 | 57 |
+| Quatro vezes, com sorteio de palavras (0,5) | 29 de 34 | 61 |
+| **Uma nivelada e quatro com sorteio; pergunta onde duas discordam** | **31 de 34** | **72** |
+
+Repetir a mesma busca repete o mesmo erro. Com sorteio, o modelo se divide justo nas palavras que não entendeu. "Outros
+pontos" não são todos à toa: há palavras pequenas que a transcrição perdeu de verdade. Os números saíram das mesmas
+gravações usadas para escolher, e uma diferença de dois ou três acertos cabe no acaso.
+
+O que não ajudou: ouvir só os segundos em volta do ponto ou com a fala mais devagar (sem a frase em volta, o modelo
+inventa), limpar o ruído antes, e usar um modelo menor.
 
 Se a frase de abertura é forte e se a imagem combina com a fala são julgamento: quem responde é a nota de gancho da
 escolha e a folha de quadros, que o agente e você olham.

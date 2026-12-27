@@ -139,6 +139,7 @@ Um corte só pode ter outra aparência: peça em Refazer ("muda o estilo para im
 | `cor_destaque` | texto | `"&H0000E5FF"` | Cor ASS no formato `&HAABBGGRR`. O padrão é amarelo |
 | `altura` | inteiro | `1530` | Onde a legenda começa, em pixels do topo (a tela tem 1920; duas linhas ocupam 180). Os aplicativos cobrem a partir de uns 1500: ver [`conferencia.md`](conferencia.md) |
 | `corrigir_nomes` | sim/não | `false` | `true`: no `fazer`, o nome próprio que a transcrição errou sai certo na legenda, depois de confirmado em outra fonte. O `clipline init` já cria canal novo com `true`. Ver [`automatico.md`](automatico.md#nomes-que-a-transcrição-errou) |
+| `segunda_escuta` | sim/não | `true` | No `fazer`, ouve de novo só o trecho de cada corte e pergunta ao agente o que a pessoa disse onde as escutas não combinam. Mais 15 a 30 segundos por minuto de corte na placa de vídeo. `false`: a legenda fica só com a primeira transcrição. Ver [automatico.md](automatico.md#fala-que-a-transcrição-errou). |
 
 ### `[gancho]`
 

@@ -8,6 +8,7 @@ Cada passo olha o que já está pronto no disco: rodar de novo continua de onde 
 outros. O andamento fica em `<episódio>/fazer.json`, que o painel e o `status` leem.
 """
 
+import dataclasses
 import json
 import os
 import re
@@ -19,8 +20,8 @@ from datetime import datetime
 from pathlib import Path
 
 from esteira import (
-    assunto, autoria, caminhos, certeza, config, diagnostico, entrada, escolha, escolha_dos_cortes, fala, julgamento,
-    mais_cortes, motor as motores, nomes, preparar, recomecos, versao_anterior,
+    assunto, autoria, caminhos, certeza, config, correcoes, diagnostico, entrada, escolha, escolha_dos_cortes, escutas,
+    fala, julgamento, julgar_escuta, mais_cortes, motor as motores, nomes, preparar, recomecos, versao_anterior,
 )
 from esteira.agente import ErroAgente
 from esteira.citacoes import ASPAS_DUPLAS
@@ -34,7 +35,7 @@ from esteira.fluxo_imagens import (
 )
 from esteira.imagens_no_video import fotos_prontas, montagem_desatualizada, no_corte
 from esteira.midia import ErroMidia
-from esteira.modelos import Corte
+from esteira.modelos import Corte, Palavra
 from esteira.motor import Motor, Pendente
 from esteira.pedidos import (
     ARQUIVO as PEDIDOS, Momento, gravar_pedidos, ler_pedidos, pessoas_do_glossario, tempo_texto,
@@ -43,7 +44,7 @@ from esteira.publicar.fila import trava
 from esteira.receita import NOME_ARQUIVO, Receita, duracao_principal, ler_receita
 from esteira.revisao import juntar_nomes_suspeitos
 from esteira.textos import conferir_post_do_corte
-from esteira.transcrever import carregar_glossario, ler_palavras
+from esteira.transcrever import carregar_glossario, como_ouvidas, ler_palavras
 
 ARQUIVO = "fazer.json"
 PEDIDO_DO_PAINEL = "CLIPLINE_PEDIDO"  # o painel marca o processo com o pedido dele, para achar o episódio que nasceu
@@ -58,6 +59,7 @@ PASSOS = {
     "transcricao": "Transcrever a fala",
     "vozes": "Separar quem fala",
     "cortes": "Escolher os melhores trechos",
+    "ouvir": "Ouvir os trechos de novo para acertar a legenda",
     "preparar": "Enquadrar, tirar as pausas e legendar",
     "imagens": "Escolher as imagens e escrever os textos",
     "montar": "Montar os vídeos",
@@ -65,6 +67,7 @@ PASSOS = {
     "olhar": "Olhar o corte pronto",
 }
 FAZENDO, ESPERANDO, PRONTO, PARADO, ERRO = "fazendo", "esperando", "pronto", "parado", "erro"
+_GUARDAR = threading.Lock()
 ERROS_DE_UM_CORTE = (ErroMidia, ErroAgente, ErroBusca, OSError, ValueError, KeyError, TypeError)
 OUTRA_JANELA = "Este vídeo já está sendo feito em outra janela. Espere terminar."
 FALTA_PREPARAR = "Falta preparar o computador"
@@ -73,6 +76,8 @@ FOTOS_LIBERADAS = ("Fotos: entram no vídeo sozinhas quando combinam com a fala,
 FOTOS_ESPERAM = ("Fotos: vou escolher as que combinam, e elas esperam o seu ok: o botão “Colocar nos cortes”, no painel. "
                  "Para entrarem sempre sozinhas, escreva fotos_livres = true em [automatico], no clipline.toml.")
 FOTO_PARA_DEPOIS = "a foto nova ficou para depois: o serviço de fotos não respondeu agora. Peça a troca de novo daqui a pouco"
+SEM_ESCUTA = ("Não deu para ouvir os trechos de novo: a legenda ficou só com a primeira escuta. "
+              "Confira as palavras marcadas")
 SEM_VOZES = "Sem separar quem fala: o enquadramento segue o rosto que aparece"
 
 
@@ -145,6 +150,12 @@ def _vozes(video: Path, pasta: Path, pessoas: int | None) -> None:
 
     separar_vozes(video, pasta, pessoas)
     _gravar_texto_com_falantes(pasta)
+
+
+def _escutar(video: Path, inicio: float, fim: float) -> list[list[Palavra]]:
+    from esteira.segunda_escuta import ouvir
+
+    return ouvir(video, inicio, fim, fala.idioma())
 
 
 def _planejar(pasta: Path, numeros: set[int]) -> dict[int, str]:
@@ -287,6 +298,7 @@ class Dependencias:
     transcrever: Callable[[Path, Path, Callable[[float], None]], None] = _transcrever
     vozes: Callable[[Path, Path, int | None], None] = _vozes
     duvida_de_voz: Callable[[Path], object] = _duvida_de_voz
+    escutar: Callable[[Path, float, float], list[list[Palavra]]] | None = _escutar
     planejar: Callable[[Path, set[int]], dict[int, str]] = _planejar
     preparar: Callable[[Path, int], str] = _preparar
     buscar: Callable[[Path, int, list[str]], str] = _buscar
@@ -642,6 +654,87 @@ def _perguntar_quem_fala(r: Rodada) -> None:
         r.andamento.aviso(f"Não deu para saber de quem é cada voz: {erro}. Confira se quem fala está na tela.")
 
 
+def _escutar_corte(r: Rodada, corte: Corte) -> julgar_escuta.Trecho | None:
+    """O que as escutas deste corte acharam. Fica guardado: responder à pergunta e rodar de novo não ouve outra vez."""
+    trabalho, idioma = r.destino(corte) / TRABALHO, fala.idioma()
+    trecho = escutas.ler(trabalho, corte, como_ouvidas(r.pasta), idioma)
+    if trecho is None:
+        base = escutas.palavras_perto(como_ouvidas(r.pasta), corte)
+        trecho = escutas.juntar(corte, base, r.deps.escutar(r.video, corte.inicio, corte.fim), idioma)
+        escutas.guardar(trabalho, trecho, r.pasta)
+    return trecho
+
+
+def _corrigir_fala(r: Rodada, corte: Corte, trecho: julgar_escuta.Trecho) -> None:
+    """Pergunta o que a pessoa disse onde as escutas não combinam e guarda as correções, que entram na legenda."""
+    dados = r.motor.perguntar(
+        r.pasta, julgamento.pergunta_escuta(trecho), lambda d: julgar_escuta.decidir(d, trecho)[1])
+    decisoes = julgar_escuta.decidir(dados, trecho)[0]
+    with _GUARDAR:  # vários cortes respondem ao mesmo tempo, e o arquivo é um só
+        correcoes.guardar(r.pasta, decisoes.correcoes)
+    escutas.concluir(r.destino(corte) / TRABALHO, r.pasta)
+    mudou = [c for c in decisoes.correcoes if c.era != c.ficou]
+    for c in mudou:
+        r.andamento.dizer(f"Corte {corte.numero}: {c.texto}")
+    avisos = []
+    if mudou:
+        quantos = "1 ponto" if len(mudou) == 1 else f"{len(mudou)} pontos"
+        avisos.append(f"a legenda foi corrigida em {quantos} depois de ouvir de novo")
+    avisos += [f"confira esta correção, que muda o sentido: {c.texto}" for c in mudou if c.muda_sentido]
+    r.andamento.corte(corte, FAZENDO, avisos + [f"ouça e confira a legenda: {d}" for d in decisoes.duvidas])
+
+
+def _ouvir_de_novo(r: Rodada, cortes: list[Corte]) -> None:
+    """Antes de preparar: ouve só os trechos escolhidos, de outros jeitos, e acerta a fala que a transcrição errou."""
+    from esteira.segunda_escuta import SemEscuta
+
+    novos = [c for c in cortes if not (r.destino(c) / MONTAGEM).is_file()
+             and not escutas.concluida(r.destino(c) / TRABALHO, c)]
+    if r.deps.escutar is None or not config.atual().legenda_segunda_escuta or not novos:
+        return
+    r.andamento.passo("ouvir")
+    trechos: list[tuple[Corte, julgar_escuta.Trecho]] = []
+    for posicao, c in enumerate(novos, 1):
+        r.andamento.passo("ouvir", f"corte {posicao} de {len(novos)}")
+        try:
+            with fala.no_episodio(r.pasta):  # sem isto, o episódio em outra língua é ouvido na do canal
+                trecho = _escutar_corte(r, c)
+        except SemEscuta as erro:  # vale para todos; a conferência marca as palavras de certeza baixa
+            r.andamento.aviso(f"{SEM_ESCUTA}. Motivo: {erro}")
+            break
+        except ERROS_DE_UM_CORTE as erro:
+            r.andamento.corte(c, FAZENDO, [f"não deu para ouvir este corte de novo: {erro}"])
+            continue
+        if trecho.lugares:
+            trechos.append((c, trecho))
+        else:
+            escutas.concluir(r.destino(c) / TRABALHO, r.pasta)
+    _em_lote(r, [(c, lambda c=c, t=t: _corrigir_fala(r, c, t)) for c, t in trechos],
+             "a legenda ficou só com a primeira escuta")
+
+
+def _fala_nos_ganchos(r: Rodada, cortes: list[Corte]) -> list[Corte]:
+    """O gancho vai escrito na tela, e foi escolhido antes de alguém saber que a fala estava errada."""
+    corrigidas, novos = correcoes.ler(r.pasta), {}
+    for c in cortes:
+        if (r.destino(c) / MONTAGEM).is_file():
+            continue
+        do_corte = [x for x in corrigidas if c.inicio <= x.inicio < c.fim]
+        gancho, no_gancho = correcoes.no_texto(c.gancho, do_corte)
+        if gancho != c.gancho:
+            if len(gancho) <= LIMITE_DO_GANCHO and not any(aspas in gancho for aspas in ASPAS_DUPLAS):
+                novos[c.numero] = gancho
+            else:
+                no_gancho = [*no_gancho, *(x for x in do_corte if x.era != x.ficou and x not in no_gancho)][:1]
+        _, no_titulo = correcoes.no_texto(c.titulo, do_corte)
+        avisos = [f"o gancho “{c.gancho}” usa uma fala corrigida: {x.texto}" for x in no_gancho]
+        avisos += [f"o título do corte usa uma fala corrigida: {x.texto}" for x in no_titulo]
+        if avisos:
+            r.andamento.corte(c, FAZENDO, avisos)
+    _gravar_ganchos(r, novos)
+    return [dataclasses.replace(c, gancho=novos.get(c.numero, c.gancho)) for c in cortes]
+
+
 def _preparar_cortes(r: Rodada, cortes: list[Corte]) -> list[Corte]:
     """Enquadramento e receita de cada corte que ainda não tem; devolve os que podem seguir."""
     faltam = [c for c in cortes if not (r.destino(c) / MONTAGEM).is_file()]
@@ -750,6 +843,10 @@ def _nomes_nos_ganchos(r: Rodada, cortes: list[Corte]) -> None:
             r.andamento.corte(c, FAZENDO, [f"o texto de gancho ficou com o nome errado: “{c.gancho}”; confira"])
         else:
             novos[c.numero] = certo
+    _gravar_ganchos(r, novos)
+
+
+def _gravar_ganchos(r: Rodada, novos: dict[int, str]) -> None:
     if not novos:
         return
     arquivo = caminhos.garantir_escrita(r.pasta / "aprovados.json", base_extra=r.pasta)
@@ -1091,7 +1188,10 @@ def _rodar(r: Rodada) -> Resultado:
     cortes = [c for c in todos if not (r.destino(c) / CORTE_MP4).is_file() or autoria.ler(r.destino(c)) is not None]
     for c in todos:
         r.andamento.corte(c, FAZENDO if c in cortes else PRONTO, [] if c in cortes else ["já existia: não mexi"])
-    cortes = _preparar_cortes(r, cortes)
+    _ouvir_de_novo(r, cortes)
+    if r.pedidos:
+        raise r.pedidos[0]
+    cortes = _preparar_cortes(r, _fala_nos_ganchos(r, cortes))
     _imagens(r, cortes)
     if r.pedidos:
         raise r.pedidos[0]

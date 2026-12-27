@@ -389,9 +389,17 @@ def de_dez_em_dez(mostrar: Callable[[int], None]) -> Callable[[float], None]:
 
 
 def ler_palavras(pasta: Path) -> list[Palavra]:
-    """As palavras do episódio, com quem disse cada uma quando a diarização rodou."""
+    """As palavras do episódio, com o que a segunda escuta corrigiu e, se a diarização rodou, com quem disse cada uma.
+    """
+    from esteira import correcoes
+
+    return _com_vozes(correcoes.aplicar(como_ouvidas(pasta), correcoes.ler(pasta)), pasta)
+
+
+def como_ouvidas(pasta: Path) -> list[Palavra]:
+    """As palavras como a transcrição escreveu, sem nenhuma correção."""
     dados = json.loads((Path(pasta) / "transcricao" / "palavras.json").read_text("utf-8"))
-    return _com_vozes(pedacos.consertar([Palavra(**p) for p in dados], fala.do_episodio(pasta)), pasta)
+    return pedacos.consertar([Palavra(**p) for p in dados], fala.do_episodio(pasta))
 
 
 def _com_vozes(palavras: list[Palavra], pasta: Path) -> list[Palavra]:
