@@ -321,6 +321,19 @@
   outline: 2px solid var(--azul);
   outline-offset: 2px;
 }
+.partes .trilha-botoes {
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.partes .trilha-botoes button {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.partes .trilha-botoes button[aria-pressed="true"] {
+  background: var(--tinta);
+  color: var(--papel);
+}
 .partes ol {
   margin: 0;
   padding: 0;

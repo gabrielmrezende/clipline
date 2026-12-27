@@ -292,14 +292,14 @@
   font-weight: 800;
   letter-spacing: -0.02em;
 }
-.estilos label > span:last-child > span {
+.estilos label > span:last-of-type > span {
   display: block;
   color: var(--grafite);
   font-size: 0.875rem;
   line-height: 1.4;
   text-wrap: pretty;
 }
-.estilos label:has(input:checked) > span:last-child > span {
+.estilos label:has(input:checked) > span:last-of-type > span {
   color: var(--tinta);
 }
 .formatos {
@@ -397,4 +397,20 @@
   display: grid;
   gap: 1rem;
   padding: 0.25rem 0 1.25rem;
+}
+.guardar-estilo > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.estilos label:has(.estilo-tirar) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.estilos label:has(.estilo-amostra):has(.estilo-tirar) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.estilos .estilo-tirar {
+  position: relative;
+  z-index: 1;
 }

@@ -1,4 +1,7 @@
+import { textosDoEstudio } from "./textos";
 import type { Caixa, Campos, ItemCru, Linha, Mudanca, TipoDeTrilha, Trilha } from "./tipos";
+
+export const nomeDaTrilha = (trilha: Trilha) => textosDoEstudio().fita.trilhas[trilha.papel] ?? trilha.nome ?? trilha.papel;
 
 /** O menor pedaço que o servidor aceita, em quadros. */
 export const MINIMO_DE_QUADROS = 3;

@@ -59,7 +59,11 @@ export interface Skill {
   /** Só com porta "cortes": o estilo dos cortes que cada estilo pronto usa. */
   estilos_dos_cortes?: Record<string, string>;
   miniatura: boolean;
+  /** Quantas cenas o retrato tem: mais de uma, elas passam quando a pessoa aponta para ele. */
+  momentos?: number;
   costume: Costume;
+  /** Falso: a pessoa pediu para o Estúdio não aprender com os vídeos dela. */
+  aprende?: boolean;
 }
 
 export interface Voz {
@@ -121,6 +125,8 @@ export interface ItemCru {
   [campo: string]: unknown;
 }
 
+export type MarcaDaTrilha = "calada" | "escondida" | "trancada";
+
 export type TipoDeTrilha = "visual" | "texto" | "som";
 
 export interface Trilha {
@@ -128,6 +134,9 @@ export interface Trilha {
   tipo: TipoDeTrilha;
   papel: string;
   nome?: string;
+  calada?: boolean;
+  escondida?: boolean;
+  trancada?: boolean;
   itens: ItemCru[];
 }
 
@@ -154,6 +163,8 @@ export interface Decisao {
 export interface Achado {
   nivel: string;
   mensagem: string;
+  /** Onde, no vídeo pronto. */
+  segundo?: number | null;
 }
 
 export interface Pronto {
@@ -166,6 +177,7 @@ export interface Pronto {
   certo: boolean;
   achados: Achado[];
   atual: boolean;
+  copia?: { arquivo: string; bytes: number; ate_mb: number } | null;
 }
 
 export interface Projeto extends Resumo {
@@ -211,6 +223,7 @@ export type Mudanca =
   | { faz: "tirar"; id: string }
   | { faz: "dividir"; id: string; quadro: number }
   | { faz: "tirar_trecho"; de: number; ate: number }
+  | { faz: "trilha"; trilha: string; campos: Partial<Record<MarcaDaTrilha, boolean>> }
   | { faz: "video"; campos: Campos };
 
 export type Tarefa = "proposta" | "outra" | "previa" | "video" | "versoes";

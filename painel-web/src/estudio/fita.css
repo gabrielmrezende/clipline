@@ -47,7 +47,7 @@
 }
 .fita-corpo {
   display: grid;
-  grid-template-columns: 6rem minmax(0, 1fr);
+  grid-template-columns: 11rem minmax(0, 1fr);
   max-height: 38vh;
   overflow: hidden auto;
   scrollbar-width: thin;
@@ -58,16 +58,49 @@
   gap: var(--vao);
   padding: var(--regua) 0.5rem 0 1.4rem;
 }
-.fita-nomes span {
+.fita-nomes > div {
   display: flex;
   align-items: center;
-  overflow: hidden;
+  justify-content: space-between;
+  gap: 0.35rem;
   height: 1.875rem;
   color: var(--monitor-suave);
   font-size: 0.8125rem;
   white-space: nowrap;
 }
-.fita-nomes span[data-papel="principal"],
+.fita-nomes > div > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trilha-botoes {
+  display: flex;
+  flex: none;
+}
+.fita-nomes .trilha-botoes button {
+  width: 1.5rem;
+  height: 1.5rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--monitor-suave);
+  opacity: 0.7;
+}
+.fita-nomes .trilha-botoes button:hover:not(:disabled),
+.fita-nomes .trilha-botoes button:focus-visible {
+  background: rgba(223, 230, 245, 0.12);
+  color: #ffffff;
+  opacity: 1;
+}
+.fita-nomes .trilha-botoes button[aria-pressed="true"] {
+  color: var(--momento);
+  opacity: 1;
+}
+.trilha[data-apagada] .item {
+  opacity: 0.35;
+}
+.fita-nomes > div[data-papel="principal"],
 .trilha[data-papel="principal"] {
   height: 2.75rem;
 }

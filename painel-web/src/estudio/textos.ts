@@ -43,6 +43,8 @@ const pt = {
     esquecer: "Apagar e começar do padrão",
     esquecendo: "Apagando…",
     esquecido: "Pronto. O próximo começa do padrão.",
+    aprender: "Aprender o meu gosto",
+    aprenderTexto: "Cada vídeo que você exporta ajuda a escolher o começo do próximo. Tudo fica neste computador.",
     quantidade: (minimo: number, maximo: number) =>
       minimo === 0
         ? maximo === 1
@@ -129,6 +131,12 @@ const pt = {
   },
   preparo: {
     estilo: "Estilo pronto",
+    guardarEstilo: "Guardar como meu estilo",
+    guardarEstiloTexto: "Para usar estas escolhas nos próximos vídeos deste tipo.",
+    nomeDoEstilo: "Nome do estilo",
+    guardar: "Guardar",
+    guardado: (nome: string) => `Estilo ${nome} guardado.`,
+    tirarEstilo: (nome: string) => `Tirar o estilo ${nome}`,
     formato: "Formato",
     formatos: {
       "9:16": ["Em pé", "Shorts, Reels e TikTok"],
@@ -144,7 +152,7 @@ const pt = {
     ajustes: "Ajustes",
     ajustesTexto: "O estilo já escolheu tudo. Mude só o que quiser.",
     grupos: {
-      conteudo: "Conteúdo",
+      movimento: "Movimento", conteudo: "Conteúdo",
       ritmo: "Ritmo",
       texto: "Texto na tela",
       imagem: "Imagem",
@@ -247,6 +255,11 @@ const pt = {
     som: "som",
     lista: "Partes do vídeo, em ordem",
     qual: "Que partes ver",
+    marcas: {
+      calada: (nome: string) => `Tirar o som de ${nome}`,
+      escondida: (nome: string) => `Esconder ${nome}`,
+      trancada: (nome: string) => `Trancar ${nome}`,
+    },
     ajuda: "Setas trocam de parte. Espaço toca. S divide. Delete tira.",
   },
   item: {
@@ -398,6 +411,14 @@ const pt = {
     comErros: "Precisa de conserto",
     baixar: "Baixar o vídeo",
     baixarCapa: "Baixar a capa",
+    baixarCopia: (mb: string) => `Baixar a cópia de ${mb} MB`,
+    qualidade: "Qualidade",
+    qualidades: { leve: "Leve", normal: "Normal", maxima: "Máxima" },
+    copia: "Cópia menor, para enviar",
+    copiaTexto: "O vídeo inteiro continua igual. A cópia perde qualidade para caber.",
+    semCopia: "Não fazer",
+    limites: { 10: "Até 10 MB (Discord)", 16: "Até 16 MB (WhatsApp)", 25: "Até 25 MB (e-mail)", 100: "Até 100 MB" } as Record<number, string>,
+    verEm: (quando: string) => `Ver em ${quando}`,
     tamanho: "Tamanho",
     duracao: "Duração",
     quadros: "Quadros por segundo",
@@ -466,6 +487,8 @@ const en: TextosDoEstudio = {
     esquecer: "Erase and start from the default",
     esquecendo: "Erasing…",
     esquecido: "Done. The next one starts from the default.",
+    aprender: "Learn my taste",
+    aprenderTexto: "Each video you export helps choose where the next one starts. It all stays on this computer.",
     quantidade: (minimo, maximo) =>
       minimo === 0 ? (maximo === 1 ? "optional" : `optional, up to ${maximo}`) : minimo === maximo ? String(minimo) : `${minimo} to ${maximo}`,
   },
@@ -546,6 +569,12 @@ const en: TextosDoEstudio = {
   },
   preparo: {
     estilo: "Ready-made style",
+    guardarEstilo: "Save as my style",
+    guardarEstiloTexto: "To use these choices in your next videos of this type.",
+    nomeDoEstilo: "Style name",
+    guardar: "Save",
+    guardado: (nome) => `Style ${nome} saved.`,
+    tirarEstilo: (nome) => `Remove the ${nome} style`,
     formato: "Shape",
     formatos: {
       "9:16": ["Vertical", "Shorts, Reels and TikTok"],
@@ -559,7 +588,7 @@ const en: TextosDoEstudio = {
     pedidoComAgente: "The AI agent installed on your computer reads this request.",
     ajustes: "Settings",
     ajustesTexto: "The style has already chosen everything. Change only what you want.",
-    grupos: { conteudo: "Content", ritmo: "Pace", texto: "Text on screen", imagem: "Picture", som: "Sound", estilo: "Style" },
+    grupos: { conteudo: "Content", movimento: "Motion", ritmo: "Pace", texto: "Text on screen", imagem: "Picture", som: "Sound", estilo: "Style" },
     mudados: (n) => `${n} changed`,
     voltar: (nome) => `Set ${nome} back to the style`,
     voltarTodos: "Set everything back to the style",
@@ -656,6 +685,11 @@ const en: TextosDoEstudio = {
     som: "sound",
     lista: "Parts of the video, in order",
     qual: "Which parts to show",
+    marcas: {
+      calada: (nome) => `Mute ${nome}`,
+      escondida: (nome) => `Hide ${nome}`,
+      trancada: (nome) => `Lock ${nome}`,
+    },
     ajuda: "Arrow keys change part. Space plays. S splits. Delete removes.",
   },
   item: {
@@ -807,6 +841,14 @@ const en: TextosDoEstudio = {
     comErros: "Needs fixing",
     baixar: "Download the video",
     baixarCapa: "Download the cover",
+    baixarCopia: (mb) => `Download the ${mb} MB copy`,
+    qualidade: "Quality",
+    qualidades: { leve: "Light", normal: "Normal", maxima: "Best" },
+    copia: "Smaller copy, for sending",
+    copiaTexto: "The full video stays the same. The copy loses quality to fit.",
+    semCopia: "Do not make one",
+    limites: { 10: "Up to 10 MB (Discord)", 16: "Up to 16 MB (WhatsApp)", 25: "Up to 25 MB (email)", 100: "Up to 100 MB" },
+    verEm: (quando) => `See at ${quando}`,
     tamanho: "Size",
     duracao: "Length",
     quadros: "Frames per second",
@@ -833,6 +875,9 @@ const en: TextosDoEstudio = {
 
 /** Os textos da página Criar no idioma do painel, como `textos()` faz com o resto. */
 export const textosDoEstudio = (): TextosDoEstudio => (lerIdioma() === "pt" ? pt : en);
+
+/** O idioma do painel, para o que o servidor desenha com letras. */
+export const idiomaDoPainel = () => (lerIdioma() === "pt" ? "pt" : "en");
 
 /** O nome que veio do JSON da Skill, no idioma do painel. */
 export const no = (valor: DoisIdiomas | undefined): string => {

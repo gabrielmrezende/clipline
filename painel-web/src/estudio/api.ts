@@ -9,7 +9,12 @@ export const lerSkills = () => pedir<Skill[]>(`${RAIZ}/skills`);
 export const lerOpcoes = () => pedir<Opcoes>(`${RAIZ}/opcoes`);
 export const esquecerCostume = (skill: string) =>
   pedir<void>(`${RAIZ}/skills/${encodeURIComponent(skill)}/costume`, { method: "DELETE" });
-export const miniatura = (skill: string) => `${RAIZ}/skills/${encodeURIComponent(skill)}/miniatura.webp`;
+export const tirarEstilo = (skill: string, estilo: string) =>
+  pedir<void>(`${RAIZ}/skills/${encodeURIComponent(skill)}/estilos/${encodeURIComponent(estilo)}`, { method: "DELETE" });
+export const guardarEstilo = (id: string, nome: string) => enviarJson<{ id: string }>(`${do_(id)}/estilo/guardar`, "POST", { nome });
+export const aprender = (ligado: boolean) => enviarJson<void>(`${RAIZ}/aprender`, "PUT", { ligado });
+export const miniatura = (skill: string, momento: number, idioma: string) =>
+  `${RAIZ}/skills/${encodeURIComponent(skill)}/miniatura.webp?momento=${momento}&idioma=${idioma}`;
 
 export const lerVozes = (idioma: string) => pedir<Vozes>(`${RAIZ}/vozes?${new URLSearchParams({ idioma })}`);
 /** Uma frase curta nesta voz, na língua do vídeo. Na primeira vez o computador ainda precisa gerar. */
@@ -105,8 +110,13 @@ export const refazer = (id: string) => pedir<Projeto>(`${do_(id)}/refazer`, { me
 export const quadro = (id: string, numero: number, largura: number, vez: string | number) =>
   `${do_(id)}/quadro/${numero}.jpg?largura=${largura}&v=${vez}`;
 
-export const fazer = (id: string, faz: Tarefa, presets: string[] = []) =>
-  enviarJson<Trabalho>(`${do_(id)}/fazer/agora`, "POST", { faz, presets });
+/** Só para o vídeo final: a qualidade e, se a pessoa pediu, o tamanho máximo de uma cópia menor. */
+export interface ComoExportar {
+  qualidade: "leve" | "normal" | "maxima";
+  ate_mb: number;
+}
+export const fazer = (id: string, faz: Tarefa, presets: string[] = [], como?: ComoExportar) =>
+  enviarJson<Trabalho>(`${do_(id)}/fazer/agora`, "POST", { faz, presets, ...como });
 export const parar = (id: string) => pedir<unknown>(`${do_(id)}/fazer/parar`, { method: "POST" });
 export const escolherVersao = (id: string, preset: string) =>
   pedir<Trabalho>(`${do_(id)}/escolher/${encodeURIComponent(preset)}`, { method: "POST" });

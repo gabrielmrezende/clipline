@@ -51,7 +51,7 @@ export function comAjuste(skill: Skill, preset: string, ajustes: Record<string, 
 }
 
 /** A ordem dos grupos conhecidos; um grupo novo vai para o fim. */
-const GRUPOS = ["conteudo", "ritmo", "texto", "imagem", "som", "estilo"];
+const GRUPOS = ["conteudo", "ritmo", "texto", "imagem", "movimento", "som", "estilo"];
 
 export function grupos(skill: Skill): { id: string; ajustes: Ajuste[] }[] {
   const porGrupo = new Map<string, Ajuste[]>();

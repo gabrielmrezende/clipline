@@ -28,7 +28,7 @@ function Projeto({ id }: { id: string }) {
   const estado = useProjeto(id);
   const { projeto, falta } = estado;
   const envios = useEnvios(id, estado.receber);
-  const { dados: skills, erro: erroDasSkills } = useLeitura(api.lerSkills);
+  const { dados: skills, erro: erroDasSkills, ler: lerSkills } = useLeitura(api.lerSkills);
   const { dados: opcoes } = useLeitura(api.lerOpcoes);
   const [busca, setBusca] = useSearchParams();
   const local = useLocation();
@@ -110,7 +110,7 @@ function Projeto({ id }: { id: string }) {
       ) : parte === "exportar" ? (
         <Exportar estado={estado} aoAjustar={() => ir("ajustar")} aoAproveitar={skill ? () => setAproveitando(true) : null} />
       ) : (
-        <Preparar estado={estado} skill={skill} envios={envios} agente={opcoes?.agente ?? null} />
+        <Preparar estado={estado} skill={skill} envios={envios} agente={opcoes?.agente ?? null} aoMudarEstilos={() => void lerSkills()} />
       )}
       {aproveitando && skills ? (
         <Aproveitar projeto={projeto} skills={skills} aoFechar={() => setAproveitando(false)} />

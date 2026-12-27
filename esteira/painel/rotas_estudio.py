@@ -9,9 +9,9 @@ import shutil
 import threading
 import time
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
@@ -90,7 +90,7 @@ def opcoes() -> dict:
         "cores": [{"id": t.nome, "descricao": t.descricao} for t in cor.TRATAMENTOS.values()],
         "movimentos": list(modelo.MOVIMENTOS), "encaixes": list(modelo.ENCAIXES), "modos": list(modelo.MODOS_DO_TEXTO),
         "animacoes": list(modelo.ANIMACOES_DO_TEXTO), "transicoes": list(modelo.TRANSICOES),
-        "areas_livres": conferir_linha.AREAS_LIVRES, "aprende": preferencias.ligado(), "versoes": entrega.MAXIMO_DE_VERSOES}
+        "areas_livres": conferir_linha.AREAS_LIVRES, "versoes": entrega.MAXIMO_DE_VERSOES}
 
 
 # --- Skills ---------------------------------------------------------------------------------------------------------------
@@ -98,7 +98,9 @@ def opcoes() -> dict:
 
 @roteador.get("/skills")
 def skills() -> list[dict]:
-    return [skill_em_dict(s) | {"miniatura": _miniatura(s.id) is not None, "costume": preferencias.costume(s.id)}
+    aprende = preferencias.ligado()
+    return [skill_em_dict(s) | {"miniatura": _miniatura(s.id) is not None,
+                               "momentos": next((n for n in range(9, 0, -1) if _miniatura(s.id, n)), 0), "costume": preferencias.costume(s.id), "aprende": aprende}
             | ({"estilos_dos_cortes": _estilos_dos_cortes(s)} if s.porta == "cortes" else {}) for s in registro.todas()]
 
 
@@ -108,17 +110,19 @@ def _estilos_dos_cortes(skill: registro.Skill) -> dict[str, str]:
     return {preset: estilo for preset, estilo in pares if estilo in ESTILOS}
 
 
-def _miniatura(skill: str) -> Path | None:
+def _miniatura(skill: str, momento: int = 1, idioma: str = "pt") -> Path | None:
+    """O retrato da Skill num dos três momentos. Sem o do idioma pedido, o que houver."""
     achada = next((s for s in registro.todas() if s.id == skill), None)
     if achada is None:
         return None
-    arquivo = achada.pasta / "miniatura.webp"
-    return arquivo if arquivo.is_file() else None
+    base = f"miniatura-{momento}" if momento > 1 else "miniatura"
+    nomes = ([f"{base}.en.webp"] if idioma == "en" else []) + [f"{base}.webp"]
+    return next((achada.pasta / n for n in nomes if (achada.pasta / n).is_file()), None)
 
 
 @roteador.get("/skills/{skill}/miniatura.webp")
-def miniatura(skill: str) -> FileResponse:
-    achada = _miniatura(skill)
+def miniatura(skill: str, momento: Annotated[int, Query(ge=1, le=9)] = 1, idioma: Literal["pt", "en"] = "pt") -> FileResponse:
+    achada = _miniatura(skill, momento, idioma)
     if achada is None:
         raise HTTPException(404, "Esta Skill não tem miniatura.")
     return FileResponse(achada, media_type="image/webp", headers={"Cache-Control": "max-age=3600"})

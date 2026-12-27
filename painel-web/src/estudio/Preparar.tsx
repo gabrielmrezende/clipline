@@ -1,5 +1,7 @@
 import "./preparar.css";
 import { useEffect, useId, useRef, useState } from "react";
+import { frase } from "../frase";
+import * as api from "./api";
 import { Andamento } from "./Andamento";
 import { Arquivos, BotaoDeArquivo } from "./Arquivos";
 import { CampoDoAjuste } from "./CampoDoAjuste";
@@ -18,10 +20,12 @@ interface Props {
   envios: Envios;
   /** O agente que decide as propostas; "" quando não há, nulo enquanto não se sabe. */
   agente: string | null;
+  /** Lê as Skills de novo: um estilo foi guardado ou tirado. */
+  aoMudarEstilos: () => void;
 }
 
 /** Os arquivos, o estilo e os ajustes: tudo o que a proposta usa. */
-export function Preparar({ estado, skill, envios, agente }: Props) {
+export function Preparar({ estado, skill, envios, agente, aoMudarEstilos }: Props) {
   const t = textosDoEstudio();
   const projeto = estado.projeto!;
   const solto = useSoltar(!!skill && !estado.ocupado, (arquivos) => skill && envios.enviar(arquivos, skill.entradas, projeto.materiais));
@@ -57,7 +61,7 @@ export function Preparar({ estado, skill, envios, agente }: Props) {
               {skill.ajustes.filter(eDeVoz).map((a) => (
                 <EscolhaDeVoz key={a.id} ajuste={a} estado={estado} skill={skill} envios={envios} />
               ))}
-              <Estilos estado={estado} skill={skill} />
+              <Estilos estado={estado} skill={skill} aoMudarEstilos={aoMudarEstilos} />
               <Formatos estado={estado} skill={skill} />
               <section>
                 <Escrita
@@ -71,6 +75,7 @@ export function Preparar({ estado, skill, envios, agente }: Props) {
                 />
               </section>
               <Ajustes estado={estado} skill={skill} />
+              <GuardarEstilo estado={estado} aoGuardar={aoMudarEstilos} />
             </>
           ) : null}
         </fieldset>
@@ -212,13 +217,62 @@ function Vitrine({ estado, skill, envios }: { estado: Estado; skill: Skill | nul
   );
 }
 
-function Estilos({ estado, skill }: { estado: Estado; skill: Skill }) {
+/** As escolhas deste vídeo viram um estilo com nome, na lista dos prontos. */
+function GuardarEstilo({ estado, aoGuardar }: { estado: Estado; aoGuardar: () => void }) {
+  const t = textosDoEstudio().preparo;
+  const [nome, setNome] = useState("");
+  const [recado, setRecado] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  async function guardar() {
+    setOcupado(true);
+    try {
+      // O nome de um estilo não pode passar na frente do último ajuste, que ainda pode estar indo.
+      await estado.gravarPreferencias();
+      const { id } = await api.guardarEstilo(estado.projeto!.id, nome.trim());
+      estado.preferir({ preset: id, ajustes: estado.projeto!.ajustes });
+      setRecado(t.guardado(nome.trim()));
+      setNome("");
+      aoGuardar();
+    } catch (x) {
+      setRecado(frase(x));
+    } finally {
+      setOcupado(false);
+    }
+  }
+  return (
+    <section className="guardar-estilo">
+      <h2>{t.guardarEstilo}</h2>
+      <p className="lateral-nota">{t.guardarEstiloTexto}</p>
+      <div>
+        <input aria-label={t.nomeDoEstilo} placeholder={t.nomeDoEstilo} maxLength={60} value={nome} onChange={(e) => setNome(e.target.value)} />
+        <button type="button" disabled={ocupado || !nome.trim()} onClick={() => void guardar()}>
+          {t.guardar}
+        </button>
+      </div>
+      <p role="status" className="lateral-nota">
+        {recado}
+      </p>
+    </section>
+  );
+}
+
+function Estilos({ estado, skill, aoMudarEstilos }: { estado: Estado; skill: Skill; aoMudarEstilos: () => void }) {
   const t = textosDoEstudio().preparo;
   const id = useId();
   const projeto = estado.projeto!;
   const atual = projeto.preset || skill.presets[0]?.id;
   const cores = coresDosEstilos(skill);
+  const [erro, setErro] = useState("");
   if (skill.presets.length === 0) return null;
+  async function tirar(estilo: string) {
+    try {
+      await api.tirarEstilo(skill.id, estilo);
+      setErro("");
+      aoMudarEstilos();
+    } catch (x) {
+      setErro(frase(x));
+    }
+  }
   return (
     <fieldset className="estilos">
       <legend>{t.estilo}</legend>
@@ -234,8 +288,14 @@ function Estilos({ estado, skill }: { estado: Estado; skill: Skill }) {
             <strong>{no(p.nome)}</strong>
             <span>{no(p.descricao)}</span>
           </span>
+          {p.id.startsWith("meu-") && p.id !== atual ? (
+            <button type="button" className="so-icone estilo-tirar" aria-label={t.tirarEstilo(no(p.nome))} title={t.tirarEstilo(no(p.nome))} onClick={() => void tirar(p.id)}>
+              <Icone nome="tirar" tamanho={18} />
+            </button>
+          ) : null}
         </label>
       ))}
+      {erro ? <p role="alert">{erro}</p> : null}
     </fieldset>
   );
 }

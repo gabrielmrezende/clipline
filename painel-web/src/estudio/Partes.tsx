@@ -1,7 +1,8 @@
 import { ReactNode, useEffect, useId, useRef, useState } from "react";
+import { BotoesDaTrilha } from "./BotoesDaTrilha";
 import { Icone } from "./campos";
-import { nomeDaTrilha, nomeDoItem } from "./Fita";
-import { campo, fimDe, naOrdemDaTela, podeDividir, tempo, tirar } from "./linha";
+import { nomeDoItem } from "./Fita";
+import { campo, fimDe, naOrdemDaTela, nomeDaTrilha, podeDividir, tempo, tirar } from "./linha";
 import { Retratos, Pedaco, segundoNaPrevia } from "./retratos";
 import { textosDoEstudio } from "./textos";
 import type { ItemCru, Linha, Mudanca } from "./tipos";
@@ -56,6 +57,7 @@ export function Partes({ linha, quadro, escolhido, desligado, retratos, mapa, ao
           </label>
         ))}
       </fieldset>
+      <BotoesDaTrilha trilha={trilha} desligado={desligado} aoMudar={aoMudar} />
       <ol>
         {trilha.itens.map((item) => {
           const aberto = item.id === escolhido;
@@ -82,10 +84,10 @@ export function Partes({ linha, quadro, escolhido, desligado, retratos, mapa, ao
               {aberto ? (
                 <div className="parte-aberta">
                   <div className="parte-acoes">
-                    <button type="button" disabled={desligado || !podeDividir(item, quadro)} onClick={() => aoMudar({ faz: "dividir", id: item.id, quadro: quadro - item.inicio })}>
+                    <button type="button" disabled={desligado || trilha.trancada || !podeDividir(item, quadro)} onClick={() => aoMudar({ faz: "dividir", id: item.id, quadro: quadro - item.inicio })}>
                       <Icone nome="dividir" /> {t.fita.dividir}
                     </button>
-                    <button type="button" disabled={desligado} onClick={() => aoMudar(tirar({ trilha, item }))}>
+                    <button type="button" disabled={desligado || trilha.trancada} onClick={() => aoMudar(tirar({ trilha, item }))}>
                       <Icone nome="tirar" /> {t.fita.tirar}
                     </button>
                   </div>

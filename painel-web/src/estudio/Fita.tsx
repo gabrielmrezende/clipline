@@ -1,8 +1,9 @@
 import "./fita.css";
 import { KeyboardEvent, PointerEvent as Ponteiro, RefObject, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { BotoesDaTrilha } from "./BotoesDaTrilha";
 import { Icone } from "./campos";
 import {
-  Achado, achar, campo, doControle, encostar, escalaInteira, esticar, fimDe, mover, naOrdemDaTela, noQuadro, paraControle,
+  Achado, achar, campo, doControle, encostar, escalaInteira, esticar, fimDe, mover, naOrdemDaTela, nomeDaTrilha, noQuadro, paraControle,
   podeDividir, pontas, presoNaTrilha, regua, rolagemDepoisDoZoom, tempo, tirar,
 } from "./linha";
 import type { Tocador } from "./Palco";
@@ -12,8 +13,6 @@ import type { Campos, ItemCru, Linha, Mudanca, Trilha } from "./tipos";
 
 const IMA_PX = 7;
 const ANDOU_PX = 3; // menos que isso é clique, e não arrasto
-
-export const nomeDaTrilha = (trilha: Trilha) => textosDoEstudio().fita.trilhas[trilha.papel] ?? trilha.nome ?? trilha.papel;
 
 /** Como a pessoa reconhece o item: o texto dele, ou de onde veio. */
 export function nomeDoItem(trilha: Trilha, item: ItemCru): string {
@@ -130,7 +129,7 @@ export function Fita(props: Props) {
   }
 
   function teclas(e: KeyboardEvent<HTMLElement>) {
-    if ((e.target as HTMLElement).closest("input")) return;
+    if ((e.target as HTMLElement).closest("input, .trilha-botoes")) return;
     const trilha = achado?.trilha;
     if (e.key === " ") {
       e.preventDefault();
@@ -143,7 +142,7 @@ export function Fita(props: Props) {
       e.preventDefault();
       const outra = trilhas[trilhas.indexOf(trilha) + (e.key === "ArrowDown" ? 1 : -1)];
       if (outra) focar(noQuadro(outra, quadro) ?? outra.itens.find((i) => i.inicio >= quadro) ?? outra.itens[outra.itens.length - 1]);
-    } else if ((e.key === "Delete" || e.key === "Backspace") && achado && !desligado) {
+    } else if ((e.key === "Delete" || e.key === "Backspace") && achado && !achado.trilha.trancada && !desligado) {
       e.preventDefault();
       aoMudar(tirar(achado));
     } else if ((e.key === "s" || e.key === "S") && !e.ctrlKey && !e.metaKey) {
@@ -173,7 +172,8 @@ export function Fita(props: Props) {
   // Sem nada escolhido, divide o vídeo principal.
   const principal = linha.trilhas.find((x) => x.papel === "principal");
   const paraDividir = achado?.item ?? (principal ? noQuadro(principal, quadro) : null);
-  const divide = !!paraDividir && podeDividir(paraDividir, quadro);
+  const donaDoCorte = achado?.trilha ?? principal;
+  const divide = !!paraDividir && !donaDoCorte?.trancada && podeDividir(paraDividir, quadro);
   function dividir() {
     if (paraDividir && divide && !desligado) aoMudar({ faz: "dividir", id: paraDividir.id, quadro: quadro - paraDividir.inicio });
   }
@@ -190,7 +190,7 @@ export function Fita(props: Props) {
         <button type="button" disabled={desligado || !divide} onClick={dividir}>
           <Icone nome="dividir" /> <span>{t.fita.dividir}</span>
         </button>
-        <button type="button" disabled={desligado || !achado} onClick={() => achado && aoMudar(tirar(achado))}>
+        <button type="button" disabled={desligado || !achado || achado.trilha.trancada} onClick={() => achado && aoMudar(tirar(achado))}>
           <Icone nome="tirar" /> <span>{t.fita.tirar}</span>
         </button>
         <button type="button" aria-pressed={trecho !== null} disabled={desligado || duracao < 7} onClick={abrirTrecho}>
@@ -218,11 +218,12 @@ export function Fita(props: Props) {
         </div>
       </div>
       <div className="fita-corpo">
-        <div className="fita-nomes" aria-hidden="true">
+        <div className="fita-nomes">
           {trilhas.map((trilha) => (
-            <span key={trilha.id} data-papel={trilha.papel} data-tipo={trilha.tipo}>
-              {nomeDaTrilha(trilha)}
-            </span>
+            <div key={trilha.id} data-papel={trilha.papel} data-tipo={trilha.tipo}>
+              <span aria-hidden="true">{nomeDaTrilha(trilha)}</span>
+              <BotoesDaTrilha trilha={trilha} desligado={desligado} aoMudar={aoMudar} />
+            </div>
           ))}
         </div>
         <div className="fita-janela" ref={janela} onScroll={olhar} tabIndex={-1}>
@@ -305,7 +306,7 @@ const Trilhas = memo(function Trilhas({ trilhas, escolhido, arrasto, ...resto }:
   return (
     <>
       {trilhas.map((trilha) => (
-        <div key={trilha.id} className="trilha" data-papel={trilha.papel} data-tipo={trilha.tipo}>
+        <div key={trilha.id} className="trilha" data-papel={trilha.papel} data-tipo={trilha.tipo} data-apagada={trilha.escondida || (trilha.calada && trilha.tipo === "som") || undefined}>
           {trilha.itens.map((item) => {
             const mexido = arrasto?.id === item.id ? { ...item, ...arrasto.campos } : item;
             const [de, ate] = [mexido.inicio * escala, fimDe(mexido) * escala];
@@ -342,7 +343,7 @@ function Item(p: PropsDoItem) {
   const t = textosDoEstudio();
   const pego = useRef<{ x: number; como: "mover" | "inicio" | "fim"; campos: Campos | null } | null>(null);
   const dono: Achado = { trilha, item: original };
-  const preso = presoNaTrilha(trilha) || desligado || campo<boolean>(trilha.tipo, item, "trava");
+  const preso = presoNaTrilha(trilha) || !!trilha.trancada || desligado || campo<boolean>(trilha.tipo, item, "trava");
   const nome = nomeDoItem(trilha, item);
   const [de, ate] = [item.inicio / linha.fps, fimDe(item) / linha.fps].map((s) => tempo(s, t.geral.virgula));
   const travado = campo<boolean>(trilha.tipo, item, "trava");

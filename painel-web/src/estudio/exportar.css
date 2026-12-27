@@ -89,3 +89,16 @@
   margin: 0;
   font-size: 1.0625rem;
 }
+.exportar-como,
+.exportar-outra[open] {
+  display: grid;
+  gap: 0.85rem;
+}
+.exportar-outra summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.achados .ligacao {
+  margin-left: 0.4rem;
+  color: inherit;
+}

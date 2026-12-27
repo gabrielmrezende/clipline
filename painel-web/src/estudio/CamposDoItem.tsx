@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Cor, Deslizante, Escolha, Escrita, Icone, SimNao } from "./campos";
-import { Achado, caixaDe, campo, espaco, fimDe, presoNaTrilha, tempo } from "./linha";
-import { nomeDaTrilha } from "./Fita";
+import { Achado, caixaDe, campo, espaco, fimDe, presoNaTrilha, tempo, nomeDaTrilha } from "./linha";
 import { textosDoEstudio } from "./textos";
 import type { Campos, Decisao, Linha, Opcoes } from "./tipos";
 

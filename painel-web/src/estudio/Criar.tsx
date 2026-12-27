@@ -6,7 +6,8 @@ import * as api from "./api";
 import { Aprendido } from "./Aprendido";
 import { coresDosEstilos, letraSobre } from "./formulario";
 import { MeusVideos } from "./MeusVideos";
-import { no, textosDoEstudio } from "./textos";
+import { SimNao } from "./campos";
+import { idiomaDoPainel, no, textosDoEstudio } from "./textos";
 import type { Entrada, Skill, TipoDeEntrada } from "./tipos";
 import { useLeitura } from "./useLeitura";
 
@@ -88,6 +89,7 @@ export function Biblioteca({ skills, erro, aoTentar, aoMudar }: PropsDaBibliotec
                     onChange={() => setEscolhida(skill.id)}
                     aria-describedby={`${id}-${skill.id}`}
                   />
+                  {skill.miniatura ? <img className="prato-foto" src={api.miniatura(skill.id, 1, idiomaDoPainel())} alt="" loading="lazy" /> : null}
                   <span className="prato-nome">{no(skill.nome)}</span>
                   <span className="prato-pede" id={`${id}-${skill.id}`}>
                     {resumoDaEntrada(skill)}
@@ -98,6 +100,7 @@ export function Biblioteca({ skills, erro, aoTentar, aoMudar }: PropsDaBibliotec
                   <Ficha
                     key={skill.id}
                     skill={skill}
+                    aoReler={aoTentar}
                     aoEsquecer={() => skills && aoMudar(skills.map((s) => (s === skill ? { ...s, costume: {} } : s)))}
                   />
                 ) : null}
@@ -129,12 +132,26 @@ export function resumoDaEntrada(skill: Skill): string {
   return nomes.join(", ");
 }
 
+const DA_CENA_MS = 1100;
+
 /** O retrato do tipo de vídeo: a miniatura da Skill ou, sem ela, os estilos prontos, cada um na sua cor. */
 function Retrato({ skill }: { skill: Skill }) {
   const [semImagem, setSemImagem] = useState(!skill.miniatura);
   const cores = coresDosEstilos(skill);
+  const quantas = Math.max(1, skill.momentos ?? 1);
+  const [cena, setCena] = useState(1);
+  const [tocando, setTocando] = useState(quantas > 1);
+  // Passa as cenas uma vez ao abrir e volta à primeira; apontar para o retrato passa de novo.
+  useEffect(() => {
+    if (!tocando || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const espera = setTimeout(() => {
+      setCena(cena < quantas ? cena + 1 : 1);
+      if (cena >= quantas) setTocando(false);
+    }, DA_CENA_MS);
+    return () => clearTimeout(espera);
+  }, [cena, quantas, tocando]);
   return (
-    <div className="retrato" aria-hidden="true">
+    <div className="retrato" aria-hidden="true" onPointerEnter={() => quantas > 1 && setTocando(true)}>
       {semImagem ? (
         <ul>
           {skill.presets.map((p) => (
@@ -144,13 +161,21 @@ function Retrato({ skill }: { skill: Skill }) {
           ))}
         </ul>
       ) : (
-        <img src={api.miniatura(skill.id)} alt="" onError={() => setSemImagem(true)} />
+        Array.from({ length: quantas }, (_, n) => (
+          <img
+            key={n}
+            src={api.miniatura(skill.id, n + 1, idiomaDoPainel())}
+            alt=""
+            data-visivel={n + 1 === cena || undefined}
+            onError={() => n === 0 && setSemImagem(true)}
+          />
+        ))
       )}
     </div>
   );
 }
 
-function Ficha({ skill, aoEsquecer }: { skill: Skill; aoEsquecer: () => void }) {
+function Ficha({ skill, aoEsquecer, aoReler }: { skill: Skill; aoEsquecer: () => void; aoReler: () => void }) {
   const t = textosDoEstudio();
   const navegar = useNavigate();
   const [ocupado, setOcupado] = useState(false);
@@ -188,6 +213,15 @@ function Ficha({ skill, aoEsquecer }: { skill: Skill; aoEsquecer: () => void }) 
       if (!vivo.current) return;
       setAviso(frase(x));
       setOcupado(false);
+    }
+  }
+
+  async function aprender(sim: boolean) {
+    try {
+      await api.aprender(sim);
+      aoReler();
+    } catch (x) {
+      if (vivo.current) setAviso(frase(x));
     }
   }
 
@@ -236,6 +270,9 @@ function Ficha({ skill, aoEsquecer }: { skill: Skill; aoEsquecer: () => void }) 
             <Aprendido skill={skill} aoApagar={esquecer} />
           </div>
         ) : null}
+        {skill.porta === "cortes" ? null : (
+          <SimNao nome={t.biblioteca.aprender} ajuda={t.biblioteca.aprenderTexto} valor={skill.aprende !== false} aoMudar={(sim) => void aprender(sim)} />
+        )}
         <p role="status" className="ficha-nota">
           {aviso}
         </p>

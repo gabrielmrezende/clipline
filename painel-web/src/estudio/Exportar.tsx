@@ -1,8 +1,10 @@
 import "./exportar.css";
+import { useRef, useState } from "react";
 import { relogio } from "../api";
 import { numero } from "../textos";
 import * as api from "./api";
 import { Andamento } from "./Andamento";
+import { Escolha } from "./campos";
 import { Creditos } from "./Escolhas";
 import { proporcao } from "./MeusVideos";
 import { textosDoEstudio } from "./textos";
@@ -21,15 +23,41 @@ export function Exportar({ estado, aoAjustar, aoAproveitar }: Props) {
   const { pronto, video, creditos, trabalho } = projeto;
   const erros = projeto.problemas.filter((p) => p.nivel === "erro");
   const exportando = andando(trabalho) && trabalho?.faz === "video";
-  const exportar = () => void estado.fazer("video");
+  const tela = useRef<HTMLVideoElement>(null);
+  const [qualidade, setQualidade] = useState<api.ComoExportar["qualidade"]>("normal");
+  const [limite, setLimite] = useState(0);
+  const exportar = () => void estado.fazer("video", [], { qualidade, ate_mb: limite });
+  function ver(segundo: number) {
+    if (!tela.current) return;
+    tela.current.currentTime = segundo;
+    tela.current.scrollIntoView?.({ block: "nearest" });
+  }
   const grave = !!pronto && (!pronto.certo || pronto.achados.some((a) => a.nivel === "erro"));
   const mostrar = video ?? projeto.previa?.url;
+
+  const comoExportar = (
+    <div className="exportar-como">
+      <Escolha
+        nome={t.exportar.qualidade}
+        valor={qualidade}
+        opcoes={(["leve", "normal", "maxima"] as const).map((id) => ({ id, nome: t.exportar.qualidades[id] }))}
+        aoMudar={(id) => setQualidade(id as api.ComoExportar["qualidade"])}
+      />
+      <Escolha
+        nome={t.exportar.copia}
+        ajuda={t.exportar.copiaTexto}
+        valor={String(limite)}
+        opcoes={[{ id: "0", nome: t.exportar.semCopia }, ...Object.entries(t.exportar.limites).map(([id, nome]) => ({ id, nome }))]}
+        aoMudar={(id) => setLimite(Number(id))}
+      />
+    </div>
+  );
 
   return (
     <div className="exportar">
       <section className="palco" aria-label={t.exportar.titulo}>
         <div className="palco-quadro" style={{ "--proporcao": proporcao(projeto.formato) } as React.CSSProperties}>
-          {mostrar ? <video key={mostrar} src={video ? video : `${mostrar}#t=0.6`} poster={projeto.capa ?? projeto.amostra ?? undefined} controls={!!video} playsInline preload="metadata" aria-label={projeto.nome} /> : null}
+          {mostrar ? <video ref={tela} key={mostrar} src={video ? video : `${mostrar}#t=0.6`} poster={projeto.capa ?? projeto.amostra ?? undefined} controls={!!video} playsInline preload="metadata" aria-label={projeto.nome} /> : null}
           <Andamento estado={estado} acao={trabalho?.faz === "video" || trabalho?.faz === "previa" ? exportar : undefined} />
         </div>
       </section>
@@ -59,11 +87,17 @@ export function Exportar({ estado, aoAjustar, aoAproveitar }: Props) {
                   {pronto.achados.map((a) => (
                     <li key={a.mensagem} data-nivel={a.nivel}>
                       {a.mensagem}
+                      {video && typeof a.segundo === "number" ? (
+                        <button type="button" className="ligacao" onClick={() => ver(a.segundo!)}>
+                          {t.exportar.verEm(relogio(a.segundo))}
+                        </button>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
               ) : null}
               {pronto.atual ? null : <p className="recado">{t.exportar.antigo}</p>}
+              {pronto.atual ? null : comoExportar}
               <div className="exportar-acoes">
                 {pronto.atual ? null : (
                   <button type="button" className="primario" disabled={estado.ocupado || erros.length > 0} onClick={exportar}>
@@ -73,6 +107,11 @@ export function Exportar({ estado, aoAjustar, aoAproveitar }: Props) {
                 <a className={pronto.atual ? "botao primario" : "botao"} href={api.arquivoDoProjeto(projeto.id, "video.mp4")} download>
                   {t.exportar.baixar}
                 </a>
+                {pronto.copia ? (
+                  <a className="botao" href={api.arquivoDoProjeto(projeto.id, pronto.copia.arquivo)} download>
+                    {t.exportar.baixarCopia(numero(Math.round(pronto.copia.bytes / 1e5) / 10))}
+                  </a>
+                ) : null}
                 {projeto.capa ? (
                   <a className="botao" href={api.arquivoDoProjeto(projeto.id, "capa.jpg")} download>
                     {t.exportar.baixarCapa}
@@ -95,6 +134,15 @@ export function Exportar({ estado, aoAjustar, aoAproveitar }: Props) {
                   </>
                 )}
               </dl>
+              {pronto.atual ? (
+                <details className="exportar-outra">
+                  <summary>{t.exportar.deNovo}</summary>
+                  {comoExportar}
+                  <button type="button" disabled={estado.ocupado || erros.length > 0} onClick={exportar}>
+                    {t.exportar.deNovo}
+                  </button>
+                </details>
+              ) : null}
               {creditos.length > 0 ? <Creditos creditos={creditos} ajuda={t.exportar.creditosTexto} /> : null}
               {aoAproveitar ? (
                 <section className="seguir">
@@ -107,9 +155,12 @@ export function Exportar({ estado, aoAjustar, aoAproveitar }: Props) {
               ) : null}
             </>
           ) : exportando ? null : (
-            <button type="button" className="primario exportar-botao" disabled={estado.ocupado || erros.length > 0} onClick={exportar}>
-              {t.exportar.exportar}
-            </button>
+            <>
+              {comoExportar}
+              <button type="button" className="primario exportar-botao" disabled={estado.ocupado || erros.length > 0} onClick={exportar}>
+                {t.exportar.exportar}
+              </button>
+            </>
           )}
         </div>
       </div>

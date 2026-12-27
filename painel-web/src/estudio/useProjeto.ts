@@ -183,7 +183,10 @@ export function useProjeto(id: string) {
     },
     [comTrabalho, enviarPreferencias, enviarRascunho],
   );
-  const fazer = useCallback((faz: Tarefa, presets: string[] = []) => comecar(() => api.fazer(id, faz, presets)), [comecar, id]);
+  const fazer = useCallback(
+    (faz: Tarefa, presets: string[] = [], como?: api.ComoExportar) => comecar(() => api.fazer(id, faz, presets, como)),
+    [comecar, id],
+  );
   const escolher = useCallback((preset: string) => comecar(() => api.escolherVersao(id, preset)), [comecar, id]);
   const parar = useCallback(async () => {
     try {
@@ -233,6 +236,7 @@ export function useProjeto(id: string) {
     desfazer,
     refazer,
     preferir,
+    gravarPreferencias: enviarPreferencias,
     fazer,
     escolher,
     parar,

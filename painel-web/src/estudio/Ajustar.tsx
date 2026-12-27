@@ -87,7 +87,7 @@ function Mesa({ estado, opcoes, aoExportar, linha }: Props & { linha: Linha }) {
       linha={linha}
       opcoes={opcoes}
       decisao={projeto.decisoes.find((d) => d.id === achado.item.id)}
-      desligado={desligado}
+      desligado={desligado || !!achado.trilha.trancada}
       aoAjustar={(novos, logo) => ajustar(achado.item.id, novos, logo)}
       aoFechar={larga ? () => setEscolhido(null) : undefined}
     />
@@ -104,7 +104,7 @@ function Mesa({ estado, opcoes, aoExportar, linha }: Props & { linha: Linha }) {
         mexendo={estado.mexendo}
         selecionado={achado}
         ocupado={estado.ocupado}
-        aoMoverCaixa={(caixa) => achado && ajustar(achado.item.id, { caixa })}
+        aoMoverCaixa={(caixa) => achado && !achado.trilha.trancada && ajustar(achado.item.id, { caixa })}
         aoAtualizar={atualizar}
       >
         <Andamento estado={estado} acao={atualizar} />
