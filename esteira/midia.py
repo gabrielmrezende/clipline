@@ -108,7 +108,8 @@ def duracao_audio(arquivo: Path) -> float:
     return float(resultado.stdout.strip())
 
 
-def sondar(video: Path) -> Midia:
+def ler_faixas(video: Path) -> dict:
+    """O que o ffprobe diz do arquivo: `streams` e `format`."""
     resultado = _rodar(
         [
             binario("ffprobe"), "-v", "error", "-print_format", "json",
@@ -118,15 +119,46 @@ def sondar(video: Path) -> Midia:
     )
     if resultado.returncode != 0:
         raise ErroMidia(f"Não consegui ler o vídeo {video}: {resultado.stderr[-400:]}")
-    dados = json.loads(resultado.stdout)
-    videos = [s for s in dados["streams"] if s["codec_type"] == "video"]
-    if not videos:
+    return json.loads(resultado.stdout)
+
+
+def faixa_de_video(dados: dict) -> dict | None:
+    """A faixa de vídeo de verdade. A capa de um mp3 também se apresenta como vídeo, de um quadro só."""
+    videos = [s for s in dados["streams"] if s.get("codec_type") == "video"]
+    return next((s for s in videos if not (s.get("disposition") or {}).get("attached_pic")), None)
+
+
+def girado(faixa: dict) -> bool:
+    """O celular grava deitado e anota "gire 90 graus". O ffmpeg gira sozinho; as medidas do arquivo, não."""
+    giros = [d["rotation"] for d in faixa.get("side_data_list") or [] if "rotation" in d]
+    return bool(giros) and round(float(giros[0])) % 180 != 0
+
+
+def _duracao(video: Path, dados: dict) -> float:
+    """Gravação feita no navegador sai sem a duração escrita: aí só lendo o arquivo até o fim."""
+    for campo in (dados.get("format") or {}, *dados["streams"]):
+        if campo.get("duration"):
+            return float(campo["duration"])
+    tempos = re.findall(r"time=(\d+):(\d+):([\d.]+)", saida_ffmpeg(["-i", str(video), "-c", "copy", "-f", "null", "-"]))
+    if not tempos:
+        raise ErroMidia(f"Não consegui medir a duração de {video}")
+    horas, minutos, segundos = tempos[-1]
+    return int(horas) * 3600 + int(minutos) * 60 + float(segundos)
+
+
+def sondar(video: Path) -> Midia:
+    dados = ler_faixas(video)
+    faixa = faixa_de_video(dados)
+    if faixa is None:
         raise ErroMidia(f"Arquivo sem faixa de vídeo: {video}")
-    quadros, _, por = str(videos[0].get("r_frame_rate") or "0/1").partition("/")
+    quadros, _, por = str(faixa.get("r_frame_rate") or "0/1").partition("/")
+    largura, altura = int(faixa["width"]), int(faixa["height"])
+    if girado(faixa):
+        largura, altura = altura, largura
     return Midia(
-        duracao=float(dados["format"]["duration"]),
-        largura=int(videos[0]["width"]),
-        altura=int(videos[0]["height"]),
+        duracao=_duracao(video, dados),
+        largura=largura,
+        altura=altura,
         tem_audio=any(s["codec_type"] == "audio" for s in dados["streams"]),
         fps=round(float(quadros) / (float(por or 1) or 1.0), 3),
     )

@@ -264,6 +264,10 @@ class Andamento:
         self._avisar(self.dados["mensagem"])
         self.gravar()
 
+    def dizer(self, texto: str) -> None:
+        """Só para quem acompanha: não é aviso, não pede nada."""
+        self._avisar(texto)
+
     def aviso(self, texto: str) -> None:
         if texto not in self.dados["avisos"]:
             self.dados["avisos"].append(texto)
@@ -354,17 +358,18 @@ def _nome_de_pasta(texto: str) -> str:
     return limpo.rstrip(" .") or "Sem título"
 
 
-def _abrir_episodio(video: Path, opcoes: Opcoes, deps: Dependencias) -> Path:
+def _abrir_episodio(video: Path, opcoes: Opcoes, deps: Dependencias, andamento: Andamento) -> Path:
     """A pasta do episódio deste vídeo: a que já existe ou uma nova, com o próximo número do quadro."""
     video = video.resolve()
     existentes = _episodios(deps.pasta_cortes)
     for pasta, dados in existentes:
-        if dados.get("video") == str(video):
+        if str(video) in (dados.get("video"), dados.get("original")):
             return pasta
     quadro = _nome_de_pasta(opcoes.quadro or config.atual().auto_quadro)
     usados = [d["numero"] for _, d in existentes if d.get("quadro") == quadro and isinstance(d.get("numero"), int)]
     origem = entrada.ler_origem(video) or {}
     convidado = _nome_de_pasta(opcoes.convidado or str(origem.get("titulo") or "") or video.stem)
+    andamento.passo("video", "conferir o formato do arquivo")
     return deps.criar(video, quadro, opcoes.numero or max(usados, default=0) + 1, convidado)
 
 
@@ -745,7 +750,7 @@ def fazer(
             video = _baixar(alvo.strip(), deps) if e_link(alvo) else pasta
             if not video.is_file():
                 raise Parado(f"Não achei o vídeo: {video}")
-            pasta = _abrir_episodio(video, opcoes, deps)
+            pasta = _abrir_episodio(video, opcoes, deps, andamento)
         elif not (pasta / "episodio.json").is_file():
             raise Parado(f"Esta pasta não é um episódio do clipline: {pasta}")
         pasta = pasta.resolve()
@@ -754,6 +759,8 @@ def fazer(
             if opcoes.quantos:
                 andamento.dados["opcoes"]["quantos"] = opcoes.quantos
             andamento.abrir(pasta)
+            for motivo in json.loads((pasta / "episodio.json").read_text("utf-8")).get("ajustes_da_fonte") or []:
+                andamento.dizer(f"Usei uma cópia ajustada do arquivo: {motivo}")
             opcoes.quantos = andamento.dados["opcoes"].get("quantos")  # rodar de novo sem a opção não muda a pergunta
             rodada = Rodada(pasta, video, motor, deps, andamento, opcoes, pedidos)
             resultado = _concluir(rodada)

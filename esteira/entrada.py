@@ -20,7 +20,7 @@ PASTA = caminhos.ENTRADA  # [pastas] entrada no clipline.toml; padrão: "0 - Ent
 SUFIXO_ORIGEM = ".origem.json"
 # Até 1080p (o episódio vira 1080x1920; mais que isso só pesa), de preferência H.264 + AAC, que o ffmpeg lê rápido.
 FORMATO = "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b"
-EXTENSOES = (".mp4", ".mkv", ".webm", ".mov")
+EXTENSOES = (".mp4", ".mkv", ".webm", ".mov", ".mp3", ".m4a", ".ogg", ".opus", ".wav")
 LIMITE_TEXTO = 200
 LIMITE_NOME = 60
 AVISO_DIREITOS = (

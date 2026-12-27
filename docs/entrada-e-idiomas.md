@@ -4,6 +4,24 @@ Como rodar a esteira sem GPU NVIDIA, num canal em outro idioma, a partir de um l
 de imagem. Sem `clipline.toml` e sem as flags novas, tudo funciona como antes, com uma diferença: o computador sem
 GPU NVIDIA, que antes dava erro, agora transcreve na CPU.
 
+## Que arquivo serve
+
+Qualquer gravação com fala: vídeo deitado, em pé ou quadrado, de câmera, celular, chamada ou tela, e também só o áudio
+(mp3, m4a, wav, ogg, opus, flac). A maioria entra como está. Alguns arquivos enganariam as etapas seguintes, e para eles a
+esteira faz uma cópia de trabalho em `trabalho/fonte.mp4`, dentro do episódio. O seu arquivo nunca é tocado.
+
+| O arquivo | O que a cópia muda |
+|---|---|
+| Só áudio | Vira um vídeo em pé com a capa e uma onda que acompanha a voz. A capa vem de dentro do arquivo, de `capa.jpg` ao lado dele ou da pasta da identidade; sem capa, entra o nome do programa |
+| HDR, como o do iPhone | Passa para as cores comuns; sem isso, o corte sai lavado |
+| Pixel que não é quadrado (filmadora, TV antiga) | A imagem ganha a largura certa |
+| Som e imagem que começam em tempos diferentes | Ficam alinhados, para a legenda não andar na frente da boca |
+| Mais de uma faixa de som | Fica a primeira que não é muda |
+| Gravação do navegador sem índice | O índice é refeito |
+
+Copiar o vídeo leva segundos. Só o áudio, o HDR e o pixel retangular pedem um vídeo novo, que demora alguns minutos por
+hora de programa e ocupa espaço no disco. O `episodio.json` guarda o arquivo original e o motivo da cópia.
+
 ## Sem GPU NVIDIA
 
 `transcrever` e `vozes` aceitam `--dispositivo auto|cuda|cpu`. O padrão é `auto`.
