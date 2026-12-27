@@ -1,0 +1,89 @@
+/* Um trabalho do `fazer` andando, parado ou com erro: na tela inicial e na do episódio. */
+.trabalhos {
+  --momento: #ffc53d;
+  --fita: #0a1226;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) .trabalhos {
+    --fita: #1d2a49;
+  }
+}
+:root[data-tema="escuro"] .trabalhos {
+  --fita: #1d2a49;
+}
+.trabalho {
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--linha);
+}
+.trabalho p {
+  max-width: 70ch;
+  margin: 0.5rem 0 0;
+}
+.trabalho-cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+}
+.trabalho h3 {
+  margin: 0;
+  font-size: 1.1875rem;
+  overflow-wrap: anywhere;
+}
+.trabalho-detalhe {
+  font-variant-numeric: tabular-nums;
+}
+.trabalho .trabalho-nota {
+  color: var(--grafite);
+  font-size: 0.9375rem;
+}
+.trabalho .trabalho-motivo {
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  background: var(--erro-fundo);
+  color: var(--erro);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.trabalho-acoes {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+/* A mesma fita, ainda sendo gravada: cada passo pronto fica aceso e o de agora pulsa. */
+.passos {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  list-style: none;
+}
+.passos li {
+  height: 1.25rem;
+  background: var(--fita);
+}
+.passos li[data-feito] {
+  background: var(--momento);
+}
+.passos li[data-agora] {
+  background: var(--momento);
+  animation: gravando 1.6s ease-in-out infinite;
+}
+@keyframes gravando {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .passos li[data-agora] {
+    animation: none;
+  }
+}

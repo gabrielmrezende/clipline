@@ -709,6 +709,8 @@ export interface PedidoFazer {
   quantos: number | null;
   /** O assunto pedido; vazio sem assunto. */
   sobre: string | null;
+  /** Quantos cortes a mais, num episódio que já tinha os dele. */
+  mais?: number | null;
 }
 
 export interface Inicio {
@@ -740,6 +742,9 @@ export const pararFazer = (id: string) =>
   enviarJson<PedidoFazer>(`/api/fazer/${encodeURIComponent(id)}/parar`, "POST", { confirmado: true });
 export const continuarEpisodio = (ep: string, fotos = false) =>
   enviarJson<PedidoFazer>(`${caminhoEpisodio(ep)}/continuar`, "POST", { confirmado: true, fotos });
+/** Mais cortes num episódio que já tem os dele; os que existem ficam como estão. */
+export const pedirMaisCortes = (ep: string, quantos: number, fotos: boolean) =>
+  enviarJson<PedidoFazer>(`${caminhoEpisodio(ep)}/mais`, "POST", { confirmado: true, quantos, fotos });
 export const lerConferencia = (ep: string, n: number | string) =>
   pedir<Conferencia>(`${caminhoCorte(ep, n)}/conferencia`);
 /** `botoes`: vários da aparência de uma vez, numa montagem só. */

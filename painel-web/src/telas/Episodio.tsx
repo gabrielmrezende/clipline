@@ -1,4 +1,4 @@
-import { KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { KeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   Bloco,
@@ -10,6 +10,7 @@ import {
 import { Calendario } from "../componentes/Calendario";
 import { EsqueletoCartoes, EsqueletoLinhas } from "../componentes/Esqueleto";
 import { ImagensDoEpisodio } from "../componentes/ImagensDoEpisodio";
+import { MaisCortes } from "../componentes/MaisCortes";
 import { Markdown } from "../componentes/Markdown";
 import { mensagem } from "../componentes/imagensComum";
 import { Selo } from "../componentes/Selo";
@@ -103,13 +104,18 @@ export function Episodio() {
     return () => window.removeEventListener("resize", medir);
   }, [aba]);
 
+  const ler = useCallback(
+    () =>
+      pedir<EpisodioDetalhe>(caminhoEpisodio(ep))
+        .then(setDetalhe)
+        .catch((x) => setErro(mensagem(x))),
+    [ep],
+  );
   useEffect(() => {
     setDetalhe(null);
     setErro(null);
-    pedir<EpisodioDetalhe>(caminhoEpisodio(ep))
-      .then(setDetalhe)
-      .catch((x) => setErro(mensagem(x)));
-  }, [ep]);
+    void ler();
+  }, [ler]);
 
   function escolher(id: AbaId) {
     setParams(id === "cortes" ? {} : { aba: id }, { replace: true });
@@ -162,7 +168,16 @@ export function Episodio() {
       <div role="tabpanel" id={`painel-${aba}`} aria-labelledby={`aba-${aba}`}>
         {erro ? <Erro texto={erro} /> : null}
         {aba === "cortes" && !erro ? (
-          detalhe ? <Cortes ep={ep} cortes={detalhe.cortes} /> : <EsqueletoCartoes />
+          detalhe ? (
+            <>
+              {detalhe.cortes.length > 0 ? (
+                <MaisCortes key={ep} ep={ep} montando={detalhe.cortes.some((c) => c.montando)} aoMudar={() => void ler()} />
+              ) : null}
+              <Cortes ep={ep} cortes={detalhe.cortes} />
+            </>
+          ) : (
+            <EsqueletoCartoes />
+          )
         ) : null}
         {aba === "calendario" ? <PainelCalendario ep={ep} /> : null}
         {aba === "imagens" && !erro ? (
