@@ -36,7 +36,7 @@ canal é sobrescrita. Se o `.venv` existente for de outro Python, o script para 
 | `-Canal "Nome"` / `--canal "Nome"` | Nome do canal, repassado ao `esteira init` |
 | `CLIPLINE_PYTHON` (variável) | Caminho de um Python 3.12 ou 3.13 específico |
 
-O `torch` e o `pyannote` do comando `vozes` continuam à parte (extra `vozes`; veja o README).
+O `torch` e o `pyannote` do comando `vozes` continuam à parte (extra `vozes`; veja [Vozes](#vozes-quem-fala-e-quando)).
 
 ## Docker
 
@@ -74,3 +74,30 @@ Publicar não funciona no contêiner: as credenciais ficam no Gerenciador de Cre
   e GitHub Actions) e um pull request por versão maior. O React 19 fica de fora até a rodada própria.
 - **Teste de ponta a ponta em paralelo:** `ESTEIRA_E2E_PORTA=8777 npm run e2e` sobe o painel de teste em outra porta
   (o padrão é 8766), para rodar duas cópias do repositório ao mesmo tempo.
+
+## O que o git não traz
+
+O `clipline doctor` diz o que falta de cada item. Rode os comandos na pasta do clipline.
+
+| O quê | Como |
+|---|---|
+| ffmpeg e ffprobe | Windows: `winget install Gyan.FFmpeg`. macOS: `brew install ffmpeg`. Linux: o pacote `ffmpeg` da distribuição. Também servem dentro de `bin/` |
+| Modelos de rosto (38 MB) | Dois arquivos do [OpenCV Zoo](https://github.com/opencv/opencv_zoo), em `modelos/`: `face_detection_yunet_2023mar.onnx` e `face_recognition_sface_2021dec.onnx`. Os links estão em [`modelos/LEIA.md`](../modelos/LEIA.md) |
+| yt-dlp, para baixar por link | `.venv\Scripts\python.exe -m pip install -e ".[entrada]"` |
+| Músicas | `.venv\Scripts\clipline musicas baixar` traz as 40 faixas de `musicas/aprovadas.json`, do [incompetech.com](https://incompetech.com). O git guarda só o catálogo. Para escolher outras, `musicas propor` sugere uma seleção por clima |
+| Modelo de transcrição | Vem sozinho na primeira transcrição: cerca de 3 GB com placa NVIDIA, 1,5 GB sem |
+
+No Linux e no macOS, troque `.venv\Scripts\` por `.venv/bin/`.
+
+### Vozes: quem fala e quando
+
+É opcional. Sem ele, o enquadramento segue o rosto que aparece. O comando `vozes` precisa de duas coisas:
+
+1. o extra `vozes` (`torch` 2.5.1 e `pyannote.audio`): `pip install -e ".[vozes]"`. O comando certo do `torch` para a sua
+   placa está em [pytorch.org](https://pytorch.org/get-started/previous-versions/);
+2. um token do Hugging Face com acesso ao `pyannote/speaker-diarization-3.1`, na variável `HF_TOKEN`.
+
+### Extras opcionais
+
+`entrada` (yt-dlp, para o `baixar`), `mcp` (servidor MCP) e `ia` (revisão visual e classificador de pessoa real):
+`pip install -e ".[entrada,mcp,ia]"`.

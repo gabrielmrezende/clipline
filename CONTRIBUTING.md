@@ -5,7 +5,7 @@ Obrigado pelo interesse. O projeto é em português: código, comentários, mens
 ## Antes de começar
 
 1. Abra uma issue antes de um pull request grande. Correções pequenas podem ir direto.
-2. Leia os [princípios de projeto](README.md#princípios-de-projeto). Dois não se negociam: nada publica, gasta ou
+2. Leia os [princípios de projeto](docs/desenvolvimento.md#princípios-de-projeto). Dois não se negociam: nada publica, gasta ou
    sobrescreve sem confirmação humana, e regra editorial do canal não entra no código.
 
 ## Ambiente
