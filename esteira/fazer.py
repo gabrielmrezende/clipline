@@ -29,7 +29,9 @@ from esteira.imagens_no_video import fotos_prontas, montagem_desatualizada
 from esteira.midia import ErroMidia
 from esteira.modelos import Corte
 from esteira.motor import Motor, Pendente
-from esteira.pedidos import ARQUIVO as PEDIDOS, Momento, gravar_pedidos, ler_pedidos, pessoas_do_glossario
+from esteira.pedidos import (
+    ARQUIVO as PEDIDOS, Momento, gravar_pedidos, ler_pedidos, pessoas_do_glossario, tempo_texto,
+)
 from esteira.publicar.fila import trava
 from esteira.receita import NOME_ARQUIVO, duracao_principal, ler_receita
 from esteira.transcrever import ler_palavras
@@ -628,6 +630,12 @@ def completar_imagens(r: Rodada, corte: Corte) -> None:
     """Busca, escolha e download das fotos que faltam num corte só (o `refazer` usa depois de trocar uma busca)."""
     _buscar_fotos(r, corte)
     _escolher_fotos(r, corte)
+    if config.atual().imagens_busca == "conferida":
+        if _tem_busca_nova(r, corte):
+            _buscar_fotos(r, corte)
+            _escolher_fotos(r, corte)
+        _olhar_quadros(r, corte)
+    _avisar_do_que_saiu(r, corte)
     _trazer_fotos(r, corte)
     if any(m.pendente and falta_buscar(m) for m in ler_pedidos(r.destino(corte) / TRABALHO)):
         r.andamento.corte(corte, FAZENDO, [FOTO_PARA_DEPOIS])
@@ -640,6 +648,15 @@ def _achar_fotos(r: Rodada, cortes: list[Corte]) -> None:
         except ERROS_DE_UM_CORTE as erro:
             r.andamento.corte(c, FAZENDO, [f"fotos não encontradas: {erro}"])
     _em_lote(r, [(c, lambda c=c: _escolher_fotos(r, c)) for c in cortes], "fotos não escolhidas")
+
+
+def _avisar_do_que_saiu(r: Rodada, corte: Corte) -> None:
+    """Na busca conferida, o nome que a transcrição errou e o motivo de cada momento ter ficado sem foto."""
+    momentos = ler_pedidos(r.destino(corte) / TRABALHO)
+    avisos = [m.aviso for m in momentos if m.aviso and not m.descartar]
+    avisos += [f"{tempo_texto(m.inicio)} {m.nome}: {m.motivo}" for m in momentos
+               if m.descartar and m.motivo.startswith(escolha.SEM_IMAGEM)]
+    r.andamento.corte(corte, FAZENDO, avisos)
 
 
 def _tem_busca_nova(r: Rodada, corte: Corte) -> bool:
@@ -658,6 +675,8 @@ def _imagens(r: Rodada, cortes: list[Corte]) -> None:
         _em_lote(r, [(c, lambda c=c: _olhar_quadros(r, c)) for c in nossos], "as fotos não passaram pelo último olhar")
         # Sem o último olhar, a foto não é baixada.
         nossos = [c for c in nossos if not escolha.por_olhar(ler_pedidos(r.destino(c) / TRABALHO))]
+        for c in nossos:
+            _avisar_do_que_saiu(r, c)
     for c in nossos:
         for trazer, perda in ((_trazer_fotos, "fotos não baixadas"), (_gerar_ia, "imagem de IA não gerada")):
             try:

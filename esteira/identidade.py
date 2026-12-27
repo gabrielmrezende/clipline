@@ -21,79 +21,20 @@ PREFIXO = 5  # "senadora" bate com "senador", "política" com "politician"
 HUMANO = "Q5"
 # Item que é só um nome, uma página de desambiguação, um artigo ou uma categoria: não é a coisa em si.
 NAO_E_COISA = {
-    "Q4167410",
-    "Q101352",
-    "Q202444",
-    "Q11879590",
-    "Q12308941",
-    "Q17633526",
-    "Q13442814",
-    "Q4167836",
-    "Q15632617",
+    "Q4167410", "Q101352", "Q202444", "Q11879590", "Q12308941", "Q17633526", "Q13442814", "Q4167836", "Q15632617",
 }
 # profissão, cargo, país, empregador, partido, time, posição, força militar, nascimento, residência, grupo, participou
 FATOS_DE_PESSOA = ("P106", "P39", "P27", "P108", "P102", "P54", "P413", "P241", "P19", "P551", "P463", "P1344", "P800")
 # é um(a), país, cidade ou estado, sede, dono, fabricante, parte de
 FATOS_DE_COISA = ("P31", "P17", "P131", "P159", "P127", "P176", "P361", "P138")
 PAISES = {
-    "brasi",
-    "brazi",
-    "ameri",
-    "estad",
-    "unite",
-    "state",
-    "eua",
-    "usa",
-    "us",
-    "uk",
-    "eu",
-    "portu",
-    "briti",
-    "ingle",
+    "brasi", "brazi", "ameri", "estad", "unite", "state", "eua", "usa", "us", "uk", "eu", "portu", "briti", "ingle",
 }
 VAZIAS = {
-    "para",
-    "pela",
-    "pelo",
-    "como",
-    "mais",
-    "este",
-    "esta",
-    "que",
-    "com",
-    "por",
-    "dos",
-    "das",
-    "uma",
-    "seu",
-    "sua",
-    "foi",
-    "former",
-    "from",
-    "with",
-    "the",
-    "and",
-    "for",
-    "antigo",
-    "antiga",
-    "atual",
-    "atuais",
-    "current",
-    "nasceu",
-    "born",
-    "ex",
-    "nome",
-    "deu",
-    "lei",
-    "contra",
-    "name",
-    "who",
-    "quem",
-    "pessoa",
-    "person",
-    "conhecido",
-    "conhecida",
-    "known",
+    "para", "pela", "pelo", "como", "mais", "este", "esta", "que", "com", "por", "dos", "das", "uma", "seu", "sua",
+    "foi", "former", "from", "with", "the", "and", "for", "antigo", "antiga", "atual", "atuais", "current",
+    "nasceu", "born", "ex", "nome", "deu", "lei", "contra", "name", "who", "quem", "pessoa", "person", "conhecido",
+    "conhecida", "known",
 }
 
 
@@ -389,94 +330,32 @@ def _identidade(item: _Item, pessoa: bool) -> Identidade:
     descricao = next((descricoes[i]["value"] for i in IDIOMAS.split("|") if i in descricoes), "")
     foto = next((v for v in _valores(item.dados, "P18") if isinstance(v, str)), "")
     categoria = next((v for v in _valores(item.dados, "P373") if isinstance(v, str)), "")
-    return Identidade(
-        item.id,
-        nome,
-        descricao,
-        pessoa,
-        f"File:{foto}" if foto else "",
-        categoria,
-        tuple(item.nomes),
-        bool(_valores(item.dados, "P570")),
-        item.texto,
-    )
+    nomes = list(item.nomes)
+    if pessoa and _e_nome_dela(categoria, nomes):
+        nomes.append(re.sub(r"\s*\(.*\)", "", categoria))
+    return Identidade(item.id, nome, descricao, pessoa, f"File:{foto}" if foto else "", categoria, tuple(nomes),
+                      bool(_valores(item.dados, "P570")), item.texto)
+
+
+def _e_nome_dela(categoria: str, nomes: list[str]) -> bool:
+    """A categoria da pessoa costuma ser o nome que os títulos das fotos usam ("João Henrique Campos" por João Campos).
+
+    Só vale se nome e sobrenome são os de um nome dela: "Fotos de Fulano" não vira nome."""
+    da_categoria = normalizar(re.sub(r"\(.*\)", "", categoria)).split()
+    pontas = {(n[0], n[-1]) for nome in nomes if len(n := normalizar(nome).split()) >= 2}
+    return len(da_categoria) >= 2 and (da_categoria[0], da_categoria[-1]) in pontas
 
 
 # Cargo antes do nome: "Senadora Fulana de Tal" fala de uma pessoa, "Ministério da Justiça" não.
 CARGOS = {
-    "presidente",
-    "presidenta",
-    "vice",
-    "ministro",
-    "ministra",
-    "senador",
-    "senadora",
-    "deputado",
-    "deputada",
-    "governador",
-    "governadora",
-    "prefeito",
-    "prefeita",
-    "vereador",
-    "vereadora",
-    "secretario",
-    "secretaria",
-    "juiz",
-    "juiza",
-    "general",
-    "dom",
-    "dona",
-    "doutor",
-    "doutora",
-    "dr",
-    "dra",
-    "mr",
-    "mrs",
-    "ms",
-    "sir",
-    "president",
-    "minister",
-    "senator",
-    "representative",
-    "secretary",
-    "governor",
-    "mayor",
-    "judge",
-    "justice",
-    "administrator",
-    "director",
-    "astronaut",
-    "astronauts",
-    "cosmonaut",
-    "cosmonauts",
-    "commander",
-    "pilot",
-    "captain",
-    "colonel",
-    "professor",
-    "engineer",
-    "specialist",
-    "jogador",
-    "jogadora",
-    "tecnico",
-    "coach",
-    "chairman",
-    "chief",
-    "candidate",
-    "engineers",
-    "commanders",
-    "presidents",
-    "senators",
-    "ministers",
-    "ministros",
-    "ministras",
-    "senadores",
-    "deputados",
-    "governadores",
-    "prefeitos",
-    "specialists",
-    "doctor",
-    "doctors",
+    "presidente", "presidenta", "vice", "ministro", "ministra", "senador", "senadora", "deputado", "deputada",
+    "governador", "governadora", "prefeito", "prefeita", "vereador", "vereadora", "secretario", "secretaria",
+    "juiz", "juiza", "general", "dom", "dona", "doutor", "doutora", "dr", "dra", "mr", "mrs", "ms", "sir",
+    "president", "minister", "senator", "representative", "secretary", "governor", "mayor", "judge", "justice",
+    "administrator", "director", "astronaut", "astronauts", "cosmonaut", "cosmonauts", "commander", "pilot",
+    "captain", "colonel", "professor", "engineer", "specialist", "jogador", "jogadora", "tecnico", "coach",
+    "chairman", "chief", "candidate", "engineers", "commanders", "presidents", "senators", "ministers", "ministros",
+    "ministras", "senadores", "deputados", "governadores", "prefeitos", "specialists", "doctor", "doctors",
 }
 # Palavras que fazem de uma sequência de maiúsculas o nome de um lugar, órgão, evento ou assunto, e não de alguém.
 NAO_E_NOME = set(

@@ -123,7 +123,7 @@ def texto_limpo(texto: str, limite: int | None = None) -> str:
 
 def data_da_foto(texto: str) -> str:
     """A data em que a foto foi feita, do jeito que a página conta: AAAA-MM-DD, só o ano, ou vazio."""
-    if dia := re.search(r"\b(1[89]\d\d|20\d\d)-(\d\d)-(\d\d)\b", texto):
+    if dia := re.search(r"\b(1[89]\d\d|20\d\d)-(\d\d)-(\d\d)(?!\d)", texto):
         return dia.group(0)
     ano = re.search(r"\b(1[89]\d\d|20\d\d)\b", texto_limpo(texto))
     return ano.group(0) if ano else ""

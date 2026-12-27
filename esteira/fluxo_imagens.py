@@ -11,6 +11,7 @@ from esteira import caminhos, config, rede, servicos as modulo_servicos, wikimed
 from esteira.cartao import gerar_cartao, linha_fonte
 from esteira.cortar import IMAGENS_SUGERIDAS, TRABALHO, ler_aprovados, pasta_de_trabalho, pasta_do_corte
 from esteira.episodio import slug
+from esteira.escolha import SEM_IMAGEM
 from esteira.folhas import montar_folha, montar_quadros
 from esteira.imagens import MAIOR_DOWNLOAD, Caixa, prefixo_tempo, preparar_foto, recorte_do_assunto
 from esteira.modelos import Corte
@@ -148,7 +149,7 @@ def _guardar_achados(corte: Corte, destino: Path, momentos: list[Momento], achad
         if m.pendente:
             alertas.append(f"momento {posicao} ficou para depois ({m.pendente})")
         elif not achado.candidatas:
-            m.motivo = f"sem imagem: {achado.motivo}" if achado.identidade or m.quem or m.o_que or m.buscas else ""
+            m.motivo = f"{SEM_IMAGEM}{achado.motivo}" if achado.identidade or m.quem or m.o_que or m.buscas else ""
             alertas.append(f"momento {posicao} sem candidata" + (f" ({achado.motivo})" if m.motivo else ""))
     gravar_pedidos(pasta_de_trabalho(destino), momentos)
     return _resultado(alertas)

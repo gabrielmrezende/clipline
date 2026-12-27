@@ -159,6 +159,11 @@ def rotulo_momento(numero: int, m: Momento, painel: bool = False, com_nome: bool
     return f"momento {numero} ({m.nome})" if com_nome else f"momento {numero}"
 
 
+def _diz_o_que_buscar(m: Momento) -> bool:
+    """Na busca conferida, `quem`, `o_que` ou `buscas` bastam; a simples só entende `busca`."""
+    return bool(m.busca or config.atual().imagens_busca == "conferida" and (m.quem or m.o_que or m.buscas))
+
+
 def validar_pedidos(momentos: list[Momento], duracao: float, pessoas: list[str], painel: bool = False) -> list[str]:
     erros = []
     for numero, m in enumerate(momentos, 1):
@@ -167,7 +172,7 @@ def validar_pedidos(momentos: list[Momento], duracao: float, pessoas: list[str],
         prefixo = rotulo_momento(numero, m, painel)
         if m.tipo not in TIPOS:
             erros.append(f"{prefixo}: tipo inválido '{m.tipo}'")
-        elif m.tipo == "foto" and not m.busca:
+        elif m.tipo == "foto" and not _diz_o_que_buscar(m):
             erros.append(f"{prefixo}: foto sem busca")
         elif m.tipo == "noticia":
             for campo in ("titulo", "veiculo", "data"):

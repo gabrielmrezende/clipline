@@ -6,7 +6,7 @@ import threading
 import time
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 from PIL import Image
 
@@ -84,7 +84,7 @@ class ServidorDeFotos:
         threading.Thread(target=self._http.serve_forever, args=(0.02,), daemon=True).start()
 
     def servicos(self, prazo: float = 60.0, memoria=None, portas=None) -> servicos.Servicos:
-        todos = {s.url: self.url for s in (servicos.COMMONS, servicos.WIKIDATA, servicos.NASA)}
+        todos = {s.url: self.url for s in (servicos.COMMONS, servicos.WIKIDATA, servicos.NASA, *servicos.WIKIPEDIAS)}
         return servicos.Servicos(servicos.Prazo(prazo), memoria, portas or servicos.Portas(), enderecos=todos)
 
     def fechar(self):
@@ -104,7 +104,8 @@ def servidor_de_fotos(regra):
 
 def pagina(servidor_url: str, nome: str, ordem: int = 1, **info) -> dict:
     """Um arquivo do Commons como a API devolve, com a miniatura no servidor de mentira."""
-    padrao = {"thumburl": f"{servidor_url}/500px-{nome}.jpg", "url": f"{servidor_url}/{nome}.jpg", "mime": "image/jpeg",
+    na_url = quote(nome)
+    padrao = {"thumburl": f"{servidor_url}/500px-{na_url}.jpg", "url": f"{servidor_url}/{na_url}.jpg", "mime": "image/jpeg",
               "width": 2000, "height": 1300,
               "extmetadata": {"LicenseShortName": {"value": "CC BY 4.0"}, "Artist": {"value": "Fulano"}}}
     return {"title": f"File:{nome}.jpg", "index": ordem, "imageinfo": [{**padrao, **info}]}

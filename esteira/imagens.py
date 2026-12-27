@@ -59,40 +59,45 @@ def recorte_do_assunto(
         x, y, largura_do_rosto, altura_do_rosto = rostos[0]
         assunto, outras = cabecas[0], cabecas[1:]
         centro, topo, desejado = x + largura_do_rosto / 2, y + altura_do_rosto / 2, altura_do_rosto / ROSTO_NA_TELA
-        onde_na_janela = ALTURA_DO_ROSTO
+        onde_na_janela, folga = ALTURA_DO_ROSTO, FOLGA
     elif onde:
         assunto, outras = onde, []
         centro, topo, desejado, onde_na_janela = (onde[0] + onde[2]) / 2, (onde[1] + onde[3]) / 2, maior, 0.5
+        folga = 0.0  # a caixa é a olho e fica no centro da janela: a folga já vem daí
     else:
         return None
     pixels = altura * min(1.0, MAIOR_DOWNLOAD / largura)
     alto = min(maior, max(desejado, ALTURA / AMPLIACAO_MAXIMA / pixels))
     largo = alto * proporcao
-    esquerda = _encaixar(centro - largo / 2, largo, assunto[0], assunto[2])
-    acima = _encaixar(topo - alto * onde_na_janela, alto, assunto[1], assunto[3])
+    esquerda = _encaixar(centro - largo / 2, largo, assunto[0], assunto[2], folga)
+    acima = _encaixar(topo - alto * onde_na_janela, alto, assunto[1], assunto[3], folga)
     if esquerda is None or acima is None:
         return None
-    esquerda = _sem_cortar(esquerda, largo, assunto, outras)
+    esquerda = _sem_cortar(esquerda, largo, assunto, outras, folga)
     return None if esquerda is None else tuple(round(v, 4) for v in (esquerda, acima, esquerda + largo, acima + alto))
 
 
-def _encaixar(inicio: float, tamanho: float, de: float, ate: float) -> float | None:
-    """O começo da janela mais perto de `inicio` que guarda o trecho [de, ate] com a folga do zoom; None se não cabe.
+def _encaixar(inicio: float, tamanho: float, de: float, ate: float, folga: float) -> float | None:
+    """O começo da janela mais perto de `inicio` que guarda o trecho [de, ate] com a folga; None se não cabe.
 
     Na borda da foto não há o que dar de folga: vale o que a foto tem."""
-    folga = tamanho * FOLGA
+    folga *= tamanho
     menor, maior = max(0.0, min(1.0 - tamanho, ate + folga - tamanho)), min(1.0 - tamanho, max(0.0, de - folga))
     return None if menor > maior + 1e-9 else min(max(inicio, menor), maior)
 
 
-def _sem_cortar(inicio: float, largo: float, assunto: Caixa, outras: list[Caixa]) -> float | None:
-    """Desloca a janela para nenhuma outra cabeça ficar pela metade; None se não há lugar assim."""
-    def serve(x: float) -> bool:
-        fim = x + largo
-        inteiras = all(c[2] <= x + 1e-6 or c[0] >= fim - 1e-6 or (c[0] >= x and c[2] <= fim) for c in outras)
-        return inteiras and _encaixar(x, largo, assunto[0], assunto[2]) == x
+def _sem_cortar(inicio: float, largo: float, assunto: Caixa, outras: list[Caixa], folga: float) -> float | None:
+    """Desloca a janela para nenhuma outra cabeça ficar pela metade; None se não há lugar assim.
 
-    lugares = [inicio, *(p for c in outras for p in (c[2], c[0] - largo, c[0], c[2] - largo))]
+    A que fica dentro também precisa da folga: encostada na borda, o zoom do vídeo tiraria uma fatia dela."""
+    borda = folga * largo
+
+    def serve(x: float) -> bool:
+        dentro, fora = (x + borda - 1e-6, x + largo - borda + 1e-6), (x + 1e-6, x + largo - 1e-6)
+        inteiras = all(c[2] <= fora[0] or c[0] >= fora[1] or (c[0] >= dentro[0] and c[2] <= dentro[1]) for c in outras)
+        return inteiras and _encaixar(x, largo, assunto[0], assunto[2], folga) == x
+
+    lugares = [inicio, *(p for c in outras for p in (c[2], c[0] - largo, c[0] - borda, c[2] - largo + borda))]
     return next((p for p in sorted(lugares, key=lambda p: abs(p - inicio)) if serve(p)), None)
 
 

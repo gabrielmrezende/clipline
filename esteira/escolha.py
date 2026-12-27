@@ -13,6 +13,7 @@ FIM_LIVRE = 3.0  # a frase de efeito costuma fechar o corte
 DISTANCIA_MINIMA = 3.0  # segundos de rosto entre uma imagem e outra
 MAXIMO_DE_BUSCAS = 3
 RESPOSTA_CURTA = 8  # letras: menos que isso não descreve uma foto
+SEM_IMAGEM = "sem imagem: "  # começo do motivo que o dono lê
 
 EXEMPLO_DE_MOMENTO = """{"inicio": 12.4, "fim": 15.8, "fala": "trecho dito nesse momento", "tipo": "foto",
    "nome": "rótulo curto", "quem": "", "o_que": "Congresso Nacional do Brasil", "contexto": "prédio em Brasília",
@@ -224,7 +225,7 @@ def aplicar_escolhas(dados: dict, momentos: dict[int, Momento]) -> None:
 
 
 def _sem_foto(m: Momento, motivo: str) -> None:
-    m.descartar, m.escolhas, m.motivo = True, [], f"sem imagem: {motivo.rstrip('.')}"
+    m.descartar, m.escolhas, m.motivo = True, [], f"{SEM_IMAGEM}{motivo.rstrip('.')}"
 
 
 # --- o último olhar ----------------------------------------------------------------------------------------------
