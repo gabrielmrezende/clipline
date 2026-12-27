@@ -88,7 +88,7 @@ def corte(tmp_path, monkeypatch, filmes):
 def test_corte_bom_passa_em_tudo(corte):
     r = corte.conferir()
     assert r.aprovado and {i.estado for i in r.itens} == {OK}, [i for i in r.itens if i.estado != OK]
-    assert {i.chave for i in r.itens} == {"formato", "som", "imagem", "rosto", "quem-fala", "legenda", "pontas", "palavras", "gancho", "ritmo", "creditos"}
+    assert {i.chave for i in r.itens} == {"formato", "som", "imagem", "rosto", "quem-fala", "quadro", "legenda", "pontas", "palavras", "gancho", "ritmo", "creditos"}
     assert r.avisos == []
     gravado = json.loads((corte.destino / "trabalho" / "conferencia.json").read_text("utf-8"))
     assert gravado["aprovado"] and gravado["data"] == "2026-12-26T10:00:00"

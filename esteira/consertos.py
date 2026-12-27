@@ -4,7 +4,8 @@
     voz       nivela a voz deste corte no volume alvo
     volume    abaixa a música que cobre a fala
     trecho    encaixa o começo e o fim na frase inteira
-    quadro    nos planos em que quem fala ficou fora da tela, volta à faixa, em cima dessa pessoa
+    quadro    nos planos em que quem fala ficou fora da tela, um rosto saiu cortado, borrado ou debaixo da legenda, ou o
+              recorte correu demais, volta à faixa, em cima da pessoa certa
 
 O que sobra aparece nos avisos do corte, com o que a pessoa pode pedir em Refazer.
 """
@@ -12,13 +13,14 @@ O que sobra aparece nos avisos do corte, com o que a pessoa pode pedir em Refaze
 from dataclasses import replace
 
 from esteira import autoria, config
-from esteira.conferencia import FALHA, Relatorio, ler_relatorio
+from esteira.conferencia import FALHA, Relatorio, _fonte_do_episodio, ler_relatorio
+from esteira.conferir_quadro import de_volta_a_faixa
 from esteira.cortar import CORTE_MP4, TRABALHO
-from esteira.enquadrar import Rosto, enquadrar_rosto
 from esteira.leitura import QuemOnde, ler_falas
 from esteira.midia import ErroMidia
 from esteira.modelos import Corte
 from esteira.planos import Plano, gravar_planos, ler_planos
+from esteira.quadro import Fonte, rostos_do_plano
 from esteira.receita import VOLUME_MINIMO, gravar_receita, ler_receita
 
 RODADAS = 2
@@ -30,17 +32,32 @@ def proxima_acao(relatorio: Relatorio, feitas: list[str]) -> str:
     return next((i.acao for i in relatorio.de(FALHA) if i.acao and i.acao not in feitas), "")
 
 
-def consertar_quadros(planos: list[Plano], ruins: dict[float, str], quem: QuemOnde) -> list[Plano]:
-    """`ruins`: {começo do plano: quem falava fora da tela}. Cada um volta à faixa, centrado nessa pessoa."""
-    prontos = []
-    for plano in planos:
-        pessoa = ruins.get(plano.inicio)
-        vistos = [p for p in quem.lugares.get(pessoa, []) if plano.inicio <= p[0] < plano.fim]
-        if vistos:
-            x, y, largura, altura = (sum(v) / len(vistos) for v in list(zip(*vistos))[1:])
-            plano = replace(enquadrar_rosto(Rosto(pessoa, x, y, largura, altura)), inicio=plano.inicio, fim=plano.fim)
-        prontos.append(plano)
-    return prontos
+def consertar_quadros(planos: list[Plano], ruins: dict[float, str], quem: QuemOnde, fonte: Fonte, topo: int) -> list[Plano]:
+    """`ruins`: {começo do plano: a pessoa que ele tem de mostrar}."""
+    return [de_volta_a_faixa(p, ruins[p.inicio], quem, fonte, topo) if p.inicio in ruins else p for p in planos]
+
+
+def _pessoa_do_plano(plano: Plano, quem: QuemOnde) -> str:
+    """Quem o plano tem de mostrar: quem mais fala nele ou, sem voz, quem ele já enquadrava, ou o maior rosto."""
+    falas: dict[str, float] = {}
+    for f in quem.falas:
+        if f.pessoa in quem.lugares:
+            falas[f.pessoa] = falas.get(f.pessoa, 0.0) + max(0.0, min(f.fim, plano.fim) - max(f.inicio, plano.inicio))
+    if falas and max(falas.values()) > 0:
+        return max(falas, key=falas.get)
+    enquadrado = next((r.pessoa for r in rostos_do_plano(plano) if r.pessoa in quem.lugares), "")
+    alturas = {p: max((v[4] for v in vistos if plano.inicio <= v[0] < plano.fim), default=0.0) for p, vistos in quem.lugares.items()}
+    return enquadrado or max(alturas, key=alturas.get, default="")
+
+
+def planos_ruins(planos: list[Plano], medidas: dict, quem: QuemOnde) -> dict[float, str]:
+    """{começo do plano: pessoa}, do que a conferência anotou. Quem fala fora da tela decide antes dos outros defeitos."""
+    vezes: dict[float, list[str]] = {}
+    for _, inicio, pessoa, _ in medidas.get("quem_fala", []):
+        vezes.setdefault(inicio, []).append(pessoa)
+    ruins = {inicio: max(set(pessoas), key=pessoas.count) for inicio, pessoas in vezes.items()}
+    outros = {inicio for _, inicio, _, _ in medidas.get("defeitos_do_quadro", [])}
+    return {p.inicio: _pessoa_do_plano(p, quem) for p in planos if p.inicio in outros} | ruins
 
 
 def _refazer_quadros(r, corte: Corte, relatorio: Relatorio) -> None:
@@ -51,11 +68,9 @@ def _refazer_quadros(r, corte: Corte, relatorio: Relatorio) -> None:
         raise ValueError("falta o falas.json: rode planos --forcar")
     if not autoria.e_nosso(destino, f"{TRABALHO}/enquadramento.json"):
         raise ValueError("o enquadramento foi mudado por você, e a esteira não mexe nele")
-    vezes: dict[float, list[str]] = {}
-    for _, inicio, pessoa, _ in relatorio.medidas.get("quem_fala", []):
-        vezes.setdefault(inicio, []).append(pessoa)
-    ruins = {inicio: max(set(pessoas), key=pessoas.count) for inicio, pessoas in vezes.items()}
-    planos = consertar_quadros(ler_planos(trabalho), ruins, quem)
+    planos = ler_planos(trabalho)
+    planos = consertar_quadros(planos, planos_ruins(planos, relatorio.medidas, quem), quem, _fonte_do_episodio(r.pasta),
+                               config.atual().legenda_altura)
     gravar_planos(trabalho, planos)
     gravar_receita(trabalho, replace(ler_receita(trabalho), planos=planos))
 
