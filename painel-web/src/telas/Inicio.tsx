@@ -44,6 +44,11 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
   useEffect(() => {
     if (escolhido) campo.current?.focus();
   }, [escolhido]);
+  // O estilo pronto sugere quantos cortes; a pessoa ainda pode trocar.
+  useEffect(() => {
+    if (daCriar.preset) setQuantos(daCriar.quantos ? String(daCriar.quantos) : "");
+  }, [daCriar.preset, daCriar.quantos]);
+  const contas = [...new Set([3, 5, 8, 10, ...(daCriar.quantos ? [daCriar.quantos] : [])])].sort((a, b) => a - b);
 
   // A pergunta sobre o vídeo recebe o foco: quem usa teclado ou leitor de tela não fica no botão que sumiu.
   useEffect(() => {
@@ -169,7 +174,7 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
                 {t.quantos}
                 <select value={quantos} onChange={(e) => setQuantos(e.target.value)}>
                   <option value="">{t.livre}</option>
-                  {[3, 5, 8, 10].map((n) => (
+                  {contas.map((n) => (
                     <option key={n} value={n}>
                       {t.ate(n)}
                     </option>

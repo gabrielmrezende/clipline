@@ -8,7 +8,7 @@ import type { DoisIdiomas, Skill } from "./tipos";
 /** Uma Skill de cortes, com os estilos que a pessoa pode escolher. */
 interface SkillDeCortes {
   id: string;
-  opcoes: { id: string; nome: string; estilo: string }[];
+  opcoes: { id: string; nome: string; estilo: string; quantos: number | null }[];
 }
 
 const noIdioma = (nome: DoisIdiomas) => nome[lerIdioma()] || nome.pt || nome.en || "";
@@ -38,7 +38,14 @@ export function useEstiloDosCortes() {
         if (!vivo) return;
         const achada = todas.find((s) => s.id === tipo && s.porta === "cortes");
         const estilos = achada?.estilos_dos_cortes ?? {};
-        const opcoes = (achada?.presets ?? []).filter((p) => estilos[p.id]).map((p) => ({ id: p.id, nome: noIdioma(p.nome), estilo: estilos[p.id] }));
+        const opcoes = (achada?.presets ?? [])
+          .filter((p) => estilos[p.id])
+          .map((p) => ({
+            id: p.id,
+            nome: noIdioma(p.nome),
+            estilo: estilos[p.id],
+            quantos: typeof p.valores.quantos === "number" ? p.valores.quantos : null,
+          }));
         setSkill(opcoes.length > 0 ? { id: tipo, opcoes } : null);
       })
       .catch((x) => vivo && setErro(frase(x)))
@@ -57,6 +64,8 @@ export function useEstiloDosCortes() {
     preset: atual?.id ?? "",
     /** O que vai no pedido. */
     estilo: atual?.estilo ?? "",
+    /** Quantos cortes este estilo pronto sugere. */
+    quantos: atual?.quantos ?? null,
     escolher: (preset: string) => setBusca({ tipo, estilo: preset }, { replace: true }),
   };
 }
