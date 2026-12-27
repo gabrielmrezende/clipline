@@ -58,8 +58,9 @@ O que não vier por flag é perguntado no terminal, com o padrão entre colchete
 
 O `clipline.toml` do canal novo já sai com três valores diferentes dos padrões, porque os padrões não passam na
 conferência da própria esteira: `[legenda] altura = 1250` (acima do texto dos aplicativos), `[voz] normalizar = true` (a
-voz sai em -14 LUFS na primeira montagem) e `[duracao] minima = 30`. Quem já tem um `clipline.toml` sem essas chaves
-continua como sempre foi.
+voz sai em -14 LUFS na primeira montagem) e `[duracao] minima = 30`. Na imagem, ele nasce com
+`[enquadramento] quadro = "cheio"` e `[imagens] disposicao = "dividida"` (ver [`enquadramento.md`](enquadramento.md)).
+Quem já tem um `clipline.toml` sem essas chaves continua como sempre foi.
 
 O `init` também encontra o que já está na pasta de identidade: os vídeos de `Encerramentos/` entram na lista de
 encerramentos, em ordem de nome, e a logo de `Logos/` entra em `logo`.
@@ -175,6 +176,25 @@ O que o `clipline fazer` pode fazer sem perguntar. Tudo desligado sem a seção;
 | `modelo` | texto | `""` | Modelo do motor. Vazio: o padrão dele |
 
 Chave desconhecida nesta seção é erro: uma autorização com erro de digitação não pode passar calada.
+
+### `[enquadramento]`
+
+Onde a pessoa fica na tela. Explicação, medidas e limites em [`enquadramento.md`](enquadramento.md). Vale no próximo
+`planos`; num episódio já enquadrado, só com `planos --forcar`.
+
+| Chave | Tipo | Padrão | O que faz |
+|---|---|---|---|
+| `quadro` | texto | `"faixa"` | `"faixa"`: uma faixa no meio, sobre o desfoque. `"cheio"`: quem fala ocupa a tela inteira; duas pessoas saem empilhadas; grupo, slide e desenho aparecem inteiros |
+| `achar_quem_fala` | sim/não | `false` | `true`: na faixa, mostra quem está falando, achado pela boca e pela voz. Sem certeza, mostra todos. No `"cheio"`, vale sempre |
+| `suave` | sim/não | `false` | `true`: na faixa, o recorte acompanha o rosto de quem fala |
+| `tela_dividida` | sim/não | `false` | `true`: na faixa, diálogo rápido entre duas pessoas da mesma cena sai empilhado |
+
+### `[imagens]`
+
+| Chave | Tipo | Padrão | O que faz |
+|---|---|---|---|
+| `licencas` | lista | `["cc0", "dominio-publico", "cc-by", "cc-by-sa"]` | Licenças aceitas nas fotos do Wikimedia |
+| `disposicao` | texto | `"cheia"` | `"cheia"`: a imagem cobre a tela e a legenda some. `"dividida"`: a imagem fica em cima, quem fala continua embaixo e a legenda vai para a emenda |
 
 ### `[pastas]`
 

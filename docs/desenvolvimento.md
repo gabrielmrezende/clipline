@@ -216,7 +216,7 @@ funcionalidade estão em [`superpowers/specs/`](superpowers/specs) e [`superpowe
 | [`operacao.md`](operacao.md) | Passo a passo de um episódio, do vídeo à publicação |
 | [`configuracao.md`](configuracao.md) | O `clipline.toml`, chave por chave, e o `clipline init` |
 | [`entrada-e-idiomas.md`](entrada-e-idiomas.md) | Sem GPU NVIDIA, canal em outro idioma, `baixar <url>`, licenças e tamanhos de imagem |
-| [`enquadramento.md`](enquadramento.md) | Acompanhamento suave do rosto e tela dividida |
+| [`enquadramento.md`](enquadramento.md) | Quadro cheio, quem fala, imagem dividida, acompanhamento suave e tela dividida |
 | [`conferencia.md`](conferencia.md) | O que é medido em cada corte pronto e o que é consertado |
 | [`estilo.md`](estilo.md) | Medir os Shorts do canal e comparar com a esteira |
 | [`painel.md`](painel.md) | Instalar, abrir e usar o painel |
