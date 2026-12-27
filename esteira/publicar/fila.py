@@ -25,6 +25,7 @@ class Item:
     erro: str = ""
     assinatura: str = ""
     ia: bool = False  # o vídeo tem imagem de IA: vai com o rótulo de conteúdo sintético das redes que têm um
+    capa_ms: int | None = None  # a capa que o dono aprovou, em milissegundos do vídeo; None: a rede usa a dela
 
 
 class Ocupado(Exception):

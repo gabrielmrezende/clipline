@@ -116,6 +116,64 @@ def quebra(idioma: str) -> ListaDeQuebra:
     """Idioma sem lista: só a pontuação, as pausas, os nomes e o tamanho decidem."""
     vazio: frozenset = frozenset()
     return QUEBRA.get(idioma) or ListaDeQuebra(vazio, vazio, vazio, vazio, vazio, vazio)
+# Palavras que, sozinhas numa frase ("Right.", "É."), são só quem ouve acompanhando: um corte não começa nem termina
+# nelas. "Sim" e "não" ficam de fora, porque podem ser a resposta que o corte promete.
+RESPOSTAS_SOLTAS: dict[str, frozenset[str]] = {
+    "pt": frozenset({"então", "é", "né", "tá", "certo", "isso", "aham", "uhum", "ok", "okay", "bom", "exato", "claro", "ah"}),
+    "en": frozenset({"right", "yeah", "yep", "okay", "ok", "so", "well", "sure", "mhm", "mm", "hmm", "uh", "um", "oh", "exactly"}),
+    "es": frozenset({"bueno", "entonces", "claro", "vale", "ya", "ok", "okay", "ajá", "exacto", "pues", "ah"}),
+}
+
+# Antes de uma citação, viram o sentido dela: "não votei a favor" não pode virar "votei a favor".
+NEGACOES: dict[str, frozenset[str]] = {
+    "pt": frozenset({"não", "nunca", "jamais", "nem", "sem"}),
+    "en": frozenset({"not", "no", "never", "nor", "without", "cannot", "can't", "don't", "doesn't", "didn't", "isn't",
+                     "aren't", "wasn't", "weren't", "won't", "wouldn't", "couldn't", "shouldn't", "haven't", "hasn't", "hadn't"}),
+    "es": frozenset({"no", "nunca", "jamás", "ni", "sin", "tampoco"}),
+}
+
+# Promessa que serve para qualquer vídeo. Só passa se a pessoa disse isso no corte.
+ISCAS: dict[str, tuple[str, ...]] = {
+    "pt": ("você não vai acreditar", "vocês não vão acreditar", "ninguém te conta", "ninguém te contou", "vai te chocar",
+           "chocou a internet", "vai mudar sua vida", "vai mudar a sua vida", "vai te surpreender", "vai explodir sua cabeça",
+           "não querem que você saiba", "assista até o final", "veja até o final", "assista até o fim", "veja até o fim"),
+    "en": ("you won't believe", "you will not believe", "what happens next", "will shock you", "will blow your mind",
+           "nobody tells you", "no one tells you", "don't want you to know", "will change your life", "changes everything",
+           "wait for the end", "watch till the end", "watch until the end"),
+    "es": ("no vas a creer", "no lo vas a creer", "no creerás", "nadie te cuenta", "te va a sorprender", "te sorprenderá",
+           "te dejará sin palabras", "no quieren que sepas", "mira hasta el final", "cambiará tu vida"),
+}
+
+# Primeira linha que gasta a atenção de quem lê sem dizer o assunto.
+ABERTURAS_VAZIAS: dict[str, tuple[str, ...]] = {
+    "pt": ("neste corte", "nesse corte", "neste vídeo", "nesse vídeo", "neste episódio", "nesse episódio", "confira", "assista",
+           "veja o que", "vem ver"),
+    "en": ("in this clip", "in this video", "in this episode", "check out", "watch as", "watch this", "here's a clip"),
+    "es": ("en este clip", "en este corte", "en este video", "en este vídeo", "en este episodio", "mira este", "no te pierdas"),
+}
+
+# As palavras mais comuns que só existem em um dos três: dizem em que idioma um texto está.
+PALAVRAS_COMUNS: dict[str, frozenset[str]] = {
+    "pt": frozenset({"não", "você", "uma", "os", "ao", "são", "isso", "com", "mais", "ele", "ela", "da", "em", "foi", "na",
+                     "muito", "é", "seu", "sua", "quem"}),
+    "en": frozenset({"the", "and", "of", "to", "is", "was", "you", "that", "for", "it", "with", "what", "this", "she", "he",
+                     "they", "in", "when", "her", "his"}),
+    "es": frozenset({"el", "los", "las", "una", "del", "y", "con", "es", "son", "pero", "más", "en", "fue", "muy", "lo",
+                     "él", "su", "qué", "quién", "hay"}),
+}
+
+# Número dito por extenso e escrito em algarismo é o mesmo número.
+NUMEROS: dict[str, dict[str, int]] = {
+    "pt": {"um": 1, "uma": 1, "dois": 2, "duas": 2, "três": 3, "quatro": 4, "cinco": 5, "seis": 6, "sete": 7, "oito": 8,
+           "nove": 9, "dez": 10, "onze": 11, "doze": 12, "quinze": 15, "vinte": 20, "trinta": 30, "quarenta": 40,
+           "cinquenta": 50, "sessenta": 60, "setenta": 70, "oitenta": 80, "noventa": 90, "cem": 100, "mil": 1000},
+    "en": {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+           "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60,
+           "seventy": 70, "eighty": 80, "ninety": 90, "hundred": 100, "thousand": 1000},
+    "es": {"uno": 1, "una": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7, "ocho": 8, "nueve": 9,
+           "diez": 10, "once": 11, "doce": 12, "quince": 15, "veinte": 20, "treinta": 30, "cuarenta": 40, "cincuenta": 50,
+           "sesenta": 60, "setenta": 70, "ochenta": 80, "noventa": 90, "cien": 100, "mil": 1000},
+}
 
 # Cargos que, num canal de política, apontam para uma pessoa real ("o presidente" é o presidente de agora).
 # Sem acento: a comparação normaliza.
@@ -153,6 +211,14 @@ def muletas(idioma: str) -> frozenset[str]:
     return MULETAS.get(idioma, frozenset())
 
 
+def respostas_soltas(idioma: str) -> frozenset[str]:
+    return RESPOSTAS_SOLTAS.get(idioma, frozenset())
+
+
+def negacoes(idioma: str) -> frozenset[str]:
+    return NEGACOES.get(idioma, frozenset())
+
+
 def cargos(idioma: str) -> tuple[str, ...]:
     """Os cargos do idioma do canal e os do inglês (os prompts de imagem costumam ir em inglês).
 
@@ -161,12 +227,13 @@ def cargos(idioma: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(cargo for grupo in grupos for cargo in grupo))
 
 
-# Textos fixos que a esteira escreve na imagem: a linha da fonte do cartão de notícia e o convite do encerramento.
+# Textos fixos que a esteira escreve: a linha da fonte do cartão de notícia, o convite do encerramento e o crédito das
+# fotos nos textos das redes.
 # Idioma sem tradução usa o português, como antes.
 TEXTOS_FIXOS: dict[str, dict[str, str]] = {
-    "pt": {"fonte": "Fonte", "siga": "SIGA"},
-    "en": {"fonte": "Source", "siga": "FOLLOW"},
-    "es": {"fonte": "Fuente", "siga": "SIGUE"},
+    "pt": {"fonte": "Fonte", "siga": "SIGA", "foto": "Foto", "autor_desconhecido": "autor desconhecido"},
+    "en": {"fonte": "Source", "siga": "FOLLOW", "foto": "Photo", "autor_desconhecido": "unknown author"},
+    "es": {"fonte": "Fuente", "siga": "SIGUE", "foto": "Foto", "autor_desconhecido": "autor desconocido"},
 }
 
 

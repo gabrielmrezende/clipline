@@ -37,14 +37,14 @@ class Candidata:
 _ultima_consulta = 0.0
 
 
-def consultar(params: dict) -> dict:
+def consultar(params: dict, api: str = API_URL) -> dict:
     global _ultima_consulta
     consulta = urllib.parse.urlencode({**params, "format": "json", "formatversion": 2})
     for tentativa in range(1, TENTATIVAS_OCUPADA + 1):
         # A API limita pedidos seguidos; espaçar evita o 429.
         time.sleep(max(0.0, _ultima_consulta + INTERVALO_CONSULTAS - time.monotonic()))
         _ultima_consulta = time.monotonic()
-        with abrir(f"{API_URL}?{consulta}") as resposta:
+        with abrir(f"{api}?{consulta}") as resposta:
             dados = json.loads(resposta.read().decode("utf-8"))
         if not (isinstance(dados, dict) and "error" in dados):
             return dados

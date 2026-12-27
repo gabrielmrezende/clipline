@@ -57,5 +57,5 @@ def publicacao(cortes: Path) -> dict:
 def opcoes(cortes: Path, montar) -> dict:
     return {
         "producao": Producao(cortes, _executar), "pode_fazer": True, "consultar_video": _consultar,
-        "deps_refazer": lambda: Dependencias(refazer_video=montar, remontar=montar, conferir=None),
+        "deps_refazer": lambda: Dependencias(refazer_video=montar, remontar=montar, conferir=None, capas=None),
     }

@@ -27,10 +27,12 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
+from esteira import autoria
 from esteira.aprovacao import EXTENSOES_VIDEO, da_esteira
 from esteira import config, fala
 from esteira.caminhos import EscritaProibida, garantir_escrita, gravar_atomico
 from esteira.cortar import CORTE_MP4, IMAGENS_SUGERIDAS, TRABALHO, VIDEO_FINAL, ler_aprovados, pasta_do_corte
+from esteira.creditos import ARQUIVO as CREDITOS_DO_POST
 from esteira.enquadrar import _mmss
 from esteira.fluxo_imagens import CREDITOS, GUIA, IA, SUGERIDAS, _ler_sugeridas, chave_momento, escrever_guia, ler_ia
 from esteira.legenda import corrigir_palavras, cues_do_canal, escrever_srt, montar_cues
@@ -792,6 +794,7 @@ class _Troca:
         guarda.guardar(
             aprovados, trabalho / ALERTAS_PLANOS, trabalho / NOME_ARQUIVO, trabalho / "registro.json",
             trabalho / "legenda.srt", trabalho / "edicoes.md",
+            self.pasta_corte / "post.md", trabalho / autoria.ARQUIVO, trabalho / CREDITOS_DO_POST,
         )
         guardou_uso = guarda.guardar_uso(self.pasta_musicas, f"{self.pasta.name}/{self.pasta_corte.name}")
         montado = (self.pasta_corte / CORTE_MP4).is_file()
@@ -940,7 +943,8 @@ class _Troca:
             return ["post.md não encontrado: crédito da música não atualizado"]
         guarda.guardar(post)
         try:
-            return trocar_credito(post, self.receita_antiga.musica, nova, base=self.base)
+            with autoria.mantendo(self.pasta_corte, "post.md", self.base):
+                return trocar_credito(post, self.receita_antiga.musica, nova, base=self.base)
         except Exception as erro:
             return [f"crédito da música não atualizado: {erro}"]
 

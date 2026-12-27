@@ -22,6 +22,7 @@ SUFIXO_ORIGEM = ".origem.json"
 FORMATO = "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b"
 EXTENSOES = (".mp4", ".mkv", ".webm", ".mov", ".mp3", ".m4a", ".ogg", ".opus", ".wav")
 LIMITE_TEXTO = 200
+LIMITE_DESCRICAO = 5000
 LIMITE_NOME = 60
 AVISO_DIREITOS = (
     "Atenção: só baixe e corte vídeos sobre os quais você tem direitos (o seu próprio canal, uma autorização por "
@@ -49,6 +50,7 @@ class Origem:
     baixado_em: str = ""
     canal_id: str = ""  # o ID do canal no site; "" num .origem.json antigo ou se o site não informa
     visualizacoes: int | None = None  # no dia em que baixou
+    descricao: str = ""  # serve para conferir a grafia dos nomes; "" num .origem.json antigo
 
 
 def _texto(valor: object, limite: int = LIMITE_TEXTO) -> str:
@@ -76,6 +78,7 @@ def origem_de(info: dict, url: str) -> Origem:
         id=_texto(info.get("id"), 60),
         duracao=float(duracao) if isinstance(duracao, (int, float)) and not isinstance(duracao, bool) else None,
         canal_id=_texto(info.get("channel_id"), 60),
+        descricao=_texto(info.get("description"), LIMITE_DESCRICAO),
         visualizacoes=vistos if isinstance(vistos := info.get("view_count"), int) and not isinstance(vistos, bool) else None,
     )
 

@@ -52,3 +52,12 @@ def test_clima_invalido_na_validacao():
         assert validar_trecho(p, c, 500) == ["clima fora de leve, tenso, inspirador, reflexivo"]
     for clima in ("leve", "tenso", "inspirador", "reflexivo"):
         assert validar_trecho(p, Corte(1, "t", p[1].inicio, p[-2].fim, clima), 500) == []
+
+
+def test_gancho_com_citacao_que_nao_foi_dita():
+    p = frase()
+    c = corte(p[1].inicio, p[-2].fim)
+    c.gancho = "Ele disse “palavra palavra”"
+    assert validar_trecho(p, c, 500) == []
+    c.gancho = "Ele disse “outra coisa”"
+    assert ["não está na fala" in x for x in validar_trecho(p, c, 500)] == [True]

@@ -2,6 +2,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from esteira.caminhos import garantir_escrita, gravar_atomico
 from esteira.cortar import (
     CORTE_MP4,
     IMAGENS_SUGERIDAS,
@@ -96,6 +97,17 @@ def ler_nomes_suspeitos(pasta: Path) -> tuple[dict[int, list[str]], str | None]:
     except (OSError, ValueError, AttributeError, TypeError):
         return {}, f"{NOMES_SUSPEITOS} ilegível"
     return nomes, None
+
+
+def juntar_nomes_suspeitos(pasta: Path, novos: dict[int, list[str]]) -> None:
+    """Acrescenta ao nomes-suspeitos.json o que falta, sem tirar o que já está lá. Arquivo ilegível fica como está."""
+    atuais, ilegivel = ler_nomes_suspeitos(pasta)
+    juntos = {n: list(dict.fromkeys([*atuais.get(n, []), *novos.get(n, [])])) for n in sorted({*atuais, *novos})}
+    if ilegivel or juntos == atuais:
+        return
+    destino = garantir_escrita(Path(pasta) / NOMES_SUSPEITOS, base_extra=pasta)
+    texto = json.dumps({str(n): lista for n, lista in juntos.items() if lista}, ensure_ascii=False, indent=2)
+    gravar_atomico(destino, texto + "\n", newline="\n")
 
 
 def _bloco(pasta: Path, corte: Corte, palavras: list[Palavra], nomes: dict[int, list[str]], alerta_geral: str | None) -> BlocoRevisao:

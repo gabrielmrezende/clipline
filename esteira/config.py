@@ -57,6 +57,7 @@ class Config:
     # Gancho escrito na tela nos primeiros segundos (cartao.py)
     gancho_ligado: bool = False
     gancho_cartao: str = "papel"
+    legenda_corrigir_nomes: bool = False  # troca o nome próprio que a transcrição errou, se outra fonte confirmar
     # Áudio: normalizar a voz para o mesmo volume percebido em todos os cortes
     normalizar_voz: bool = False
     voz_lufs: float = -14.0
@@ -106,7 +107,7 @@ SECOES = {
     ("legenda", "estilo"): "legenda_estilo", ("legenda", "cor_destaque"): "legenda_cor_destaque",
     ("legenda", "altura"): "legenda_altura", ("legenda", "tamanho"): "legenda_tamanho",
     ("legenda", "enfase"): "legenda_enfase", ("legenda", "quebra"): "legenda_quebra",
-    ("legenda", "sobre_imagens"): "legenda_sobre_imagens",
+    ("legenda", "sobre_imagens"): "legenda_sobre_imagens", ("legenda", "corrigir_nomes"): "legenda_corrigir_nomes",
     ("visual", "estilo"): "visual_estilo", ("gancho", "ligado"): "gancho_ligado", ("gancho", "cartao"): "gancho_cartao",
     ("voz", "normalizar"): "normalizar_voz", ("voz", "lufs"): "voz_lufs",
     ("youtube", "categoria"): "youtube_categoria", ("youtube", "limite_shorts"): "limite_shorts",

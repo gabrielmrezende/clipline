@@ -126,6 +126,9 @@ Na tela do corte, o bloco **Música** mostra a música de agora e deixa trocar:
    CapCut). Enquanto isso, o corte fica com o selo `vídeo final desatualizado`.
 4. O crédito da música no `post.md` é atualizado sozinho. Se não der, o painel
    avisa e o editor do post mostra o aviso de crédito.
+5. O crédito das fotos segue o vídeo: ao montar, entra no fim dos três textos o das
+   fotos que estão nele e sai o das que saíram. Se você já editou os textos, eles
+   ficam como estão e o painel avisa o que falta.
 
 Se a montagem falhar, o corte volta ao que era antes.
 
@@ -236,6 +239,19 @@ Na tela do corte, o bloco **Legenda** mostra o texto de cada tela. Clique no tem
 corrija o texto (até 2 linhas de 40 caracteres) e clique em `Salvar`. Depois, `Montar com a legenda nova` monta o
 `corte.mp4` de novo. Se o `montagem.json` mudou por fora enquanto a tela estava aberta, o painel recusa e pede para
 recarregar.
+
+## Capa
+
+A lista de cortes mostra a capa que você escolheu ou, sem escolha, o melhor quadro que a esteira achou. As três opções de
+cada corte e a escolha estão na API, que a tela do corte usa:
+
+| Pedido | O que faz |
+|---|---|
+| `GET /api/episodios/{ep}/cortes/{n}/capas` | `{"prontas": true, "escolhida": 2, "capas": [{"numero": 1, "tempo": 12.4, "nota": 0.91, "rosto": true, "olhos": "parecem abertos", "imagem": "/api/..."}]}` |
+| `POST` no mesmo endereço, com `{"confirmado": true}` | separa os quadros, na fila (uns 10 segundos por corte) |
+| `PUT` no mesmo endereço, com `{"numero": 2}` | guarda a escolha; `{"numero": null}` desfaz |
+
+O que cada rede recebe está em [`publicacao.md`](publicacao.md#capa).
 
 ## Publicar
 

@@ -3,6 +3,8 @@
 import dataclasses
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 
 import pytest
 
@@ -14,6 +16,7 @@ from esteira.fluxo_imagens import buscar_episodio, resumir_episodio, sugerir_epi
 from esteira.fluxo_planos import planejar_episodio
 from esteira.imagens_no_video import imagens_do_corte
 from esteira.midia import sondar
+from esteira.modelos import Corte
 from esteira.montar import montar_episodio
 from esteira.motor import Motor
 from esteira.publicar.post import conferir_textos, ler_post
@@ -119,7 +122,7 @@ def mundo(tmp_path, monkeypatch, videos):
         planejar=lambda p, ns: planejar_episodio(p, ns, detectar=detectar, sem_vozes=True),
         preparar=lambda p, n: preparar_episodio(p, {n}, nomes=[], pasta_musicas=musicas)[n],
         buscar=lambda p, n, pessoas: buscar_episodio(p, {n}, pessoas, wikimedia_falso, baixar_foto)[n],
-        baixar_fotos=baixar_fotos, montar=montar, conferir=None, olhar=None, resultados=lambda *_: None, pasta_musicas=musicas,
+        baixar_fotos=baixar_fotos, montar=montar, conferir=None, olhar=None, capas=None, resultados=lambda *_: None, pasta_musicas=musicas,
         remontar=lambda p, n: fazer._remontar(p, n, lambda ep, k: montar(ep, k, True)),
         refazer_video=lambda p, n: montar(p, n, True),
         replanejar=lambda p, ns: planejar_episodio(p, ns, forcar=True, detectar=detectar, sem_vozes=True),
@@ -162,7 +165,10 @@ def test_do_arquivo_ao_corte_pronto_sem_nenhuma_pergunta(mundo):
         midia = sondar(r.pasta / pasta / "corte.mp4")
         assert (midia.largura, midia.altura) == (1080, 1920) and midia.tem_audio
         assert list((r.pasta / pasta / "imagens-sugeridas").glob("*.jpg"))
-        assert conferir_textos(ler_post(r.pasta / pasta / "post.md"), None, {"youtube", "instagram", "tiktok"}) == []
+        textos = ler_post(r.pasta / pasta / "post.md")
+        assert conferir_textos(textos, None, {"youtube", "instagram", "tiktok"}) == []
+        # a foto com licença CC que entrou no vídeo leva o autor nos três textos, sem ninguém pedir
+        assert all(t.count("Foto: Fulano, CC BY-SA 4.0, ") == 1 for t in (textos.youtube_descricao, textos.instagram, textos.tiktok))
         registro = json.loads((r.pasta / pasta / "trabalho" / "registro.json").read_text("utf-8"))
         assert len(registro["imagens"]) == 1 and registro["imagens"][0]["credito"]["autor"] == "Fulano"
         assert not list((r.pasta / pasta / "video-final").iterdir())
@@ -180,6 +186,85 @@ def test_rodar_de_novo_nao_repete_nada(mundo):
     r = mundo.rodar(agente=agente)
     assert r.estado == "pronto" and r.pasta == primeiro.pasta
     assert mundo.chamadas == feitas and agente.perguntas == []
+
+
+# --- nomes que a transcrição errou ------------------------------------------------------------------------------
+
+
+NOME_TROCADO = {**CORTE, "nomes": [{"ouvido": "Chell Lindgren", "certo": "Kjell Lindgren", "completo": "Kjell Lindgren"}],
+                "youtube_titulo": "Por que Chell Lindgren riu?", "instagram": "“então Kjell Lindgren riu” #nasa"}
+GANCHO_COM_NOME = {"cortes": [_corte("O primeiro?", 2.4, 10.3, gancho="Chell Lindgren riu")]}
+
+
+@pytest.fixture
+def com_nome_errado(mundo):
+    """O primeiro corte fala "então Chell Lindgren riu."; a Wikipédia de mentira só conhece Kjell."""
+    transcrever, mundo.consultas = mundo.deps.transcrever, []
+
+    def com_nome(video, pasta):
+        transcrever(video, pasta)
+        arquivo = pasta / "transcricao" / "palavras.json"
+        palavras = json.loads(arquivo.read_text("utf-8"))
+        for i, texto in enumerate(("então", "Chell", "Lindgren", "riu."), 4):
+            palavras[i]["texto"] = texto
+        arquivo.write_text(json.dumps(palavras), "utf-8")
+
+    def wikipedia(idioma, parametros):
+        mundo.consultas.append(parametros["titles"])
+        return {"query": {"pages": [{"title": "Kjell Lindgren"}, {"title": "Chell Lindgren", "missing": True}]}}
+
+    mundo.deps.transcrever, mundo.deps.wikipedia = com_nome, wikipedia
+    mundo.ajustar(legenda_corrigir_nomes=True)
+    mundo.agente = Agente(cortes=GANCHO_COM_NOME, corte=NOME_TROCADO)
+    return mundo
+
+
+def _falas_da_legenda(destino):
+    dados = json.loads((destino / "trabalho" / "montagem.json").read_text("utf-8"))
+    return [(c["inicio"], c["fim"], c["palavras"]) for c in dados["legenda"]], " ".join(" ".join(c["linhas"]) for c in dados["legenda"])
+
+
+def test_o_nome_confirmado_sai_certo_na_legenda_no_gancho_e_nos_textos(com_nome_errado):
+    r = com_nome_errado.rodar(agente=com_nome_errado.agente)
+    destino = r.pasta / "01-o-primeiro"
+    assert "então Kjell Lindgren riu" in _falas_da_legenda(destino)[1] and "Kjell" in (destino / "trabalho" / "legenda.srt").read_text("utf-8")
+    textos = ler_post(destino / "post.md")
+    assert textos.youtube_titulo == "Por que Kjell Lindgren riu?" and textos.instagram.startswith("“então Kjell Lindgren riu”")
+    assert ler_aprovados(r.pasta)[0].gancho == "Kjell Lindgren riu"
+    assert any("virou “Kjell Lindgren” (confirmado na Wikipédia" in a for a in r.cortes[1]["avisos"])
+    assert autoria.por_que_nao_refazer(destino, 1) is None  # continua sendo trabalho da esteira
+    suspeitos = json.loads((r.pasta / "nomes-suspeitos.json").read_text("utf-8"))
+    assert suspeitos == {"1": ["Massa: conferir 'Felipe Massa'"]}
+
+
+def test_com_a_chave_desligada_a_legenda_e_a_mesma_e_o_nome_vai_para_a_lista(com_nome_errado):
+    com_nome_errado.ajustar(legenda_corrigir_nomes=False)
+    com_nome_errado.agente.trocas["corte"] = {**NOME_TROCADO, "instagram": "Legenda."}
+    r = com_nome_errado.rodar(agente=com_nome_errado.agente)
+    assert "Chell Lindgren riu" in _falas_da_legenda(r.pasta / "01-o-primeiro")[1] and com_nome_errado.consultas == []
+    suspeitos = json.loads((r.pasta / "nomes-suspeitos.json").read_text("utf-8"))["1"]
+    assert suspeitos[0].startswith("Chell Lindgren: conferir 'Kjell Lindgren'") and "corrigir_nomes" in suspeitos[0]
+    assert "Chell Lindgren: conferir 'Kjell Lindgren'" in (r.pasta / "revisao.md").read_text("utf-8")
+
+
+def test_legenda_que_a_pessoa_editou_nao_e_tocada(com_nome_errado):
+    r = com_nome_errado.rodar(agente=Agente(cortes=GANCHO_COM_NOME, corte={"momentos": "?"}))
+    destino = r.pasta / "01-o-primeiro"
+    montagem = destino / "trabalho" / "montagem.json"
+    montagem.write_text(montagem.read_text("utf-8").replace("riu", "gargalhou"), "utf-8")
+    (destino / "corte.mp4").unlink()
+    com_nome_errado.agente.trocas["corte"] = {**NOME_TROCADO, "instagram": "Legenda."}
+    editada = montagem.read_bytes()
+    r = com_nome_errado.rodar(r.pasta, agente=com_nome_errado.agente)
+    assert montagem.read_bytes() == editada and com_nome_errado.consultas == []
+    assert any("você mexeu nela" in a for a in r.cortes[1]["avisos"])
+
+
+def test_agente_que_tenta_mudar_um_verbo_e_recusado_e_o_corte_sai(com_nome_errado):
+    com_nome_errado.agente.trocas["corte"] = {**CORTE, "nomes": [{"ouvido": "riu", "certo": "Rio"}]}
+    r = com_nome_errado.rodar(agente=com_nome_errado.agente)
+    assert r.estado == "pronto" and "Chell Lindgren riu" in _falas_da_legenda(r.pasta / "01-o-primeiro")[1]
+    assert com_nome_errado.consultas == [] and any("não é nome próprio" in a for a in r.cortes[1]["avisos"])
 
 
 def test_sem_autorizacao_a_foto_nao_e_baixada_e_o_corte_sai_assim_mesmo(mundo):
@@ -246,6 +331,22 @@ def test_um_corte_com_erro_nao_para_os_outros(mundo):
     assert mundo.rodar().cortes[1]["estado"] == "pronto"
 
 
+def test_cortes_que_avisam_ao_mesmo_tempo_nao_se_atropelam(tmp_path):
+    """Dois cortes gravando o fazer.json juntos: um apagava o .tmp do outro, e o corte ficava sem imagens e textos."""
+    andamento = fazer.Andamento(lambda _: None, datetime.now)
+    andamento.abrir(tmp_path)
+    cortes = [Corte(n, 0.0, 30.0, f"Corte {n}", "leve", False) for n in range(1, 5)]
+
+    def avisar(corte):
+        for i in range(25):
+            andamento.corte(corte, "fazendo", [f"aviso {i}"])
+
+    with ThreadPoolExecutor(4) as grupo:
+        list(grupo.map(avisar, cortes))  # list() levanta o erro de qualquer um deles
+    gravado = fazer.ler_andamento(tmp_path)["cortes"]
+    assert [len(gravado[str(c.numero)]["avisos"]) for c in cortes] == [25] * 4
+
+
 def test_wikimedia_fora_do_ar_nao_impede_o_corte(mundo):
     def fora(*_):
         raise fazer.ErroBusca("Wikimedia indisponível")
@@ -253,6 +354,22 @@ def test_wikimedia_fora_do_ar_nao_impede_o_corte(mundo):
     mundo.deps.buscar = fora
     r = mundo.rodar()
     assert r.estado == "pronto" and any("Wikimedia" in a for a in r.cortes[1]["avisos"])
+
+
+def test_quadros_da_capa_saem_com_cada_corte_e_nunca_param_o_corte(mundo):
+    pedidas = []
+
+    def separar(destino):
+        pedidas.append(destino.name)
+        if destino.name.startswith("02"):
+            raise fazer.ErroMidia("nenhum quadro deste vídeo serve de capa")
+
+    mundo.deps.capas = separar
+    r = mundo.rodar()
+    assert pedidas == ["01-o-primeiro", "02-o-segundo"]
+    assert [c["estado"] for c in r.cortes.values()] == ["pronto", "pronto"]
+    assert any("não separei quadros para a capa" in a for a in r.cortes[2]["avisos"])
+    assert not any("capa" in a for a in r.cortes[1]["avisos"])
 
 
 def test_nenhuma_foto_serviu(mundo):

@@ -211,6 +211,31 @@ os de sempre. O painel não edita esses campos e não mexe nessas linhas ao grav
 Falha na playlist ou na miniatura nunca derruba a publicação: o vídeo já subiu, e o item fica com o estado do envio
 (**privado** ou **publicado**) e o aviso no lugar do erro.
 
+## Capa
+
+Ao montar um corte, o `fazer` separa três quadros bons para a capa: nítidos, parados, com o rosto grande no meio da tela.
+Ficam em `trabalho/capas/`. Quem escolhe é você:
+
+```powershell
+.venv\Scripts\python.exe -m esteira capa "..\2 - Cortes\Meu Podcast 12 - Nome" --numero 3
+.venv\Scripts\python.exe -m esteira capa "..\2 - Cortes\Meu Podcast 12 - Nome" --numero 3 --escolher 2
+```
+
+O primeiro comando mostra os três (e separa, se faltam). O segundo guarda a sua escolha; `--escolher 0` desfaz. Em
+`olhos`, "parecem abertos" é uma medida, não uma garantia: olhe a imagem.
+
+| Rede | O que vai |
+|---|---|
+| Instagram | o instante do quadro, em `thumb_offset` ([referência](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media)) |
+| TikTok direto | o instante do quadro, em `video_cover_timestamp_ms` ([referência](https://developers.tiktok.com/doc/content-posting-api-reference-direct-post)) |
+| TikTok rascunho | nada: a API não aceita. Escolha a capa no app |
+| YouTube | a imagem, como miniatura, se o `post.md` não tem uma `Miniatura:` ([referência](https://developers.google.com/youtube/v3/docs/thumbnails/set)) |
+
+- Sem escolha, nada muda: Instagram e TikTok usam o primeiro quadro, e o YouTube escolhe o dele.
+- O resumo do `agendar` diz qual capa vai para cada rede. O que você aprovou é o que sai, mesmo se a escolha mudar depois.
+- O instante só é enviado se o quadro foi tirado do mesmo arquivo que está em `video-final/`. Se o vídeo é outro (feito no
+  CapCut, por exemplo), o resumo avisa: rode o comando de novo e escolha no vídeo certo.
+
 ## TikTok: PKCE no login
 
 O `publicar conectar tiktok` segue o Login Kit para desktop: manda `code_challenge` (SHA-256 do verificador, em

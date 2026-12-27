@@ -11,25 +11,31 @@ outros. O andamento fica em `<episódio>/fazer.json`, que o painel e o `status` 
 import json
 import os
 import re
+import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from esteira import autoria, caminhos, config, diagnostico, entrada, fala, julgamento, motor as motores, preparar
+from esteira import autoria, caminhos, config, diagnostico, entrada, fala, julgamento, motor as motores, nomes, preparar
 from esteira.agente import ErroAgente
+from esteira.citacoes import ASPAS_DUPLAS
 from esteira.conferencia import Relatorio
 from esteira.consertos import conferir_e_consertar
+from esteira.contrato import LIMITE_DO_GANCHO
 from esteira.cortar import CORTE_MP4, IMAGENS_SUGERIDAS, TRABALHO, ler_aprovados, pasta_do_corte
+from esteira.creditos import atualizar as atualizar_creditos
 from esteira.fluxo_imagens import ErroBusca, _ler_sugeridas, chave_momento, ler_creditos
-from esteira.imagens_no_video import fotos_prontas, montagem_desatualizada
+from esteira.imagens_no_video import fotos_prontas, montagem_desatualizada, no_corte
 from esteira.midia import ErroMidia
 from esteira.modelos import Corte
 from esteira.motor import Motor, Pendente
 from esteira.pedidos import ARQUIVO as PEDIDOS, gravar_pedidos, ler_pedidos, pessoas_do_glossario
 from esteira.publicar.fila import trava
-from esteira.receita import NOME_ARQUIVO, duracao_principal, ler_receita
+from esteira.receita import NOME_ARQUIVO, Receita, duracao_principal, ler_receita
+from esteira.revisao import juntar_nomes_suspeitos
+from esteira.textos import conferir_post_do_corte
 from esteira.transcrever import ler_palavras
 
 ARQUIVO = "fazer.json"
@@ -228,6 +234,18 @@ def _resultados(base: Path, canais: tuple, agora: datetime) -> None:
     atualizar_se_preciso(base, canais, agora)
 
 
+def _wikipedia(idioma: str, parametros: dict) -> dict:
+    from esteira.wikimedia import consultar
+
+    return consultar(parametros, f"https://{idioma}.wikipedia.org/w/api.php")
+
+
+def _capas(destino: Path) -> None:
+    from esteira.capa import garantir
+
+    garantir(destino)
+
+
 def _revisao(pasta: Path) -> None:
     from esteira.revisao import escrever_revisao
 
@@ -254,6 +272,8 @@ class Dependencias:
     repreparar: Callable[[Path, int, list[str]], str] = _repreparar
     conferir: Callable[[Path, int], Relatorio] | None = _conferir
     olhar: Callable[[Path, list, Path], None] | None = _folha_do_corte
+    wikipedia: nomes.Consulta = _wikipedia
+    capas: Callable[[Path], object] | None = _capas
     revisar: Callable[[Path], None] = _revisao
     resultados: Callable[[Path, tuple, datetime], None] = _resultados
     pasta_cortes: Path = caminhos.CORTES
@@ -270,6 +290,7 @@ class Andamento:
 
     def __init__(self, avisar: Callable[[str], None], agora: Callable[[], datetime]) -> None:
         self._avisar, self._agora = avisar, agora
+        self._vez = threading.RLock()  # vários cortes avisam ao mesmo tempo, e o arquivo é um só
         self.pasta: Path | None = None
         self.dados: dict = {"versao": 1, "passo": "", "estado": FAZENDO, "mensagem": "", "opcoes": {}, "avisos": [], "cortes": {}}
 
@@ -291,16 +312,18 @@ class Andamento:
         self._avisar(texto)
 
     def aviso(self, texto: str) -> None:
-        if texto not in self.dados["avisos"]:
-            self.dados["avisos"].append(texto)
-            self._avisar(f"Aviso: {texto}")
-            self.gravar()
+        with self._vez:
+            if texto not in self.dados["avisos"]:
+                self.dados["avisos"].append(texto)
+                self._avisar(f"Aviso: {texto}")
+                self.gravar()
 
     def corte(self, corte: Corte, estado: str, avisos: list[str] | None = None) -> None:
-        atual = self.dados["cortes"].setdefault(str(corte.numero), {"titulo": corte.titulo, "estado": estado, "avisos": []})
-        atual.update(titulo=corte.titulo, estado=estado)
-        atual["avisos"] += [a for a in avisos or [] if a not in atual["avisos"]]
-        self.gravar()
+        with self._vez:
+            atual = self.dados["cortes"].setdefault(str(corte.numero), {"titulo": corte.titulo, "estado": estado, "avisos": []})
+            atual.update(titulo=corte.titulo, estado=estado)
+            atual["avisos"] += [a for a in avisos or [] if a not in atual["avisos"]]
+            self.gravar()
 
     def conferencia(self, corte: Corte, passou: bool) -> None:
         self.dados["cortes"][str(corte.numero)]["conferencia"] = "passou" if passou else "não passou"
@@ -313,13 +336,14 @@ class Andamento:
     def gravar(self) -> None:
         if self.pasta is None:
             return
-        self.dados["atualizado"] = self._agora().isoformat(timespec="seconds")
-        texto = json.dumps(self.dados, ensure_ascii=False, indent=2) + "\n"
-        destino = caminhos.garantir_escrita(self.pasta / ARQUIVO, base_extra=self.pasta)
-        try:
-            caminhos.gravar_atomico(destino, texto, newline="\n")
-        except PermissionError:
-            pass  # é só o andamento: um arquivo aberto noutro programa não pode parar o trabalho
+        with self._vez:
+            self.dados["atualizado"] = self._agora().isoformat(timespec="seconds")
+            texto = json.dumps(self.dados, ensure_ascii=False, indent=2) + "\n"
+            destino = caminhos.garantir_escrita(self.pasta / ARQUIVO, base_extra=self.pasta)
+            try:
+                caminhos.gravar_atomico(destino, texto, newline="\n")
+            except PermissionError:
+                pass  # é só o andamento: um arquivo aberto noutro programa não pode parar o trabalho
 
 
 def ler_andamento(pasta: Path) -> dict | None:
@@ -413,6 +437,8 @@ class Rodada:
     andamento: Andamento
     opcoes: Opcoes
     pedidos: list[Pendente] = field(default_factory=list)
+    nomes_certos: dict[int, list[nomes.Par]] = field(default_factory=dict)  # os trocados na legenda, por corte
+    suspeitos: dict[int, list[str]] = field(default_factory=dict)  # os que ficam para a pessoa conferir
 
     def destino(self, corte: Corte) -> Path:
         return pasta_do_corte(self.pasta, corte)
@@ -459,6 +485,8 @@ def _escolher_cortes(r: Rodada) -> None:
     dados = r.motor.perguntar(
         r.pasta, pergunta, lambda d: julgamento.conferir_cortes(d, palavras, minimo, maximo, quantos))
     escolhidos, _ = julgamento.montar_cortes(dados, palavras, minimo, maximo, quantos)
+    for aviso in escolhidos.avisos:
+        r.andamento.aviso(aviso)
     origem = {"modelo": r.motor.rotulo, "data": r.deps.agora().isoformat(timespec="minutes"),
               "regras": diagnostico.hash_das_regras(), "skill": "escolher-cortes",
               "observacao": "escolhido sozinho pelo clipline fazer"}
@@ -522,6 +550,70 @@ def _aceita_ia(r: Rodada) -> bool:
     return config.atual().auto_imagens_ia and bool(r.pessoas())
 
 
+def _fontes_dos_nomes(r: Rodada) -> list[tuple[str, str]]:
+    """Onde o canal já escreve nomes: (como chamar no aviso, texto)."""
+    from esteira.transcrever import carregar_glossario
+
+    glossario = caminhos.CONTEXTO / "glossario.md"
+    escritos = [*carregar_glossario(glossario), *r.pessoas()] if glossario.is_file() else []
+    episodio = json.loads((r.pasta / "episodio.json").read_text("utf-8"))
+    origem = entrada.ler_origem(r.video) or {}
+    titulo = f"{episodio.get('convidado') or ''} / {origem.get('titulo') or ''}"
+    return [*(("o glossário", nome) for nome in escritos), ("o título do vídeo", titulo),
+            ("a descrição do vídeo", str(origem.get("descricao") or ""))]
+
+
+def _conferente_dos_nomes(r: Rodada, corte: Corte, receita: Receita) -> nomes.Conferente:
+    destino, parado = r.destino(corte), ""
+    if not config.atual().legenda_corrigir_nomes:
+        parado = "para a esteira trocar sozinha, ligue [legenda] corrigir_nomes no clipline.toml"
+    elif (destino / CORTE_MP4).is_file() or not autoria.e_nosso(destino, MONTAGEM):
+        parado = "a legenda já estava pronta ou você mexeu nela: não troquei"
+    return nomes.Conferente(receita.legenda, ler_palavras(r.pasta), _fontes_dos_nomes(r), fala.idioma(),
+                            r.deps.wikipedia, parado)
+
+
+def _corrigir_nomes(r: Rodada, corte: Corte, receita: Receita, decisoes: list[nomes.Decisao], dados: dict) -> list[nomes.Par]:
+    """Põe o nome certo na legenda e separa os que a pessoa precisa conferir."""
+    trocados = nomes.corrigir(r.destino(corte) / TRABALHO, receita, decisoes, base=r.pasta)
+    if trocados:
+        r.marcar(corte, MONTAGEM)
+        r.nomes_certos[corte.numero] = trocados
+    duvidas = [" ".join(n.split()) for n in dados.get("nomes_suspeitos") or [] if isinstance(n, str) and n.strip()]
+    apontados = [d.par.ouvido for d in decisoes]
+    duvidas = [d for d in duvidas if d.partition(":")[0].strip() not in apontados]  # o mesmo nome nas duas listas
+    r.suspeitos[corte.numero] = [d.suspeita for d in decisoes if not d.vale] + duvidas
+    avisos = [d.texto for d in decisoes if not d.vale or d.par in trocados]
+    avisos += [f"nome para conferir na legenda: {d}" for d in duvidas]
+    if avisos:
+        r.andamento.corte(corte, FAZENDO, avisos)
+    return trocados
+
+
+def _nomes_nos_ganchos(r: Rodada, cortes: list[Corte]) -> None:
+    """O texto de gancho do aprovados.json foi escrito antes de alguém saber que o nome estava errado."""
+    novos: dict[int, str] = {}
+    for c in cortes:
+        for par in r.nomes_certos.get(c.numero, []):
+            if nomes.trocar_no_texto(c.titulo, [par]) != c.titulo:
+                r.andamento.corte(c, FAZENDO, [f"o título do corte ainda diz “{par.ouvido}”; o certo é “{par.certo}”"])
+        certo = nomes.trocar_no_texto(c.gancho, r.nomes_certos.get(c.numero, []))
+        if certo == c.gancho:
+            continue
+        if len(certo) > LIMITE_DO_GANCHO or any(aspas in certo for aspas in ASPAS_DUPLAS):
+            r.andamento.corte(c, FAZENDO, [f"o texto de gancho ficou com o nome errado: “{c.gancho}”; confira"])
+        else:
+            novos[c.numero] = certo
+    if not novos:
+        return
+    arquivo = caminhos.garantir_escrita(r.pasta / "aprovados.json", base_extra=r.pasta)
+    dados = json.loads(arquivo.read_text("utf-8"))
+    for item in dados["cortes"]:
+        if item["numero"] in novos:
+            item["gancho"] = novos[item["numero"]]
+    caminhos.gravar_atomico(arquivo, json.dumps(dados, ensure_ascii=False, indent=2) + "\n", newline="\n")
+
+
 def _imagens_e_textos(r: Rodada, corte: Corte) -> None:
     destino = r.destino(corte)
     falta_pedidos, falta_post = not (destino / MOMENTOS).is_file(), not (destino / "post.md").is_file()
@@ -531,8 +623,11 @@ def _imagens_e_textos(r: Rodada, corte: Corte) -> None:
     dados_do_corte = julgamento.DadosDoCorte(
         corte.numero, corte.titulo, (destino / TRABALHO / "legenda.srt").read_text("utf-8"), duracao_principal(receita),
         receita.musica, r.pessoas(), _aceita_ia(r))
-    dados = r.motor.perguntar(
-        r.pasta, julgamento.pergunta_corte(dados_do_corte), lambda d: julgamento.conferir_corte(d, dados_do_corte))
+    conferente, antes = _conferente_dos_nomes(r, corte, receita), nomes.ja_trocados(destino / TRABALHO)
+    dados = r.motor.perguntar(r.pasta, julgamento.pergunta_corte(dados_do_corte),
+                              lambda d: julgamento.conferir_corte(d, dados_do_corte, antes + conferente.trocas(d)))
+    trocados = _corrigir_nomes(r, corte, receita, conferente.decidir(dados), dados)
+    dados = julgamento.com_nomes_certos(dados, antes + trocados)
     if falta_pedidos:
         gravar_pedidos(destino / TRABALHO, julgamento.montar_momentos(dados))
         r.marcar(corte, MOMENTOS)
@@ -541,9 +636,10 @@ def _imagens_e_textos(r: Rodada, corte: Corte) -> None:
         caminhos.gravar_atomico(caminhos.garantir_escrita(destino / "post.md", base_extra=r.pasta),
                                 julgamento.texto_do_post(textos, receita.musica), newline="\n")
         r.marcar(corte, "post.md")
-    suspeitos = [" ".join(n.split()) for n in dados.get("nomes_suspeitos") or [] if isinstance(n, str) and n.strip()]
-    if suspeitos:
-        r.andamento.corte(corte, FAZENDO, [f"nome para conferir na legenda: {n}" for n in suspeitos])
+        avisos = atualizar_creditos(destino, corte.numero, no_corte(destino), r.pasta)  # o vídeo pode já estar montado
+        _, conferir = conferir_post_do_corte(destino, dados_do_corte.credito)
+        if avisos or conferir:
+            r.andamento.corte(corte, FAZENDO, avisos + [f"texto para conferir: {a}" for a in conferir])
 
 
 def _buscar_fotos(r: Rodada, corte: Corte) -> None:
@@ -651,6 +747,8 @@ def completar_imagens(r: Rodada, corte: Corte) -> None:
 def _imagens(r: Rodada, cortes: list[Corte]) -> None:
     r.andamento.passo("imagens")
     _em_lote(r, [(c, lambda c=c: _imagens_e_textos(r, c)) for c in cortes], "ficou sem imagens e textos automáticos")
+    juntar_nomes_suspeitos(r.pasta, {n: lista for n, lista in r.suspeitos.items() if lista})
+    _nomes_nos_ganchos(r, cortes)
     nossos = [c for c in cortes if autoria.e_nosso(r.destino(c), MOMENTOS)]  # os que a pessoa mudou ficam como estão
     for c in nossos:
         try:
@@ -664,6 +762,16 @@ def _imagens(r: Rodada, cortes: list[Corte]) -> None:
                 trazer(r, c)
             except ERROS_DE_UM_CORTE as erro:
                 r.andamento.corte(c, FAZENDO, [f"{perda}: {erro}"])
+
+
+def separar_capas(r: Rodada, corte: Corte) -> None:
+    """Três quadros bons para a pessoa escolher a capa. Sem eles, o corte continua pronto."""
+    if r.deps.capas is None:
+        return
+    try:
+        r.deps.capas(r.destino(corte))
+    except (*ERROS_DE_UM_CORTE, ImportError) as erro:
+        r.andamento.corte(corte, FAZENDO, [f"não separei quadros para a capa: {erro}"])
 
 
 def _montar_cortes(r: Rodada, cortes: list[Corte]) -> None:
@@ -692,6 +800,7 @@ def _montar_cortes(r: Rodada, cortes: list[Corte]) -> None:
                 r.andamento.conferencia(c, relatorio.aprovado)
             except ERROS_DE_UM_CORTE as erro:
                 r.andamento.corte(c, FAZENDO, [f"não deu para conferir: {erro}"])
+        separar_capas(r, c)
         r.andamento.corte(c, PRONTO)
 
 

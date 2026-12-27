@@ -19,13 +19,19 @@ O alvo pode ser um link, um arquivo de vídeo ou a pasta de um episódio já com
 | Ajustar cada ponta para a frase inteira e recusar trecho que muda o sentido | esteira |
 | Enquadrar, tirar pausas, legendar, escolher a música | esteira |
 | Escolher os momentos de imagem, as fotos (olhando cada uma) e escrever os textos | Claude ou Codex |
+| Corrigir [nome próprio que a transcrição errou](#nomes-que-a-transcrição-errou), se você ligou | esteira |
 | Conferir limites das redes, crédito da música, formato | esteira |
-| Montar | esteira |
+| Montar e pôr o crédito das fotos do vídeo no fim dos três textos | esteira |
 | [Conferir cada corte](conferencia.md) e consertar o que der, no máximo duas vezes | esteira |
 | Olhar cada corte pronto e tirar a imagem que não combina com a fala | Claude ou Codex |
+| Separar três quadros de cada corte para você escolher a [capa](publicacao.md#capa) | esteira |
 
 - **Rodar de novo continua de onde parou.** Cada passo olha o que já está pronto.
 - **Um corte com problema não para os outros.** O motivo aparece no fim e em `fazer.json`.
+- **Começo fraco não toma o lugar de começo forte.** Cada corte leva uma nota de gancho, de 0 a 10, dada à primeira frase.
+  Abaixo de 6, ele só entra se não houver nada melhor, e com aviso.
+- **Só vai entre aspas o que foi dito.** Os textos das redes voltam para refazer se citam palavras que não estão na fala do
+  corte. Número que ninguém disse vira aviso.
 - **O que você mudou fica como está.** Se você editou a legenda, trocou uma foto, aprovou ou agendou, a esteira não
   mexe mais naquele corte.
 - **Alguém olha antes de você.** O agente recebe doze quadros do vídeo pronto, com a fala de cada um. A imagem que ele
@@ -35,6 +41,24 @@ O alvo pode ser um link, um arquivo de vídeo ou a pasta de um episódio já com
 
 Opções: `--quantos 5`, `--quadro "Meu Podcast"`, `--numero 12`, `--convidado "Nome"`, `--pessoas 2`,
 `--motor claude|codex|sessao`, `--modelo`, `--json`.
+
+## Nomes que a transcrição errou
+
+A transcrição ouve "Kjell Lindgren" e escreve "Chell Lindgren". Com `corrigir_nomes = true` em `[legenda]`, o `fazer`
+troca o nome na legenda, no texto de gancho e nos textos das redes. O Claude ou o Codex só aponta o nome; quem decide é a
+esteira, e ela só troca quando tudo isto é verdade:
+
+- as palavras ouvidas são nome próprio na transcrição, e não número nem negação;
+- a grafia certa soa parecida e não tem mais palavras do que foi dito;
+- outra fonte confirma a grafia: o `glossario.md`, o título ou a descrição do vídeo, ou o título de um artigo da Wikipédia;
+- o nome ouvido não é, ele mesmo, o de outra pessoa.
+
+Nenhuma outra palavra muda, nem os tempos da legenda. O que mudou, onde e quem confirmou fica em `trabalho/nomes.json`,
+no fim do `trabalho/edicoes.md` e nos avisos do corte. O que não passou vai para o `nomes-suspeitos.json`, com o motivo:
+confira e corrija a tela no painel. Sem internet e sem o nome no glossário, nada é trocado. Legenda que você editou não é
+tocada.
+
+Para confirmar, a esteira manda à Wikipédia só os dois nomes, o ouvido e o certo.
 
 ## O que você libera uma vez só
 
@@ -95,6 +119,9 @@ Também dá para dizer direto: `--inicio`, `--fim`, `--clima tenso`, `--volume -
 Pedido só de aparência ("legenda maior", "legenda mais para cima", "sem gancho", "muda o estilo para impacto", "bigger
 captions", "no hook") é entendido na hora, em português ou inglês, sem gastar uma pergunta ao agente. A mudança vale só para
 aquele corte e continua valendo se você trocar o trecho ou a música depois.
+
+O `refazer` usa os mesmos códigos de saída. Com o motor `sessao`, ele também para com o código 3: responda e rode o mesmo
+comando, com o mesmo texto.
 
 Pelo terminal, `refazer` só mexe no que o automático fez e ninguém tocou. No painel, o clique é seu, então vale para
 qualquer corte.

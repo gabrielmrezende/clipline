@@ -12,12 +12,13 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from esteira import ajustes, caminhos, conferencia, config, entrada, motor
+from esteira import ajustes, capa as capas, caminhos, conferencia, config, entrada, motor
 from esteira.agente import ErroAgente
 from esteira.aparencia import resolver
 from esteira.aprovacao import DO_DONO, esta_aprovado, estado_aprovacao
@@ -39,6 +40,7 @@ from esteira.receita import VOLUME_MINIMO, ler_receita
 roteador = APIRouter(prefix="/api")
 
 TIPO = "refazer"
+TIPO_CAPAS = "capas"
 CAPA = "capa.jpg"
 LARGURA_DA_CAPA = 360
 MENOS_VOLUME = 4.0  # dB
@@ -278,19 +280,35 @@ def continuar(ep: str, corpo: Continuar, requisicao: Request) -> dict:
 
 @roteador.get("/episodios/{ep}/cortes/{n}/capa")
 def capa(ep: str, n: int, requisicao: Request) -> FileResponse:
-    """Um quadro do corte, pequeno, guardado em trabalho/ e refeito quando o corte.mp4 muda."""
+    """A capa do corte, pequena, guardada em trabalho/ e refeita quando o corte.mp4 ou a escolha muda: a que o dono
+    escolheu, a de maior nota ou, se ninguém separou capas ainda, um quadro do começo."""
     pasta, bloco = _pasta_do_corte(requisicao, ep, n)
     video = pasta / bloco.pasta / CORTE_MP4
     if not video.is_file():
         raise NaoEncontrado("corte não montado")
     destino = caminhos.garantir_escrita(pasta / bloco.pasta / TRABALHO / CAPA, base_extra=requisicao.app.state.cortes)
     with _TRAVA_DA_CAPA:
-        if not destino.is_file() or destino.stat().st_mtime < video.stat().st_mtime:
+        melhor = capas.melhor_imagem(pasta / bloco.pasta)
+        marcas = [video, *([melhor, melhor.with_name(capas.ARQUIVO)] if melhor else [])]
+        if not destino.is_file() or destino.stat().st_mtime < max(m.stat().st_mtime for m in marcas):
             try:
-                requisicao.app.state.gerar_capa(video, destino)
+                if melhor:
+                    _diminuir(melhor, destino)
+                else:
+                    requisicao.app.state.gerar_capa(video, destino)
             except (ErroMidia, OSError) as erro:
                 raise NaoEncontrado("não consegui tirar um quadro deste vídeo") from erro
     return FileResponse(destino, media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
+
+
+def _diminuir(imagem: Path, destino: Path) -> None:
+    from PIL import Image
+
+    provisorio = destino.with_name("capa.tmp.jpg")
+    with Image.open(imagem) as aberta:
+        aberta.thumbnail((LARGURA_DA_CAPA, LARGURA_DA_CAPA * 4))
+        aberta.convert("RGB").save(provisorio, quality=88)
+    provisorio.replace(destino)
 
 
 def gerar_capa(video: Path, destino: Path) -> None:
@@ -298,6 +316,65 @@ def gerar_capa(video: Path, destino: Path) -> None:
     executar_ffmpeg(["-y", "-ss", "1.5", "-i", str(video), "-frames:v", "1", "-vf", f"scale={LARGURA_DA_CAPA}:-2",
                      "-q:v", "4", str(provisorio)], timeout=60)
     provisorio.replace(destino)
+
+
+def _capas_do_corte(ep: str, n: int, dados: dict | None) -> dict:
+    if dados is None:
+        return {"prontas": False, "escolhida": None, "capas": []}
+    endereco = f"/api/episodios/{quote(ep)}/cortes/{n}/capas"
+    return {"prontas": True, "escolhida": dados["escolhida"], "capas": [
+        {"numero": c["numero"], "tempo": c["tempo_ms"] / 1000, "nota": c["nota"], "rosto": c["rosto"], "olhos": c["olhos"],
+         "imagem": f"{endereco}/{c['numero']}.jpg?v={dados['video'][:12]}"} for c in dados["capas"]]}
+
+
+@roteador.get("/episodios/{ep}/cortes/{n}/capas")
+def listar_capas(ep: str, n: int, requisicao: Request) -> dict:
+    """Os três quadros para escolher. `prontas` falso: ninguém separou ainda, ou o vídeo mudou (peça com POST)."""
+    pasta, bloco = _pasta_do_corte(requisicao, ep, n)
+    return _capas_do_corte(ep, n, capas.ler(pasta / bloco.pasta))
+
+
+@roteador.post("/episodios/{ep}/cortes/{n}/capas", status_code=202)
+def separar_capas(ep: str, n: int, corpo: Clique, requisicao: Request):
+    """Mede o vídeo e separa os quadros, na fila do painel (uns 10 segundos por corte)."""
+    pasta, bloco = _pasta_do_corte(requisicao, ep, n)
+    estado = requisicao.app.state
+
+    def executar(progresso: Callable[[str], None]) -> Resultado:
+        progresso("Procurando os melhores quadros…")
+        try:
+            quantas = len(capas.garantir(pasta / bloco.pasta, base=estado.cortes)["capas"])
+        except (ErroMidia, OSError, ValueError, ImportError) as erro:
+            return Resultado("erro", f"não separei quadros para a capa: {erro}", [], None)
+        return Resultado("pronto", f"{quantas} {'quadro separado' if quantas == 1 else 'quadros separados'} para a capa", [], None)
+
+    try:
+        return estado.fila.pedir_tarefa(TIPO_CAPAS, pasta, [n], executar).como_dict()
+    except PedidoAtivo:
+        return JSONResponse({"detail": "Os quadros deste corte já estão sendo separados."}, status_code=409)
+
+
+@roteador.get("/episodios/{ep}/cortes/{n}/capas/{numero}.jpg")
+def imagem_da_capa(ep: str, n: int, numero: int, requisicao: Request) -> FileResponse:
+    pasta, bloco = _pasta_do_corte(requisicao, ep, n)
+    arquivo = pasta / bloco.pasta / TRABALHO / capas.PASTA / f"capa-{numero}.jpg"
+    if not arquivo.is_file():
+        raise NaoEncontrado("capa não encontrada")
+    return FileResponse(arquivo, media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
+
+
+class EscolhaDeCapa(BaseModel):
+    numero: int | None  # null: nenhuma, e cada rede volta a usar a dela
+
+
+@roteador.put("/episodios/{ep}/cortes/{n}/capas")
+def escolher_capa(ep: str, n: int, corpo: EscolhaDeCapa, requisicao: Request) -> dict:
+    pasta, bloco = _pasta_do_corte(requisicao, ep, n)
+    try:
+        dados = capas.escolher(pasta / bloco.pasta, corpo.numero, base=requisicao.app.state.cortes)
+    except ValueError as erro:
+        raise HTTPException(409, f"Não deu para escolher: {erro}.") from erro
+    return _capas_do_corte(ep, n, dados)
 
 
 @roteador.get("/episodios/{ep}/cortes/{n}/conferencia")

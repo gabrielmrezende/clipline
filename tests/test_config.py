@@ -67,6 +67,15 @@ def test_secao_enquadramento(tmp_path):
     assert (padrao.enquadramento_suave, padrao.enquadramento_tela_dividida) == (False, False)
 
 
+def test_corrigir_nomes_fica_desligado_ate_o_dono_ligar(tmp_path):
+    arquivo = tmp_path / "clipline.toml"
+    arquivo.write_text('[legenda]\nestilo = "palavra"\n', "utf-8")
+    assert config.ler(arquivo).legenda_corrigir_nomes is False
+    arquivo.write_text("[legenda]\ncorrigir_nomes = true\n", "utf-8")
+    c = config.ler(arquivo)
+    assert c.legenda_corrigir_nomes is True and c.extras == {}
+
+
 def test_enquadramento_com_tipo_errado(tmp_path):
     arquivo = tmp_path / "clipline.toml"
     arquivo.write_text('[enquadramento]\nsuave = "sim"\n', "utf-8")

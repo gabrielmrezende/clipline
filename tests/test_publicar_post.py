@@ -72,9 +72,13 @@ def test_corte_sem_musica_nao_exige_credito():
     assert conferir_textos(Textos("T", "d", "i", "t"), None, {"youtube"}) == []
 
 
-def test_instagram_com_mais_de_30_hashtags():
-    t = Textos("T", "d", " ".join(f"#h{i}" for i in range(31)), "t")
-    assert conferir_textos(t, None, {"instagram"}) == ["instagram: mais de 30 hashtags"]
+def test_hashtags_alem_do_que_a_rede_aceita():
+    muitas = " ".join(f"#h{i}" for i in range(61))
+    t = Textos("T", muitas, " ".join(muitas.split()[:6]), muitas)
+    assert conferir_textos(t, None, TODAS) == [
+        "youtube: mais de 60 hashtags (o YouTube ignoraria todas)", "instagram: mais de 5 hashtags"]
+    no_limite = Textos("T", " ".join(muitas.split()[:60]), " ".join(muitas.split()[:5]), "t")
+    assert conferir_textos(no_limite, None, TODAS) == []
 
 
 # --- gravar_textos / versão do post ---

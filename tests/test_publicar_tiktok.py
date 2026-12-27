@@ -74,6 +74,23 @@ def test_direto_publica(monkeypatch, video):
     assert info["title"] == TEXTOS.tiktok and info["privacy_level"] == "PUBLIC_TO_EVERYONE"
 
 
+def _enviar(monkeypatch, video, modo, **extras):
+    direto = [Resposta(200, {"data": {"privacy_level_options": ["PUBLIC_TO_EVERYONE"]}, "error": OK})] if modo == "direto" else []
+    fim = [Resposta(200, {"data": {"status": "PUBLISH_COMPLETE"}, "error": OK})] if modo == "direto" else []
+    servidor, _ = _preparar(monkeypatch, [
+        _token(), *direto, Resposta(200, {"data": {"publish_id": "P2", "upload_url": "https://up/2"}, "error": OK}),
+        Resposta(201, b""), *fim])
+    TikTok(esperar=lambda s: None).publicar(video, TEXTOS, DATA, modo, **extras)
+    return json.loads(servidor.pedidos[1 + len(direto)].data)
+
+
+def test_a_capa_vai_em_milissegundos_e_so_no_direto(monkeypatch, video):
+    monkeypatch.setattr("esteira.config.atual", lambda: Config(arroba="@meucanal"))
+    com, sem = _enviar(monkeypatch, video, "direto", capa_ms=2200), _enviar(monkeypatch, video, "direto")
+    assert com["post_info"].pop("video_cover_timestamp_ms") == 2200 and com == sem  # o resto do envio não muda
+    assert _enviar(monkeypatch, video, "rascunho", capa_ms=2200) == _enviar(monkeypatch, video, "rascunho")
+
+
 def test_direto_sem_publico_falha(monkeypatch, video):
     _preparar(monkeypatch, [_token(), Resposta(200, {"data": {"privacy_level_options": ["SELF_ONLY"]}, "error": OK})])
     with pytest.raises(ErroRede, match="não permite público") as erro:

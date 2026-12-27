@@ -29,6 +29,8 @@ maxima = 120
 # enfase = false                   # true: destaca a palavra dita com mais força, no máximo uma a cada 8 segundos
 # sobre_imagens = false            # true: a legenda continua por cima das fotos; nos estilos novos já é assim
 # quebra = "simples"               # "equilibrada": não deixa palavra sozinha nem termina a tela em artigo ou preposição
+# corrigir_nomes = false           # true: nome próprio que a transcrição errou sai certo na legenda, depois de confirmado
+                                   # no glossário, no título ou na descrição do vídeo, ou na Wikipédia
 
 [gancho]
 # ligado = false                   # true: a frase do gancho escrita na tela nos primeiros 2,8 segundos

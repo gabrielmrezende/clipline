@@ -56,7 +56,8 @@ def test_toml_gerado_e_valido_e_tem_o_canal(tmp_path):
     assert lida.extras == {}
     # o canal novo nasce com o melhor de cada etapa; quem já tinha um clipline.toml fica como estava
     assert (lida.visual_estilo, lida.enquadramento_quadro, lida.imagens_disposicao) == ("podcast", "cheio", "dividida")
-    assert lida.normalizar_voz and lida.legenda_altura < 1440 and config.Config().enquadramento_quadro == "faixa"
+    assert lida.normalizar_voz and lida.legenda_corrigir_nomes and lida.legenda_altura < 1440
+    assert config.Config().enquadramento_quadro == "faixa" and not config.Config().legenda_corrigir_nomes
     pastas = caminhos.resolver(tomllib.loads(texto), {}, tmp_path / "Canal" / "Automacao")
     assert pastas.origem_raiz == "padrão" and pastas.encerramentos == ()
     assert pastas.logo == tmp_path / "Canal" / "3 - Identidade" / "Logos" / "logo.png"

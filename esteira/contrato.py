@@ -14,11 +14,13 @@ APROVADOS = "aprovados.json"
 MUSICAS_DO_EPISODIO = "musicas-do-episodio.json"
 NOMES_SUSPEITOS = "nomes-suspeitos.json"
 
-CAMPOS_CORTE = {"numero": int, "titulo": str, "inicio": float, "fim": float, "clima": str, "instagram": bool, "data": str}
+CAMPOS_CORTE = {"numero": int, "titulo": str, "inicio": float, "fim": float, "clima": str, "instagram": bool, "data": str,
+                "gancho": str}
 OBRIGATORIOS_CORTE = ("numero", "titulo", "inicio", "fim", "clima")
 CAMPOS_MOMENTO = set(Momento.__dataclass_fields__) | {"escolha", "numero"}  # os dois últimos: formato antigo
 OBRIGATORIOS_MOMENTO = ("inicio", "fim", "fala", "tipo", "nome")
 CAMPOS_ORIGEM = {"modelo", "data", "regras", "skill", "observacao"}
+LIMITE_DO_GANCHO = 60  # caracteres do texto dos primeiros segundos: cabe em duas linhas na tela vertical
 FORMATO_DATA = "AAAA-MM-DD HH:MM"
 
 
@@ -112,6 +114,9 @@ def conferir_aprovados(dados: object, nome: str = APROVADOS, climas: tuple[str, 
             problemas.append(Problema(nome, f"{base}.clima", f"use um destes: {', '.join(climas)}"))
         if isinstance(corte.get("titulo"), str) and not corte["titulo"].strip():
             problemas.append(Problema(nome, f"{base}.titulo", "não pode ser vazio"))
+        gancho = corte.get("gancho")
+        if isinstance(gancho, str) and (len(gancho) > LIMITE_DO_GANCHO or len(gancho.splitlines()) > 1):
+            problemas.append(Problema(nome, f"{base}.gancho", f"precisa ter uma linha, com até {LIMITE_DO_GANCHO} caracteres"))
         data = corte.get("data")
         if isinstance(data, str) and data and not _data_valida(data):
             problemas.append(Problema(nome, f"{base}.data", f"use {FORMATO_DATA} (no horário do canal)"))

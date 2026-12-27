@@ -51,13 +51,17 @@ class Instagram:
     def __init__(self, esperar=time.sleep):
         self.esperar = esperar
 
-    def publicar(self, video: Path, textos: Textos, data: datetime, modo: str, ia: bool = False) -> Resultado:
+    def publicar(self, video: Path, textos: Textos, data: datetime, modo: str, ia: bool = False,
+                 capa_ms: int | None = None) -> Resultado:
         # `ia` sem efeito aqui: o aviso vai no texto (o painel e o agendar exigem). Não confirmei um campo
         # equivalente na API de conteúdo do Instagram; ver docs/auditoria.
         token, usuario = _token()
         base = f"{BASE}/{VERSAO_GRAPH}"
         conteiner = _chamar("POST", f"{base}/{usuario}/media", {
             "media_type": "REELS", "upload_type": "resumable", "caption": textos.instagram, "access_token": token,
+            # O quadro da capa, em milissegundos; sem ele, o primeiro. cover_url pediria a imagem num servidor público.
+            # https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media
+            **({"thumb_offset": capa_ms} if capa_ms is not None else {}),
         })
         if not conteiner.get("id") or not conteiner.get("uri"):
             raise ErroRede("instagram: resposta sem contêiner de envio", False)

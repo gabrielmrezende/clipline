@@ -7,6 +7,8 @@ agendou ou pôs um vídeo em `video-final/`, o trabalho é dela e o automático 
 
 import hashlib
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from esteira import caminhos
@@ -69,7 +71,16 @@ def e_nosso(destino: Path, nome: str) -> bool:
     return gravada is not None and marcas(destino).get(nome) == gravada
 
 
-def _agendado(destino: Path, numero: int) -> bool:
+@contextmanager
+def mantendo(destino: Path, nome: str, base: Path | None = None) -> Iterator[None]:
+    """A esteira vai mudar o arquivo: se ele era o que ela tinha gravado, continua sendo. Se a pessoa mexeu, segue dela."""
+    nosso = e_nosso(destino, nome)
+    yield
+    if nosso:
+        registrar(destino, nome, base=base)
+
+
+def agendado(destino: Path, numero: int) -> bool:
     arquivo = Path(destino).parent / POSTAGENS
     if not arquivo.is_file():
         return False
@@ -88,7 +99,7 @@ def por_que_nao_refazer(destino: Path, numero: int) -> str | None:
         return "já tem vídeo em video-final/ (aprovado ou editado por você)"
     if (destino / TRABALHO / REGISTRO_APROVADO).exists():
         return "já foi aprovado"
-    if _agendado(destino, numero):
+    if agendado(destino, numero):
         return "já está agendado ou publicado"
     gravadas = ler(destino)
     if gravadas is None:

@@ -17,9 +17,11 @@ from esteira.aparencia import ALTURA_MAXIMA, ALTURA_MINIMA, ESTILOS, LEGENDAS, T
 from esteira.agente import ErroAgente
 from esteira.cartao import GANCHO_MAXIMO
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
+from esteira.creditos import atualizar as atualizar_creditos
 from esteira.falantes import palavras_do_intervalo
-from esteira.fazer import ENQUADRAMENTO, IDADE_DA_TRAVA, TRAVA, Andamento, Dependencias, Opcoes, Rodada, completar_imagens
+from esteira.fazer import ENQUADRAMENTO, IDADE_DA_TRAVA, TRAVA, Andamento, Dependencias, Opcoes, Rodada, completar_imagens, separar_capas
 from esteira.fluxo_imagens import chave_momento
+from esteira.imagens_no_video import no_corte
 from esteira.midia import ErroMidia
 from esteira.modelos import Corte
 from esteira.motor import Motor, Pendente, Pergunta
@@ -30,6 +32,7 @@ from esteira.pedidos import ARQUIVO as PEDIDOS, gravar_pedidos, ler_pedidos
 from esteira.publicar.fila import Ocupado, trava
 from esteira.publicar.post import conferir_textos, gravar_textos, ler_post, versao_dos_bytes
 from esteira.receita import VOLUME_MAXIMO, VOLUME_MINIMO, duracao_principal, ler_receita
+from esteira.textos import fala_da_legenda, problemas_com_a_fala
 from esteira.transcrever import carregar_glossario, ler_palavras
 
 CAMPOS_DE_TEXTO = ("youtube_titulo", "youtube_descricao", "instagram", "tiktok")
@@ -281,16 +284,19 @@ def _mudar_as_imagens(r: Rodada, corte: Corte, ajuste: Ajuste) -> None:
         completar_imagens(r, corte)
 
 
-def _mudar_os_textos(r: Rodada, corte: Corte, ajuste: Ajuste) -> None:
+def _mudar_os_textos(r: Rodada, corte: Corte, ajuste: Ajuste) -> list[str]:
     arquivo = r.destino(corte) / "post.md"
     musica = ler_receita(r.destino(corte) / TRABALHO).musica
     credito = musica.credito if musica else ""
     novos = {c: t if c == "youtube_titulo" else julgamento._com_credito(t, credito) for c, t in ajuste.textos.items()}
     textos = replace(ler_post(arquivo), **novos)
     problemas = conferir_textos(textos, credito or None, julgamento.REDES)
+    problemas += problemas_com_a_fala(novos, fala_da_legenda((r.destino(corte) / TRABALHO / "legenda.srt").read_text("utf-8")), credito=credito)
     if problemas:
         raise ErroAjuste("; ".join(problemas))
-    gravar_textos(arquivo, textos, base=r.pasta.parent)
+    with autoria.mantendo(r.destino(corte), "post.md", r.pasta):
+        gravar_textos(arquivo, textos, base=r.pasta.parent)
+    return atualizar_creditos(r.destino(corte), corte.numero, no_corte(r.destino(corte)), r.pasta)
 
 
 @fala.no_idioma_do_episodio
@@ -322,6 +328,9 @@ def aplicar(
             if ajuste.muda_o_video and deps.conferir is not None:
                 avisar("Conferindo o corte")
                 avisos += _conferir_de_novo(r, numero)
+            if ajuste.muda_o_video:
+                avisar("Separando os quadros da capa")
+                separar_capas(r, corte)
     except Pendente as espera:
         return Resultado("esperando", "1 pergunta espera a resposta do agente", pedidos=[espera])
     except Ocupado:
@@ -344,7 +353,7 @@ def _aplicar(r: Rodada, corte: Corte, ajuste: Ajuste, pasta_musicas: Path, avisa
     avisos: list[str] = []
     if ajuste.textos:
         avisar("Mudando os textos")
-        _mudar_os_textos(r, corte, ajuste)
+        avisos += _mudar_os_textos(r, corte, ajuste)
     if ajuste.sem_imagens or ajuste.tirar_imagens or ajuste.trocar_fotos:
         avisar("Mudando as imagens")
         _mudar_as_imagens(r, corte, ajuste)

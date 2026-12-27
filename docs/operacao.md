@@ -93,7 +93,7 @@ Gravar `aprovados.json` com os cortes escolhidos pela esteira. Marcar
 Os demais cortes vão só para TikTok e Shorts.
 
 ```json
-{"cortes": [{"numero": 1, "titulo": "...", "inicio": 724.12, "fim": 801.40, "clima": "leve", "instagram": true}]}
+{"cortes": [{"numero": 1, "titulo": "...", "inicio": 724.12, "fim": 801.40, "clima": "leve", "instagram": true, "gancho": "..."}]}
 ```
 
 Registrar em `candidatos.md` os trechos descartados e o motivo:
@@ -103,6 +103,8 @@ Registrar em `candidatos.md` os trechos descartados e o motivo:
 Tempo: 00:12:04 a 00:13:21 (1min17)
 Abertura: "..."
 Fim: "..."
+Nota: gancho 8 · autonomia 9 · clareza 7 · risco de contexto 9 · interesse 8
+Gancho na tela: "..."
 Por que funciona: ...
 Riscos: ...
 Clima da música: ...
@@ -220,7 +222,7 @@ como cada estilo fica, `estilos --amostra <pasta>`.
 ## 7. Imagens
 
 Ler `trabalho/legenda.srt` de cada corte e gravar `trabalho/pedidos.json` com
-4 a 6 momentos. Os tempos ficam em segundos, na linha do tempo do `corte.mp4`.
+3 a 6 momentos, ou nenhum se nada na fala pede imagem. Os tempos ficam em segundos, na linha do tempo do `corte.mp4`.
 Todo momento tem `nome`, um rótulo curto.
 
 ```json
@@ -302,14 +304,26 @@ pelo `trabalho/aprovado.json`). Nunca apaga nem altera um vídeo do dono, nem co
 ## 9. Textos e calendário
 
 Escrever `post.md` com título e descrição do YouTube, textos de Instagram e
-TikTok e a seção "Publicação sugerida". O `post.md` sai sem o aviso de IA e
-sem os créditos das fotos: os dois são decididos na publicação, a partir do
-vídeo final em `video-final/`.
+TikTok e a seção "Publicação sugerida". O `post.md` sai sem o aviso de IA, que é
+decidido na publicação, a partir do vídeo final em `video-final/`.
+
+O crédito das fotos (autor, licença e link) quem põe é a esteira, no fim dos três
+textos, toda vez que monta o corte: só o das fotos que estão no vídeo. Ela só mexe
+no `post.md` que ela mesma escreveu e que ninguém mudou. No que você escreveu à mão
+ou o dono editou, o `montar` e o `validar` dizem a linha que falta. Se não couber no
+limite da rede, o link sai e ficam o autor e a licença.
 
 A seção "Música" traz a faixa usada e o crédito exato da receita
 (`credito` no `montagem.json`). O mesmo crédito entra na descrição do YouTube
 e nos textos de Instagram e TikTok. Não buscar música no CapCut. Corte sem
 música não leva crédito.
+
+O guia de escrita é `skills/textos-e-calendario/references/textos.md`, o mesmo
+do automático. O `validar` confere cada `post.md` com a legenda do corte: o que
+está entre aspas precisa ter sido dito com as mesmas palavras. Ele mostra o que
+achou, sem mudar o código de saída: o texto é do dono do canal. Limites de
+hashtags: 5 no Instagram e 60 no YouTube (o `agendar` recusa mais). No TikTok,
+acima de 5 é só aviso.
 
 Sempre gerar `calendario.md` na pasta do episódio, sem esperar pedido:
 - TikTok e Shorts: todos os cortes, 1 a 2 por dia.
@@ -329,7 +343,8 @@ Antes de rodar, gravar em `nomes-suspeitos.json`, na pasta do episódio, os
 nomes que podem ter saído errados na legenda, comparando com
 `Contexto/glossario.md`. Formato: `{"4": ["Massa: conferir 'Felipe Massa'"]}`,
 com o número do corte como chave. O `revisao` e o painel mostram esses nomes
-nos alertas. Não editar o `revisao.md` à mão.
+nos alertas. O `fazer` já grava esse arquivo; no que ele fez, só acrescentar o que
+faltou. Não editar o `revisao.md` à mão.
 
 ```bash
 .venv\Scripts\python.exe -m esteira revisao "<pasta do episódio>"

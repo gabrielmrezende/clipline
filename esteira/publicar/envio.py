@@ -50,6 +50,8 @@ def enviar(pasta: Path, itens: list[Item], item: Item, video: Path, textos: Text
         extras = {"ia": True} if item.ia else {}  # só quem tem rótulo nativo recebe (YouTube e TikTok direto)
         if item.rede == "youtube" and extras_youtube:
             extras["extras"] = extras_youtube
+        if item.capa_ms is not None:
+            extras["capa_ms"] = item.capa_ms
         resultado = api.publicar(video, textos, datetime.fromisoformat(item.data), modo, **extras)
     except ErroRede as erro:
         item.tentativas += 1

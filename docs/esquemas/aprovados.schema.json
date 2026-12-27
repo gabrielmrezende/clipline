@@ -21,7 +21,8 @@
           "fim": { "type": "number", "description": "Segundos no episódio; fim de uma palavra; maior que inicio." },
           "clima": { "type": "string", "description": "Um dos climas da biblioteca de música (padrão: leve, tenso, inspirador, reflexivo)." },
           "instagram": { "type": "boolean", "default": false },
-          "data": { "type": "string", "pattern": "^$|^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$", "description": "AAAA-MM-DD HH:MM, no fuso do canal ([canal] fuso do clipline.toml; sem a chave, Brasília)." }
+          "data": { "type": "string", "pattern": "^$|^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$", "description": "AAAA-MM-DD HH:MM, no fuso do canal ([canal] fuso do clipline.toml; sem a chave, Brasília)." },
+          "gancho": { "type": "string", "maxLength": 60, "pattern": "^[^\\r\\n]*$", "description": "Texto dos primeiros segundos do corte, em uma linha. O que estiver entre aspas precisa ter sido dito no corte." }
         }
       }
     }

@@ -32,6 +32,7 @@ from esteira.publicar.post import (
     tem_quebra_de_linha,
 )
 from esteira.revisao import BlocoRevisao, dados_revisao
+from esteira.textos import conferir_post_do_corte
 
 roteador = APIRouter(prefix="/api")
 _TRAVA_GRAVACAO = threading.Lock()
@@ -207,11 +208,14 @@ def _avisos_de_formato(campos: CamposPost) -> list[str]:
     return avisos
 
 
+def _avisos_dos_textos(textos: Textos, pasta_corte: Path, bloco: BlocoRevisao) -> list[str]:
+    credito = _credito(pasta_corte)
+    problemas, para_ver = conferir_post_do_corte(pasta_corte, credito or "", textos)
+    return conferir_textos(textos, credito, set(bloco.redes)) + problemas + para_ver
+
+
 def _avisos_do_post(campos: CamposPost, pasta_corte: Path, bloco: BlocoRevisao) -> list[str]:
-    textos = Textos(**campos.model_dump())
-    return _avisos_de_formato(campos) + conferir_textos(
-        textos, _credito(pasta_corte), set(bloco.redes)
-    )
+    return _avisos_de_formato(campos) + _avisos_dos_textos(Textos(**campos.model_dump()), pasta_corte, bloco)
 
 
 @roteador.get("/episodios/{ep}/cortes/{n}/post")
@@ -232,7 +236,7 @@ def post_do_corte(ep: str, n: int, requisicao: Request) -> dict:
         "credito": credito,
         "redes": bloco.redes,
         "versao": lido.versao,
-        "avisos": conferir_textos(lido.textos, credito, set(bloco.redes)),
+        "avisos": _avisos_dos_textos(lido.textos, pasta_corte, bloco),
         "erro": None,
     }
 

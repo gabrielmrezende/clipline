@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from pathlib import Path
 
+from esteira import capa
 from esteira.caminhos import AUTOMACAO, CORTES
 from esteira.cortar import ler_aprovados, pasta_do_corte
 from esteira.publicar.config import ler_modos
@@ -10,7 +11,7 @@ from esteira.publicar.post import ErroPost, ler_extras_youtube, ler_post
 
 TRAVA = AUTOMACAO / "publicar.trava"
 INTERROMPIDO = "envio interrompido: confira no app e use publicar marcar"
-MUDOU = "o vídeo ou o texto mudou depois da confirmação; agende de novo"
+MUDOU = "o vídeo, o texto ou a miniatura mudou depois da confirmação; agende de novo"
 
 __all__ = ["MAX_TENTATIVAS", "rodar_episodio", "rodar_tudo"]
 
@@ -34,7 +35,8 @@ def _material(pasta: Path, numero: int):
     if len(videos) != 1:
         raise ErroPost(f"video-final/ com {len(videos)} vídeos: deixe exatamente um")
     post = pasta_corte / "post.md"
-    return videos[0], ler_post(post), ler_extras_youtube(post)
+    escolhida, _ = capa.para_publicar(pasta_corte, videos[0])
+    return videos[0], ler_post(post), capa.extras_com_capa(ler_extras_youtube(post), escolhida)
 
 
 def rodar_episodio(pasta: Path, agora: datetime, modos: dict, redes_api: dict) -> list[str]:

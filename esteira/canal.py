@@ -160,6 +160,7 @@ estilo = "{ESTILO_DE_CANAL_NOVO}"
 
 [legenda]
 altura = {ALTURA_LIVRE}                      # pixels do topo (de 1920): fora do nome da conta e do texto do post nos aplicativos
+corrigir_nomes = true              # nome próprio que a transcrição errou sai certo, se outra fonte confirmar a grafia
 
 [enquadramento]
 quadro = "cheio"                   # quem fala ocupa a tela inteira; "faixa" = uma faixa no meio, sobre o desfoque
