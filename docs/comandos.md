@@ -19,6 +19,7 @@ para um corte só, e o resultado sai por corte: `ok`, `ok com alertas: ...` ou `
 |---|---|
 | `fazer <link, arquivo ou pasta>` | Faz tudo, sem perguntas no caminho. Rodar de novo continua de onde parou |
 | `refazer <pasta> --numero N "pedido"` | Muda um corte pronto, em texto livre ou pelas opções |
+| `traduzir <pasta> --para en` | A legenda dos cortes prontos em outro idioma, num arquivo `.srt` ou na tela |
 | `conferir-corte <pasta>` | Mede os cortes prontos e diz o que está errado, em que segundo e o conserto |
 | `estilos` | Mostra as aparências de legenda. Com `--amostra`, desenha cada uma num vídeo seu |
 | `capa <pasta>` | Separa três quadros bons de cada corte para a capa; você escolhe um |
@@ -58,6 +59,20 @@ Códigos de saída: `0` pronto, `3` esperando respostas da sessão, `1` parado o
 | `--foto CHAVE=BUSCA` | Procura outra foto para esse momento |
 | `--motor`, `--modelo` | Os mesmos do `fazer`, para entender o pedido em texto |
 | `--json` | Resposta em JSON; o andamento vai para o stderr |
+
+**`traduzir`**
+
+| Opção | Para quê |
+|---|---|
+| `--para IDIOMA` | Obrigatória. O código do idioma: `en`, `es`, `fr`, `it`, `de`... |
+| `--numero N` | Só este corte |
+| `--video` | Monta também `corte.en.mp4`, com a legenda e o gancho no outro idioma. O `corte.mp4` não muda |
+| `--motor`, `--modelo`, `--json` | Os mesmos do `fazer` |
+
+Os arquivos ficam em `legendas/`, na pasta do corte: um `.srt` com a fala original e um com a tradução, prontos para subir no
+YouTube como legenda. A voz continua a da pessoa. O comando avisa quando a tradução perdeu uma negação ou quando a
+transcrição parece errada, para você ouvir o trecho antes de publicar. Em idiomas de outro alfabeto (árabe, hindi, chinês,
+japonês, coreano, tailandês) sai só o `.srt`.
 
 **`conferir-corte`** ([`conferencia.md`](conferencia.md)): `--numero N`, `--sem-ouvir` (não transcreve o corte de novo, mais
 rápido) e `--json`.

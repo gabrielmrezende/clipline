@@ -202,6 +202,7 @@ flowchart TB
 | `episodio.py` | Cria a pasta do episódio e o `episodio.json`; recusa vídeo sem som e pasta que já pertence a outro vídeo. |
 | `transcrever.py` | Whisper na GPU, com recuo em falta de memória. Lê nomes do glossário. |
 | `vozes.py` | O comando `vozes`: escolhe o caminho (pyannote ou local) e grava `vozes.json`. |
+| `traduzir.py` | Comando `traduzir`: a legenda de um corte pronto em outro idioma, frase por frase, no `.srt` ou na tela. |
 | `volume.py` | Volume por pessoa: mede cada voz do corte e sobe quem fala mais baixo. |
 | `ruido.py` | Barulho de fundo: mede cada corte e, só quando atrapalha a fala, deixa rua e chiado 14 dB mais baixos. |
 | `microfones.py` | Voz gravada num canal só: mede os dois lados e junta. Estéreo de verdade não muda. |

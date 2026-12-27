@@ -53,6 +53,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   sentido e um gancho escrito nos primeiros segundos. `clipline estilos --amostra` desenha os quatro no seu vídeo.
 - `refazer --estilo`, `--legenda-tamanho`, `--legenda-altura`, `--gancho` e `--sem-gancho` mudam um corte só.
 - `clipline capa`: três quadros bons de cada corte para a capa, e você escolhe.
+- `clipline traduzir <pasta> --para en`: a legenda dos cortes prontos em outro idioma, num `.srt` para subir na rede e, com
+  `--video`, na tela de um segundo arquivo. O agente traduz a frase inteira, no tamanho que dá para ler; o programa confere
+  números, negações e tamanho, e avisa quando a transcrição parece errada.
 
 ### Imagens
 - `[imagens] busca = "conferida"`: confirma na Wikidata quem é a pessoa citada, procura também na NASA quando o assunto é
