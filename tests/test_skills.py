@@ -14,7 +14,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 SKILLS = sorted(p.parent for p in (RAIZ / "skills").glob("*/SKILL.md"))
 NOMES = {
     "editar-video", "preparar-ambiente", "aprender-estilo", "escolher-cortes", "gancho-e-ritmo", "momentos-de-imagem",
-    "legenda-e-som", "conferir-corte", "textos-e-calendario",
+    "legenda-e-som", "conferir-corte", "textos-e-calendario", "criar-video",
 }
 
 
@@ -71,7 +71,7 @@ def test_cabecalho_e_links(pasta):
         assert (RAIZ / doc).is_file(), doc
 
 
-def test_sao_nove_e_o_agents_cita_todas():
+def test_o_agents_cita_todas():
     regras = (RAIZ / "AGENTS.md").read_text("utf-8")
     assert {p.name for p in SKILLS} == NOMES and all(f"`{n}`" in regras for n in NOMES)
     assert "@AGENTS.md" in (RAIZ / "CLAUDE.md").read_text("utf-8")

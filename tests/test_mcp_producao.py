@@ -273,7 +273,10 @@ def test_do_video_ao_corte_pronto_pelo_protocolo(mundo):  # noqa: F811
                 return r.content
 
             estado = json.loads((await chamar("fazer", alvo=str(mundo.video), quantos=1))[0].text)
-            for _ in range(6):
+            for _ in range(40):
+                if estado["estado"] == "fazendo":  # o computador está ocupado: a chamada volta antes do fim, como na vida real
+                    estado = json.loads((await chamar("andamento", esperar=60))[0].text)
+                    continue
                 if estado["estado"] != "esperando":
                     break
                 for nome in estado["perguntas"]:

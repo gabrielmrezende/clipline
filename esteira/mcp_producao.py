@@ -25,11 +25,13 @@ from esteira import caminhos, conferencia, motor
 from esteira.aparencia import ALTURA_MAXIMA, ALTURA_MINIMA, ESTILOS, TAMANHO_MAXIMO, TAMANHO_MINIMO
 from esteira.cartao import GANCHO_MAXIMO
 from esteira.cortar import CORTE_MP4, TRABALHO
+from esteira.estudio.projeto import ARQUIVO as ARQUIVO_DO_PROJETO
 from esteira.fazer import ERRO, ESPERANDO, FAZENDO, PASSOS, PRONTO, e_link, ler_andamento
 from esteira.imagens_no_video import no_corte
 from esteira.mcp_base import ErroFerramenta, dados, protegida
 from esteira.musica import CLIMAS_VALIDOS
 from esteira.olhar import desenhar_folha, escolher_quadros
+from esteira.painel.estudio import PASSO as PASSO_DO_ESTUDIO
 from esteira.painel.producao import BAIXANDO, ambiente_do_processo, executar_no_computador, frase_do_erro, ler_saida
 from esteira.receita import duracao_principal, ler_receita
 
@@ -43,6 +45,10 @@ QUE_FAZER = {
     FAZENDO: "Ainda trabalhando. Chame andamento de novo; o que já ficou pronto está guardado.",
     ESPERANDO: "Leia cada uma das perguntas com ler_pergunta e responda com responder. O trabalho continua sozinho depois da última.",
     PRONTO: "Pronto. Use ver_corte para olhar cada corte e diga ao dono onde estão os vídeos. Aprovar e publicar é com ele, no painel.",
+}
+DO_ESTUDIO = {
+    "previa": "A prévia está pronta. Olhe com ver_video, ajuste com mudar_video se precisar, e termine com exportar_video.",
+    PRONTO: "O vídeo final está pronto e conferido. Diga à pessoa onde ele está. Publicar é com ela.",
 }
 
 Alvo = Annotated[str, Field(description=(
@@ -85,8 +91,8 @@ class Trabalhos:
             baixado = BAIXANDO.search(linha)
             if baixado:
                 self._dizer(f"{PASSOS['video']}: {float(baixado.group(1)):.0f}%")
-            elif linha.startswith(tuple(PASSOS.values())):
-                self._dizer(linha)
+            elif linha.startswith(tuple(PASSOS.values())) or PASSO_DO_ESTUDIO.match(linha):
+                self._dizer(linha.strip())
 
         try:
             self._executar(argumentos, ouvir, self._parar, ambiente_do_processo("mcp"))
@@ -166,7 +172,10 @@ class Producao:
         for campo in ("cortes", "avisos"):
             if visto.get(campo):
                 resposta[campo] = visto[campo]
-        resposta["proximo"] = QUE_FAZER.get(visto["estado"], "Leia a mensagem: ela diz o que falta e de quem é a decisão.")
+        if visto.get("projeto"):
+            resposta |= {c: visto[c] for c in ("projeto", "arquivo", "segundos", "origem", "creditos", "achados") if visto.get(c)}
+        guia = QUE_FAZER | DO_ESTUDIO if visto.get("projeto") else QUE_FAZER
+        resposta["proximo"] = guia.get(visto["estado"], "Leia a mensagem: ela diz o que falta e de quem é a decisão.")
         return resposta
 
     @protegida
@@ -206,11 +215,24 @@ class Producao:
             resposta["perguntas"] = visto.get("perguntas") or []
         return resposta
 
+    def _pasta_da_pergunta(self, nome: str) -> Path:
+        """Um episódio ou, com o mesmo nome dado em andamento, um vídeo do Estúdio."""
+        from esteira.estudio import projeto as projetos
+
+        try:
+            return self._pasta(nome)
+        except ErroFerramenta:
+            try:
+                return projetos.achar(nome).pasta
+            except projetos.ErroProjeto:
+                pass
+            raise
+
     def _arquivos_da_pergunta(self, episodio: str, pergunta: str) -> tuple[Path, Path]:
         nome = (pergunta or "").strip().removesuffix(".pedido.md")
         if not NOME_DE_PERGUNTA.fullmatch(nome):
             raise ErroFerramenta("pergunta inválida: use o nome que veio em andamento")
-        pasta = self._pasta(episodio) / motor.PASTA
+        pasta = self._pasta_da_pergunta(episodio) / motor.PASTA
         pedido = pasta / f"{nome}.pedido.md"
         if not pedido.is_file():
             raise ErroFerramenta(f"não há pergunta {nome} neste episódio: veja andamento")
@@ -234,8 +256,10 @@ class Producao:
         aparecer em andamento, com o motivo no fim do texto da pergunta."""
         pedido, arquivo = self._arquivos_da_pergunta(episodio, pergunta)
         texto = json.dumps(resposta, ensure_ascii=False, indent=2) + "\n"
-        caminhos.gravar_atomico(self._escrita(arquivo), texto, newline="\n")
         pasta = pedido.parent
+        do_estudio = (pasta.parent / ARQUIVO_DO_PROJETO).is_file()
+        destino = caminhos.garantir_escrita(arquivo, base_extra=pasta.parent) if do_estudio else self._escrita(arquivo)
+        caminhos.gravar_atomico(destino, texto, newline="\n")
         do_trabalho = self.trabalhos.esperar(0) if self.trabalhos.argumentos else {}
         if do_trabalho.get("estado") == FAZENDO:
             return {"guardada": True, "mensagem": "Guardada. Há outro trabalho em andamento; esta entra quando ele terminar."}
@@ -246,7 +270,11 @@ class Producao:
         faltam = [n for n in nomes if NOME_DE_PERGUNTA.fullmatch(n) and not (pasta / f"{n}.resposta.json").is_file()]
         if faltam:
             return {"guardada": True, "faltam": faltam}
-        argumentos = self.trabalhos.argumentos if deste else ["fazer", str(pasta.parent), "--motor=sessao", "--json"]
+        if do_estudio:  # os arquivos e ajustes já estão no projeto: repetir o pedido inteiro criaria outro vídeo
+            so_a_previa = ["--previa"] if not deste or "--previa" in self.trabalhos.argumentos else []
+            argumentos = ["criar", f"--projeto={pasta.parent.name}", *so_a_previa, "--motor=sessao", "--json"]
+        else:
+            argumentos = self.trabalhos.argumentos if deste else ["fazer", str(pasta.parent), "--motor=sessao", "--json"]
         return {"guardada": True, **self._comecar(argumentos)}
 
     @staticmethod
