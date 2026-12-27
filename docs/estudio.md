@@ -25,6 +25,10 @@ Em `sem-rosto` e `historia`, a sua gravação é o melhor caminho: a voz do comp
 encurtado nem reescrito. Em `historia`, uma linha que começa com um nome e dois-pontos (`Ana: Quem está aí?`) ganha outra
 voz.
 
+Também em `sem-rosto` e `historia`, o ajuste "Buscar fotos livres" procura no Wikimedia Commons uma foto para a frase sem imagem sua.
+Ela só procura coisa e lugar, nunca pessoa. O crédito vai para `creditos.txt`, e a proposta pede que você confira cada foto. Pelo
+terminal, o download só acontece com `[automatico] fotos_livres = true`.
+
 Em `cinematografico`, a câmera lenta só entra em vídeo gravado com 50 quadros por segundo ou mais. Em `antes-e-depois`, as
 fotos só são alinhadas quando o programa tem certeza de que mostram o mesmo ângulo; senão, ele avisa.
 

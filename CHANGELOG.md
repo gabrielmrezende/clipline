@@ -10,6 +10,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - Dez Skills, cada uma com quatro presets: fala com legenda, cortes de um vídeo longo, vitrine de produto, anúncio de criador,
   montagem de cinema, narração sem rosto, tipografia animada, tela dividida, história com virada e antes e depois.
 - Cada decisão da proposta diz o motivo e de que trecho do arquivo ela saiu. Até três versões para comparar.
+- Nas Skills narradas, `fotos_livres` procura no Wikimedia uma foto de coisa ou lugar para a frase sem imagem, com o crédito. Desligado
+  por padrão, e só baixa com a autorização do dono do canal ou o pedido feito no painel.
 - Narração por computador, na sua máquina, em fase experimental. O vídeo avisa que a voz é de computador.
 - `clipline fazer --estilo impacto`: a aparência dos cortes daquele episódio. Sem a opção, vale a do canal, como antes.
 

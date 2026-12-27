@@ -107,6 +107,13 @@ nome = { pt = "Barra de andamento", en = "Progress bar" }
 
 # Os da narração.
 
+[parametros.fotos_livres]
+tipo = "sim_nao"
+padrao = false
+grupo = "imagem"
+nome = { pt = "Buscar fotos livres", en = "Find free photos" }
+ajuda = { pt = "Para a frase sem imagem sua, procura no Wikimedia uma foto de coisa ou lugar que pode ser usada, e põe o crédito no arquivo de créditos. Confira cada uma.", en = "For sentences without an image of yours, looks on Wikimedia for a reusable photo of a thing or place and adds the credit to the credits file. Check each one." }
+
 [parametros.voz]
 tipo = "escolha"
 padrao = "pt-m1"

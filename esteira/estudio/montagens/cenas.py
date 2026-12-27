@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from esteira.estudio.linha import Linha, Movimento, Texto, Transicao, Trilha, Visual, micros
-from esteira.estudio.montagens import Contexto, Visto, ficha as fichas, foto_de_produto as fotos, locucao, pecas
+from esteira.estudio.montagens import Contexto, Visto, ficha as fichas, foto_de_produto as fotos, fotos_livres, locucao, pecas
 from esteira.estudio.montagens.locucao import NaLinha
 from esteira.quebra import chave
 
@@ -51,6 +51,10 @@ def perguntar(c: Contexto) -> str:
 """ if _e_historia(c) else f"""- `titulo`: até {TITULO_MAXIMO} letras, só com palavras do roteiro. Vazio, se a primeira frase já prende sozinha.
 """
     campos = '"gancho": 1, "virada": 0, ' if _e_historia(c) else ""
+    livres = f"""  `tela` "busca": uma foto de licença livre da internet, quando nenhuma imagem da pessoa serve. `busca` tem de 1 a 5 palavras em inglês
+  que dizem o objeto, o lugar ou a cena, como "old bakery oven". Nunca o nome nem a descrição de uma pessoa, uma marca ou um fato que a
+  foto pareceria provar. No máximo {fotos_livres.NO_MAXIMO} buscas diferentes.
+""" if fotos_livres.pedida(c) else ""
     return f"""\
 Você escolhe o que aparece na tela enquanto uma narração é ouvida. O roteiro já está pronto: não mude, não corte e não acrescente nada.
 
@@ -61,7 +65,7 @@ Escolha:
   `tela` "cartao": as palavras mais fortes da frase, grandes. `texto` tem até {CARTAO_MAXIMO} letras e só palavras dessa frase, na ordem dela,
   sem tirar um "não" nem uma condição.
   `tela` "numero": quando a frase tem um número que importa. `texto` é só o número com a unidade, como está na frase.
-  A mesma imagem pode seguir por duas ou três frases do mesmo assunto. Não use mais de dois cartões seguidos se há imagem que sirva.
+{livres}  A mesma imagem pode seguir por duas ou três frases do mesmo assunto. Não use mais de dois cartões seguidos se há imagem que sirva.
 {historia}- `motivo`: uma frase, o caminho que as cenas fazem.
 
 Pedido da pessoa: {c.projeto.pedido or "nenhum"}
@@ -89,7 +93,9 @@ def conferir(plano: dict, c: Contexto) -> list[str]:
     problemas = []
     for x, frase in zip(cenas, frases):
         onde, texto = f"cena {x['frase']}", x.get("texto") or ""
-        if x.get("tela") not in TELAS:
+        if x.get("tela") == "busca" and fotos_livres.pedida(c):
+            problemas += [f"{onde}: {p}" for p in fotos_livres.conferir_busca(x.get("busca"))]
+        elif x.get("tela") not in TELAS:
             problemas.append(f"{onde}: tela {x.get('tela')!r}; use {', '.join(TELAS)}")
         elif x["tela"] == "imagem":
             if not isinstance(x.get("imagem"), int) or not 1 <= x["imagem"] <= quantas:
@@ -307,6 +313,7 @@ def montar(c: Contexto, plano: dict) -> Linha:
         from esteira.estudio.projeto import ErroProjeto
 
         raise ErroProjeto("não achei fala nem texto: escreva o roteiro ou envie a gravação da sua narração")
+    plano = fotos_livres.trazer(c, plano, lambda n: _curto(fala.frases[n].texto))
     historia = _e_historia(c)
     virada = max(0, int(plano.get("virada") or 0) - 1) if historia else 0  # a primeira frase não tem de onde virar
     silencio = float(c["silencio_da_virada"]) if historia else 0.0

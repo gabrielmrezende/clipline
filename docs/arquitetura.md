@@ -213,6 +213,7 @@ flowchart TB
 | `ruido.py` | Barulho de fundo: mede cada corte e, só quando atrapalha a fala, deixa rua e chiado 14 dB mais baixos. |
 | `microfones.py` | Voz gravada num canal só: mede os dois lados e junta. Estéreo de verdade não muda. |
 | `vozes_locais.py` | Diarização na CPU, sem conta: turnos, assinatura de voz e agrupamento. Baixa e confere os modelos. |
+| `estudio/montagens/fotos_livres.py` | Foto de coisa ou lugar no Wikimedia para a frase sem imagem, com o crédito; só com autorização. |
 | `estudio/montagens/cinema.py`, `comparacao.py` | As Skills cinematográfico (planos com papel, corte na batida) e antes e depois (alinhamento e revelação). |
 | `estudio/montagens/cenas.py`, `locucao.py` | As Skills sem rosto e história: a narração em frases com tempo, e uma cena para cada uma. |
 | `estudio/voz.py` | A narração do Estúdio, por computador e na CPU: vozes genéricas, download do modelo, uma frase por vez no WAV, com o tempo de cada uma. |
