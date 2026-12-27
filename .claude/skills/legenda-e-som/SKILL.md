@@ -13,13 +13,22 @@ aplicativo, se a voz está baixa e o que não se ouve.
 | Problema | Conserto |
 |---|---|
 | Nome próprio errado | Escreva a forma certa em `../Contexto/glossario.md`: vale para as próximas transcrições. No corte pronto, corrija o texto no painel, em Edição avançada |
-| Palavra errada num corte | Painel, Edição avançada, Legenda. Só o texto muda; os tempos ficam |
+| Palavra errada num corte | Veja no `trabalho/edicoes.md` se a segunda escuta já mexeu ali. Painel, Edição avançada, Legenda. Só o texto muda; os tempos ficam |
 | Atrás do nome da conta e do texto do post | Num corte: `esteira refazer "<pasta>" --numero N "legenda mais para cima"`. Em todos: `[legenda] altura = 1240` no `clipline.toml` (quem aplica é o dono) |
 | Pequena, grande, outro estilo ou sem gancho, num corte | `esteira refazer "<pasta>" --numero N` com `"legenda maior"`, `"muda o estilo para impacto"` ou `"sem gancho"` |
 | Outra cara em todos os cortes | `esteira estilos --amostra "<pasta>"` mostra os quatro no vídeo dele. O dono escolhe e cola `[visual] estilo` no `clipline.toml` |
 | Some enquanto há foto na tela | `[legenda] sobre_imagens = true`, idem. Nos estilos novos já é assim |
 
 A legenda diz o que a pessoa disse. Não melhore a frase, não troque palavrão, não complete o que ficou no ar.
+
+### A pergunta `NN-escuta`
+
+O `fazer` ouve cada trecho de novo e pergunta o que a pessoa falou onde as escutas não combinam. Para responder bem:
+
+- Leia a fala inteira e escolha a versão que cabe na frase. O número de votos ajuda, mas o mesmo erro se repete.
+- Procure em "outras" a palavra que não existe ou não cabe, mesmo sem ponto marcado: às vezes todas as escutas erram igual.
+- "Não" e número: na dúvida, fique com o que está escrito e ponha em "duvidas". A pessoa ouve e decide.
+- Resposta recusada volta com o motivo no fim do pedido. Não force: quem não ouviu não inventa.
 
 ## Som
 

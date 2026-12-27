@@ -5,7 +5,7 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
-from esteira import config, enfase, fala, tiradas
+from esteira import config, correcoes, enfase, fala, tiradas
 from esteira.aparencia import resolver
 from esteira.caminhos import CONTEXTO, ENCERRAMENTOS, MUSICAS, gravar_atomico
 from esteira.enquadrar import _mmss
@@ -214,6 +214,7 @@ def preparar_episodio(
             if aviso_silencio:
                 alertas.append(aviso_silencio)
             faixas = _preparar_um(destino, corte, palavras, nomes, tem_som, video)
+            correcoes.anotar(pasta, pasta_de_trabalho(destino), faixas)
             alertas = [_no_tempo_do_corte(a, corte, faixas) for a in alertas]
             if not (destino / TRABALHO / "enquadramento.json").exists():
                 alertas.append(SEM_ENQUADRAMENTO)

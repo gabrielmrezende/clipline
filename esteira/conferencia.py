@@ -15,13 +15,13 @@ import difflib
 import json
 import re
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
-from esteira import caminhos, certeza, conferir_quadro, config, fala, foto_em_cima, idiomas, som
+from esteira import caminhos, certeza, conferir_quadro, config, correcoes, fala, foto_em_cima, idiomas, som
 from esteira.aparencia import resolver
 from esteira.caminhos import FONTES
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
@@ -35,6 +35,7 @@ from esteira.na_tela import janelas, onde_aparece
 from esteira.planos import Plano, dividir_em_segmentos
 from esteira.quadro import FAIXA, Fonte, disposicao
 from esteira.receita import VOLUME_MINIMO, ImagemNoVideo, Receita, duracao_principal, ler_receita
+from esteira.segunda_escuta import SemEscuta, mesma_fala, modos_da_escuta, muda_o_sentido, ouvir_ondas, whisper
 from esteira.transcrever import ler_palavras
 
 ARQUIVO = "conferencia.json"
@@ -61,6 +62,10 @@ MARGEM_LATERAL = 40
 BASE_DOS_APPS = 1500  # y em que o Shorts e os Reels começam a cobrir o vídeo (o TikTok começa em 1440)
 PERDIDAS_SEGUIDAS = 3
 DIFERENCA_AVISO, DIFERENCA_FALHA = 0.08, 0.15
+OUVIU = 0.7  # parte das palavras do ponto que a escuta precisa trazer para valer como ouvido
+PONTOS_OUVIDOS = 6  # pontos ouvidos de novo num corte: cada um custa cerca de 1 segundo na placa
+TROCAS_MOSTRADAS = 5
+FOLGA_DO_PONTO = 2.0  # s ouvidos antes e depois do ponto: sozinha, uma palavra solta quase nunca é entendida
 COMECO_MAXIMO = 0.6
 PALAVRAS_NO_GANCHO = 5
 JANELA_DO_GANCHO = 3.0
@@ -69,6 +74,9 @@ SEM_MUDANCA = 25.0
 TAMANHO_DA_FONTE = 90  # Fontsize do .ass: a altura de cada linha
 CORPO_DA_FONTE = 57.4  # o corpo da Montserrat que o libass desenha com esse Fontsize (medido num quadro de verdade)
 QUADROS_DA_FOLHA = 8
+
+# (de, até) em segundos do corte -> as palavras ouvidas no corte pronto e no vídeo original, uma lista por escuta
+Reescuta = Callable[[float, float], tuple[list[list[str]], list[list[str]]]]
 
 
 @dataclass
@@ -89,6 +97,7 @@ class Relatorio:
     video: str = ""  # tamanho:data do corte.mp4 conferido
     data: str = ""
     versao: int = VERSAO
+    fala: list[dict] = field(default_factory=list)  # o que a segunda escuta corrigiu (`correcoes.no_corte`)
 
     @property
     def aprovado(self) -> bool:
@@ -433,6 +442,11 @@ def julgar_pontas(palavras: list[Palavra], corte: Corte) -> list[Item]:
     return itens or [Item("pontas", OK, "começa e termina em frase inteira")]
 
 
+def _escritas(cues: list[Cue]) -> list[str]:
+    """As mesmas palavras de `_da_legenda`, como estão na tela."""
+    return [p for cue in cues for p in " ".join(cue.linhas).split() if _chave(p)]
+
+
 def _da_legenda(cues: list[Cue]) -> list[tuple[str, float]]:
     """(palavra normalizada, segundo) de cada palavra da legenda."""
     saida = []
@@ -446,30 +460,114 @@ def _da_legenda(cues: list[Cue]) -> list[tuple[str, float]]:
     return saida
 
 
-def julgar_palavras(cues: list[Cue], ouvidas: list[str], tem_musica: bool = False) -> list[Item]:
-    """O corte pronto, ouvido de novo, contra a legenda. Palavra trocada costuma ser o ouvido da máquina; várias
-    seguidas que sumiram são fala perdida."""
+def _ouviu(palavras: list[str], escutas: list[list[str]]) -> bool:
+    """Alguma das escutas tem quase todas as palavras, na ordem?"""
+    procuradas = list(map(_chave, palavras))
+    for ouvidas in escutas:
+        blocos = difflib.SequenceMatcher(None, procuradas, ouvidas, autojunk=False).get_matching_blocks()
+        if sum(b.size for b in blocos) >= OUVIU * len(procuradas):
+            return True
+    return False
+
+
+def _seguidas(palavras: list[str], escutas: list[list[str]]) -> bool:
+    """Todas, sem nada no meio: "porque tem" não está em "porque não tem"."""
+    procuradas, n = list(map(_chave, palavras)), len(palavras)
+    return any(ouvidas[i:i + n] == procuradas for ouvidas in escutas for i in range(len(ouvidas) - n + 1))
+
+
+def _faltando(
+    ditas: list[str], em: float, fim: float, tem_musica: bool, de_novo: Reescuta | None,
+) -> Item | None:
+    """O que a legenda diz e a escuta do corte não trouxe. None: ouvindo só esse ponto, está lá."""
+    texto = " ".join(ditas[:8])
+    conserto = "ouça esse ponto; se a música cobre a voz, peça \"música mais baixa\" em Refazer"
+    if de_novo is None:
+        return Item("palavras", FALHA, f"não se ouve \"{texto}\" em {_tempo(em)}", conserto, em,
+                    "volume" if tem_musica else "")
+    no_corte, na_fonte = de_novo(em, fim)
+    if _ouviu(ditas, no_corte):
+        return None
+    if tem_musica and _ouviu(ditas, na_fonte):
+        return Item("palavras", FALHA, f"a música cobre \"{texto}\" em {_tempo(em)}", conserto, em, "volume")
+    if _ouviu(ditas, na_fonte):
+        return Item("palavras", AVISO, f"\"{texto}\" quase não se ouve em {_tempo(em)}", "ouça esse ponto no corte", em)
+    return Item("palavras", FALHA, f"a legenda diz \"{texto}\" em {_tempo(em)}, e não ouvi isso nem no vídeo original",
+                "ouça esse ponto e corrija a legenda no painel", em)
+
+
+def _sobrando(
+    legenda: list[str], ouvidas: list[str], em: float, fim: float, muda: bool, de_novo: Reescuta | None,
+) -> Item | None:
+    """O que se ouve e a legenda não tem (ou tem ao contrário). None: ouvindo só esse ponto, ela está certa."""
+    na_fonte = de_novo(em, fim)[1] if de_novo is not None else []
+    if de_novo is not None and not (_seguidas if muda else _ouviu)(ouvidas, na_fonte):
+        return None
+    dito, conserto = " ".join(ouvidas[:8]), "ouça esse ponto e corrija a legenda no painel"
+    if muda:
+        certeza_da_troca = de_novo is not None and not _seguidas(legenda, na_fonte)
+        return Item("palavras", FALHA if certeza_da_troca else AVISO,
+                    f"a legenda pode dizer o contrário em {_tempo(em)}: ela tem \"{' '.join(legenda)}\", e ouvi "
+                    f"\"{dito}\"", conserto, em)
+    return Item("palavras", FALHA if de_novo else AVISO, f"falta na legenda \"{dito}\" em {_tempo(em)}", conserto, em)
+
+
+def julgar_palavras(
+    cues: list[Cue], ouvidas: list[str], tem_musica: bool = False, idioma: str = idiomas.PADRAO,
+    de_novo: Reescuta | None = None, decididos: Sequence[tuple[float, float]] = (),
+) -> list[Item]:
+    """O corte pronto, ouvido de novo, contra a legenda, nos dois sentidos: o que ela diz e não se ouve, e o que se ouve
+    e ela não diz. Uma escuta só também erra: antes de acusar, `de_novo` ouve só aquele ponto, no corte e no vídeo
+    original (sem música). `decididos`: os pontos do corte em que alguém já ouviu e decidiu a legenda."""
     esperadas = _da_legenda(cues)
     if not esperadas:
         return []
-    chaves, ouvido = [c for c, _ in esperadas], [c for c in map(_chave, ouvidas) if c]
-    iguais, sumidas = 0, []
+    textos = [p for p in ouvidas if _chave(p)]
+    chaves, ouvido, escritas = [c for c, _ in esperadas], list(map(_chave, textos)), _escritas(cues)
+    iguais, achados, trocas = 0, [], []
     for operacao, a, b, c, d in difflib.SequenceMatcher(None, chaves, ouvido, autojunk=False).get_opcodes():
         if operacao == "equal":
             iguais += b - a
-        elif (b - a) - (d - c) >= PERDIDAS_SEGUIDAS:
-            sumidas.append((a, b))
+            continue
+        em, fim = esperadas[min(a, len(esperadas) - 1)][1], esperadas[min(b, len(esperadas) - 1)][1]
+        na_legenda, no_som = " ".join(escritas[a:b]), " ".join(textos[c:d])
+        if mesma_fala(na_legenda, no_som, idioma):
+            iguais += b - a
+            continue
+        diferente = f"\"{na_legenda or 'nada'}\" por \"{no_som or 'nada'}\" em {_tempo(em)}"
+        if (b - a) - (d - c) >= PERDIDAS_SEGUIDAS:
+            achados.append((False, diferente, b - a, lambda ditas=escritas[a:b], em=em, fim=fim: _faltando(
+                ditas, em, fim, tem_musica, de_novo)))
+        elif any(de - 0.3 <= em <= ate + 0.3 for de, ate in decididos):
+            continue
+        elif (muda := muda_o_sentido(na_legenda, no_som, idioma)) or (d - c) - (b - a) >= PERDIDAS_SEGUIDAS:
+            vizinha = 1 if muda else 0  # um "não" solto se ouve em qualquer lugar: vai com a palavra de cada lado
+            x, y = escritas[max(0, a - vizinha):b + vizinha], textos[max(0, c - vizinha):d + vizinha]
+            achados.append((muda, diferente, b - a, lambda x=x, y=y, em=em, fim=fim, m=muda: _sobrando(
+                x, y, em, fim, m, de_novo)))
+        elif a < b and c < d:
+            trocas.append(diferente)
+    achados.sort(key=lambda achado: not achado[0])  # o que muda o sentido vem antes do limite
+    itens = []
+    for _, _, quantas, julgar in achados[:PONTOS_OUVIDOS]:
+        if (item := julgar()) is not None:
+            itens.append(item)
+        else:  # quem errou foi a primeira escuta do corte
+            iguais += quantas
+    trocas = [diferente for _, diferente, _, _ in achados[PONTOS_OUVIDOS:]] + trocas
+    itens = [i for i in itens if i.estado == FALHA] or itens
+    if itens:
+        return itens[:3]
     diferenca = 1 - iguais / len(chaves)
-    acao = "volume" if tem_musica else ""
-    conserto = "ouça esse ponto; se a música cobre a voz, peça \"música mais baixa\" em Refazer"
-    if sumidas:
-        a, b = sumidas[0]
-        return [Item("palavras", FALHA, f"não se ouve \"{' '.join(chaves[a:b][:8])}\" em {_tempo(esperadas[a][1])}", conserto, esperadas[a][1], acao)]
+    lista = f". Ouvi diferente: {'; '.join(trocas[:TROCAS_MOSTRADAS])}" if trocas else ""
     if diferenca > DIFERENCA_FALHA:
-        return [Item("palavras", FALHA, f"{diferenca:.0%} do que se ouve não bate com a legenda", conserto, acao=acao)]
+        return [Item("palavras", FALHA, f"{diferenca:.0%} do que se ouve não bate com a legenda{lista}",
+                     "ouça o corte; se a música cobre a voz, peça \"música mais baixa\" em Refazer",
+                     acao="volume" if tem_musica else "")]
     if diferenca > DIFERENCA_AVISO:
-        return [Item("palavras", AVISO, f"{diferenca:.0%} do que se ouve não bate com a legenda", "confira os nomes e números da legenda")]
-    return [Item("palavras", OK, f"a fala bate com a legenda ({1 - diferenca:.0%})")]
+        return [Item("palavras", AVISO, f"{diferenca:.0%} do que se ouve não bate com a legenda{lista}",
+                     "confira os nomes e números da legenda")]
+    return [Item("palavras", OK, f"a fala bate com a legenda ({1 - diferenca:.0%}){lista}")]
 
 
 def julgar_gancho(cues: list[Cue], idioma: str) -> list[Item]:
@@ -544,21 +642,6 @@ def _rostos(video: Path, duracao: float) -> list | None:
     return detectar(video, 0.0, duracao, _detector_opencv(reconhecer=False))
 
 
-@lru_cache(maxsize=1)
-def _modos_da_escuta() -> tuple:
-    """Uma vez por programa: o próprio modelo carregado ocupa a placa, e a conta seguinte mandaria trocar por um menor."""
-    from esteira.transcrever import escolher_modos
-
-    return tuple(escolher_modos("auto"))
-
-
-@lru_cache(maxsize=1)
-def _whisper(modo):
-    from esteira.transcrever import criar_whisper
-
-    return criar_whisper(modo)
-
-
 def _ouvir(video: Path, duracao: float, com_tempos: bool = False) -> list | None:
     """O que se ouve no vídeo, pelo mesmo Whisper da esteira: os textos ou, `com_tempos`, as palavras inteiras.
     None: ele não está instalado."""
@@ -573,9 +656,36 @@ def _ouvir(video: Path, duracao: float, com_tempos: bool = False) -> list | None
         audio = Path(pasta) / "corte.wav"
         som.gravar(video, audio, duracao=duracao)
         nomes = carregar_glossario(glossario) if glossario.is_file() else []
-        palavras = transcrever(audio, Path(pasta), nomes, _whisper, modos=list(_modos_da_escuta()),
+        palavras = transcrever(audio, Path(pasta), nomes, whisper, modos=list(modos_da_escuta()),
                                idioma=fala.idioma())
     return palavras if com_tempos else [p.texto for p in palavras]
+
+
+def _som_da_fonte(video: Path, faixas: list[tuple[float, float]], de: float, ate: float):
+    """O pedaço do corte como está no vídeo original, sem a música e com as mesmas emendas."""
+    import numpy as np
+
+    pedacos, antes = [], 0.0
+    for a, b in faixas:
+        x, y = max(de, antes), min(ate, antes + b - a)
+        if y - x > 0.01:
+            pedacos.append(som.ler(video, a + x - antes, y - x))
+        antes += b - a
+    if not pedacos:
+        raise ErroMidia("esse ponto não está no vídeo original")
+    return np.concatenate(pedacos)
+
+
+def _reescuta(video: Path, fonte: Path, faixas: list[tuple[float, float]], idioma: str) -> Reescuta:
+    """Ouve de novo só um ponto do corte pronto e o mesmo ponto no vídeo original."""
+    duracao = sum(b - a for a, b in faixas)
+
+    def ouvir_ponto(em: float, fim: float) -> tuple[list[list[str]], list[list[str]]]:
+        de, ate = max(0.0, em - FOLGA_DO_PONTO), min(duracao, fim + FOLGA_DO_PONTO)
+        return tuple([[c for c in map(_chave, texto.split()) if c] for texto in ouvir_ondas(ondas, idioma)]
+                     for ondas in (som.ler(video, de, ate - de), _som_da_fonte(fonte, faixas, de, ate)))
+
+    return ouvir_ponto
 
 
 def julgar_duvidas(palavras: list[Palavra], receita: Receita) -> list[Item]:
@@ -662,7 +772,8 @@ def conferir_corte(
     com_a_fala = na_tela.com_a_fala(receita, palavras, visual)
     vistas = na_tela.vistas(com_a_fala, visual, idioma, cobertos, divididos)
     telas = [v.cue for v in vistas]
-    relatorio = Relatorio(numero, video=marca_do_video(video), data=agora().isoformat(timespec="seconds"))
+    relatorio = Relatorio(numero, video=marca_do_video(video), data=agora().isoformat(timespec="seconds"),
+                          fala=correcoes.na_legenda(correcoes.no_corte(pasta, receita.faixas), receita.legenda))
     itens, caixas, vistos = relatorio.itens, {}, []
 
     def do_som() -> list[Item]:
@@ -714,7 +825,13 @@ def conferir_corte(
         if ouvidas is None:
             return [Item("palavras", PULADO, "ouvir o corte de novo: " + ("o faster-whisper não está instalado" if ouvir else "não foi pedido"))]
         com_folga = receita.musica is not None and receita.musica.volume_db > VOLUME_MINIMO
-        return julgar_palavras(receita.legenda, ouvidas, com_folga)
+        decididos = [(m["em"], m["ate"]) for m in correcoes.no_corte(pasta, receita.faixas, todas=True)]
+        try:
+            fonte = Path(json.loads((pasta / "episodio.json").read_text("utf-8"))["video"])
+            de_novo = _reescuta(video, fonte, receita.faixas, idioma)
+            return julgar_palavras(receita.legenda, ouvidas, com_folga, idioma, de_novo, decididos)
+        except (SemEscuta, ErroMidia, OSError, KeyError):
+            return julgar_palavras(receita.legenda, ouvidas, com_folga, idioma, decididos=decididos)
 
     def da_fala_escrita() -> list[Item]:
         if not palavras:
@@ -792,4 +909,7 @@ def texto_do_relatorio(relatorio: Relatorio, titulo: str = "") -> str:
         linhas.append(f"  {sinais[i.estado]}{i.mensagem}")
         if i.estado in (FALHA, AVISO) and i.conserto:
             linhas.append(f"         o que fazer: {i.conserto}")
+    if relatorio.fala:
+        linhas.append("  legenda corrigida depois de ouvir de novo (confira se quiser):")
+        linhas += [f"    {linha}" for linha in correcoes.linhas(relatorio.fala)]
     return "\n".join(linhas)

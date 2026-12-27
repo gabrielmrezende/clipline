@@ -25,6 +25,7 @@ from collections.abc import Callable, Iterable
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
+from difflib import SequenceMatcher
 from pathlib import Path
 
 from esteira import autoria, nomes as nomes_certos, tiradas
@@ -226,14 +227,48 @@ def reaplicar_correcoes(
     for gerado, corrigido in correcoes:
         achada = next((i for i in range(posicao, len(novas)) if novas[i].linhas == gerado), None)
         if achada is None:
-            perdidas.append(corrigido)
+            achada = _corrigir_repartida(novas, posicao, gerado, corrigido)
+            if achada is None:
+                perdidas.append(corrigido)
+            else:
+                posicao = achada
             continue
         cue = novas[achada]
         if _contar_palavras(corrigido) != _contar_palavras(cue.linhas):
             cue.palavras = None  # como no editor da legenda: o tempo por palavra não vale mais
         cue.linhas = list(corrigido)
         posicao = achada + 1
-    return novas, perdidas
+    return [cue for cue in novas if cue.linhas], perdidas
+
+
+def _corrigir_repartida(novas: list[Cue], posicao: int, gerado: list[str], corrigido: list[str]) -> int | None:
+    """A mesma correção quando as palavras da tela caíram em outras telas: só as que a pessoa mudou são trocadas.
+
+    Devolve a tela em que a correção termina; None: a fala corrigida não está inteira nas telas novas."""
+    lugares = [(i, k, p) for i in range(posicao, len(novas)) for k, linha in enumerate(novas[i].linhas)
+               for p in linha.split()]
+    antigas, certas = " ".join(gerado).split(), " ".join(corrigido).split()
+    textos = [p for _, _, p in lugares]
+    de = next((j for j in range(len(textos) - len(antigas) + 1) if textos[j:j + len(antigas)] == antigas), None)
+    if de is None or not antigas:
+        return None
+    no_lugar = [[p] for p in textos]
+    for tipo, a, b, c, d in SequenceMatcher(None, antigas, certas, autojunk=False).get_opcodes():
+        if tipo == "equal":
+            continue
+        for j in range(a, b):  # palavra por palavra; o que sobra vai com a última
+            no_lugar[de + j] = certas[c + j - a:c + j - a + 1] if j < b - 1 else certas[min(c + j - a, d):d]
+        if tipo == "insert":
+            perto = max(a - 1, 0)
+            no_lugar[de + perto] = [*no_lugar[de + perto], *certas[c:d]] if a else [*certas[c:d], *no_lugar[de]]
+    for i in {i for i, _, _ in lugares[de:de + len(antigas)]}:
+        cue, antes = novas[i], _contar_palavras(novas[i].linhas)
+        linhas = [" ".join(p for (x, y, _), ps in zip(lugares, no_lugar) if (x, y) == (i, k) for p in ps)
+                  for k in range(len(cue.linhas))]
+        cue.linhas = [linha for linha in linhas if linha]
+        if _contar_palavras(cue.linhas) != antes:
+            cue.palavras = None
+    return lugares[de + len(antigas) - 1][0]
 
 
 _SUFIXOS_DE_IMAGEM = re.compile(r"(?:-\d+\.jpg|\.png|-ia-\d+\.jpg)")

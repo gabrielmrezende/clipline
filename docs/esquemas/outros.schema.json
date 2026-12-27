@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/gabrielmrezende/clipline/docs/esquemas/outros.schema.json",
-  "title": "musicas-do-episodio.json e nomes-suspeitos.json",
+  "title": "musicas-do-episodio.json, nomes-suspeitos.json e transcricao/correcoes.json",
   "$defs": {
     "musicas_do_episodio": {
       "type": "object",
@@ -25,6 +25,35 @@
       "description": "Chave: número do corte. Valor: nomes que podem ter saído errados na legenda.",
       "patternProperties": { "^[0-9]+$": { "type": "array", "items": { "type": "string" } } },
       "additionalProperties": false
+    },
+    "correcoes_da_fala": {
+      "type": "object",
+      "description": "O que a segunda escuta corrigiu na transcrição. Quem grava é a esteira; para mudar uma legenda, use o painel.",
+      "required": ["versao", "correcoes"],
+      "properties": {
+        "versao": { "const": 1 },
+        "correcoes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["inicio", "fim", "era", "ficou", "palavras"],
+            "properties": {
+              "inicio": { "type": "number", "description": "Segundo do episódio em que o texto trocado começa." },
+              "fim": { "type": "number" },
+              "era": { "type": "string", "description": "Como a transcrição escreveu. Vazio: faltava fala ali." },
+              "ficou": { "type": "string", "description": "O que a pessoa disse. Vazio: ninguém disse aquilo. Igual a `era`: ouvido de novo e confirmado." },
+              "como": { "type": "string", "description": "O que sustenta a troca, como \"ouvido em 4 de 5 escutas\"." },
+              "muda_sentido": { "type": "boolean", "description": "A troca mexe numa negação ou num número." },
+              "corte": { "type": "integer", "description": "O corte em que a pergunta foi feita." },
+              "palavras": {
+                "type": "array",
+                "description": "As palavras novas: [texto, início, fim].",
+                "items": { "type": "array", "minItems": 3, "maxItems": 3 }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

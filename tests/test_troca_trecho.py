@@ -103,6 +103,21 @@ def test_remapear_momentos_desloca_e_descarta():
     assert deslocados == 3 and saidos == ["0:05 Antes"]
 
 
+def test_correcao_da_pessoa_sobrevive_quando_as_telas_se_repartem_de_outro_jeito():
+    novas = [Cue(0.0, 1.0, ["pero si no"], palavras=[(0.0, 0.3), (0.3, 0.6), (0.6, 1.0)]),
+             Cue(1.0, 2.0, ["estás haciendo", "las cosas"]), Cue(2.0, 3.0, ["bien"])]
+    certas, perdidas = reaplicar_correcoes(novas, [(["no estás haciendo"], ["uno estás haciendo"])])
+    assert [cue.linhas for cue in certas] == [["pero si uno"], ["estás haciendo", "las cosas"], ["bien"]] and not perdidas
+    assert certas[0].palavras == novas[0].palavras
+    certas, perdidas = reaplicar_correcoes(novas, [(["no estás"], ["uno ya estás"]), (["cosas bien"], ["bien"])])
+    assert [cue.linhas for cue in certas] == [["pero si uno ya"], ["estás haciendo", "las"], ["bien"]] and not perdidas
+    assert certas[0].palavras is None
+    certas, _ = reaplicar_correcoes(novas, [(["las cosas bien"], ["las cosas"])])
+    assert [cue.linhas for cue in certas] == [["pero si no"], ["estás haciendo", "las cosas"]]
+    _, perdidas = reaplicar_correcoes(novas, [(["otra frase"], ["corregida"])])
+    assert perdidas == [["corregida"]]
+
+
 def test_correcoes_da_legenda_voltam_na_tela_de_mesmo_texto():
     geradas = [Cue(0.0, 1.0, ["um dois"]), Cue(1.0, 2.0, ["tres quatro"]), Cue(2.0, 3.0, ["cinco"])]
     guardadas = [Cue(0.0, 1.0, ["um dois"]), Cue(1.0, 2.0, ["três quatro"]), Cue(2.0, 3.0, ["cinco seis"])]

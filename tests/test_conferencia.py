@@ -10,7 +10,7 @@ import pytest
 from esteira import conferencia, config
 from esteira.caminhos import FONTES
 from esteira.conferencia import AVISO, FALHA, OK, PULADO
-from esteira.legenda import escrever_ass, lembrar_originais
+from esteira.legenda import _chave, escrever_ass, lembrar_originais
 from esteira.leitura import QuemOnde
 from esteira.midia import executar_ffmpeg, sondar
 from esteira.modelos import Corte, Cue, Palavra
@@ -18,6 +18,7 @@ from esteira.planos import Plano
 from esteira.quem_fala import Fala
 from esteira.receita import Musica, Receita, gravar_receita, ler_receita
 from esteira.rostos import Deteccao
+from esteira.segunda_escuta import SemEscuta
 from esteira.transcrever import ler_palavras
 
 DURACAO = 10
@@ -71,6 +72,11 @@ def corte(tmp_path, monkeypatch, filmes):
     """Um corte de 10 s com duas frases, uma foto com crédito e uma música creditada no post."""
     ajustes = dataclasses.replace(config.Config(), legenda_altura=ALTURA_DA_LEGENDA, legenda_sobre_imagens=True)
     monkeypatch.setattr(config, "atual", lambda: ajustes)
+
+    def sem_whisper(*_):
+        raise SemEscuta("os testes não carregam o modelo")
+
+    monkeypatch.setattr(conferencia, "ouvir_ondas", sem_whisper)
     pasta = tmp_path / "ep"
     destino = pasta / "01-o-gasto"
     (destino / "trabalho").mkdir(parents=True)
@@ -252,6 +258,90 @@ def test_volume_so_deste_corte_fica_na_receita(corte):
 
 def test_sondar_le_os_quadros_por_segundo(filmes):
     assert sondar(filmes["bom"]).fps == 30
+
+
+# --- a legenda contra a fala ----------------------------------------------------------------------------------------
+
+
+def _legenda_de(texto):
+    """Uma tela por palavra, uma palavra por segundo."""
+    return [Cue(float(i), i + 0.9, [p], palavras=[(float(i), i + 0.9)]) for i, p in enumerate(texto.split())]
+
+
+def _julgar(legenda, ouvido, no_corte=None, na_fonte=None, **opcoes):
+    """`no_corte` e `na_fonte`: o que se ouve de novo só naquele ponto. Sem eles, não há segunda escuta."""
+    pontos = []
+
+    def de_novo(em, fim):
+        pontos.append(em)
+        return [[_chave(p) for p in t.split()] for t in no_corte or [""]], [[_chave(p) for p in t.split()] for t in na_fonte or [""]]
+
+    ouvir = de_novo if no_corte is not None or na_fonte is not None else None
+    itens = conferencia.julgar_palavras(_legenda_de(legenda), ouvido.split(), de_novo=ouvir, **opcoes)
+    return itens[0], pontos
+
+
+FALA = "ele joga na lata do lixo porque não tem como fazer com aquilo nada"
+
+
+def test_antes_de_dizer_que_nao_se_ouve_ouve_de_novo_so_o_ponto():
+    sem = FALA.replace("como fazer com aquilo ", "")
+    item, _ = _julgar(FALA, sem, tem_musica=True)
+    assert item.estado == FALHA and "não se ouve" in item.mensagem and item.acao == "volume"  # sem segunda escuta
+    item, pontos = _julgar(FALA, sem, no_corte=["tem como fazer com aquilo nada"], tem_musica=True)
+    assert item.estado != FALHA and pontos == [9.0] and not item.acao  # era a escuta que tinha pulado
+    item, _ = _julgar(FALA, sem, na_fonte=["tem como fazer com aquilo nada"], tem_musica=True)
+    assert item.estado == FALHA and "a música cobre" in item.mensagem and item.acao == "volume"
+    item, _ = _julgar(FALA, sem, na_fonte=["tem como fazer com aquilo nada"])
+    assert item.estado == AVISO and not item.acao
+    item, _ = _julgar(FALA, sem, na_fonte=["outra coisa"], tem_musica=True)
+    assert item.estado == FALHA and "nem no vídeo original" in item.mensagem
+    assert not item.acao  # baixar a música não conserta legenda errada
+
+
+def test_fala_que_falta_na_legenda_reprova():
+    sem = FALA.replace("como fazer com aquilo ", "")
+    item, _ = _julgar(sem, FALA, na_fonte=["tem como fazer com aquilo nada"])
+    assert item.estado == FALHA and "falta na legenda \"como fazer com aquilo\"" in item.mensagem and item.em == 9.0
+    assert _julgar(sem, FALA, na_fonte=["tem nada"])[0].estado != FALHA  # a escuta inventou
+    assert _julgar(sem, FALA)[0].estado == AVISO  # uma escuta só não reprova
+
+
+def test_uma_palavra_que_muda_o_sentido_basta():
+    item, _ = _julgar(FALA.replace("não ", ""), FALA, na_fonte=["porque não tem como"])
+    assert item.estado == FALHA and "o contrário" in item.mensagem and "porque não tem" in item.mensagem
+    item, _ = _julgar(FALA.replace("não ", ""), FALA, na_fonte=["porque não tem como", "porque tem como"])
+    assert item.estado == AVISO  # as escutas não combinam
+    item, _ = _julgar("custa 200 reais por mês", "custa 300 reais por mês", na_fonte=["custa 300 reais"], idioma="pt")
+    assert item.estado == FALHA and "300" in item.mensagem
+
+
+def test_o_que_ja_foi_decidido_nao_volta_a_ser_acusado():
+    outra = FALA.replace("não ", "")
+    assert _julgar(outra, FALA, na_fonte=["porque não tem como"], decididos=[(6.5, 7.5)])[1] == []
+
+
+def test_a_troca_de_palavra_e_listada():
+    item, _ = _julgar(FALA, FALA.replace("lixo", "luxo"))
+    assert item.estado == OK and "\"lixo\" por \"luxo\" em 0:05" in item.mensagem
+    assert "Ouvi diferente" not in _julgar("são três reais, à vista", "são 3 reais a vista", idioma="pt")[0].mensagem
+
+
+def test_o_relatorio_diz_o_que_a_segunda_escuta_corrigiu(corte):
+    from esteira import correcoes
+
+    palavras = ler_palavras(corte.pasta)
+    alvo = next(i for i, p in enumerate(palavras) if p.inicio >= 100.0)
+    certa = palavras[alvo].texto
+    crua = json.loads((corte.pasta / "transcricao" / "palavras.json").read_text("utf-8"))
+    crua[alvo]["texto"] = "Goberno"
+    (corte.pasta / "transcricao" / "palavras.json").write_text(json.dumps(crua), "utf-8")
+    correcoes.guardar(corte.pasta, [correcoes.nova(ler_palavras(corte.pasta), alvo, alvo + 1, [certa], como="ouvido em 3 de 5 escutas")])
+    relatorio = corte.conferir()
+    assert [(m["ouvido"], m["ficou"]) for m in relatorio.fala] == [("Goberno", certa)]
+    assert f"ouvi “Goberno”, corrigi para “{certa}”" in conferencia.texto_do_relatorio(relatorio)
+    guardado = json.loads((corte.destino / "trabalho" / "conferencia.json").read_text("utf-8"))
+    assert guardado["fala"] == relatorio.fala
 
 
 def test_pela_linha_de_comando(corte, monkeypatch, capsys):

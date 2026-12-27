@@ -61,6 +61,32 @@ palavra de passagem não conta. Com vários assuntos no pedido, cada corte trata
 
 A esteira confere que a frase foi dita, não se ela responde ao que você queria: isso você vê ao assistir.
 
+## Fala que a transcrição errou
+
+A transcrição ouve o episódio uma vez só, e às vezes escreve outra coisa: "joga na lata política" no lugar de "joga na
+lata do lixo", ou um "não" que ninguém disse. Por isso, depois de escolher os trechos e antes de preparar os cortes, o
+`fazer` ouve de novo só esses trechos, cinco vezes, de jeitos diferentes. Onde as escutas não combinam, ele pergunta ao
+Claude ou ao Codex o que a pessoa disse, com as versões ouvidas e a fala que vem antes e depois.
+
+A resposta só entra na legenda quando:
+
+- alguma das escutas ouviu aquilo; ou
+- soa parecido com o que foi ouvido, no idioma do vídeo ("like" e "lack").
+
+"Não", número e o contrário de uma palavra ("legal" e "ilegal") só mudam quando alguma escuta ouviu a mudança. Fala que
+todas ouviram não sai da legenda.
+
+O que mudou aparece nos avisos do corte, no fim do `trabalho/edicoes.md` e na conferência, assim: "0:33 ouvi “no”,
+corrigi para “uno”". A troca que muda o sentido vem marcada: ouça esse ponto antes de aprovar. As correções ficam em
+`transcricao/correcoes.json` e valem se você mudar o trecho ou a aparência. A legenda que você corrige no painel continua
+valendo mais do que tudo isto.
+
+As escutas usam o melhor modelo que está no computador, nunca um menor que o da transcrição: um modelo fraco erra mais, e
+as escutas dele ganhariam da palavra certa. Com a placa de vídeo livre, demora de 15 a 40 segundos por minuto de corte.
+Sem placa, ou com ela ocupada por outro programa, o trecho é ouvido uma vez só, no processador, e pode levar alguns
+minutos. Sem o programa de transcrição, o `fazer` avisa e segue com a primeira escuta. Para desligar:
+`segunda_escuta = false` em `[legenda]`.
+
 ## Nomes que a transcrição errou
 
 A transcrição ouve "Kjell Lindgren" e escreve "Chell Lindgren". Com `corrigir_nomes = true` em `[legenda]`, o `fazer`
@@ -121,8 +147,9 @@ Codex; depois o que estiver instalado.
 ### Dentro de uma conversa (`sessao`)
 
 O comando para com código 3 e lista perguntas em `<episódio>/agente/`. Para cada uma, o agente lê `<nome>.pedido.md`,
-grava **só o JSON pedido** em `<nome>.resposta.json` e roda o `fazer` de novo. São quatro paradas: os cortes, as imagens
-e textos de cada corte, as fotos (olhando as folhas de miniaturas) e o olhar final (a folha do corte pronto). Com
+grava **só o JSON pedido** em `<nome>.resposta.json` e roda o `fazer` de novo. São até cinco paradas: os cortes, a
+fala que as escutas não ouviram igual (`NN-escuta`), as imagens e textos de cada corte, as fotos (olhando as folhas de
+miniaturas) e o olhar final (a folha do corte pronto). Com
 `[imagens] busca = "conferida"` há mais uma, o último olhar nas fotos já montadas (`NN-quadros`), e outra quando nenhuma
 foto serviu na primeira procura (`NN-fotos-2`). Resposta que não passa na conferência volta com o motivo no fim do pedido.
 

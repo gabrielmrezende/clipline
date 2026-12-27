@@ -16,6 +16,10 @@ NEGACOES: dict[str, tuple[str, ...]] = {
            "doesn't", "didn't", "isn't", "aren't", "wasn't", "weren't", "won't", "wouldn't", "can't", "couldn't", "shouldn't",
            "haven't", "hasn't", "hadn't"),
     "es": ("no", "nunca", "jamás", "ni", "ningún", "ninguno", "ninguna", "nadie", "nada", "sin", "tampoco"),
+    "fr": ("non", "pas", "jamais", "rien", "personne", "aucun", "aucune", "ni", "sans", "guère"),
+    "it": ("no", "non", "mai", "niente", "nulla", "nessuno", "nessun", "nessuna", "né", "senza", "neanche", "nemmeno"),
+    "de": ("nein", "nicht", "nichts", "nie", "niemals", "niemand", "kein", "keine", "keinen", "keinem", "keiner",
+           "ohne", "weder"),
 }
 RESSALVAS: dict[str, tuple[str, ...]] = {
     "pt": ("mas", "porém", "contudo", "todavia", "entretanto", "no entanto", "só que", "exceto", "a não ser", "a menos que",
@@ -55,6 +59,12 @@ def _palavras(texto: str) -> list[str]:
 def _achadas(palavras: list[str], expressoes: tuple[str, ...]) -> list[str]:
     corrida = f" {' '.join(palavras)} "
     return [e for e in expressoes if f" {e} " in corrida]
+
+
+def negacoes(texto: str, idioma: str) -> list[str]:
+    """Cada negação do texto, na ordem e com as repetidas."""
+    listadas = _do_idioma(NEGACOES, idioma)
+    return [p for p in _palavras(texto) if p in listadas]
 
 
 def travas(texto: str, idioma: str) -> list[str]:
