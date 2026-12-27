@@ -9,8 +9,10 @@ import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from esteira import config
 from esteira.cortar import CORTE_MP4, IMAGENS_SUGERIDAS, TRABALHO
 from esteira.fluxo_imagens import _arquivos, _ler_sugeridas, chave_momento, ler_creditos, ler_ia
+from esteira.foto_em_cima import DIVIDIDA
 from esteira.imagens_ia.gerar import MAXIMO_VERSOES, arquivo_de_versao
 from esteira.pedidos import ARQUIVO, TIPOS, Momento, ajustar_tempos, ler_pedidos, rotulo_momento
 from esteira.receita import ImagemNoVideo, duracao_principal, ler_receita
@@ -154,7 +156,7 @@ def imagens_do_corte(destino: Path) -> tuple[list[ImagemNoVideo], list[str]]:
         credito = _credito(e.momento, e.chave, e.arquivo, creditos) if e.momento.tipo == "foto" else None
         lista.append(ImagemNoVideo(
             e.inicio_tela, e.fim_tela, f"{IMAGENS_SUGERIDAS}/{e.arquivo}", e.momento.tipo, e.chave,
-            caminho.stat().st_mtime_ns, credito,
+            caminho.stat().st_mtime_ns, credito, DIVIDIDA if config.atual().imagens_disposicao == DIVIDIDA else "",
         ))
     return sorted(lista, key=lambda i: i.inicio), alertas
 
@@ -173,7 +175,8 @@ def no_corte(destino: Path) -> list[dict]:
 
 def _assinatura(itens: list[dict]) -> list[tuple]:
     return [
-        (i.get("arquivo"), round(float(i.get("inicio", 0)), 3), round(float(i.get("fim", 0)), 3), i.get("modificado_ns", 0))
+        (i.get("arquivo"), round(float(i.get("inicio", 0)), 3), round(float(i.get("fim", 0)), 3), i.get("modificado_ns", 0),
+         i.get("disposicao", ""))
         for i in itens
     ]
 

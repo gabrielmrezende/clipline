@@ -11,9 +11,11 @@ from esteira import conferencia, config
 from esteira.caminhos import FONTES
 from esteira.conferencia import AVISO, FALHA, OK, PULADO
 from esteira.legenda import escrever_ass, lembrar_originais
+from esteira.leitura import QuemOnde
 from esteira.midia import executar_ffmpeg, sondar
 from esteira.modelos import Corte, Cue, Palavra
 from esteira.planos import Plano
+from esteira.quem_fala import Fala
 from esteira.receita import Musica, Receita, gravar_receita, ler_receita
 from esteira.rostos import Deteccao
 from esteira.transcrever import ler_palavras
@@ -97,10 +99,12 @@ def corte(tmp_path, monkeypatch, filmes):
     c = Caso()
     c.pasta, c.destino, c.filmes = pasta, destino, filmes
     c.rosto = (0.5, 0.45, 0.3, 0.2)
+    c.quem = QuemOnde([Fala(100.0, 110.0, "P1", 0.99)], {"P1": [[100 + i * 0.5, 0.45, 0.4, 0.1, 0.2] for i in range(20)]})
+    (pasta / "episodio.json").write_text(json.dumps({"video": str(tmp_path / "nao-existe.mp4")}), "utf-8")
     c.ouvidas = FRASE * 2
     c.conferir = lambda **o: conferencia.conferir_corte(pasta, 1, **{
         "rostos": lambda v, d: [Deteccao(i * 0.5, *c.rosto, []) for i in range(int(d * 2))],
-        "ouvir": lambda v, d: c.ouvidas, "agora": lambda: datetime(2026, 12, 26, 10), **o})
+        "ouvir": lambda v, d: c.ouvidas, "quem_fala": lambda p, corte: c.quem, "agora": lambda: datetime(2026, 12, 26, 10), **o})
     c.item = lambda chave, **o: next(i for i in c.conferir(folha=False, **o).itens if i.chave == chave)
     return c
 
@@ -108,8 +112,8 @@ def corte(tmp_path, monkeypatch, filmes):
 def test_corte_bom_passa_em_tudo(corte):
     r = corte.conferir()
     assert r.aprovado and {i.estado for i in r.itens} == {OK}, [i for i in r.itens if i.estado != OK]
-    assert {i.chave for i in r.itens} == {"formato", "som", "imagem", "rosto", "legenda", "contraste", "sem-legenda", "hora", "pontas",
-                                          "palavras", "gancho", "ritmo", "creditos"}
+    assert {i.chave for i in r.itens} == {"formato", "som", "imagem", "rosto", "quem-fala", "legenda", "contraste", "sem-legenda", "hora",
+                                          "pontas", "palavras", "gancho", "ritmo", "creditos"}
     assert r.avisos == []
     gravado = json.loads((corte.destino / "trabalho" / "conferencia.json").read_text("utf-8"))
     assert gravado["aprovado"] and gravado["data"] == "2026-12-26T10:00:00"
@@ -338,3 +342,53 @@ def test_o_cartao_do_gancho_no_video_e_o_rosto(corte, monkeypatch, tmp_path):
     assert corte.item("gancho-na-tela").estado == AVISO
     _guardar(corte, visual={"gancho": False})
     assert "gancho-na-tela" not in {i.chave for i in corte.conferir(folha=False).itens}
+# --- quem fala na tela ---
+
+
+def _tres_na_mesa(falas):
+    """O caso que motivou a regra: mesa com três pessoas, e o recorte parado em quem está no meio."""
+    lugares = {"P1": 0.17, "P2": 0.82, "P3": 0.49}
+    return QuemOnde(falas, {p: [[100 + i * 0.5, x, 0.18, 0.05, 0.12] for i in range(20)] for p, x in lugares.items()})
+
+
+def test_quem_fala_fora_da_tela_reprova_o_corte(corte):
+    corte.quem = _tres_na_mesa([Fala(100.0, 110.0, "P1", 0.99)])
+    receita = ler_receita(corte.destino / "trabalho")
+    no_meio = [Plano(100.0, 105.0, 0.49, 0.5, 1.0), Plano(105.0, 110.0, 0.17, 0.27, 2.0)]
+    gravar_receita(corte.destino / "trabalho", dataclasses.replace(receita, planos=no_meio))
+    item = corte.item("quem-fala")
+    assert item.estado == FALHA and "0:00.0 a 0:05.0" in item.mensagem and "achar_quem_fala" in item.conserto
+    assert item.acao == ""  # canal sem a chave: só avisa, não muda a aparência do corte
+
+    certo = [Plano(100.0, 110.0, 0.17, 0.27, 2.0)]
+    gravar_receita(corte.destino / "trabalho", dataclasses.replace(receita, planos=certo))
+    assert corte.item("quem-fala").estado == OK
+
+
+def test_sem_saber_quem_fala_so_avisa(corte):
+    corte.quem = _tres_na_mesa([Fala(100.0, 110.0, None, 0.5)])
+    item = corte.item("quem-fala")
+    assert item.estado == AVISO and "não dá para saber" in item.mensagem
+
+
+def test_quem_fala_fora_da_imagem_do_episodio_nao_reprova(corte):
+    """A câmera do episódio mostrou quem ouve: não há outra imagem para pôr no lugar."""
+    corte.quem = QuemOnde([Fala(100.0, 110.0, "P9", 0.99)], {"P1": [[105.0, 0.5, 0.4, 0.1, 0.2]]})
+    assert corte.item("quem-fala").estado == OK
+
+
+def test_reacao_curta_nao_reprova(corte):
+    """Até 1,5 s mostrando quem ouve é reação, não erro."""
+    corte.quem = _tres_na_mesa([Fala(100.0, 108.8, "P1", 0.99), Fala(108.8, 110.0, "P2", 0.9)])
+    receita = ler_receita(corte.destino / "trabalho")
+    gravar_receita(corte.destino / "trabalho", dataclasses.replace(receita, planos=[Plano(100.0, 110.0, 0.17, 0.27, 2.0)]))
+    assert corte.item("quem-fala").estado == FALHA  # 1,2 s em 10: só 88% da fala
+    corte.quem = _tres_na_mesa([Fala(100.0, 109.25, "P1", 0.99), Fala(109.25, 110.0, "P2", 0.9)])
+    assert corte.item("quem-fala").estado == OK
+
+
+def test_com_a_chave_ligada_a_esteira_conserta(corte, monkeypatch):
+    ajustes = dataclasses.replace(config.Config(), legenda_altura=1250, enquadramento_achar_quem_fala=True)
+    monkeypatch.setattr(config, "atual", lambda: ajustes)
+    corte.quem = _tres_na_mesa([Fala(100.0, 110.0, "P2", 0.99)])
+    assert corte.item("quem-fala").acao == "quadro"

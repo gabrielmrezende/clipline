@@ -21,6 +21,8 @@ from esteira.caminhos import AUTOMACAO, ErroPastas, resolver
 
 ARQUIVO = AUTOMACAO / "clipline.toml"
 ESTILOS_LEGENDA = aparencia.LEGENDAS
+QUADROS = ("faixa", "cheio")
+DISPOSICOES = ("cheia", "dividida")
 LICENCAS_WIKIMEDIA = ("cc0", "dominio-publico", "cc-by", "cc-by-sa")  # todas aceitas por padrão, como sempre
 
 
@@ -67,6 +69,9 @@ class Config:
     # Enquadramento: o recorte acompanha o rosto dentro do plano; diálogo rápido sai em tela dividida
     enquadramento_suave: bool = False
     enquadramento_tela_dividida: bool = False
+    enquadramento_achar_quem_fala: bool = False  # pela boca e pela voz; no quadro cheio, vale sempre
+    imagens_disposicao: str = "cheia"  # "cheia" (cobre a tela, como sempre) ou "dividida" (em cima, com quem fala embaixo)
+    enquadramento_quadro: str = "faixa"  # "faixa" (1080x1036 sobre o desfoque, como sempre) ou "cheio" (a tela inteira)
     extras: dict = field(default_factory=dict, compare=False)
     escritas: frozenset = field(default=frozenset(), compare=False)  # campos que o clipline.toml traz escritos
     # Entrada e idiomas (docs/entrada-e-idiomas.md)
@@ -82,6 +87,11 @@ class Config:
     auto_quadro: str = "Episódio"  # nome do quadro quando o pedido não diz
     auto_motor: str = ""  # "claude", "codex", "sessao" ou "" (o que houver)
     auto_modelo: str = ""  # modelo do motor; "" = o padrão dele
+
+    @property
+    def acha_quem_fala(self) -> bool:
+        """O enquadramento procura quem fala pela boca e pela voz (e a conferência pode consertar quando ele erra)."""
+        return self.enquadramento_achar_quem_fala or self.enquadramento_quadro == "cheio"
 
 
 _TIPOS = {f.name: f.type for f in fields(Config) if f.name not in ("extras", "escritas")}
@@ -100,8 +110,11 @@ SECOES = {
     ("credenciais", "prefixo"): "credenciais_prefixo",
     ("enquadramento", "suave"): "enquadramento_suave",
     ("enquadramento", "tela_dividida"): "enquadramento_tela_dividida",
+    ("enquadramento", "achar_quem_fala"): "enquadramento_achar_quem_fala",
+    ("enquadramento", "quadro"): "enquadramento_quadro",
 }
 SECOES.update({("transcricao", "idioma"): "transcricao_idioma", ("imagens", "licencas"): "imagens_licencas"})
+SECOES[("imagens", "disposicao")] = "imagens_disposicao"
 SECOES.update({
     ("automatico", chave): f"auto_{chave}"
     for chave in ("canais", "fotos_livres", "imagens_ia", "teto_ia_usd", "olhar", "quadro", "motor", "modelo")
@@ -156,6 +169,10 @@ def ler(caminho: Path = ARQUIVO) -> Config:
         raise ErroConfig('clipline.toml: [canal] cor precisa ser uma cor como "#1E50DC"')
     if config.legenda_estilo not in ESTILOS_LEGENDA:
         raise ErroConfig(f"clipline.toml: legenda_estilo deve ser um destes: {', '.join(ESTILOS_LEGENDA)}")
+    if config.enquadramento_quadro not in QUADROS:
+        raise ErroConfig(f"clipline.toml: [enquadramento] quadro deve ser um destes: {', '.join(QUADROS)}")
+    if config.imagens_disposicao not in DISPOSICOES:
+        raise ErroConfig(f"clipline.toml: [imagens] disposicao deve ser um destes: {', '.join(DISPOSICOES)}")
     if not 200 <= config.legenda_altura <= 1700:
         raise ErroConfig("clipline.toml: [legenda] altura vai de 200 a 1700 (pixels do topo; duas linhas ocupam 180)")
     _validar_aparencia(config)

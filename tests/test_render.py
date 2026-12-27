@@ -436,18 +436,25 @@ def test_filtro_de_voz_normalizada():
 # Acompanhamento suave e tela dividida (docs/enquadramento.md)
 
 FILTRO_DE_SEMPRE = (
-    "[0:v]trim=start=0.500:end=2.500,setpts=PTS-STARTPTS[t0];[t0]crop=562:540:103:162,split=2[v0a][v0b];"
+    "[0:v]trim=start=0.400:end=2.600,setpts=PTS-0.500/TB,fps=30:start_time=0,tpad=stop_mode=clone:stop=60,"
+    "trim=end_frame=60[t0];[t0]crop=562:540:103:162,split=2[v0a][v0b];"
     "[v0a]scale=-2:1920,crop=1080:1920,gblur=sigma=40[v0f];[v0b]scale=1080:1036[v0c];"
     "[v0f][v0c]overlay=0:442,fps=30,setsar=1,format=yuv420p[v0];"
-    "[0:a]atrim=start=0.500:end=2.500,asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=stereo[a0];"
-    "[0:v]trim=start=3.500:end=4.500,setpts=PTS-STARTPTS[t1];[t1]crop=562:540:103:162,split=2[v1a][v1b];"
+    "[0:v]trim=start=3.400:end=4.600,setpts=PTS-3.500/TB,fps=30:start_time=0,tpad=stop_mode=clone:stop=30,"
+    "trim=end_frame=30[t1];[t1]crop=562:540:103:162,split=2[v1a][v1b];"
     "[v1a]scale=-2:1920,crop=1080:1920,gblur=sigma=40[v1f];[v1b]scale=1080:1036[v1c];"
     "[v1f][v1c]overlay=0:442,fps=30,setsar=1,format=yuv420p[v1];"
-    "[0:a]atrim=start=3.500:end=4.500,asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=stereo[a1];"
-    "[0:v]trim=start=4.500:end=6.500,setpts=PTS-STARTPTS[t2];[t2]crop=832:800:1088:140,split=2[v2a][v2b];"
+    "[0:v]trim=start=4.400:end=6.600,setpts=PTS-4.500/TB,fps=30:start_time=0,tpad=stop_mode=clone:stop=60,"
+    "trim=end_frame=60[t2];[t2]crop=832:800:1088:140,split=2[v2a][v2b];"
     "[v2a]scale=-2:1920,crop=1080:1920,gblur=sigma=40[v2f];[v2b]scale=1080:1036[v2c];"
     "[v2f][v2c]overlay=0:442,fps=30,setsar=1,format=yuv420p[v2];"
-    "[0:a]atrim=start=4.500:end=6.500,asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=stereo[a2]"
+    "[v0][v1][v2]concat=n=3:v=1:a=0[vprin];"
+    # trocar de enquadramento no meio da fala (em 5,0) não corta o som: são só dois trechos
+    "[0:a]atrim=start=0.500:end=2.600,asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=stereo,"
+    "apad=whole_len=88200,atrim=end_sample=88200,afade=t=in:d=0.008,afade=t=out:st=1.992000:d=0.008[a0];"
+    "[0:a]atrim=start=3.500:end=6.600,asetpts=PTS-STARTPTS,aresample=44100,aformat=channel_layouts=stereo,"
+    "apad=whole_len=132300,atrim=end_sample=132300,afade=t=in:d=0.008,afade=t=out:st=2.992000:d=0.008[a1];"
+    "[a0][a1]concat=n=2:v=0:a=1[abruto]"
 )
 
 
@@ -457,9 +464,7 @@ def test_planos_de_sempre_geram_o_filtro_de_sempre():
     segmentos = dividir_em_segmentos(
         [(1.0, 3.0), (4.0, 7.0)], [Plano(0, 5, x=0.2, y=0.4, zoom=2.0), Plano(5, 10, x=0.8, zoom=1.35)]
     )
-    partes, rotulos = render._filtro_segmentos(segmentos, 1920, 1080, 0.5)
-    assert ";".join(partes) == FILTRO_DE_SEMPRE
-    assert rotulos == "[v0][a0][v1][a1][v2][a2]"
+    assert ";".join(render._filtro_segmentos(segmentos, 1920, 1080, 0.5)) == FILTRO_DE_SEMPRE
 
 
 def _vermelho_e_azul(caminho, segundos=4):

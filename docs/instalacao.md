@@ -48,7 +48,9 @@ canal é sobrescrita. Se o `.venv` existente for de outro Python, o script para 
 Sem ninguém para responder (um agente, a CI) e sem `-Sim`, cada pergunta vale "não": o script instala os pacotes, mostra a
 lista do que falta baixar e o comando para baixar depois.
 
-O `torch` e o `pyannote` do comando `vozes` continuam à parte (extra `vozes`; veja o README).
+Para separar quem fala, o extra `vozes-locais` basta (cerca de 20 MB, sem conta e sem GPU):
+`python -m pip install -e ".[vozes-locais]"`. Os modelos (35 MB) vêm no primeiro uso. O `torch` e o `pyannote` (extra
+`vozes`) continuam à parte, para quem já tem o `HF_TOKEN`.
 
 ## O que o git não traz: `clipline preparar`
 

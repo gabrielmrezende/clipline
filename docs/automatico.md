@@ -31,7 +31,7 @@ O alvo pode ser um link, um arquivo de vídeo ou a pasta de um episódio já com
 - **Alguém olha antes de você.** O agente recebe doze quadros do vídeo pronto, com a fala de cada um. A imagem que ele
   reprova sai e o corte é montado de novo; o resto do que ele estranhou vira aviso com o minuto. Ele só tira: não põe
   imagem, não muda texto nem trecho. É uma pergunta a mais por corte; para desligar, `olhar = false`.
-- Sem token do pyannote, o enquadramento segue o rosto que aparece, sem separar as vozes.
+- Sem o extra `vozes-locais` (nem o pyannote), o enquadramento segue o rosto que aparece, sem separar as vozes.
 
 Opções: `--quantos 5`, `--quadro "Meu Podcast"`, `--numero 12`, `--convidado "Nome"`, `--pessoas 2`,
 `--motor claude|codex|sessao`, `--modelo`, `--json`.

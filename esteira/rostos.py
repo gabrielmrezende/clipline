@@ -16,6 +16,7 @@ ALTURA_MINIMA = 0.06  # fração da altura do quadro
 LIMIAR_MESMA_PESSOA = 0.363  # cosseno SFace
 PRESENCA_MINIMA = 0.5
 LARGURA_QUADRO = 640
+LARGURA_FINA = 1280  # nos planos abertos, um rosto de 90 pixels dá uma assinatura melhor que um de 45
 MODELOS = AUTOMACAO / "modelos"
 MODELO_DETECTOR = "face_detection_yunet_2023mar.onnx"
 MODELO_RECONHECEDOR = "face_recognition_sface_2021dec.onnx"
@@ -61,9 +62,12 @@ def _detector_opencv(reconhecer: bool = True):
     return detector
 
 
-def detectar(video: Path, inicio: float, fim: float, detector=None) -> list[Deteccao]:
+def detectar(video: Path, inicio: float, fim: float, detector=None, fina: bool = False) -> list[Deteccao]:
     """Um quadro a cada PASSO entre inicio e fim. `detector(quadro)` recebe o quadro
-    RGB (numpy) e devolve [((x, y, w, h) em pixels, score, assinatura)]."""
+    RGB (numpy) e devolve [((x, y, w, h) em pixels, score, assinatura)].
+
+    `fina`: olha em LARGURA_FINA e no instante exato. Sem ela (o jeito de sempre), o `fps` do ffmpeg entrega o quadro de
+    até 0,25 s depois, e a última amostra de uma cena pode já ser da câmera seguinte."""
     import numpy as np
     from PIL import Image
 
@@ -75,7 +79,8 @@ def detectar(video: Path, inicio: float, fim: float, detector=None) -> list[Dete
         pasta = Path(pasta)
         executar_ffmpeg([
             "-ss", f"{inicio:.3f}", "-t", f"{fim - inicio:.3f}", "-i", str(video),
-            "-vf", f"fps={1 / PASSO},scale={LARGURA_QUADRO}:-2", "-q:v", "3",
+            "-vf", f"fps={1 / PASSO}:round=up,scale={LARGURA_FINA}:-2" if fina else f"fps={1 / PASSO},scale={LARGURA_QUADRO}:-2",
+            "-q:v", "3",
             str(pasta / "q%05d.jpg"),
         ])
         for i, arquivo in enumerate(sorted(pasta.glob("q*.jpg"))):
@@ -135,6 +140,109 @@ def agrupar(
         atualizadas[escolhida] = [s / quantidade for s in soma]
         pessoas.append(escolhida)
     return pessoas, atualizadas
+
+
+# --- trilhas: o mesmo rosto seguido dentro de uma cena ----------------------------------------------------------------
+
+SALTO_DA_TRILHA = 0.8  # alturas de rosto que alguém anda entre duas amostras
+LACUNA_DA_TRILHA = 1.5  # s sem ser visto
+MESMO_LUGAR = 0.02
+CORTES_COLADOS = 2
+
+
+def trilhas(deteccoes: list[Deteccao], limites: list[float]) -> list[list[int]]:
+    """Os índices de `deteccoes` de cada rosto seguido pela posição, sem passar de uma cena para outra."""
+    prontas: list[list[int]] = []
+    for inicio, fim in zip(limites, limites[1:]):
+        abertas: list[list[int]] = []
+        dentro = [i for i, d in enumerate(deteccoes) if inicio <= d.tempo < fim]
+        for tempo in sorted({deteccoes[i].tempo for i in dentro}):
+            agora = [i for i in dentro if deteccoes[i].tempo == tempo]
+            pares = []
+            for i in agora:
+                for n, trilha in enumerate(abertas):
+                    antes, novo = deteccoes[trilha[-1]], deteccoes[i]
+                    # x e y são frações de lados diferentes do quadro: 16/9 põe os dois na medida da altura
+                    distancia = math.hypot((antes.x - novo.x) * 16 / 9, antes.y - novo.y) / max(antes.altura, novo.altura)
+                    tamanhos = max(antes.altura, novo.altura) / min(antes.altura, novo.altura)
+                    if tempo - antes.tempo <= LACUNA_DA_TRILHA and distancia <= SALTO_DA_TRILHA and tamanhos <= 1.6:
+                        pares.append((distancia, i, n))
+            usados: set[int] = set()
+            continuadas: set[int] = set()
+            for _, i, n in sorted(pares):
+                if i not in usados and n not in continuadas:
+                    abertas[n].append(i)
+                    usados.add(i)
+                    continuadas.add(n)
+            abertas += [[i] for i in agora if i not in usados]
+        prontas += abertas
+    return prontas
+
+
+def agrupar_trilhas(
+    deteccoes: list[Deteccao], caminhos: list[list[int]], conhecidas: dict[str, list[float]]
+) -> tuple[list[str], dict[str, list[float]]]:
+    """Como `agrupar`, mas decide uma vez por trilha, com a média das assinaturas dela, e começa pelos rostos maiores.
+
+    Um quadro ruim não cria mais uma pessoa nova, e duas trilhas que aparecem juntas nunca são a mesma pessoa. Juntas num
+    quadro só não conta: na troca de câmera, uma imagem misturada mostra a mesma pessoa nos dois lugares."""
+    medias = []
+    for caminho in caminhos:
+        somas = [sum(v) for v in zip(*(_normalizar(deteccoes[i].assinatura) for i in caminho))]
+        medias.append(_normalizar(somas))
+    ordem = sorted(range(len(caminhos)), key=lambda n: -len(caminhos[n]) * max(deteccoes[i].altura for i in caminhos[n]))
+    grupos: dict[str, list[float]] = {nome: _normalizar(assinatura) for nome, assinatura in conhecidas.items()}
+    tempos: dict[str, set[float]] = {}
+    pessoas = [""] * len(deteccoes)
+    for n in ordem:
+        quando = {deteccoes[i].tempo for i in caminhos[n]}
+        juntas = min(2, len(quando))
+        livres = [
+            (_cosseno(medias[n], a), nome) for nome, a in grupos.items() if len(quando & tempos.get(nome, set())) < juntas
+        ]
+        melhor, nome = max(livres, default=(0.0, ""))
+        if melhor < LIMIAR_MESMA_PESSOA:
+            numero = 1
+            while f"P{numero}" in grupos:
+                numero += 1
+            nome = f"P{numero}"
+            grupos[nome] = [0.0] * len(medias[n])
+        grupos[nome] = [a + b * len(caminhos[n]) for a, b in zip(grupos[nome], medias[n])]
+        tempos.setdefault(nome, set()).update(quando)
+        for i in caminhos[n]:
+            pessoas[i] = nome
+    return pessoas, {nome: _normalizar(soma) for nome, soma in grupos.items()}
+
+
+def colados_na_tela(deteccoes: list[Deteccao], caminhos: list[list[int]], limites: list[float]) -> set[int]:
+    """As trilhas de quem foi posto por cima do vídeo (o intérprete de Libras, uma câmera no canto): em pelo menos
+    dois cortes de câmera, fica no mesmo lugar e do mesmo tamanho enquanto outro rosto muda. Não contam como cena."""
+    def pontas(corte: float, depois: bool) -> list[tuple[int, Deteccao]]:
+        lista = []
+        for n, caminho in enumerate(caminhos):
+            d = deteccoes[caminho[0] if depois else caminho[-1]]
+            if 0 <= (d.tempo - corte if depois else corte - d.tempo) <= 2 * PASSO:
+                lista.append((n, d))
+        return lista
+
+    def igual(a: Deteccao, b: Deteccao) -> bool:
+        return abs(a.x - b.x) <= MESMO_LUGAR and abs(a.y - b.y) <= MESMO_LUGAR and abs(a.altura - b.altura) <= MESMO_LUGAR
+
+    ligadas: list[set[int]] = []
+    vezes: dict[int, int] = {}
+    for corte in limites[1:-1]:
+        antes, depois = pontas(corte, False), pontas(corte, True)
+        ficaram = [(n, m) for n, a in antes for m, b in depois if igual(a, b)]
+        mudou = len(ficaram) < max(len(antes), len(depois))
+        for n, m in ficaram if mudou else ():
+            grupo = next((g for g in ligadas if n in g), None)
+            if grupo is None:
+                grupo = {n}
+                ligadas.append(grupo)
+            grupo.add(m)
+            vezes[ligadas.index(grupo)] = vezes.get(ligadas.index(grupo), 0) + 1
+    fixas = [deteccoes[caminhos[n][0]] for i, g in enumerate(ligadas) if vezes.get(i, 0) >= CORTES_COLADOS for n in g]
+    return {n for n, c in enumerate(caminhos) if any(igual(deteccoes[c[0]], f) for f in fixas)}
 
 
 def cenas_com_rostos(deteccoes: list[Deteccao], pessoas: list[str], limites: list[float]) -> list[Cena]:

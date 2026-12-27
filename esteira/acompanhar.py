@@ -8,8 +8,12 @@ Lógica pura (sem modelos nem ffmpeg). Entram as amostras do rosto que o `planos
 3. mola criticamente amortecida com limite de velocidade (sem tranco e sem passar do ponto);
 4. o recorte nunca sai do quadro;
 5. reduz o trajeto a pontos-chave: a reta entre dois pontos fica a menos de TOLERANCIA do trajeto.
+
+O quadro cheio usa outro jeito, mais parado (`percurso_calmo`): o recorte fica imóvel enquanto a pessoa cabe nele e,
+quando ela muda de lugar, anda de uma vez até a posição nova, acelerando e freando, e para de novo.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from statistics import median
 
@@ -33,6 +37,11 @@ MOVIMENTO_MINIMO = 0.003  # fração do quadro; trajeto que anda menos que isso 
 TOLERANCIA = 0.0015  # fração do quadro
 PONTOS_POR_SEGUNDO = 2.5  # teto de pontos-chave; acima disso a tolerância cresce
 TOLERANCIA_CAIXA = 0.05  # distância horizontal máxima entre o plano e o rosto que ele enquadra
+# Percurso calmo (quadro cheio)
+VELOCIDADE_CALMA = 0.45  # recortes por segundo, no meio do movimento (o ponto mais rápido)
+MOVIMENTO_MACIO = 0.8  # s; nenhum movimento é mais rápido que isso, por menor que seja
+ENTRE_MOVIMENTOS = 3.0  # s em média; mais movimento que isso cansa, e a folga cresce
+PASSOS_DO_MOVIMENTO = 8  # pontos-chave da curva de cada movimento
 
 
 @dataclass
@@ -189,6 +198,89 @@ def trajeto(
         tolerancia *= 1.5
         chaves = reduzir(pontos, tolerancia)
     return [[round(t, 3), round(x, 4), round(y, 4)] for t, x, y in chaves]
+
+
+@dataclass
+class _Parada:  # trecho em que o recorte não se mexe
+    inicio: float  # da primeira e da última amostra
+    fim: float
+    xs: list[float]
+    ys: list[float]
+
+
+def _paradas(alvos: list[tuple[float, float, float]], folga: tuple[float, float]) -> list[_Parada]:
+    """Cada parada vai até onde der: enquanto um centro só deixa todas as amostras dentro da folga."""
+    paradas: list[_Parada] = []
+    for t, x, y in alvos:
+        atual = paradas[-1] if paradas else None
+        if atual is not None:
+            xs, ys = [*atual.xs, x], [*atual.ys, y]
+            if max(xs) - min(xs) <= 2 * folga[0] and max(ys) - min(ys) <= 2 * folga[1]:
+                atual.fim, atual.xs, atual.ys = t, xs, ys
+                continue
+        paradas.append(_Parada(t, t, [x], [y]))
+    return paradas
+
+
+def _centro_da_parada(valores: list[float], folga: float) -> float:
+    """O lugar em que a pessoa mais fica, sem deixar nenhuma amostra fora da folga."""
+    return min(max(median(valores), max(valores) - folga), min(valores) + folga)
+
+
+def percurso_calmo(
+    amostras: list[Amostra], inicio: float, fim: float, janela_: Janela, folga: tuple[float, float],
+    limite: tuple[float, float], padrao: tuple[float, float], deslocamento: tuple[float, float],
+    prender: Callable[[float, float], float],
+) -> tuple[float, float, list[list[float]] | None]:
+    """(x, y, trajeto) do centro do recorte. Sem trajeto (None), o recorte fica parado em x e y o plano inteiro.
+
+    `folga`: quanto o rosto pode se afastar do centro sem o recorte se mexer, em fração do quadro original; cresce até
+    `limite` (o rosto quase na borda) para quem não para quieto. `padrao`: o centro quando faltam amostras.
+    `deslocamento` vai do rosto ao centro. `prender(centro, tamanho)` mantém o recorte dentro do quadro."""
+    boas = sorted(descartar_espurias([a for a in amostras if inicio <= a.tempo <= fim], janela_), key=lambda a: a.tempo)
+    if not boas:
+        return *padrao, None
+    dx, dy = deslocamento
+    alvos = [(a.tempo, prender(a.x + dx, janela_.largura), prender(a.y + dy, janela_.altura)) for a in boas]
+    paradas = _paradas(alvos, folga)
+    # Quem balança sem parar: melhor um recorte parado com mais folga do que um que vai e volta.
+    while len(paradas) - 1 > (fim - inicio) / ENTRE_MOVIMENTOS and folga != limite:
+        folga = (min(folga[0] * 1.2, limite[0]), min(folga[1] * 1.2, limite[1]))
+        paradas = _paradas(alvos, folga)
+    centros = [(_centro_da_parada(p.xs, folga[0]), _centro_da_parada(p.ys, folga[1])) for p in paradas]
+    if len(centros) == 1:
+        return *centros[0], None
+    return *centros[0], _andar_entre(paradas, centros, inicio, fim, janela_)
+
+
+def _andar_entre(
+    paradas: list[_Parada], centros: list[tuple[float, float]], inicio: float, fim: float, janela_: Janela
+) -> list[list[float]]:
+    pontos = [[inicio, *centros[0]]]
+    livre = inicio
+    for i, ((x0, y0), (x1, y1)) in enumerate(zip(centros, centros[1:])):
+        troca = (paradas[i].fim + paradas[i + 1].inicio) / 2
+        proxima = (paradas[i + 1].fim + paradas[i + 2].inicio) / 2 if i + 2 < len(paradas) else fim
+        distancia = max(abs(x1 - x0) / janela_.largura, abs(y1 - y0) / janela_.altura)
+        duracao = max(MOVIMENTO_MACIO, 1.5 * distancia / VELOCIDADE_CALMA)  # 1,5: o pico da curva sobre a média
+        de = max(livre, troca - duracao / 2)
+        ate = min(de + duracao, max(proxima, de + MOVIMENTO_MACIO), fim)
+        for k in range(PASSOS_DO_MOVIMENTO + 1):
+            u = k / PASSOS_DO_MOVIMENTO
+            curva = u * u * (3 - 2 * u)
+            pontos.append([de + (ate - de) * u, x0 + (x1 - x0) * curva, y0 + (y1 - y0) * curva])
+        livre = ate
+    pontos.append([fim, *centros[-1]])
+    return [[round(t, 3), round(x, 4), round(y, 4)] for t, x, y in pontos]
+
+
+def velocidade_maxima(trajeto: list[list[float]] | None, janela_: Janela) -> float:
+    """O ponto mais rápido do trajeto, em recortes (telas) por segundo."""
+    return max(
+        (max(abs(b[1] - a[1]) / janela_.largura, abs(b[2] - a[2]) / janela_.altura) / (b[0] - a[0])
+         for a, b in zip(trajeto or [], (trajeto or [])[1:]) if b[0] - a[0] > 1e-3),
+        default=0.0,
+    )
 
 
 def rosto_do_plano(plano: Plano, cena: Cena) -> Rosto | None:
