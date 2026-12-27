@@ -16,7 +16,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
-from esteira import ajustes, caminhos, config, fala, gancho, legenda_animada, mudar_visual
+from esteira import ajustes, caminhos, config, fala, gancho, legenda_animada, mudar_visual, rostos
 from esteira.aparencia import ESTILOS, Visual, resolver
 from esteira.cortar import TRABALHO, pasta_do_corte
 from esteira.dividida import intervalos_na_saida
@@ -29,7 +29,7 @@ from esteira.receita import NOME_ARQUIVO, Receita, duracao_principal, ler_receit
 from esteira.render import _filtro_do_plano, escrever_legenda, gancho_do_corte, rostos_ou_livre
 
 PASTA = "aparencia"
-VERSAO = 1  # muda quando o desenho muda: as amostras guardadas deixam de valer
+VERSAO = 2  # muda quando o desenho muda: as amostras guardadas deixam de valer
 TAMANHO = (540, 960)
 INSTANTE = 1.6  # segundos: o gancho já parou e ainda não saiu
 JANELA = (0.4, gancho.DURACAO - gancho.SAIDA)
@@ -60,9 +60,9 @@ def _ler(pasta: Path, corte: Corte) -> tuple[Path, Receita, Path]:
 
 
 def _marca(trabalho: Path, receita: Receita, video: Path) -> str:
-    """Muda quando a montagem ou o vídeo do episódio muda."""
+    """Muda quando a montagem ou o vídeo do episódio muda, e quando o modelo de rosto chega: com ele o gancho ganha lugar."""
     dados = [VERSAO, (trabalho / NOME_ARQUIVO).read_bytes(), repr(receita.planos), str(video),
-             video.stat().st_mtime_ns if video.is_file() else 0]
+             video.stat().st_mtime_ns if video.is_file() else 0, (rostos.MODELOS / rostos.MODELO_DETECTOR).is_file()]
     return hashlib.sha1(repr(dados).encode("utf-8")).hexdigest()[:12]
 
 
@@ -99,6 +99,14 @@ def _quadro_limpo(video: Path, segmentos: Sequence[tuple[float, float, Plano]], 
     return destino
 
 
+def _reduzido(quadro: Path, destino: Path) -> Path:
+    from PIL import Image
+
+    with Image.open(quadro) as aberta:
+        aberta.convert("RGB").resize(TAMANHO, Image.BICUBIC).save(destino)
+    return destino
+
+
 def _preparar_cena(receita: Receita, video: Path, quadro: Path) -> Cena:
     from PIL import Image
 
@@ -106,16 +114,18 @@ def _preparar_cena(receita: Receita, video: Path, quadro: Path) -> Cena:
     duracao = duracao_principal(receita)
     t = instante(receita.legenda, duracao)
     dividida = any(a < gancho.DURACAO for a, _ in intervalos_na_saida(segmentos))
-    rostos: list | None = []
+    achados: list | None = []
     try:
         _quadro_limpo(video, segmentos, t, quadro)
         with tempfile.TemporaryDirectory(prefix="aparencia-") as pasta:
             outros = [_quadro_limpo(video, segmentos, i, Path(pasta) / f"{k}.jpg")
                       for k, i in enumerate(gancho.INSTANTES) if i < duracao]
-            rostos = rostos_ou_livre(gancho.rostos_nos_quadros([quadro, *outros]), dividida)
+            # Do tamanho em que a montagem procura: num quadro maior, o detector não vê um rosto que toma meia tela.
+            menores = [_reduzido(q, Path(pasta) / f"menor-{k}.png") for k, q in enumerate([quadro, *outros])]
+            achados = rostos_ou_livre(gancho.rostos_nos_quadros(menores), dividida)
     except (ErroMidia, OSError):  # sem o vídeo do episódio, a amostra mostra a letra e as cores num fundo liso
         Image.new("RGB", (gancho.LARGURA, gancho.ALTURA), SEM_VIDEO).save(quadro, quality=92)
-    return Cena(quadro, t, rostos, dividida)
+    return Cena(quadro, t, achados, dividida)
 
 
 def _cena(trabalho: Path, receita: Receita, video: Path, base: Path) -> tuple[str, Cena]:
@@ -160,7 +170,7 @@ def opcoes(pasta: Path, corte: Corte, pedidos: Sequence[str], base: Path) -> dic
     """Os estilos com os ajustes pedidos, para a tela: o que está em uso, o que ainda dá para mudar e a chave da
     amostra de cada um."""
     trabalho, receita, video = _ler(Path(pasta), corte)
-    marca, _ = _cena(trabalho, receita, video, base)
+    marca, cena = _cena(trabalho, receita, video, base)
     atual = resolver(config.atual(), receita.visual)
     estilos = []
     for nome in ESTILOS:
@@ -169,6 +179,7 @@ def opcoes(pasta: Path, corte: Corte, pedidos: Sequence[str], base: Path) -> dic
         texto = gancho_do_corte(replace(receita, visual=pedido), visual)
         estilos.append({
             "nome": nome, "chave": _chave(marca, visual, texto), "igual": visual == atual, "gancho": bool(texto),
+            "cabe": not texto or _cartao(receita, visual, texto, cena, None) is not None,
             "pode": [b for b in AJUSTES if _pedido(receita, [*botoes, b])[1] != visual],
         })
     return {"em_uso": atual.estilo, "gancho": str(receita.visual.get("gancho_texto") or receita.gancho or ""),
@@ -202,6 +213,15 @@ def desenhar(pasta: Path, corte: Corte, estilo: str, pedidos: Sequence[str], bas
     return destino
 
 
+def _cartao(receita: Receita, visual: Visual, texto: str, cena: Cena, destino: Path | None) -> gancho.Cartao | None:
+    """O cartão do gancho no lugar em que ele cabe; None: não há lugar. Sem `destino`, só responde se há."""
+    if not texto or cena.rostos is None:
+        return None
+    with tempfile.TemporaryDirectory(prefix="aparencia-") as pasta:
+        return gancho.preparar(texto, visual, fala.idioma(), cena.rostos, cena.dividida, duracao_principal(receita),
+                               destino or Path(pasta) / "gancho.png")
+
+
 def _compor(receita: Receita, visual: Visual, texto: str, cena: Cena, provisoria: Path, destino: Path) -> None:
     from PIL import Image
 
@@ -214,10 +234,7 @@ def _compor(receita: Receita, visual: Visual, texto: str, cena: Cena, provisoria
                     provisoria, timeout=TEMPO_LIMITE)
     with Image.open(provisoria / "legendado.png") as aberta:
         imagem = aberta.convert("RGBA")
-    cartao = None
-    if texto and cena.rostos is not None:
-        cartao = gancho.preparar(texto, visual, fala.idioma(), cena.rostos, cena.dividida, duracao_principal(receita),
-                                 provisoria / "gancho.png")
+    cartao = _cartao(receita, visual, texto, cena, provisoria / "gancho.png")
     if cartao:
         with Image.open(cartao.arquivo) as aberta:
             imagem.alpha_composite(aberta.convert("RGBA"), (cartao.x, cartao.y))

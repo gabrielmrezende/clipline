@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image, ImageChops
 
-from esteira import ajustes, previa_visual
+from esteira import ajustes, previa_visual, rostos
 from esteira.aparencia import ESTILOS
 from esteira.modelos import Cue
 from esteira.painel.app import criar_app
@@ -62,6 +62,45 @@ def test_cada_estilo_tem_a_sua_amostra_e_o_corte_nao_muda(tela):
     assert {a.size for a in amostras} == {previa_visual.TAMANHO}
     assert all(ImageChops.difference(amostras[0], a).getbbox() for a in amostras[1:])
     assert (trabalho / "montagem.json").read_bytes() == antes
+
+
+@pytest.mark.parametrize("caixas, cabe", [([], True), ([(0, 0, 1080, 1920)], False), ([(300, 200, 800, 700)], True)])
+def test_a_tela_sabe_quando_o_gancho_nao_cabe_sem_cobrir_o_rosto(tela, monkeypatch, caixas, cabe):
+    monkeypatch.setattr(previa_visual.gancho, "rostos_nos_quadros", lambda quadros: caixas)
+    estilos = {e["nome"]: e for e in tela[0].get(f"{URL}/aparencia").json()["estilos"]}
+    assert estilos["podcast"]["gancho"] and estilos["podcast"]["cabe"] is cabe
+    sem = {e["nome"]: e for e in tela[0].get(f"{URL}/aparencia?ajuste=sem-gancho").json()["estilos"]}["podcast"]
+    assert not sem["gancho"] and sem["cabe"]
+    # O que ela diz é o que a amostra mostra: sem lugar, o quadro com e o sem gancho são o mesmo.
+    mudou = ImageChops.difference(_imagem(tela[0], estilos["podcast"]), _imagem(tela[0], sem)).getbbox()
+    assert bool(mudou) is cabe
+
+
+def test_o_rosto_e_procurado_no_mesmo_tamanho_da_montagem(tela, monkeypatch):
+    """Com 1080 de largura, o detector não vê um rosto que ocupa meia tela, e o cartão saía em cima dele (Teste 02, corte 1)."""
+    larguras = []
+
+    def olhar(quadros):
+        for quadro in quadros:
+            with Image.open(quadro) as aberta:
+                larguras.append(aberta.size)
+        return []
+
+    monkeypatch.setattr(previa_visual.gancho, "rostos_nos_quadros", olhar)
+    tela[0].get(f"{URL}/aparencia")
+    assert len(larguras) == 4 and set(larguras) == {(540, 960)}
+
+
+def test_a_amostra_feita_sem_o_modelo_de_rosto_nao_vale_depois_que_ele_chega(tela, monkeypatch, tmp_path):
+    monkeypatch.setattr(rostos, "MODELOS", tmp_path / "modelos")
+    monkeypatch.setattr(previa_visual, "rostos_ou_livre", lambda achados, dividida: achados)
+    sem = {e["nome"]: e for e in tela[0].get(f"{URL}/aparencia").json()["estilos"]}["podcast"]
+    assert not sem["cabe"]
+    (tmp_path / "modelos").mkdir()
+    (tmp_path / "modelos" / rostos.MODELO_DETECTOR).write_bytes(b"modelo")
+    monkeypatch.setattr(previa_visual.gancho, "rostos_nos_quadros", lambda quadros: [])
+    com = {e["nome"]: e for e in tela[0].get(f"{URL}/aparencia").json()["estilos"]}["podcast"]
+    assert com["cabe"] and com["imagem"] != sem["imagem"]
 
 
 def test_ajuste_muda_a_amostra_e_para_no_limite(tela):
