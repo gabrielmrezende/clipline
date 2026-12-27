@@ -312,7 +312,8 @@ O formato de uma Skill e as regras das montagens estão em [`estudio.md`](estudi
 | `cor.py` | Os tratamentos de cor, iguais em foto e vídeo. |
 | `som.py` | A mistura, com a música baixando sob a fala. |
 | `sons.py` | Os efeitos de som, feitos por conta. |
-| `voz.py` | A narração feita no computador. |
+| `voz.py` | A narração feita no computador: as vozes dos dois motores, uma frase por vez, com o tempo de cada uma, e o volume final. |
+| `voz_natural.py`, `voz_natural_motor.py` | O motor de voz natural, opcional: instala o ambiente próprio, cria as vozes e chama o modelo como programa à parte. |
 | `por_extenso.py` | O texto como se diz em voz alta, com `numeros.py` e `linguas.py`. |
 
 ### Entregar

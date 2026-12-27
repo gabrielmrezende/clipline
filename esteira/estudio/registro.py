@@ -43,6 +43,10 @@ class Entrada:
     medir: tuple[str, ...] = ()  # o que se mede de cada arquivo daqui (analise.MEDIDAS)
 
 
+AUTOMATICA = "auto"  # a voz que o programa escolhe: a natural, onde foi instalada
+_VOZ = re.compile(r"[a-z]{2}-[a-z]+\d?")
+
+
 @dataclass(frozen=True)
 class Parametro:
     id: str
@@ -76,6 +80,8 @@ class Parametro:
             return valor
         if self.tipo == "escolha":
             aceitas = [o for o, _ in self.opcoes]
+            if AUTOMATICA in aceitas and isinstance(valor, str) and _VOZ.fullmatch(valor):
+                return valor if valor in aceitas else AUTOMATICA  # a voz escolhida noutro computador, que aqui não está instalada
             if valor not in aceitas:
                 raise ErroSkill(f"{self.id}: use um destes: {', '.join(aceitas)}")
             return valor
@@ -157,7 +163,8 @@ def _dois_idiomas(dados: Mapping, campo: str, onde: str, obrigatorio: bool = Tru
 def _vozes() -> list[tuple[str, Mapping[str, str]]]:
     from esteira.estudio import voz
 
-    return [(v.id, {i: f"{v.nome[i]} ({v.tom[i]})" for i in IDIOMAS}) for v in voz.vozes("pt")]
+    return [(AUTOMATICA, {"pt": "A melhor deste computador", "en": "The best one on this computer"}),
+            *((v.id, {i: f"{v.nome[i]} ({v.tom[i]})" for i in IDIOMAS}) for v in voz.vozes("pt"))]
 
 
 def _parametro(identificador: str, dados: Mapping, onde: str) -> Parametro:

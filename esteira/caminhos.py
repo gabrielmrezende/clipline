@@ -180,6 +180,7 @@ CORTES = PASTAS.cortes
 IDENTIDADE = PASTAS.identidade
 ENTRADA = PASTAS.entrada
 BIN = AUTOMACAO / "bin"
+VOZ_NATURAL = RAIZ / ".voz-natural"  # o ambiente e o modelo da voz natural (estudio/voz_natural.py); só existe para quem instala
 MUSICAS = AUTOMACAO / "musicas"
 FONTES = AUTOMACAO / "assets" / "fonts"
 ENCERRAMENTOS = list(PASTAS.encerramentos)

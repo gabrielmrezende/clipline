@@ -11,6 +11,7 @@ from pathlib import Path
 from esteira import caminhos
 from esteira.estudio.linha import Som, Trilha, micros
 from esteira.estudio.montagens import Contexto, pecas
+from esteira.estudio.registro import AUTOMATICA
 from esteira.quebra import Falada
 
 PASTA = "narracao"
@@ -18,6 +19,7 @@ ANTES_S, DEPOIS_S = 0.04, 0.12  # em volta da frase, para não comer a primeira 
 LETRAS_POR_SEGUNDO = 14.0  # sem voz nenhuma, quanto tempo cada frase fica para ser lida
 PAUSA_DA_FRASE_S, PAUSA_DO_PARAGRAFO_S = 0.32, 0.7
 SOBRA_NO_FIM_S = 0.8
+SEM_A_NATURAL = {"voz": "m1", "voz_dos_personagens": "f4"}  # no automático, as do motor comum
 _QUEM_FALA = re.compile(r"^\s*[\[(]?([A-ZÀ-Ý][\wÀ-ÿ .'-]{0,24}?)[\])]?\s*:\s+(?=\S)")
 _NAO_E_NOME = {"obs", "nota", "atenção", "atencao", "importante", "exemplo", "note", "warning", "example", "ps", "dica", "tip"}
 
@@ -101,13 +103,16 @@ def _da_gravacao(visto) -> list[Dita]:
 # --- a voz ----------------------------------------------------------------------------------------------------------------
 
 
-def _voz_de(c: Contexto, escolhida: str):
-    """A voz pedida, na língua do vídeo. Quando ela não fala essa língua, a sugerida."""
+def _voz_de(c: Contexto, qual: str):
+    """A voz pedida em `qual`, na língua do vídeo. No automático, e quando ela não fala essa língua, a sugerida."""
     from esteira.estudio import voz
 
     da_lingua = voz.vozes(c.idioma)
     if not da_lingua:
         return None
+    escolhida = str(c[qual])
+    if escolhida == AUTOMATICA and da_lingua[0].experimental:
+        escolhida = f"{c.idioma}-{SEM_A_NATURAL[qual]}"
     tipo = escolhida.partition("-")[2]
     return next((v for v in da_lingua if v.id == escolhida), None) or next((v for v in da_lingua if v.id.partition("-")[2] == tipo), da_lingua[0])
 
@@ -116,11 +121,11 @@ def _elenco(c: Contexto, frases: Sequence[Dita]) -> dict[str, object]:
     """Uma voz para cada personagem: a de quem narra é a escolhida, e as outras são as próximas da lista."""
     from esteira.estudio import voz
 
-    narrador = _voz_de(c, str(c["voz"]))
+    narrador = _voz_de(c, "voz")
     if narrador is None:
         return {}
     livres = [v for v in voz.vozes(c.idioma) if v.id != narrador.id]
-    if (outra := _voz_de(c, str(c["voz_dos_personagens"]))) and outra.id != narrador.id:
+    if (outra := _voz_de(c, "voz_dos_personagens")) and outra.id != narrador.id:
         livres = [outra, *(v for v in livres if v.id != outra.id)]
     nomes = list(dict.fromkeys(f.quem for f in frases))
     elenco = {"": narrador}
@@ -205,7 +210,7 @@ def narrar(c: Contexto) -> Locucao:
     problema = ""
     if not elenco:
         problema = f"O computador não narra neste idioma ({c.idioma}). Envie a sua gravação."
-    elif not vozes.disponivel():
+    elif not all(vozes.disponivel(v) for v in elenco.values()):
         problema = "A voz do computador não está instalada."
     elif any(vozes.faltam(v) for v in elenco.values()):
         problema = f"Falta baixar a voz do computador. No terminal: {vozes.comando_de_baixar()}"
@@ -235,7 +240,9 @@ def narrar(c: Contexto) -> Locucao:
     except vozes.ErroVoz as erro:
         c.avisos.append(f"A narração não saiu ({erro}). O vídeo ficou só com o texto na tela.")
         return Locucao(_sem_voz(frases))
-    c.avisos.append("Narração feita por computador, em fase experimental: ouça antes de publicar. A sua gravação soa melhor.")
+    c.avisos.append(
+        "Narração feita por computador, em fase experimental: ouça antes de publicar. A sua gravação soa melhor."
+        if any(v.experimental for v in elenco.values()) else "Narração feita por computador: ouça antes de publicar.")
     return Locucao([p for p in prontas if p], True, {q: v.nome.get("pt", v.id) for q, v in elenco.items()})
 
 

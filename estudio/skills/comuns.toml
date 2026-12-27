@@ -176,7 +176,7 @@ ajuda = { pt = "Para a frase sem imagem sua, procura um vídeo de coisa ou lugar
 
 [parametros.voz]
 tipo = "escolha"
-padrao = "pt-m1"
+padrao = "auto"
 opcoes_de = "vozes"
 grupo = "som"
 nome = { pt = "Voz do computador", en = "Computer voice" }
@@ -184,7 +184,7 @@ ajuda = { pt = "Só vale sem a sua gravação, que sempre fica melhor. Em outro 
 
 [parametros.voz_dos_personagens]
 tipo = "escolha"
-padrao = "pt-f4"
+padrao = "auto"
 opcoes_de = "vozes"
 grupo = "som"
 nome = { pt = "Voz do primeiro personagem", en = "First character's voice" }

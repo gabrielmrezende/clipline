@@ -20,7 +20,7 @@ from esteira import caminhos, config, motor
 from esteira.agente import ErroAgente
 from esteira.aparencia import ESTILOS
 from esteira.estudio import conferir_linha, cor, entrega, letreiro, linha as modelo, meus, operacoes, preferencias
-from esteira.estudio import projeto as projetos, proposta, registro, renderizar, voz
+from esteira.estudio import projeto as projetos, proposta, registro, renderizar, voz, voz_natural
 from esteira.estudio.linha import ErroLinha, como_dict
 from esteira.estudio_comandos import como_dict as skill_em_dict
 from esteira.midia import ErroMidia, executar_ffmpeg
@@ -157,7 +157,7 @@ def esquecer(skill: str) -> None:
 def vozes(idioma: str = "pt") -> dict:
     """As vozes do computador numa língua, a sugerida primeiro. Vazia: a narração não fala essa língua."""
     return {"vozes": [{"id": v.id, "nome": v.nome, "tom": v.tom, "idioma": v.idioma} for v in voz.vozes(idioma or "pt")],
-            "regras": voz.REGRAS_DE_USO}
+            "regras": voz.REGRAS_DE_USO, "instalar": "" if voz_natural.disponivel() else voz.comando_de_baixar(natural=True)}
 
 
 @roteador.get("/vozes/{id}/amostra")

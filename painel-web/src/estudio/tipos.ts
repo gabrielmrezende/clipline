@@ -77,6 +77,8 @@ export interface Vozes {
   vozes: Voz[];
   /** O que a licença do modelo pede de quem usa. */
   regras: DoisIdiomas;
+  /** O comando que instala as vozes naturais; vazio: já estão aqui. */
+  instalar?: string;
 }
 
 export interface Trabalho {

@@ -33,6 +33,7 @@ const FRASES: [string, string][] = [
   ["Falta baixar a voz do computador. No terminal: {}", "The computer voice has not been downloaded. In the terminal: {}"],
   ["A narração não saiu ({}). O vídeo ficou só com o texto na tela.", "The narration failed ({}). The video has only text on screen."],
   ["Narração feita por computador, em fase experimental: ouça antes de publicar. A sua gravação soa melhor.", "Computer narration is experimental: listen before you publish. Your own recording sounds better."],
+  ["Narração feita por computador: ouça antes de publicar.", "Computer narration: listen before you publish."],
   ["Vozes: {}.", "Voices: {}."],
   ["quem narra: {}", "narrator: {}"],
   // Imagens

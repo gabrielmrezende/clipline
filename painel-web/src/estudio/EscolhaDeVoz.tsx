@@ -158,6 +158,11 @@ export function EscolhaDeVoz({ ajuste, estado, skill, envios }: Props) {
       <p role="alert" className="vozes-erro">
         {recado?.erro ? recado.texto : erro}
       </p>
+      {dados?.instalar && ajuste.id === "voz" && !gravada ? (
+        <p className="controle-ajuda">
+          {t.instalar} <code>{dados.instalar}</code>
+        </p>
+      ) : null}
       {dados && ajuste.id === "voz" && !gravada ? <p className="controle-ajuda">{no(dados.regras)}</p> : null}
     </fieldset>
   );

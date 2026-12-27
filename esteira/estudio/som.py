@@ -156,7 +156,18 @@ def _pelo_ffmpeg(som: np.ndarray, filtros: str, saida: list[str]) -> subprocess.
 
 def volume_de(som: np.ndarray) -> Volume:
     """O volume percebido (EBU R128) e o pico verdadeiro."""
-    texto = _pelo_ffmpeg(som, "ebur128=peak=true", ["-f", "null", "-"]).stderr.decode("utf-8", "replace")
+    return _ler_volume(_pelo_ffmpeg(som, "ebur128=peak=true", ["-f", "null", "-"]).stderr)
+
+
+def medir_arquivo(arquivo: Path) -> Volume:
+    """O mesmo, sem trazer o som para a memória."""
+    return _ler_volume(subprocess.run(
+        [binario("ffmpeg"), "-hide_banner", "-nostdin", "-i", str(arquivo), "-af", "ebur128=peak=true", "-f", "null",
+         "-"], capture_output=True, check=False).stderr)
+
+
+def _ler_volume(saida: bytes) -> Volume:
+    texto = saida.decode("utf-8", "replace")
     resumo = texto[texto.rfind("Summary:"):]
     integrado = re.search(r"I:\s+(-?[\d.]+|-inf|nan) LUFS", resumo)
     pico = re.search(r"Peak:\s+(-?[\d.]+|-inf) dBFS", resumo)

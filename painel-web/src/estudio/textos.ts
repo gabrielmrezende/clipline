@@ -128,6 +128,7 @@ const pt = {
     gerando: "Gerando a amostra. Na primeira vez demora alguns segundos.",
     tocando: (nome: string) => `Tocando ${nome}.`,
     deNovo: "A amostra está pronta. Clique de novo para ouvir.",
+    instalar: "Há oito vozes que soam como gente. Elas pedem uma placa NVIDIA de 8 GB e um download de 11,5 GB. Para instalar, rode no terminal:",
   },
   preparo: {
     estilo: "Estilo pronto",
@@ -566,6 +567,7 @@ const en: TextosDoEstudio = {
     gerando: "Making the sample. The first time takes a few seconds.",
     tocando: (nome) => `Playing ${nome}.`,
     deNovo: "The sample is ready. Click again to listen.",
+    instalar: "Eight more natural voices are available. They need an 8 GB NVIDIA card and an 11.5 GB download. To install them, run this in a terminal:",
   },
   preparo: {
     estilo: "Ready-made style",

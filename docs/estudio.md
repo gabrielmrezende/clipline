@@ -23,7 +23,7 @@ O que foi testado, o que não foi e os limites estão no [relatório técnico](e
 
 `clipline skills` mostra todas, e `clipline skills <nome>` mostra o que cada uma recebe e os ajustes.
 
-Em `sem-rosto` e `historia`, a sua gravação é o melhor caminho: a voz do computador é experimental. O roteiro nunca é
+Em `sem-rosto` e `historia`, a sua gravação é o melhor caminho. Sem ela, [uma voz do computador](#a-voz-da-narração) lê. O roteiro nunca é
 encurtado nem reescrito. Em `historia`, uma linha que começa com um nome e dois-pontos (`Ana: Quem está aí?`) ganha outra
 voz.
 
@@ -100,6 +100,27 @@ cortes, as trilhas, a velocidade e de que segundo de cada arquivo saiu o pedaço
 equivalente nesse formato e ficam só no `video.mp4`.
 
 `--qualidade leve` faz um vídeo final menor, e `--qualidade maxima`, um para editar de novo. O tamanho da imagem é o mesmo.
+
+## A voz da narração
+
+A narração é feita no seu computador, sem conta e sem internet depois de instalada. Há dois motores, e a escolha da voz já
+escolhe o motor:
+
+| | Natural | Comum |
+|---|---|---|
+| Como soa | Como gente | Artificial: é experimental |
+| Precisa de | Placa NVIDIA com 8 GB ou mais | Qualquer computador |
+| Instalar | `python -m esteira.estudio.voz baixar --natural` | `python -m esteira.estudio.voz baixar` |
+| Download | 11,5 GB, uma vez. Depois de pronta, a pasta ocupa uns 10 GB | 145 MB, uma vez |
+| Modelo e licença | Qwen3-TTS, Apache 2.0 | Supertonic 3, OpenRAIL-M |
+
+As vozes naturais são Helena, Otávio, Bia, Rafael, Ana, Caio, Clara e Miguel (`pt-helena`, `pt-otavio`...). As mesmas falam
+inglês, espanhol e francês (`en-helena`, `es-helena`, `fr-helena`). Elas não são de ninguém: cada uma foi inventada pelo
+modelo a partir de uma descrição de idade e tom, na instalação, e o som guardado ali mantém a voz igual em todos os
+vídeos. Em outro computador a mesma descrição pode dar uma voz um pouco diferente.
+
+Tudo fica em `.voz-natural/`, na pasta do canal e fora do git. Para desinstalar, apague essa pasta: o Estúdio volta para a
+voz comum. Não há como dar uma gravação para imitar.
 
 ## Os arquivos de um projeto
 
