@@ -87,6 +87,8 @@ achar_python() {
   fi
   local candidato versao
   for candidato in python3.12 python3.13 python3 python; do
+    # O /usr/bin/python3 do macOS é antigo demais e, sem as ferramentas da Apple, só abre uma janela para instalá-las.
+    if [ "$(uname -s)" = Darwin ] && [ "$(command -v "$candidato")" = /usr/bin/python3 ]; then continue; fi
     if command -v "$candidato" >/dev/null 2>&1 && versao_aceita "$candidato"; then
       PYTHON=("$candidato")
       return
@@ -140,7 +142,7 @@ trazer_python() {
   echo "O clipline precisa do Python 3.12 ou 3.13 completo, e não achei nenhum dos dois neste computador."
   echo "Posso baixar o Python 3.13 só para o clipline, dentro desta pasta. Nada muda no resto do computador."
   echo "  - uv, que busca o Python: github.com/astral-sh/uv, 17 MB, licença MIT ou Apache 2.0"
-  echo "  - Python 3.13: github.com/astral-sh/python-build-standalone, 35 MB, licença PSF"
+  echo "  - Python 3.13: github.com/astral-sh/python-build-standalone, 32 MB, licença PSF"
   autorizado "Posso baixar?" ||
     erro "sem o Python não dá para continuar. Rode de novo e responda sim (ou use --sim), ou instale o Python 3.13."
   pasta="$REPO/bin/uv"

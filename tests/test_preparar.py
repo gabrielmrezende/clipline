@@ -204,7 +204,11 @@ def test_ffmpeg_sem_como_instalar_ensina_a_pessoa(tmp_path):
 def test_o_comando_para_copiar_aguenta_espaco_na_pasta(monkeypatch):
     monkeypatch.setattr(sys, "executable", r"C:\Meu Canal\.venv\Scripts\python.exe")
     monkeypatch.setattr(preparar.os, "name", "nt")
+    monkeypatch.delenv("MSYSTEM", raising=False)
     assert preparar.comando("preparar") == r'& "C:\Meu Canal\.venv\Scripts\python.exe" -m esteira preparar'
+    monkeypatch.setenv("MSYSTEM", "MINGW64")
+    assert preparar.comando("preparar") == r'"C:\Meu Canal\.venv\Scripts\python.exe" -m esteira preparar'
+    monkeypatch.setattr(preparar.os, "name", "posix")
     monkeypatch.setattr(sys, "executable", "/opt/clipline/.venv/bin/python")
     assert preparar.comando("preparar") == "/opt/clipline/.venv/bin/python -m esteira preparar"
 
