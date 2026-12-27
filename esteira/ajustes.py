@@ -18,6 +18,7 @@ from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.falantes import palavras_do_intervalo
 from esteira.fazer import ENQUADRAMENTO, IDADE_DA_TRAVA, TRAVA, Andamento, Dependencias, Opcoes, Rodada, completar_imagens
 from esteira.fluxo_imagens import chave_momento
+from esteira.midia import ErroMidia
 from esteira.modelos import Corte
 from esteira.motor import Motor, Pendente, Pergunta
 from esteira.musica import CLIMAS_VALIDOS, MUSICAS, Faixa, escolher_musica, ler_catalogo, ler_uso
@@ -298,6 +299,9 @@ def aplicar(
             avisos = _aplicar(r, corte, ajuste, Path(pasta_musicas), avisar)
             if motivo is None:
                 autoria.registrar(destino, *autoria.VIGIADOS, CORTE_MP4, base=pasta)
+            if ajuste.muda_o_video and deps.conferir is not None:
+                avisar("Conferindo o corte")
+                avisos += _conferir_de_novo(r, numero)
     except Pendente as espera:
         return Resultado("esperando", "1 pergunta espera a resposta do agente", pedidos=[espera])
     except Ocupado:
@@ -306,6 +310,14 @@ def aplicar(
         return Resultado("erro", str(erro) or type(erro).__name__)
     avisos += [a for c in andamento.dados["cortes"].values() for a in c["avisos"]]
     return Resultado("pronto", f"Corte {numero} refeito", list(dict.fromkeys(avisos)))
+
+
+def _conferir_de_novo(r: Rodada, numero: int) -> list[str]:
+    """Só avisa: consertar sozinho aqui poderia desfazer o que a pessoa acabou de pedir."""
+    try:
+        return r.deps.conferir(r.pasta, numero).avisos
+    except (ErroMidia, OSError, ValueError, KeyError, TypeError, RuntimeError) as erro:
+        return [f"não deu para conferir: {erro}"]
 
 
 def _aplicar(r: Rodada, corte: Corte, ajuste: Ajuste, pasta_musicas: Path, avisar) -> list[str]:

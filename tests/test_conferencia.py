@@ -1,0 +1,238 @@
+"""A conferência passa num corte bom e acusa cada defeito posto de propósito."""
+
+import dataclasses
+import json
+from datetime import datetime
+
+import pytest
+
+from esteira import conferencia, config
+from esteira.conferencia import AVISO, FALHA, OK, PULADO
+from esteira.midia import executar_ffmpeg, sondar
+from esteira.modelos import Corte, Cue, Palavra
+from esteira.planos import Plano
+from esteira.receita import Musica, Receita, gravar_receita, ler_receita
+from esteira.rostos import Deteccao
+
+DURACAO = 10
+FRASE = "o governo gastou mais do que podia neste ano inteiro".split()
+
+
+def _video(saida, som="volume=7dB", tamanho="1080x1920", extra="null", segundos=DURACAO):
+    """Imagem que se mexe e um som com o volume de uma fala nivelada."""
+    executar_ffmpeg([
+        "-y", "-f", "lavfi", "-i", f"testsrc2=size={tamanho}:rate=30:duration={segundos}",
+        "-f", "lavfi", "-i", f"sine=frequency=1000:duration={segundos}", "-vf", extra, "-af", f"{som},aformat=channel_layouts=stereo",
+        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", str(saida)])
+    return saida
+
+
+@pytest.fixture(scope="module")
+def filmes(tmp_path_factory):
+    pasta = tmp_path_factory.mktemp("filmes")
+    return {
+        "bom": _video(pasta / "bom.mp4"),
+        "ruim": _video(pasta / "ruim.mp4", som="volume=-20dB", tamanho="720x1280",
+                       extra="drawbox=c=black:t=fill:enable='between(t,4,6)'"),
+    }
+
+
+@pytest.fixture
+def corte(tmp_path, monkeypatch, filmes):
+    """Um corte de 10 s com duas frases, uma foto com crédito e uma música creditada no post."""
+    monkeypatch.setattr(config, "atual", lambda: dataclasses.replace(config.Config(), legenda_altura=1250))
+    pasta = tmp_path / "ep"
+    destino = pasta / "01-o-gasto"
+    (destino / "trabalho").mkdir(parents=True)
+    (pasta / "transcricao").mkdir()
+    palavras = [Palavra("Antes.", 98.0, 98.9)]
+    for frase in range(2):
+        for k, texto in enumerate(FRASE):
+            t = 100 + frase * 5 + k * 0.48
+            palavras.append(Palavra((texto.capitalize() if k == 0 else texto) + ("." if k == len(FRASE) - 1 else ""), t, t + 0.4))
+    palavras.append(Palavra("Depois.", 111.0, 111.9))
+    (pasta / "transcricao" / "palavras.json").write_text(json.dumps([dataclasses.asdict(p) for p in palavras]), "utf-8")
+    (pasta / "aprovados.json").write_text(json.dumps({"cortes": [
+        {"numero": 1, "titulo": "O gasto", "inicio": 100.0, "fim": 110.0, "clima": "leve"}]}), "utf-8")
+    cues = []
+    for frase in range(2):
+        for a, b in ((0, 5), (5, 10)):
+            tempos = [[frase * 5 + k * 0.48, frase * 5 + k * 0.48 + 0.4] for k in range(a, b)]
+            cues.append(Cue(tempos[0][0], tempos[-1][1], [" ".join(FRASE[a:b])], palavras=tempos))
+    planos = [Plano(100.0, 105.0, 0.4, 0.4, 1.0), Plano(105.0, 110.0, 0.6, 0.4, 1.0)]
+    gravar_receita(destino / "trabalho", Receita([(100.0, 110.0)], planos, cues, Musica("m.mp3", -26.0, "M", "Música: M")))
+    (destino / "trabalho" / "registro.json").write_text(json.dumps({"imagens": [
+        {"inicio": 6.0, "fim": 8.0, "tipo": "foto", "arquivo": "imagens-sugeridas/a.jpg",
+         "credito": {"autor": "Fulana", "licenca": "CC BY 4.0", "pagina": "https://commons.wikimedia.org/x"}}]}), "utf-8")
+    (destino / "post.md").write_text("Descrição. Música: M.", "utf-8")
+    (destino / "corte.mp4").write_bytes(filmes["bom"].read_bytes())
+
+    class Caso:
+        pass
+
+    c = Caso()
+    c.pasta, c.destino, c.filmes = pasta, destino, filmes
+    c.rosto = (0.5, 0.45, 0.3, 0.2)
+    c.ouvidas = FRASE * 2
+    c.conferir = lambda **o: conferencia.conferir_corte(pasta, 1, **{
+        "rostos": lambda v, d: [Deteccao(i * 0.5, *c.rosto, []) for i in range(int(d * 2))],
+        "ouvir": lambda v, d: c.ouvidas, "agora": lambda: datetime(2026, 12, 26, 10), **o})
+    c.item = lambda chave, **o: next(i for i in c.conferir(folha=False, **o).itens if i.chave == chave)
+    return c
+
+
+def test_corte_bom_passa_em_tudo(corte):
+    r = corte.conferir()
+    assert r.aprovado and {i.estado for i in r.itens} == {OK}, [i for i in r.itens if i.estado != OK]
+    assert {i.chave for i in r.itens} == {"formato", "som", "imagem", "rosto", "legenda", "pontas", "palavras", "gancho", "ritmo", "creditos"}
+    assert r.avisos == []
+    gravado = json.loads((corte.destino / "trabalho" / "conferencia.json").read_text("utf-8"))
+    assert gravado["aprovado"] and gravado["data"] == "2026-12-26T10:00:00"
+    assert (corte.destino / "trabalho" / "conferencia.jpg").stat().st_size > 5000
+    assert conferencia.ler_relatorio(corte.destino) == r
+
+
+def test_relatorio_de_outro_video_nao_vale(corte):
+    corte.conferir(folha=False)
+    (corte.destino / "corte.mp4").write_bytes(b"outro")
+    assert conferencia.ler_relatorio(corte.destino) is None
+
+
+def test_video_estragado_acusa_tudo_de_uma_vez(corte):
+    (corte.destino / "corte.mp4").write_bytes(corte.filmes["ruim"].read_bytes())
+    r = corte.conferir()
+    falhas = {i.chave: i for i in r.de(FALHA)}
+    assert not r.aprovado and set(falhas) == {"formato", "som", "imagem"}
+    assert "720x1280" in falhas["formato"].mensagem and falhas["formato"].acao == "remontar"
+    assert "baixa demais" in falhas["som"].mensagem and falhas["som"].acao == "voz"
+    assert "tela preta em 0:04" in falhas["imagem"].mensagem and 3.8 < falhas["imagem"].em < 4.2
+    assert all(i.conserto for i in falhas.values()) and "não passou na conferência" in r.avisos[0]
+    texto = conferencia.texto_do_relatorio(r, "O gasto")
+    assert "3 problema(s)" in texto and "o que fazer:" in texto
+
+
+def test_video_cortado_no_fim(corte, tmp_path):
+    curto = _video(tmp_path / "curto.mp4", segundos=5)
+    (corte.destino / "corte.mp4").write_bytes(curto.read_bytes())
+    assert "o fim foi cortado" in corte.item("formato").mensagem
+
+
+@pytest.mark.parametrize("medidas, estado, trecho", [
+    ({"lufs": -14.0, "pico": -1.5}, OK, "volume"), ({"lufs": -19.0, "pico": -3.0}, AVISO, "baixa"),
+    ({"lufs": -22.0, "pico": -3.0}, FALHA, "baixa"), ({"lufs": -9.0, "pico": -1.0}, FALHA, "alta"),
+    ({"lufs": -14.0, "pico": 0.9}, FALHA, "estoura"), ({"lufs": -14.0, "pico": -0.2}, AVISO, "perto"),
+    ({"lufs": float("-inf"), "pico": float("-inf")}, FALHA, "mudo"), ({"lufs": -14.0, "pico": -2.0, "variacao": 14.0}, AVISO, "varia"),
+])
+def test_som(medidas, estado, trecho):
+    item = conferencia.julgar_som(medidas)[0]
+    assert item.estado == estado and trecho in item.mensagem
+
+
+def test_imagem_parada():
+    assert conferencia.julgar_imagem({"preto": [], "parado": [(2.0, 6.0)]})[0].estado == AVISO
+    assert conferencia.julgar_imagem({"preto": [], "parado": [(2.0, 14.0)]})[0].estado == FALHA
+    # A tela preta também está parada: conta uma vez só.
+    assert [i.estado for i in conferencia.julgar_imagem({"preto": [(2.0, 14.0)], "parado": [(2.0, 14.0)]})] == [FALHA]
+
+
+def test_rosto_na_borda_e_sem_rosto(corte):
+    corte.rosto = (0.05, 0.45, 0.3, 0.2)
+    assert corte.item("rosto").estado == FALHA and "borda" in corte.item("rosto").mensagem
+    assert corte.item("rosto", rostos=lambda v, d: []).estado == AVISO
+
+
+def test_legenda_sobre_o_rosto(corte):
+    corte.rosto = (0.5, 0.67, 0.3, 0.2)  # queixo na altura da legenda
+    item = corte.item("legenda")
+    assert item.estado == FALHA and "por cima do rosto" in item.mensagem
+
+
+def test_legenda_larga_e_atras_do_texto_dos_apps():
+    larga = [Cue(0.0, 1.0, ["MMMMMMMMMMMMMMMMMMMMMMMMMMMM"])]
+    normal = conferencia.caixa_da_legenda(Cue(0.0, 1.0, ["responsabilidade da gente mm"]), False, 1250)
+    assert abs((normal[2] - normal[0]) - 933) < 12  # a mesma linha, medida num quadro renderizado pelo ffmpeg
+    assert "encosta na borda" in conferencia.julgar_legenda(larga, [], {}, 1250)[0].mensagem
+    itens = conferencia.julgar_legenda([Cue(0.0, 1.0, ["curta"])], [], {}, 1530)
+    assert [(i.chave, i.estado) for i in itens] == [("legenda-apps", AVISO)]
+    assert conferencia.julgar_legenda([], [], {}, 1250)[0].estado == FALHA
+
+
+@pytest.mark.parametrize("inicio, fim, trecho", [
+    (100.96, 110.0, "começa no meio de uma frase"), (100.0, 107.9, "termina no meio de uma frase"),
+    (100.2, 110.0, "o começo parte a palavra"), (100.0, 109.5, "o fim parte a palavra"), (60.0, 70.0, "não há fala"),
+])
+def test_pontas(corte, inicio, fim, trecho):
+    palavras = [Palavra(**p) for p in json.loads((corte.pasta / "transcricao" / "palavras.json").read_text("utf-8"))]
+    itens = conferencia.julgar_pontas(palavras, Corte(1, "x", inicio, fim, "leve"))
+    assert itens[0].estado == FALHA and trecho in itens[0].mensagem, itens
+
+
+def test_palavras_que_sumiram(corte):
+    corte.ouvidas = FRASE + FRASE[:2] + FRASE[7:]
+    item = corte.item("palavras")
+    assert item.estado == FALHA and item.acao == "volume" and "mais do que podia" in item.mensagem or "gastou" in item.mensagem
+    assert 5.5 < item.em < 7
+    corte.ouvidas = [p if i % 10 else "outro" for i, p in enumerate(FRASE * 2)]
+    assert corte.item("palavras").estado == AVISO
+    corte.ouvidas = [p if i % 4 else "outra" for i, p in enumerate(FRASE * 2)]
+    assert corte.item("palavras").estado == FALHA
+
+
+def test_gancho():
+    def cue(inicio, texto):
+        return [Cue(inicio, inicio + 2.0, [texto])]
+
+    assert conferencia.julgar_gancho(cue(0.1, "o governo gastou mais do que podia"), "pt")[0].estado == OK
+    assert "só começa em 1.4 s" in conferencia.julgar_gancho(cue(1.4, "o governo gastou mais do que podia"), "pt")[0].mensagem
+    assert "não prende" in conferencia.julgar_gancho(cue(0.0, "Então, o governo gastou mais que podia"), "pt")[0].mensagem
+    assert "só 2 palavras" in conferencia.julgar_gancho(cue(0.0, "governo gastou"), "pt")[0].mensagem
+
+
+def test_ritmo():
+    plano = Plano(0.0, 60.0, 0.5, 0.5, 1.0)
+    cues = [Cue(t, t + 2.0, ["x"], palavras=[[t, t + 2.0]]) for t in range(0, 60, 2)]
+    parado = conferencia.julgar_ritmo(Receita([(0.0, 60.0)], [plano], cues), [])
+    assert parado[0].estado == AVISO and "60 s sem trocar" in parado[0].mensagem
+    assert conferencia.julgar_ritmo(Receita([(0.0, 60.0)], [plano], cues), [(18.0, 22.0), (40.0, 44.0)])[0].estado == OK
+    com_pausa = conferencia.julgar_ritmo(Receita([(0.0, 20.0)], [plano], [cues[0], cues[3]]), [])
+    assert com_pausa[0].estado == FALHA and "pausa de 4.0 s" in com_pausa[0].mensagem
+
+
+def test_creditos(corte):
+    (corte.destino / "post.md").write_text("Sem crédito.", "utf-8")
+    assert "crédito da música" in corte.item("creditos").mensagem
+    itens = conferencia.julgar_creditos([{"tipo": "foto", "arquivo": "x/a.jpg", "credito": None}, {"tipo": "ia"}], "", "")
+    assert [i.estado for i in itens] == [FALHA] and "a.jpg" in itens[0].mensagem
+
+
+def test_o_que_nao_foi_medido_nunca_sai_como_aprovado_calado(corte):
+    def quebra(*_):
+        raise RuntimeError("sem memória")
+
+    r = corte.conferir(folha=False, rostos=None, ouvir=quebra)
+    assert {i.chave for i in r.de(PULADO)} == {"rosto", "palavras"}
+    assert sum("não conferido" in a for a in r.avisos) == 2 and any("sem memória" in a for a in r.avisos)
+
+
+def test_volume_so_deste_corte_fica_na_receita(corte):
+    trabalho = corte.destino / "trabalho"
+    assert "lufs" not in json.loads((trabalho / "montagem.json").read_text("utf-8"))
+    gravar_receita(trabalho, dataclasses.replace(ler_receita(trabalho), lufs=-16.0))
+    assert ler_receita(trabalho).lufs == -16.0
+
+
+def test_sondar_le_os_quadros_por_segundo(filmes):
+    assert sondar(filmes["bom"]).fps == 30
+
+
+def test_pela_linha_de_comando(corte, monkeypatch, capsys):
+    from esteira import cli
+
+    monkeypatch.setattr(cli, "garantir_escrita", lambda p, base_extra=None: p)
+    monkeypatch.setattr(conferencia, "_ouvir", lambda v, d: corte.ouvidas)
+    assert cli.principal(["conferir-corte", str(corte.pasta), "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["cortes"][0]["aprovado"]
+    corte.ouvidas = []
+    assert cli.principal(["conferir-corte", str(corte.pasta), "--numero", "1"]) == 1
+    assert "FALHA" in capsys.readouterr().out
+    assert cli.principal(["conferir-corte", str(corte.pasta), "--numero", "9"]) == 1

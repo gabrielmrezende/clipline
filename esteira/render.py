@@ -193,9 +193,10 @@ def renderizar_final(
     ]
     partes, rotulos = _filtro_segmentos(segmentos, origem.largura, origem.altura, deslocamento)
     ajustes = config.atual()
-    if ajustes.normalizar_voz:
+    lufs = receita.lufs if receita.lufs is not None else ajustes.voz_lufs if ajustes.normalizar_voz else None
+    if lufs is not None:
         partes.append(f"{rotulos}concat=n={len(segmentos)}:v=1:a=1[vprin][abruto]")
-        partes.append(filtro_voz_normalizada("abruto", "aprin", ajustes.voz_lufs))
+        partes.append(filtro_voz_normalizada("abruto", "aprin", lufs))
     else:
         partes.append(f"{rotulos}concat=n={len(segmentos)}:v=1:a=1[vprin][aprin]")
 
@@ -266,7 +267,7 @@ def renderizar_final(
         legenda = ocultar_durante(receita.legenda, [(i.inicio, i.fim) for i in imagens])
         if divididos:
             legenda = partir_legenda(legenda, divididos)
-        escrever_ass(legenda, temporaria / "legenda.ass", ajustes.legenda_estilo, ajustes.legenda_cor_destaque)
+        escrever_ass(legenda, temporaria / "legenda.ass", ajustes.legenda_estilo, ajustes.legenda_cor_destaque, ajustes.legenda_altura)
         if divididos:
             ass = temporaria / "legenda.ass"
             ass.write_text(legenda_no_meio(ass.read_text("utf-8"), divididos), "utf-8", newline="\n")

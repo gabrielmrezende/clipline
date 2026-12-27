@@ -15,6 +15,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   com teto por episódio). Sem ela, nada muda para um canal já configurado.
 - Sem o token do pyannote, o enquadramento segue o rosto que aparece em vez de parar.
 
+### Conferência
+- `clipline conferir-corte`: mede o corte pronto (formato, volume, tela preta ou parada, rosto, legenda, pontas da frase,
+  palavras perdidas, começo, ritmo e créditos) e diz o segundo e o conserto. O `fazer` confere cada corte e conserta
+  sozinho o que sabe, no máximo duas vezes. Ver `docs/conferencia.md`.
+- `[legenda] altura` no `clipline.toml`: sobe ou desce a legenda. O padrão continua 1530.
+- `THIRD_PARTY_NOTICES.md` com o que foi adaptado de outros projetos.
+
 ### Segurança
 - `travas/travas.py`: a versão nova das travas nega também a escrita pelo terminal no `clipline.toml`, nas próprias
   travas, na fila e na aprovação, e entende o `apply_patch` do Codex. A cópia do Claude Code só o dono atualiza:

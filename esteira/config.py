@@ -39,6 +39,7 @@ class Config:
     # Legenda: "fixa" (bloco branco, como sempre) ou "palavra" (a palavra falada acende na cor de destaque)
     legenda_estilo: str = "fixa"
     legenda_cor_destaque: str = "&H0000E5FF"  # ASS, &HAABBGGRR: amarelo
+    legenda_altura: int = 1530  # onde a legenda começa, em pixels do topo (de 1920)
     # Áudio: normalizar a voz para o mesmo volume percebido em todos os cortes
     normalizar_voz: bool = False
     voz_lufs: float = -14.0
@@ -75,6 +76,7 @@ SECOES = {
     ("canal", "nome"): "canal", ("canal", "arroba"): "arroba", ("canal", "perfil_tiktok"): "perfil_tiktok",
     ("duracao", "minima"): "duracao_minima", ("duracao", "maxima"): "duracao_maxima",
     ("legenda", "estilo"): "legenda_estilo", ("legenda", "cor_destaque"): "legenda_cor_destaque",
+    ("legenda", "altura"): "legenda_altura",
     ("voz", "normalizar"): "normalizar_voz", ("voz", "lufs"): "voz_lufs",
     ("youtube", "categoria"): "youtube_categoria", ("youtube", "limite_shorts"): "limite_shorts",
     ("credenciais", "prefixo"): "credenciais_prefixo",
@@ -98,6 +100,8 @@ def _converter(nome: str, valor, tipo):
     if tipo in ("float", float) and isinstance(valor, (int, float)) and not isinstance(valor, bool):
         return float(valor)
     if tipo in ("bool", bool) and isinstance(valor, bool):
+        return valor
+    if tipo in ("int", int) and isinstance(valor, int) and not isinstance(valor, bool):
         return valor
     if tipo in ("str", str) and isinstance(valor, str):
         return valor
@@ -131,6 +135,8 @@ def ler(caminho: Path = ARQUIVO) -> Config:
     config = Config(**conhecidos, extras={k: v for k, v in planos.items() if k not in _TIPOS})
     if config.legenda_estilo not in ESTILOS_LEGENDA:
         raise ErroConfig(f"clipline.toml: legenda_estilo deve ser um destes: {', '.join(ESTILOS_LEGENDA)}")
+    if not 200 <= config.legenda_altura <= 1700:
+        raise ErroConfig("clipline.toml: [legenda] altura vai de 200 a 1700 (pixels do topo; duas linhas ocupam 180)")
     if not 0 < config.duracao_minima < config.duracao_maxima:
         raise ErroConfig("clipline.toml: duracao_minima precisa ser positiva e menor que duracao_maxima")
     _validar_entrada_e_idiomas(config)

@@ -1,0 +1,110 @@
+# Third-party notices
+
+Clipline is MIT licensed. The parts below were adapted from other open projects. Avisos de terceiros: o Clipline é MIT;
+as partes abaixo foram adaptadas de outros projetos abertos.
+
+## contentskills (Blotato)
+
+- Source: https://github.com/blotato/contentskills, commit `59438e4`.
+- Used in: `esteira/conferencia.py` (loudness, true peak, black frame, caption-over-face and re-transcription limits,
+  and the idea that every finding carries its fix, from `pipeline/qa.py` and `skills/quality-check`);
+  `skills/gancho-e-ritmo/references/ganchos.md` (hook categories and the first-words test, from `skills/viral-hooks`).
+- Changes: rewritten in Portuguese for a horizontal episode cut into a middle band with captions below; new checks for
+  phrase boundaries, lost words, credits and pacing; examples rewritten.
+
+```
+MIT License
+
+Copyright (c) 2026 Blotato
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## video-agent-skills (Melvyn Malherbe)
+
+- Source: https://github.com/Melvynx/video-agent-skills, commit `537c354`.
+- Used in: `esteira/estilo.py` and `skills/aprender-estilo` (measuring a style from the videos instead of describing it:
+  scene threshold, contact sheets, each value next to its measurement, from `skills/steal`);
+  `skills/gancho-e-ritmo/references/ganchos.md` (hook formulas, from `skills/studio-script`).
+- Changes: turned into a command that measures many videos at once and compares them; rewritten in Portuguese.
+
+```
+MIT License
+
+Copyright (c) 2026 Melvyn Malherbe
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## herk-edit-kit (Nate Herk)
+
+- Source: https://github.com/nateherkai/herk-edit-kit, commit `10511e5`.
+- Used in: `skills/gancho-e-ritmo/references/ritmo.md` (which mistakes to look for in a talking-head cut: stutter,
+  retake, false start, from `skills/cut-mistakes`). No brand asset, HyperFrames code or sample media was copied.
+- Changes: rewritten in Portuguese for interviews, where a retake is usually another person's answer.
+
+```
+MIT License
+
+Copyright (c) 2026 Nate Herk
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Tools called, not copied / Ferramentas chamadas, não copiadas
+
+- **rea-video** (Apache-2.0, Copyright 2026 JuneYaooo), https://github.com/JuneYaooo/rea-video, commit `ca688a7`: optional,
+  installed by the owner in its own environment and called from the command line. Its BandIt v2 weights are CC BY-SA 4.0.
+- **Montserrat** (SIL Open Font License 1.1): caption font in `assets/fonts/`.
+
+## Read for ideas only / Só lidos
+
+`onetake` (PolyForm Noncommercial) and `video-edit-skill` (no license) were read, and nothing was copied from them.

@@ -31,7 +31,8 @@ class Deteccao:
     assinatura: list[float]
 
 
-def _detector_opencv():
+def _detector_opencv(reconhecer: bool = True):
+    """`reconhecer=False`: só acha os rostos, sem dizer de quem são (assinatura vazia). Bem mais rápido."""
     import cv2
 
     import numpy as np
@@ -43,7 +44,7 @@ def _detector_opencv():
     vazio = np.empty(0, dtype=np.uint8)
     yunet = cv2.FaceDetectorYN.create(
         "onnx", carregar(MODELO_DETECTOR), vazio, (320, 320), SCORE_MINIMO)
-    sface = cv2.FaceRecognizerSF.create("onnx", carregar(MODELO_RECONHECEDOR), vazio)
+    sface = cv2.FaceRecognizerSF.create("onnx", carregar(MODELO_RECONHECEDOR), vazio) if reconhecer else None
 
     def detector(quadro):  # quadro RGB (numpy)
         bgr = cv2.cvtColor(quadro, cv2.COLOR_RGB2BGR)
@@ -52,7 +53,7 @@ def _detector_opencv():
         _, rostos = yunet.detect(bgr)
         saida = []
         for rosto in [] if rostos is None else rostos:
-            assinatura = sface.feature(sface.alignCrop(bgr, rosto)).flatten().tolist()
+            assinatura = sface.feature(sface.alignCrop(bgr, rosto)).flatten().tolist() if sface else []
             x, y, w, h = (float(v) for v in rosto[:4])
             saida.append(((x, y, w, h), float(rosto[-1]), assinatura))
         return saida

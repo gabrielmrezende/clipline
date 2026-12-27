@@ -469,6 +469,29 @@ def _refazer(args) -> int:
     return CODIGOS_DO_FAZER[resultado.estado]
 
 
+def _conferir_corte(args) -> int:
+    """Confere os cortes prontos. Só lê o corte: grava o relatório e a folha de quadros em trabalho/."""
+    from esteira import conferencia
+
+    pasta = garantir_escrita(Path(args.pasta))
+    cortes = [c for c in ler_aprovados(pasta) if args.numero in (None, c.numero)]
+    if not cortes:
+        print("Erro: nenhum corte para conferir", file=sys.stderr)
+        return 1
+    ouvir = None if args.sem_ouvir else conferencia._ouvir
+    relatorios, erros = [], []
+    for c in cortes:
+        try:
+            relatorios.append((c, conferencia.conferir_corte(pasta, c.numero, ouvir=ouvir)))
+        except (OSError, ValueError, KeyError, TypeError) as erro:
+            erros.append(f"Corte {c.numero}: {erro}")
+    if args.json:
+        print(json.dumps({"cortes": [conferencia.como_dict(r) for _, r in relatorios], "erros": erros}, ensure_ascii=False, indent=2))
+    else:
+        print("\n\n".join([conferencia.texto_do_relatorio(r, c.titulo) for c, r in relatorios] + erros))
+    return 0 if relatorios and not erros and all(r.aprovado for _, r in relatorios) else 1
+
+
 def _mostrar_resultado(resultado) -> None:
     print()
     for numero, corte in sorted(resultado.cortes.items()):
@@ -692,6 +715,13 @@ def principal(argv: list[str] | None = None) -> int:
     c.add_argument("--motor", choices=["claude", "codex", "sessao"])
     c.add_argument("--modelo")
     c.set_defaults(funcao=_refazer)
+
+    c = comandos.add_parser("conferir-corte", help="confere os cortes prontos: formato, som, rosto, legenda, fala e créditos")
+    c.add_argument("pasta")
+    c.add_argument("--numero", type=int, help="só este corte")
+    c.add_argument("--sem-ouvir", action="store_true", help="não transcreve o corte de novo (mais rápido)")
+    c.add_argument("--json", action="store_true")
+    c.set_defaults(funcao=_conferir_corte)
 
     publicar.registrar(comandos)
     canal.registrar(comandos)

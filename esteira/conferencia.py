@@ -1,0 +1,580 @@
+"""Conferência do corte pronto: o que dá para medir no corte.mp4 antes de a pessoa abrir.
+
+Formato, som, tela preta ou parada, rosto, legenda, pontas da fala, palavras perdidas, começo, ritmo e créditos. Cada
+item sai com o que foi medido, o que fazer e, quando a esteira sabe consertar, a ação (ver `consertos.py`).
+
+Os limites de som, tela preta, legenda sobre o rosto e fala ouvida de volta partem do quality-check do contentskills
+(MIT, Copyright (c) Blotato; ver THIRD_PARTY_NOTICES.md), ajustados ao formato daqui: faixa do vídeo no meio, legenda
+embaixo e fundo desfocado.
+
+Nada aqui muda o corte. Quem mede coisas caras (rostos e a transcrição de volta) entra por parâmetro.
+"""
+
+import difflib
+import json
+import re
+import tempfile
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
+
+from esteira import caminhos, config, idiomas
+from esteira.caminhos import FONTES
+from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
+from esteira.dividida import intervalos_na_saida
+from esteira.legenda import _chave, ocultar_durante
+from esteira.midia import ErroMidia, executar_ffmpeg, saida_ffmpeg, sondar
+from esteira.modelos import Corte, Cue, Palavra
+from esteira.planos import dividir_em_segmentos
+from esteira.receita import VOLUME_MINIMO, Receita, duracao_principal, ler_receita
+from esteira.transcrever import ler_palavras
+
+ARQUIVO = "conferencia.json"
+FOLHA = "conferencia.jpg"
+VERSAO = 1
+OK, AVISO, FALHA, PULADO = "ok", "aviso", "falha", "pulado"
+
+LARGURA, ALTURA, FPS = 1080, 1920, 30
+ALVO_LUFS = -14.0
+ABAIXO_FALHA, ABAIXO_AVISO, ACIMA_AVISO, ACIMA_FALHA = 7.0, 4.0, 2.0, 4.0  # LU em relação ao alvo
+PICO_AVISO, PICO_FALHA = -0.5, 0.5  # dBTP
+FAIXA_DINAMICA = 10.0  # LU
+PRETO_MINIMO = 0.4
+PARADO_AVISO, PARADO_FALHA = 3.0, 10.0
+PRESENCA_DO_ROSTO = 0.5
+ROSTO_NA_BORDA = 0.2  # fração dos quadros com rosto em que ele encosta na borda
+COBERTURA_DO_ROSTO = 0.03
+MARGEM_LATERAL = 40
+BASE_DOS_APPS = 1500  # y em que o Shorts e os Reels começam a cobrir o vídeo (o TikTok começa em 1440)
+PERDIDAS_SEGUIDAS = 3
+DIFERENCA_AVISO, DIFERENCA_FALHA = 0.08, 0.15
+COMECO_MAXIMO = 0.6
+PALAVRAS_NO_GANCHO = 5
+JANELA_DO_GANCHO = 3.0
+PAUSA_AVISO, PAUSA_FALHA = 1.5, 2.5
+SEM_MUDANCA = 25.0
+TAMANHO_DA_FONTE = 90  # Fontsize do .ass: a altura de cada linha
+CORPO_DA_FONTE = 57.4  # o corpo da Montserrat que o libass desenha com esse Fontsize (medido num quadro de verdade)
+QUADROS_DA_FOLHA = 8
+
+
+@dataclass
+class Item:
+    chave: str
+    estado: str
+    mensagem: str
+    conserto: str = ""  # o que a pessoa pode fazer
+    em: float | None = None  # segundo do corte
+    acao: str = ""  # o que a esteira faz sozinha: "remontar", "voz", "volume" ou "trecho"
+
+
+@dataclass
+class Relatorio:
+    numero: int
+    itens: list[Item] = field(default_factory=list)
+    medidas: dict = field(default_factory=dict)
+    video: str = ""  # tamanho:data do corte.mp4 conferido
+    data: str = ""
+    versao: int = VERSAO
+
+    @property
+    def aprovado(self) -> bool:
+        return not self.de(FALHA)
+
+    def de(self, estado: str) -> list[Item]:
+        return [i for i in self.itens if i.estado == estado]
+
+    @property
+    def avisos(self) -> list[str]:
+        """Para a lista de avisos do corte: as falhas primeiro. O que não foi medido também aparece."""
+        partes = {FALHA: "não passou na conferência", AVISO: "vale olhar", PULADO: "não conferido"}
+        return [f"{rotulo}: {i.mensagem}" for estado, rotulo in partes.items() for i in self.de(estado)]
+
+
+def como_dict(relatorio: Relatorio) -> dict:
+    return {**asdict(relatorio), "aprovado": relatorio.aprovado}
+
+
+def marca_do_video(video: Path) -> str:
+    dados = Path(video).stat()
+    return f"{dados.st_size}:{dados.st_mtime_ns}"
+
+
+def ler_relatorio(destino: Path) -> Relatorio | None:
+    """A última conferência, só se for deste corte.mp4 e desta versão das regras."""
+    try:
+        dados = json.loads((Path(destino) / TRABALHO / ARQUIVO).read_text("utf-8"))
+        dados.pop("aprovado", None)
+        dados["itens"] = [Item(**i) for i in dados["itens"]]
+        relatorio = Relatorio(**dados)
+        atual = marca_do_video(Path(destino) / CORTE_MP4)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    return relatorio if (relatorio.versao, relatorio.video) == (VERSAO, atual) else None
+
+
+def _tempo(segundos: float) -> str:
+    return f"{int(segundos) // 60}:{segundos % 60:04.1f}"
+
+
+def _trechos(intervalos: list[tuple[float, float]], maximo: int = 4) -> str:
+    texto = ", ".join(f"{_tempo(a)} a {_tempo(b)}" for a, b in intervalos[:maximo])
+    return texto + (f" e mais {len(intervalos) - maximo}" if len(intervalos) > maximo else "")
+
+
+# --- formato e som ----------------------------------------------------------------------------------------------
+
+
+def conferir_formato(video: Path, receita: Receita) -> list[Item]:
+    midia = sondar(video)
+    itens = []
+    if (midia.largura, midia.altura) != (LARGURA, ALTURA) or abs(midia.fps - FPS) > 0.1:
+        itens.append(Item("formato", FALHA, f"o vídeo saiu em {midia.largura}x{midia.altura} a {midia.fps:g} quadros por "
+                          f"segundo; o certo é {LARGURA}x{ALTURA} a {FPS}", "monte o corte de novo", acao="remontar"))
+    if not midia.tem_audio:
+        itens.append(Item("formato", FALHA, "o vídeo saiu sem som", "monte o corte de novo", acao="remontar"))
+    if midia.duracao < duracao_principal(receita) - 0.5:
+        itens.append(Item("formato", FALHA, f"o vídeo tem {midia.duracao:.1f} s e a fala, {duracao_principal(receita):.1f} s: "
+                          "o fim foi cortado", "monte o corte de novo", acao="remontar"))
+    limite = config.atual().limite_shorts
+    if midia.duracao > limite:
+        itens.append(Item("formato", AVISO, f"com {midia.duracao:.0f} s, passa do limite de {limite:g} s dos Shorts",
+                          "encurte o corte"))
+    return itens or [Item("formato", OK, f"{LARGURA}x{ALTURA}, {FPS} quadros por segundo, {midia.duracao:.0f} s")]
+
+
+def medir_som(video: Path, duracao: float) -> dict[str, float]:
+    log = saida_ffmpeg(["-t", f"{duracao:.3f}", "-i", str(video), "-vn", "-af", "ebur128=peak=true:framelog=quiet", "-f", "null", "-"])
+    padroes = {"lufs": r"I:\s+(-?[\d.]+|-inf) LUFS", "variacao": r"LRA:\s+(-?[\d.]+) LU", "pico": r"Peak:\s+(-?[\d.]+|-inf) dBFS"}
+    achados = {nome: re.findall(padrao, log) for nome, padrao in padroes.items()}
+    if not achados["lufs"] or not achados["pico"]:
+        raise ErroMidia("não consegui medir o volume do corte")
+    return {nome: float(valores[-1]) for nome, valores in achados.items() if valores}
+
+
+def julgar_som(medidas: dict[str, float], alvo: float = ALVO_LUFS) -> list[Item]:
+    volume, pico = medidas["lufs"], medidas["pico"]
+    itens = []
+    if volume < -50:
+        return [Item("som", FALHA, "o corte está mudo", "confira o áudio do episódio; se ele tem som, monte de novo", acao="remontar")]
+    diferenca = volume - alvo
+    texto = f"a voz está {'baixa' if diferenca < 0 else 'alta'} demais ({volume:.1f} LUFS; o alvo é {alvo:g})"
+    conserto = "nivele a voz: [voz] normalizar = true no clipline.toml vale para todos os cortes"
+    if diferenca < -ABAIXO_FALHA or diferenca > ACIMA_FALHA:
+        itens.append(Item("som", FALHA, texto, conserto, acao="voz"))
+    elif diferenca < -ABAIXO_AVISO or diferenca > ACIMA_AVISO:
+        itens.append(Item("som", AVISO, texto, conserto, acao="voz"))
+    if pico > PICO_FALHA:
+        itens.append(Item("som", FALHA, f"o som estoura (pico de {pico:.1f} dBTP)", conserto, acao="voz"))
+    elif pico > PICO_AVISO:
+        itens.append(Item("som", AVISO, f"o som está perto de estourar (pico de {pico:.1f} dBTP)", conserto, acao="voz"))
+    if medidas.get("variacao", 0.0) > FAIXA_DINAMICA:
+        itens.append(Item("som", AVISO, f"a voz varia muito de volume ({medidas['variacao']:.0f} LU): partes baixas somem no celular", conserto))
+    return itens or [Item("som", OK, f"volume {volume:.1f} LUFS, pico {pico:.1f} dBTP")]
+
+
+# --- imagem -----------------------------------------------------------------------------------------------------
+
+
+def medir_imagem(video: Path, duracao: float) -> dict[str, list[tuple[float, float]]]:
+    """Trechos de tela preta e de imagem parada. Em 270 px de largura: basta para isto e é várias vezes mais rápido."""
+    log = saida_ffmpeg([
+        "-t", f"{duracao:.3f}", "-i", str(video), "-an", "-vf",
+        f"scale=270:-2,blackdetect=d={PRETO_MINIMO}:pix_th=0.06:pic_th=0.98,freezedetect=n=0.001:d={PARADO_AVISO}",
+        "-f", "null", "-",
+    ])
+    preto = [(float(a), float(b)) for a, b in re.findall(r"black_start:([\d.]+) black_end:([\d.]+)", log)]
+    comecos = [float(x) for x in re.findall(r"freeze_start: ([\d.]+)", log)]
+    finais = [float(x) for x in re.findall(r"freeze_end: ([\d.]+)", log)]
+    return {"preto": preto, "parado": list(zip(comecos, finais + [duracao] * (len(comecos) - len(finais))))}
+
+
+def julgar_imagem(medidas: dict[str, list[tuple[float, float]]]) -> list[Item]:
+    itens = []
+    preto = medidas["preto"]
+    if preto:
+        itens.append(Item("imagem", FALHA, f"tela preta em {_trechos(preto)}", "monte de novo; se continuar, veja se o episódio "
+                          "tem esse trecho preto", preto[0][0], "remontar"))
+    parado = [(a, b) for a, b in medidas["parado"] if not any(c <= a and b <= d + 0.1 for c, d in preto)]
+    longos = [(a, b) for a, b in parado if b - a >= PARADO_FALHA]
+    if longos:
+        itens.append(Item("imagem", FALHA, f"imagem parada em {_trechos(longos)}", "veja se o episódio travou nesse ponto",
+                          longos[0][0], "remontar"))
+    elif parado:
+        itens.append(Item("imagem", AVISO, f"nada se mexe em {_trechos(parado)}", "ponha uma imagem ou troque o plano", parado[0][0]))
+    return itens or [Item("imagem", OK, "sem tela preta nem imagem parada")]
+
+
+# --- rosto e legenda --------------------------------------------------------------------------------------------
+
+
+Caixa = tuple[float, float, float, float]  # x0, y0, x1, y1 em pixels de 1080x1920
+
+
+def _dentro(t: float, intervalos: list[tuple[float, float]]) -> bool:
+    return any(a - 0.05 <= t < b + 0.05 for a, b in intervalos)
+
+
+def caixas_dos_rostos(deteccoes) -> dict[float, list[Caixa]]:
+    """As detecções do `rostos.detectar` (frações do quadro) por instante, em pixels."""
+    por_tempo: dict[float, list[Caixa]] = {}
+    for d in deteccoes:
+        x, y, w, h = d.x * LARGURA, d.y * ALTURA, d.largura * LARGURA, d.altura * ALTURA
+        por_tempo.setdefault(round(d.tempo, 2), []).append((x - w / 2, y - h / 2, x + w / 2, y + h / 2))
+    return por_tempo
+
+
+def julgar_rostos(rostos: dict[float, list[Caixa]], tempos: list[float], cobertos: list[tuple[float, float]]) -> list[Item]:
+    """`tempos`: todos os instantes olhados; `cobertos`: quando uma imagem tapa o vídeo."""
+    olhados = [t for t in tempos if not _dentro(t, cobertos)]
+    if not olhados:
+        return [Item("rosto", PULADO, "as imagens cobrem o corte inteiro: não há rosto para conferir")]
+    com_rosto = [t for t in olhados if rostos.get(t)]
+    sem = [t for t in olhados if not rostos.get(t)]
+    presenca = len(com_rosto) / len(olhados)
+    if presenca < PRESENCA_DO_ROSTO:
+        return [Item("rosto", AVISO, f"há rosto em só {presenca:.0%} do vídeo", "ajuste o enquadramento no painel, em edição avançada", sem[0])]
+    maiores = {t: max(rostos[t], key=lambda c: (c[2] - c[0]) * (c[3] - c[1])) for t in com_rosto}
+    cortados = [t for t, (x0, _, x1, _) in maiores.items() if x0 <= 0.005 * LARGURA or x1 >= 0.995 * LARGURA]
+    if len(cortados) / len(com_rosto) > ROSTO_NA_BORDA:
+        return [Item("rosto", FALHA, f"o rosto sai pela borda em {len(cortados) / len(com_rosto):.0%} do vídeo",
+                     "ajuste o enquadramento no painel, em edição avançada", cortados[0])]
+    return [Item("rosto", OK, f"rosto inteiro na tela em {presenca:.0%} do vídeo")]
+
+
+@lru_cache(maxsize=1)
+def _fonte():
+    from PIL import ImageFont
+
+    return ImageFont.truetype(str(FONTES / "Montserrat-Bold.ttf"), CORPO_DA_FONTE)
+
+
+def caixa_da_legenda(cue: Cue, no_meio: bool, topo: int) -> Caixa:
+    largura = max(_fonte().getlength(linha) for linha in cue.linhas)
+    altura = TAMANHO_DA_FONTE * len(cue.linhas)
+    y = ALTURA / 2 - altura / 2 if no_meio else topo
+    return LARGURA / 2 - largura / 2, y, LARGURA / 2 + largura / 2, y + altura
+
+
+def _cobertura(rosto: Caixa, outra: Caixa) -> float:
+    largura = min(rosto[2], outra[2]) - max(rosto[0], outra[0])
+    altura = min(rosto[3], outra[3]) - max(rosto[1], outra[1])
+    area = (rosto[2] - rosto[0]) * (rosto[3] - rosto[1])
+    return max(0.0, largura) * max(0.0, altura) / area if area > 0 else 0.0
+
+
+def julgar_legenda(
+    cues: list[Cue], divididos: list[tuple[float, float]], rostos: dict[float, list[Caixa]], topo: int,
+) -> list[Item]:
+    """`cues`: as telas que aparecem (sem as que uma imagem esconde)."""
+    if not cues:
+        return [Item("legenda", FALHA, "o corte está sem legenda", "prepare o corte de novo")]
+    itens = []
+    largas = []
+    por_cima: list[float] = []
+    for cue in cues:
+        caixa = caixa_da_legenda(cue, _dentro((cue.inicio + cue.fim) / 2, divididos), topo)
+        if caixa[0] < MARGEM_LATERAL:
+            largas.append(cue)
+        for t, faces in rostos.items():
+            if cue.inicio <= t < cue.fim and any(_cobertura(face, caixa) > COBERTURA_DO_ROSTO for face in faces):
+                por_cima.append(t)
+    if largas:
+        itens.append(Item("legenda", FALHA, f"a legenda encosta na borda em {_tempo(largas[0].inicio)}: \"{' '.join(largas[0].linhas)}\"",
+                          "quebre a tela em duas no painel, em edição avançada", largas[0].inicio))
+    if por_cima:
+        itens.append(Item("legenda", FALHA, f"a legenda passa por cima do rosto em {len(por_cima)} momentos, o primeiro em "
+                          f"{_tempo(min(por_cima))}", "ajuste o enquadramento no painel, em edição avançada", min(por_cima)))
+    base = topo + 2 * TAMANHO_DA_FONTE
+    if base > BASE_DOS_APPS:
+        itens.append(Item("legenda-apps", AVISO, f"a legenda vai até a altura {base}, e o Shorts e os Reels cobrem o vídeo a "
+                          f"partir de {BASE_DOS_APPS} com o nome e o texto do post", "suba a legenda de todos os cortes: "
+                          "[legenda] altura no clipline.toml"))
+    return itens or [Item("legenda", OK, f"{len(cues)} telas de legenda, fora do rosto e dentro da tela")]
+
+
+# --- fala -------------------------------------------------------------------------------------------------------
+
+
+def julgar_pontas(palavras: list[Palavra], corte: Corte) -> list[Item]:
+    """O corte começa e termina em frase inteira, sem palavra partida."""
+    from esteira.painel.troca_trecho import pode_iniciar, pode_terminar
+
+    itens = []
+    conserto = "peça \"começar na frase inteira\" em Refazer"
+    dentro = [i for i, p in enumerate(palavras) if p.inicio >= corte.inicio - 0.05 and p.fim <= corte.fim + 0.05]
+    if not dentro:
+        return [Item("pontas", FALHA, "não há fala no trecho escolhido", "escolha outro trecho")]
+    for ponta, nome in ((corte.inicio, "começo"), (corte.fim, "fim")):
+        partida = next((p for p in palavras if p.inicio + 0.05 < ponta < p.fim - 0.05), None)
+        if partida:
+            itens.append(Item("pontas", FALHA, f"o {nome} parte a palavra \"{partida.texto}\"", conserto, acao="trecho"))
+    if not itens and not pode_iniciar(palavras, dentro[0]):
+        itens.append(Item("pontas", FALHA, f"começa no meio de uma frase: \"{' '.join(p.texto for p in palavras[dentro[0]:dentro[0] + 6])}\"",
+                          conserto, 0.0, "trecho"))
+    if not itens and not pode_terminar(palavras, dentro[-1]):
+        itens.append(Item("pontas", FALHA, f"termina no meio de uma frase: \"{' '.join(p.texto for p in palavras[max(0, dentro[-1] - 5):dentro[-1] + 1])}\"",
+                          conserto, acao="trecho"))
+    return itens or [Item("pontas", OK, "começa e termina em frase inteira")]
+
+
+def _da_legenda(cues: list[Cue]) -> list[tuple[str, float]]:
+    """(palavra normalizada, segundo) de cada palavra da legenda."""
+    saida = []
+    for cue in cues:
+        textos = " ".join(cue.linhas).split()
+        tempos = [t[0] for t in cue.palavras or []]
+        passo = (cue.fim - cue.inicio) / max(1, len(textos))
+        for k, texto in enumerate(textos):
+            if _chave(texto):
+                saida.append((_chave(texto), tempos[k] if len(tempos) == len(textos) else cue.inicio + k * passo))
+    return saida
+
+
+def julgar_palavras(cues: list[Cue], ouvidas: list[str], tem_musica: bool = False) -> list[Item]:
+    """O corte pronto, ouvido de novo, contra a legenda. Palavra trocada costuma ser o ouvido da máquina; várias
+    seguidas que sumiram são fala perdida."""
+    esperadas = _da_legenda(cues)
+    if not esperadas:
+        return []
+    chaves, ouvido = [c for c, _ in esperadas], [c for c in map(_chave, ouvidas) if c]
+    iguais, sumidas = 0, []
+    for operacao, a, b, c, d in difflib.SequenceMatcher(None, chaves, ouvido, autojunk=False).get_opcodes():
+        if operacao == "equal":
+            iguais += b - a
+        elif (b - a) - (d - c) >= PERDIDAS_SEGUIDAS:
+            sumidas.append((a, b))
+    diferenca = 1 - iguais / len(chaves)
+    acao = "volume" if tem_musica else ""
+    conserto = "ouça esse ponto; se a música cobre a voz, peça \"música mais baixa\" em Refazer"
+    if sumidas:
+        a, b = sumidas[0]
+        return [Item("palavras", FALHA, f"não se ouve \"{' '.join(chaves[a:b][:8])}\" em {_tempo(esperadas[a][1])}", conserto, esperadas[a][1], acao)]
+    if diferenca > DIFERENCA_FALHA:
+        return [Item("palavras", FALHA, f"{diferenca:.0%} do que se ouve não bate com a legenda", conserto, acao=acao)]
+    if diferenca > DIFERENCA_AVISO:
+        return [Item("palavras", AVISO, f"{diferenca:.0%} do que se ouve não bate com a legenda", "confira os nomes e números da legenda")]
+    return [Item("palavras", OK, f"a fala bate com a legenda ({1 - diferenca:.0%})")]
+
+
+def julgar_gancho(cues: list[Cue], idioma: str) -> list[Item]:
+    """Só o que dá para medir: fala cedo, sem enrolar. Se a frase é forte, quem julga é a nota de gancho da escolha."""
+    palavras = _da_legenda(cues)
+    if not palavras:
+        return []
+    itens = []
+    if palavras[0][1] > COMECO_MAXIMO:
+        itens.append(Item("gancho", AVISO, f"a fala só começa em {palavras[0][1]:.1f} s", "peça \"começar direto na fala\" em Refazer", 0.0))
+    no_comeco = [c for c, t in palavras if t < JANELA_DO_GANCHO]
+    if len(no_comeco) < PALAVRAS_NO_GANCHO:
+        itens.append(Item("gancho", AVISO, f"só {len(no_comeco)} palavras nos {JANELA_DO_GANCHO:g} primeiros segundos", "comece por uma frase mais direta", 0.0))
+    muletas = {_chave(m) for m in idiomas.muletas(idioma)}
+    if palavras[0][0] in muletas:
+        itens.append(Item("gancho", AVISO, f"começa com \"{cues[0].linhas[0].split()[0]}\", que não prende ninguém",
+                          "peça \"começar uma frase depois\" em Refazer", 0.0))
+    return itens or [Item("gancho", OK, f"{len(no_comeco)} palavras nos {JANELA_DO_GANCHO:g} primeiros segundos")]
+
+
+def julgar_ritmo(receita: Receita, imagens: list[tuple[float, float]]) -> list[Item]:
+    duracao = duracao_principal(receita)
+    itens = []
+    tempos = sorted((p[0], p[1]) for cue in receita.legenda for p in cue.palavras or [[cue.inicio, cue.fim]])
+    pausas = [(a[1], b[0]) for a, b in zip(tempos, tempos[1:]) if b[0] - a[1] > PAUSA_AVISO]
+    if pausas:
+        maior = max(b - a for a, b in pausas)
+        itens.append(Item("ritmo", FALHA if maior > PAUSA_FALHA else AVISO, f"pausa de {maior:.1f} s ({_trechos(pausas)})",
+                          "peça para tirar a pausa em Refazer, ou cubra com uma imagem", pausas[0][0]))
+    mudancas, tempo, anterior = {0.0, duracao}, 0.0, None
+    for de, ate, plano in dividir_em_segmentos(receita.faixas, receita.planos):
+        if anterior is not None and plano != anterior:
+            mudancas.add(tempo)
+        tempo, anterior = tempo + ate - de, plano
+    mudancas |= {t for intervalo in imagens for t in intervalo}
+    pontos = sorted(mudancas)
+    parado, desde = max((b - a, a) for a, b in zip(pontos, pontos[1:]))
+    if parado > SEM_MUDANCA:
+        itens.append(Item("ritmo", AVISO, f"{parado:.0f} s sem trocar de plano nem mostrar imagem, a partir de {_tempo(desde)}",
+                          "ponha uma imagem nesse trecho", desde))
+    return itens or [Item("ritmo", OK, f"no máximo {parado:.0f} s sem mudança na tela")]
+
+
+# --- créditos ---------------------------------------------------------------------------------------------------
+
+
+def julgar_creditos(imagens: list[dict], post: str, credito_da_musica: str) -> list[Item]:
+    itens = []
+    for imagem in imagens:
+        if imagem.get("tipo") != "foto":
+            continue
+        credito = imagem.get("credito") or {}
+        if not credito.get("licenca") or not (credito.get("pagina") or credito.get("url")):
+            itens.append(Item("creditos", FALHA, f"a foto {Path(str(imagem.get('arquivo', ''))).name} está sem origem ou licença",
+                              "tire a foto em Refazer, ou escolha outra", imagem.get("inicio")))
+    if credito_da_musica and credito_da_musica.rstrip(".") not in post:
+        itens.append(Item("creditos", FALHA, "o texto do post está sem o crédito da música", "peça \"pôr o crédito da música\" em Refazer"))
+    fotos = sum(i.get("tipo") == "foto" for i in imagens)
+    return itens or [Item("creditos", OK, f"{fotos} foto(s) com origem e licença" + ("; música creditada" if credito_da_musica else ""))]
+
+
+# --- o que custa caro -------------------------------------------------------------------------------------------
+
+
+def _rostos(video: Path, duracao: float) -> list | None:
+    """None: os modelos de rosto não estão no computador."""
+    from esteira.rostos import MODELO_DETECTOR, MODELOS, _detector_opencv, detectar
+
+    if not (MODELOS / MODELO_DETECTOR).is_file():
+        return None
+    return detectar(video, 0.0, duracao, _detector_opencv(reconhecer=False))
+
+
+@lru_cache(maxsize=1)
+def _whisper(modo):
+    from esteira.transcrever import criar_whisper
+
+    return criar_whisper(modo)
+
+
+def _ouvir(video: Path, duracao: float) -> list[str] | None:
+    """O que se ouve no corte pronto, pelo mesmo Whisper da esteira. None: ele não está instalado."""
+    from importlib.util import find_spec
+
+    from esteira.transcrever import carregar_glossario, escolher_modos, transcrever
+
+    if find_spec("faster_whisper") is None:
+        return None
+    glossario = caminhos.CONTEXTO / "glossario.md"
+    with tempfile.TemporaryDirectory(prefix="ouvir-") as pasta:
+        audio = Path(pasta) / "corte.wav"
+        executar_ffmpeg(["-t", f"{duracao:.3f}", "-i", str(video), "-vn", "-ac", "1", "-ar", "16000", str(audio)])
+        nomes = carregar_glossario(glossario) if glossario.is_file() else []
+        palavras = transcrever(audio, Path(pasta), nomes, _whisper, modos=escolher_modos("auto"),
+                               idioma=config.atual().transcricao_idioma)
+    return [p.texto for p in palavras]
+
+
+# --- a conferência ----------------------------------------------------------------------------------------------
+
+
+def _isolado(itens: list[Item], chave: str, medir: Callable[[], list[Item]]) -> None:
+    """Um item que não pôde ser medido vira aviso: a conferência nunca diz que passou no que não olhou."""
+    try:
+        itens += medir()
+    except (ErroMidia, OSError, ValueError, KeyError, TypeError, RuntimeError, ImportError) as erro:
+        itens.append(Item(chave, PULADO, f"não deu para medir ({' '.join(str(erro).split())[:160] or type(erro).__name__})"))
+
+
+def _registro(destino: Path) -> list[dict]:
+    try:
+        dados = json.loads((destino / TRABALHO / "registro.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        return []
+    imagens = dados.get("imagens") if isinstance(dados, dict) else None
+    return [i for i in imagens or [] if isinstance(i, dict)]
+
+
+def conferir_corte(
+    pasta: Path, numero: int, rostos: Callable[[Path, float], list | None] | None = _rostos,
+    ouvir: Callable[[Path, float], list[str] | None] | None = _ouvir, agora: Callable[[], datetime] = datetime.now,
+    folha: bool = True,
+) -> Relatorio:
+    """Confere o corte.mp4 e grava trabalho/conferencia.json (e a folha de quadros). `rostos` ou `ouvir` None: pula."""
+    pasta = Path(pasta)
+    corte = next((c for c in ler_aprovados(pasta) if c.numero == numero), None)
+    if corte is None:
+        raise ValueError(f"corte {numero} não encontrado")
+    destino = pasta_do_corte(pasta, corte)
+    video = destino / CORTE_MP4
+    if not video.is_file():
+        raise ValueError(f"o corte {numero} ainda não foi montado")
+    ajustes = config.atual()
+    receita = ler_receita(destino / TRABALHO)
+    duracao = duracao_principal(receita)
+    imagens = _registro(destino)
+    cobertos = [(float(i["inicio"]), float(i["fim"])) for i in imagens if "inicio" in i and "fim" in i]
+    divididos = intervalos_na_saida(dividir_em_segmentos(receita.faixas, receita.planos))
+    visiveis = ocultar_durante(receita.legenda, cobertos)
+    relatorio = Relatorio(numero, video=marca_do_video(video), data=agora().isoformat(timespec="seconds"))
+    itens, caixas = relatorio.itens, {}
+
+    def do_som() -> list[Item]:
+        relatorio.medidas.update(medir_som(video, duracao))
+        return julgar_som(relatorio.medidas, receita.lufs or ajustes.voz_lufs)
+
+    def dos_rostos() -> list[Item]:
+        deteccoes = rostos(video, duracao) if rostos else None
+        if deteccoes is None:
+            return [Item("rosto", PULADO, "o rosto na tela: " + ("faltam os modelos de rosto (clipline doctor)" if rostos else "não foi pedido"))]
+        caixas.update(caixas_dos_rostos(deteccoes))
+        return julgar_rostos(caixas, [round(i * 0.5, 2) for i in range(int(duracao * 2))], cobertos)
+
+    def das_palavras() -> list[Item]:
+        ouvidas = ouvir(video, duracao) if ouvir else None
+        if ouvidas is None:
+            return [Item("palavras", PULADO, "ouvir o corte de novo: " + ("o faster-whisper não está instalado" if ouvir else "não foi pedido"))]
+        com_folga = receita.musica is not None and receita.musica.volume_db > VOLUME_MINIMO
+        return julgar_palavras(receita.legenda, ouvidas, com_folga)
+
+    def dos_creditos() -> list[Item]:
+        post = destino / "post.md"
+        return julgar_creditos(imagens, post.read_text("utf-8") if post.is_file() else "", receita.musica.credito if receita.musica else "")
+
+    _isolado(itens, "formato", lambda: conferir_formato(video, receita))
+    _isolado(itens, "som", do_som)
+    _isolado(itens, "imagem", lambda: julgar_imagem(medir_imagem(video, duracao)))
+    _isolado(itens, "rosto", dos_rostos)
+    _isolado(itens, "legenda", lambda: julgar_legenda(visiveis, divididos, caixas, ajustes.legenda_altura))
+    _isolado(itens, "pontas", lambda: julgar_pontas(ler_palavras(pasta), corte))
+    _isolado(itens, "palavras", das_palavras)
+    _isolado(itens, "gancho", lambda: julgar_gancho(receita.legenda, ajustes.transcricao_idioma))
+    _isolado(itens, "ritmo", lambda: julgar_ritmo(receita, cobertos))
+    _isolado(itens, "creditos", dos_creditos)
+    trabalho = caminhos.garantir_escrita(destino / TRABALHO, base_extra=pasta)
+    if folha:
+        try:
+            _folha(video, duracao, itens, caixas, trabalho / FOLHA)
+        except (ErroMidia, OSError, ValueError):
+            pass  # a folha é só para olhar; o relatório vale sem ela
+    caminhos.gravar_atomico(trabalho / ARQUIVO, json.dumps(como_dict(relatorio), ensure_ascii=False, indent=2) + "\n", newline="\n")
+    return relatorio
+
+
+def _folha(video: Path, duracao: float, itens: list[Item], caixas: dict[float, list[Caixa]], saida: Path) -> None:
+    """Uma imagem com quadros do corte: primeiro os pontos com problema, depois pontos espalhados."""
+    from PIL import Image, ImageDraw
+
+    ruins = {round(min(max(i.em, 0.0), duracao - 0.1) * 2) / 2 for i in itens if i.em is not None and i.estado in (FALHA, AVISO)}
+    tempos = sorted(ruins)[:QUADROS_DA_FOLHA]
+    espalhados = [duracao * (k + 0.5) / QUADROS_DA_FOLHA for k in range(QUADROS_DA_FOLHA)]
+    tempos = sorted(tempos + [round(t * 2) / 2 for t in espalhados if round(t * 2) / 2 not in ruins][:QUADROS_DA_FOLHA - len(tempos)])
+    largura, altura = 270, 480
+    folha = Image.new("RGB", (largura * 4, altura * ((len(tempos) + 3) // 4)), "black")
+    with tempfile.TemporaryDirectory(prefix="folha-") as pasta:
+        for k, t in enumerate(tempos):
+            quadro = Path(pasta) / f"{k}.png"
+            executar_ffmpeg(["-ss", f"{t:.3f}", "-i", str(video), "-frames:v", "1", "-vf", f"scale={largura}:{altura}", str(quadro)])
+            if not quadro.is_file():
+                continue
+            with Image.open(quadro) as aberto:
+                imagem = aberto.convert("RGB")
+            desenho = ImageDraw.Draw(imagem)
+            escala = largura / LARGURA
+            for caixa in caixas.get(round(t, 2), []):
+                desenho.rectangle([v * escala for v in caixa], outline="lime", width=2)
+            desenho.rectangle((0, 0, 62, 18), fill="red" if t in ruins else "black")
+            desenho.text((5, 3), _tempo(t), fill="white")
+            folha.paste(imagem, (largura * (k % 4), altura * (k // 4)))
+    folha.save(saida, quality=85)
+
+
+def texto_do_relatorio(relatorio: Relatorio, titulo: str = "") -> str:
+    sinais = {OK: "ok     ", AVISO: "aviso  ", FALHA: "FALHA  ", PULADO: "pulado "}
+    linhas = [f"Corte {relatorio.numero}{f' ({titulo})' if titulo else ''}: "
+              + ("passou" if relatorio.aprovado else f"{len(relatorio.de(FALHA))} problema(s)")]
+    for i in relatorio.itens:
+        linhas.append(f"  {sinais[i.estado]}{i.mensagem}")
+        if i.estado in (FALHA, AVISO) and i.conserto:
+            linhas.append(f"         o que fazer: {i.conserto}")
+    return "\n".join(linhas)

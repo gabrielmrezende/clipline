@@ -26,6 +26,7 @@ class Midia:
     largura: int
     altura: int
     tem_audio: bool
+    fps: float = 0.0
 
 
 def _rodar(
@@ -121,9 +122,11 @@ def sondar(video: Path) -> Midia:
     videos = [s for s in dados["streams"] if s["codec_type"] == "video"]
     if not videos:
         raise ErroMidia(f"Arquivo sem faixa de vídeo: {video}")
+    quadros, _, por = str(videos[0].get("r_frame_rate") or "0/1").partition("/")
     return Midia(
         duracao=float(dados["format"]["duration"]),
         largura=int(videos[0]["width"]),
         altura=int(videos[0]["height"]),
         tem_audio=any(s["codec_type"] == "audio" for s in dados["streams"]),
+        fps=round(float(quadros) / (float(por or 1) or 1.0), 3),
     )

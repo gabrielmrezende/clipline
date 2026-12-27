@@ -21,6 +21,7 @@ O alvo pode ser um link, um arquivo de vídeo ou a pasta de um episódio já com
 | Escolher os momentos de imagem, as fotos (olhando cada uma) e escrever os textos | Claude ou Codex |
 | Conferir limites das redes, crédito da música, formato | esteira |
 | Montar | esteira |
+| [Conferir cada corte](conferencia.md) e consertar o que der, no máximo duas vezes | esteira |
 
 - **Rodar de novo continua de onde parou.** Cada passo olha o que já está pronto.
 - **Um corte com problema não para os outros.** O motivo aparece no fim e em `fazer.json`.

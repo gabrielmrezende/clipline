@@ -1,0 +1,50 @@
+# Conferir o corte antes de mostrar
+
+```powershell
+.venv\Scripts\python.exe -m esteira conferir-corte "..\2 - Cortes\Entre Assuntos 12 - Nome" --numero 3
+```
+
+Mede o `corte.mp4` pronto e diz o que está errado, em que segundo e o que fazer. O `fazer` roda isto em cada corte,
+sozinho. Sai com código 0 se tudo passou e 1 se algo falhou. Só lê o corte: grava `trabalho/conferencia.json` e uma
+folha com 8 quadros, `trabalho/conferencia.jpg`, com os pontos ruins marcados em vermelho e o rosto em verde.
+
+| Item | Falha | Aviso |
+|---|---|---|
+| Formato | não é 1080x1920 a 30 quadros, sem som, fim cortado | passa do limite dos Shorts |
+| Som | mais de 7 LU abaixo ou 4 acima do alvo, mudo, pico acima de +0,5 dBTP | 4 LU abaixo ou 2 acima, pico acima de -0,5, volume que varia mais de 10 LU |
+| Imagem | tela preta de 0,4 s ou mais, parada por 10 s | parada por 3 s |
+| Rosto | sai pela borda em mais de 20% dos quadros com rosto | aparece em menos da metade do vídeo |
+| Legenda | encosta na borda da tela ou cobre mais de 3% do rosto | fica atrás do nome e do texto que os aplicativos mostram |
+| Pontas | começa ou termina no meio de uma frase, ou parte uma palavra | |
+| Palavras | três ou mais palavras seguidas da legenda não se ouvem; mais de 15% diferente | mais de 8% diferente |
+| Começo | | fala depois de 0,6 s, menos de 5 palavras em 3 s, abre com muleta ("então", "bom") |
+| Ritmo | pausa acima de 2,5 s | pausa acima de 1,5 s, mais de 25 s sem trocar de plano nem mostrar imagem |
+| Créditos | foto sem origem ou licença, post sem o crédito da música | |
+
+"Palavras" transcreve o corte pronto de novo e compara com a legenda; `--sem-ouvir` pula essa parte. O que não pôde ser
+medido (falta o Whisper ou os modelos de rosto) sai como **não conferido**, nunca como aprovado.
+
+Se a frase de abertura é forte e se a imagem combina com a fala são julgamento: quem responde é a nota de gancho da
+escolha e a folha de quadros, que o agente e você olham.
+
+## O que ele conserta sozinho
+
+No `fazer`, uma falha com conserto conhecido é refeita e conferida de novo, no máximo duas vezes:
+
+- tela preta, formato errado ou fim cortado: monta de novo;
+- voz fora do volume: nivela a voz só daquele corte;
+- fala coberta pela música: baixa a música 4 dB;
+- ponta no meio da frase: encaixa na frase inteira.
+
+O que sobrar aparece nos avisos do corte, com o que você pode pedir em Refazer. Aviso não gera montagem nova.
+
+## A legenda e a área dos aplicativos
+
+O padrão da esteira põe a legenda em 1530 px do topo, embaixo do vídeo. O nome da conta e o texto do post cobrem a tela a
+partir de uns 1500 px nos Shorts e nos Reels e de 1440 no TikTok, então a legenda pode ficar atrás deles. O padrão não
+mudou, para não alterar o visual de um canal que já publica. Para subir a legenda de todos os cortes:
+
+```toml
+[legenda]
+altura = 1250
+```

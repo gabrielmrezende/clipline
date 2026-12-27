@@ -18,6 +18,8 @@ from pathlib import Path
 
 from esteira import autoria, caminhos, config, diagnostico, entrada, julgamento, motor as motores
 from esteira.agente import ErroAgente
+from esteira.conferencia import Relatorio
+from esteira.consertos import conferir_e_consertar
 from esteira.cortar import CORTE_MP4, IMAGENS_SUGERIDAS, TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.fluxo_imagens import ErroBusca, _ler_sugeridas, chave_momento, ler_creditos
 from esteira.imagens_no_video import fotos_prontas, montagem_desatualizada
@@ -149,6 +151,17 @@ def _repreparar(pasta: Path, numero: int, nomes: list[str]) -> str:
     return preparar_episodio(pasta, {numero}, forcar=True, nomes=nomes).get(numero, "erro: corte não preparado")
 
 
+def _conferir(pasta: Path, numero: int) -> Relatorio:
+    from esteira.conferencia import conferir_corte
+
+    return conferir_corte(pasta, numero)
+
+
+def _exigir_montagem(resultado: str) -> None:
+    if resultado.startswith("erro"):
+        raise ErroMidia(resultado.removeprefix("erro: "))
+
+
 def _buscar(pasta: Path, numero: int, pessoas: list[str]) -> str:
     from esteira.fluxo_imagens import buscar_episodio
 
@@ -201,10 +214,11 @@ class Dependencias:
     refazer_video: Callable[[Path, int], str] = _refazer_video
     replanejar: Callable[[Path, set[int]], dict[int, str]] = _replanejar
     repreparar: Callable[[Path, int, list[str]], str] = _repreparar
-    conferir: Callable[[Path, int], list[str]] | None = None
+    conferir: Callable[[Path, int], Relatorio] | None = _conferir
     revisar: Callable[[Path], None] = _revisao
     pasta_cortes: Path = caminhos.CORTES
     pasta_entrada: Path = entrada.PASTA
+    pasta_musicas: Path = caminhos.MUSICAS
     agora: Callable[[], datetime] = datetime.now
 
 
@@ -241,6 +255,10 @@ class Andamento:
         atual = self.dados["cortes"].setdefault(str(corte.numero), {"titulo": corte.titulo, "estado": estado, "avisos": []})
         atual.update(titulo=corte.titulo, estado=estado)
         atual["avisos"] += [a for a in avisos or [] if a not in atual["avisos"]]
+        self.gravar()
+
+    def conferencia(self, corte: Corte, passou: bool) -> None:
+        self.dados["cortes"][str(corte.numero)]["conferencia"] = "passou" if passou else "não passou"
         self.gravar()
 
     def fim(self, estado: str, mensagem: str) -> None:
@@ -356,6 +374,9 @@ class Rodada:
         """Sem glossário, a trava de pessoa real não tem lista: aí nenhuma imagem de IA é aceita (ver `_aceita_ia`)."""
         glossario = caminhos.CONTEXTO / "glossario.md"
         return pessoas_do_glossario(glossario) if glossario.is_file() else []
+
+    def cortes_aprovados(self) -> list[Corte]:
+        return ler_aprovados(self.pasta)
 
     def marcar(self, corte: Corte, *nomes: str) -> None:
         autoria.registrar(self.destino(corte), *nomes, base=self.pasta)
@@ -601,7 +622,9 @@ def _montar_cortes(r: Rodada, cortes: list[Corte]) -> None:
         if r.deps.conferir is not None:
             r.andamento.passo("conferir", f"corte {posicao} de {len(cortes)}")
             try:
-                r.andamento.corte(c, FAZENDO, r.deps.conferir(r.pasta, c.numero))
+                relatorio = conferir_e_consertar(r, c)
+                r.andamento.corte(c, FAZENDO, relatorio.avisos)
+                r.andamento.conferencia(c, relatorio.aprovado)
             except ERROS_DE_UM_CORTE as erro:
                 r.andamento.corte(c, FAZENDO, [f"não deu para conferir: {erro}"])
         r.andamento.corte(c, PRONTO)

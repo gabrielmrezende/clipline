@@ -14,6 +14,7 @@ maxima = 120
 [legenda]
 estilo = "fixa"                    # "fixa" ou "palavra" (a palavra falada acende, no estilo dos Shorts)
 cor_destaque = "&H0000E5FF"        # cor ASS (&HAABBGGRR); o padrão é amarelo
+altura = 1530                      # onde a legenda começa, em pixels do topo; 1250 fica livre do texto dos aplicativos
 
 [voz]
 normalizar = false                 # true: a voz de todos os cortes fica no mesmo volume percebido

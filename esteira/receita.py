@@ -43,6 +43,7 @@ class Receita:
     musica: Musica | None = None
     encerramento: bool = True
     versao: int = 1
+    lufs: float | None = None  # volume alvo da voz só deste corte; None: vale o [voz] do clipline.toml
 
 
 def duracao_principal(receita: Receita) -> float:
@@ -52,6 +53,8 @@ def duracao_principal(receita: Receita) -> float:
 def gravar_receita(pasta: Path, receita: Receita) -> None:
     dados = asdict(receita)
     dados["planos"] = [plano_em_dict(p) for p in receita.planos]  # sem trajeto/divisao vazios: o arquivo de sempre
+    if receita.lufs is None:
+        del dados["lufs"]  # sem o ajuste do corte, o arquivo de sempre
     texto = json.dumps(dados, ensure_ascii=False, indent=2)
     gravar_atomico(Path(pasta) / NOME_ARQUIVO, texto)
 
@@ -66,6 +69,7 @@ def ler_receita(pasta: Path) -> Receita:
         musica=Musica(**musica) if musica else None,
         encerramento=dados.get("encerramento", True),
         versao=dados.get("versao", 1),
+        lufs=dados.get("lufs"),
     )
 
 

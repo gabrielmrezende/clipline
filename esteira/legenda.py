@@ -166,7 +166,11 @@ def _pintar_destaque(linhas: list[str], destaque: str | None) -> list[str]:
     return resultado
 
 
-POSICAO = r"{\an8\pos(540,1530)}"
+ALTURA_PADRAO = 1530  # [legenda] altura
+
+
+def _posicao(altura: int) -> str:
+    return rf"{{\an8\pos(540,{altura})}}"
 DURACAO_MINIMA_EVENTO = 0.02
 
 
@@ -189,7 +193,7 @@ def _acender(linhas: list[str], indice: int, cor: str) -> list[str]:
     return resultado
 
 
-def _eventos_por_palavra(c: Cue, cor: str) -> list[str] | None:
+def _eventos_por_palavra(c: Cue, cor: str, posicao: str) -> list[str] | None:
     total = sum(len(linha.split(" ")) for linha in c.linhas)
     if not c.palavras or len(c.palavras) != total:
         return None  # tela antiga (sem tempos) ou texto editado à mão: cai no estilo fixo
@@ -200,20 +204,22 @@ def _eventos_por_palavra(c: Cue, cor: str) -> list[str] | None:
         if ate - de < DURACAO_MINIMA_EVENTO:
             continue
         eventos.append(
-            f"Dialogue: 0,{_tempo_ass(de)},{_tempo_ass(ate)},Default,,0,0,0,," + POSICAO + r"\N".join(_acender(c.linhas, k, cor))
+            f"Dialogue: 0,{_tempo_ass(de)},{_tempo_ass(ate)},Default,,0,0,0,," + posicao + r"\N".join(_acender(c.linhas, k, cor))
         )
     return eventos or None
 
 
-def escrever_ass(cues: list[Cue], caminho: Path, estilo: str = "fixa", cor_destaque: str = "&H0000E5FF") -> None:
+def escrever_ass(
+    cues: list[Cue], caminho: Path, estilo: str = "fixa", cor_destaque: str = "&H0000E5FF", altura: int = ALTURA_PADRAO,
+) -> None:
     """`estilo`: "fixa" (a tela inteira branca) ou "palavra" (a palavra falada acende em `cor_destaque`)."""
-    cor = _cor_ass(cor_destaque)
+    cor, posicao = _cor_ass(cor_destaque), _posicao(altura)
     eventos: list[str] = []
     for c in cues:
-        por_palavra = _eventos_por_palavra(c, cor) if estilo == "palavra" else None
+        por_palavra = _eventos_por_palavra(c, cor, posicao) if estilo == "palavra" else None
         eventos += por_palavra or [
             f"Dialogue: 0,{_tempo_ass(c.inicio)},{_tempo_ass(c.fim)},Default,,0,0,0,,"
-            + POSICAO
+            + posicao
             + r"\N".join(_pintar_destaque(c.linhas, c.destaque))
         ]
     Path(caminho).write_text(CABECALHO_ASS + "\n".join(eventos) + "\n", "utf-8", newline="\n")

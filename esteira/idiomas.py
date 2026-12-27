@@ -24,6 +24,13 @@ PROTEGIDAS: dict[str, frozenset[str]] = {
     "es": frozenset({"no", "sí", "si", "muy", "nunca", "eso", "ya"}),
 }
 
+# Palavras que abrem um corte sem dizer nada. Só geram aviso na conferência: a limpeza não as corta.
+MULETAS: dict[str, frozenset[str]] = {
+    "pt": frozenset({"então", "bom", "é", "né", "assim", "tipo", "olha", "enfim", "aí", "e", "mas", "porque"}),
+    "en": frozenset({"so", "well", "like", "okay", "ok", "and", "but", "because", "anyway", "um", "uh"}),
+    "es": frozenset({"bueno", "entonces", "pues", "o", "y", "pero", "porque", "digamos", "eh"}),
+}
+
 # Cargos que, num canal de política, apontam para uma pessoa real ("o presidente" é o presidente de agora).
 # Sem acento: a comparação normaliza.
 CARGOS: dict[str, tuple[str, ...]] = {
@@ -54,6 +61,10 @@ def hesitacoes(idioma: str) -> frozenset[str]:
 
 def protegidas(idioma: str) -> frozenset[str]:
     return PROTEGIDAS.get(idioma, frozenset())
+
+
+def muletas(idioma: str) -> frozenset[str]:
+    return MULETAS.get(idioma, frozenset())
 
 
 def cargos(idioma: str) -> tuple[str, ...]:
