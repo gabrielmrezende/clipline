@@ -1,10 +1,11 @@
 import gc
-import inspect
 import json
 import os
+import re
 import sys
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, replace
+from difflib import SequenceMatcher
 from pathlib import Path
 
 from esteira.modelos import Palavra
@@ -24,28 +25,57 @@ FALTA_DE_MEMORIA = ("out of memory", "alloc_failed", "status_not_initialized", "
 # A GPU aparece, mas falta a biblioteca do CUDA (cuBLAS/cuDNN) que o CTranslate2 carrega na hora de rodar: quem
 # instalou só o pacote base, ou o driver sem o toolkit. No modo auto, isso recua para a CPU em vez de parar.
 FALTA_DE_BIBLIOTECA = ("cublas", "cudnn", "cannot be loaded", "is not found", "cuda driver", "no cuda-capable")
-LIMITE_PROMPT = 200  # caracteres do initial_prompt (o Whisper usa só o fim de um prompt longo)
+# Pedaços transcritos juntos. Menos pedaços gastam menos memória: o segundo valor entra antes de trocar de modelo.
+LOTES = {"cuda": (8, 2), "cpu": (4, 1)}
+# Um segundo não comporta tantas palavras. Uma fila delas em tempo quase zero é o Whisper repetindo o que já ouviu.
+PALAVRAS_POR_SEGUNDO = 25
+FILA_SUSPEITA = 3
+SEMELHANCA_DO_NOME = 0.6
+# O glossário de exemplo: enquanto o dono não troca, não são nomes de ninguém.
+NOMES_DE_EXEMPLO = frozenset({
+    "Nome Sobrenome", "Outro Apresentador", "Convidado do Episódio", "Pessoa Pública Citada", "Outra Pessoa", "Termo Técnico",
+    "Nome de Lei", "Marca Citada", "First Last", "Other Host", "Episode Guest", "Public Figure Mentioned", "Another Person",
+    "Technical Term", "Name of a Law", "Brand Mentioned",
+})
 
 
-def opcoes_de_nomes(transcribe, nomes: list[str]) -> dict:
-    """O glossário inteiro vai em `hotwords` (faster-whisper >= 1.0.2); o `initial_prompt` leva o que couber.
+def _chave(texto: str) -> str:
+    return re.sub(r"[^\w]", "", texto).casefold()
 
-    Antes, `", ".join(nomes)[:200]` cortava o glossário no meio de um nome e descartava o resto."""
-    opcoes: dict = {}
-    prompt, usados = "", 0
-    for nome in nomes:
-        candidato = f"{prompt}, {nome}" if prompt else nome
-        if len(candidato) > LIMITE_PROMPT:
-            break
-        prompt, usados = candidato, usados + 1
-    opcoes["initial_prompt"] = prompt or None
-    try:
-        aceita = "hotwords" in inspect.signature(transcribe).parameters
-    except (TypeError, ValueError):
-        aceita = False
-    if aceita and nomes:
-        opcoes["hotwords"] = ", ".join(nomes)
-    return opcoes
+
+def sem_inventadas(palavras: list[Palavra]) -> list[Palavra]:
+    """Sem as filas de palavras que ninguém conseguiria falar no tempo que elas têm.
+
+    Na emenda entre dois pedaços, o Whisper às vezes repete ou completa uma frase; sem som para apoiar, as palavras saem
+    todas no mesmo instante. Na legenda, isso é pôr na boca da pessoa o que ela não disse."""
+    saida, i = [], 0
+    while i < len(palavras):
+        j = i
+        while j < len(palavras) and palavras[j].fim - palavras[j].inicio <= 1 / PALAVRAS_POR_SEGUNDO:
+            j += 1
+        fila = palavras[i:j]
+        if len(fila) < FILA_SUSPEITA or fila[-1].fim - fila[0].inicio > len(fila) / PALAVRAS_POR_SEGUNDO:
+            saida += palavras[i:max(j, i + 1)]
+        i = max(j, i + 1)
+    return saida
+
+
+def aplicar_nomes(palavras: list[Palavra], com_nomes: list[Palavra], nomes: list[str]) -> list[Palavra]:
+    """A transcrição `palavras`, com a grafia dos nomes do glossário que a escuta `com_nomes` reconheceu.
+
+    A lista de nomes ajuda o Whisper a escrever "Roemer" em vez de "Romer", mas também o faz pular frases inteiras. Por isso
+    a escuta com nomes só pode trocar uma palavra por um pedaço de nome parecido: nunca apagar nem acrescentar fala."""
+    partes = {_chave(parte) for nome in nomes for parte in nome.split()} - {""}
+    a, b = [_chave(p.texto) for p in palavras], [_chave(p.texto) for p in com_nomes]
+    saida = list(palavras)
+    for operacao, i1, i2, j1, j2 in SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if operacao != "replace" or i2 - i1 != j2 - j1:
+            continue
+        for i, j in zip(range(i1, i2), range(j1, j2)):
+            parecida = SequenceMatcher(None, a[i], b[j]).ratio() >= SEMELHANCA_DO_NOME
+            if b[j] in partes and parecida and abs(palavras[i].inicio - com_nomes[j].inicio) < 1:
+                saida[i] = replace(palavras[i], texto=com_nomes[j].texto)
+    return saida
 
 
 def carregar_glossario(caminho: Path) -> list[str]:
@@ -57,7 +87,7 @@ def carregar_glossario(caminho: Path) -> list[str]:
             em_secao = linha.startswith("## ")
         elif em_secao and linha and not linha.endswith("."):
             nomes += [n.strip() for n in linha.split(",") if n.strip()]
-    return nomes
+    return [n for n in nomes if n not in NOMES_DE_EXEMPLO]
 
 
 def _registrar_dlls_nvidia() -> None:
@@ -119,11 +149,13 @@ def aviso_de_dispositivo(modos: list[tuple[str, str, str]]) -> str | None:
 
 
 def criar_whisper(modo: tuple[str, str, str]):
+    """O Whisper em lotes: cada pedaço é ouvido sozinho, sem o texto do anterior. No modo em sequência, esse texto fazia o
+    modelo inventar frases na emenda (24 vezes em 58 minutos de um episódio real) e levava o triplo do tempo."""
     _registrar_dlls_nvidia()
-    from faster_whisper import WhisperModel
+    from faster_whisper import BatchedInferencePipeline, WhisperModel
 
     nome, dispositivo, calculo = modo
-    return WhisperModel(nome, device=dispositivo, compute_type=calculo)
+    return BatchedInferencePipeline(WhisperModel(nome, device=dispositivo, compute_type=calculo))
 
 
 def _tempo(segundos: float) -> str:
@@ -137,35 +169,63 @@ def _gravar(caminho: Path, conteudo: str) -> None:
     temporario.replace(caminho)
 
 
+def _falta_memoria(erro: Exception) -> bool:
+    return isinstance(erro, MemoryError) or any(m in str(erro).lower() for m in FALTA_DE_MEMORIA)
+
+
+def _escutar(
+    modelo, video: Path, idioma: str, lotes: tuple[int, ...], progresso: Callable[[float], None] | None = None,
+    nomes: list[str] | None = None,
+) -> list[list[Palavra]]:
+    """As palavras de cada bloco de fala. Sem memória, tenta de novo com menos pedaços por vez."""
+    opcoes = {"hotwords": ", ".join(nomes)} if nomes else {}
+    for lote in lotes:
+        try:
+            segmentos, info = modelo.transcribe(
+                str(video), language=idioma, word_timestamps=True, vad_filter=True, batch_size=lote, **opcoes)
+            blocos, total = [], getattr(info, "duration", 0) or 0
+            for s in segmentos:
+                blocos.append([Palavra(p.word.strip(), p.start, p.end) for p in s.words])
+                if progresso and total and s.words:
+                    progresso(min(1.0, s.words[-1].end / total))
+            return blocos
+        except (RuntimeError, MemoryError) as erro:
+            if lote == lotes[-1] or not _falta_memoria(erro):
+                raise
+    raise AssertionError("sem lotes")
+
+
+def _com_nomes(modelo, video: Path, idioma: str, lotes: tuple[int, ...], nomes: list[str], blocos: list[list[Palavra]]) -> list[list[Palavra]]:
+    """Escuta de novo, agora com o glossário, só para acertar a grafia dos nomes. Se falhar, vale a primeira escuta."""
+    try:
+        ouvidas = [p for bloco in _escutar(modelo, video, idioma, lotes, nomes=nomes) for p in bloco]
+    except (RuntimeError, MemoryError, TypeError):
+        return blocos
+    certas = iter(aplicar_nomes([p for bloco in blocos for p in bloco], ouvidas, nomes))
+    return [[next(certas) for _ in bloco] for bloco in blocos]
+
+
 def transcrever(
     video: Path, pasta: Path, nomes: list[str], criar_modelo=criar_whisper, forcar: bool = False,
-    modos: list[tuple[str, str, str]] | None = None, idioma: str = "pt",
+    modos: list[tuple[str, str, str]] | None = None, idioma: str = "pt", progresso: Callable[[float], None] | None = None,
 ) -> list[Palavra]:
-    """`modos`: o que `escolher_modos` devolve (sem ele, os de CUDA, como sempre); `idioma`: o código do Whisper."""
+    """`modos`: o que `escolher_modos` devolve (sem ele, os de CUDA, como sempre); `idioma`: o código do Whisper;
+    `progresso`: recebe de 0 a 1 conforme o áudio é ouvido."""
     modos = modos or MODOS
     saida = Path(pasta) / "transcricao"
     arquivo = saida / "palavras.json"
     if arquivo.exists() and not forcar:
         raise FileExistsError(f"Transcrição já existe: {arquivo}")
 
-    modelo = segmentos = None
+    modelo = None
     indice = 0
     while indice < len(modos):
         modo = modos[indice]
-        modelo = segmentos = None
+        modelo = None
         gc.collect()
         try:
             modelo = criar_modelo(modo)
-            segmentos, _ = modelo.transcribe(
-                str(video),
-                language=idioma,
-                word_timestamps=True,
-                vad_filter=True,
-                **opcoes_de_nomes(modelo.transcribe, nomes),
-            )
-            blocos = [
-                [Palavra(p.word.strip(), p.start, p.end) for p in s.words] for s in segmentos
-            ]
+            blocos = _escutar(modelo, video, idioma, LOTES[modo[1]], progresso)
             break
         except (RuntimeError, MemoryError) as erro:
             mensagem = str(erro).lower()
@@ -176,11 +236,13 @@ def transcrever(
                       "nvidia-cudnn-cu12).", file=sys.stderr)
                 indice = cpu
                 continue
-            memoria = isinstance(erro, MemoryError) or any(m in mensagem for m in FALTA_DE_MEMORIA)
-            if not memoria or indice == len(modos) - 1:
+            if not _falta_memoria(erro) or indice == len(modos) - 1:
                 raise
             indice += 1
 
+    blocos = [sem_inventadas(bloco) for bloco in blocos]
+    if nomes and modo[1] == "cuda":  # na CPU, ouvir duas vezes dobraria uma espera que já é longa
+        blocos = _com_nomes(modelo, video, idioma, LOTES[modo[1]], nomes, blocos)
     saida.mkdir(parents=True, exist_ok=True)
     palavras = [p for bloco in blocos for p in bloco]
     linhas = [
@@ -189,6 +251,19 @@ def transcrever(
     _gravar(saida / "texto.md", "\n".join(linhas) + "\n")
     _gravar(arquivo, json.dumps([asdict(p) for p in palavras], ensure_ascii=False, indent=0))
     return palavras
+
+
+def de_dez_em_dez(mostrar: Callable[[int], None]) -> Callable[[float], None]:
+    """Transforma o progresso contínuo (0 a 1) em avisos a cada 10%."""
+    ultimo = 0
+
+    def progresso(fracao: float) -> None:
+        nonlocal ultimo
+        if (dezena := int(fracao * 10) * 10) > ultimo:
+            ultimo = dezena
+            mostrar(dezena)
+
+    return progresso
 
 
 def ler_palavras(pasta: Path) -> list[Palavra]:

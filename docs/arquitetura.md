@@ -261,12 +261,15 @@ python -m esteira transcrever "<video>" --quadro "Meu Podcast" --numero 3 --conv
 1. `episodio.criar_episodio` sonda o vídeo com ffprobe, exige horizontal e com
    áudio, cria `2 - Cortes/Meu Podcast 03 - Ana Souza/` e grava
    `episodio.json`. Se a pasta já existe para outro vídeo, para.
-2. `transcrever.transcrever` roda faster-whisper em português, com tempo por
-   palavra, filtro de voz (VAD) e os nomes do glossário como `initial_prompt`
-   (até 200 caracteres), para o modelo acertar nomes próprios.
-3. **Recuo em falta de memória:** tenta `large-v3 float16` → `large-v3
+2. `transcrever.transcrever` roda faster-whisper no idioma do canal, em lotes, com tempo por palavra e filtro de voz
+   (VAD). Cada pedaço é ouvido sozinho: em sequência, o texto do pedaço anterior fazia o modelo inventar frases na
+   emenda. `sem_inventadas` ainda tira as palavras que ninguém conseguiria falar no tempo que elas têm.
+3. **Nomes do glossário:** na GPU, uma segunda escuta recebe a lista de nomes e só pode trocar a grafia de uma palavra
+   parecida, no mesmo instante. Ela nunca apaga nem acrescenta fala (`aplicar_nomes`): com a lista, o modelo escreve
+   melhor os nomes, mas pula frases inteiras.
+4. **Recuo em falta de memória:** ouve menos pedaços por vez e depois tenta `large-v3 float16` → `large-v3
    int8_float16` → `medium int8_float16`. Outro erro qualquer é repassado.
-4. Grava `texto.md` e `palavras.json` de forma atômica (arquivo `.tmp` e
+5. Grava `texto.md` e `palavras.json` de forma atômica (arquivo `.tmp` e
    depois `replace`), para não deixar transcrição parcial.
 
 As DLLs CUDA (cuBLAS, cuDNN) vêm de pacotes pip da NVIDIA e são registradas

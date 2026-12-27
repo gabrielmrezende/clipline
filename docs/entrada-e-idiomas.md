@@ -19,6 +19,22 @@ Na GPU, a transcrição tenta os mesmos três modos de sempre (`large-v3` em flo
 o `small` em int8. Os dois comandos avisam quando vão rodar na CPU: funciona, mas é bem mais lento, e um episódio
 longo pode levar horas.
 
+### O que se mediu
+
+Um episódio real de 58 minutos em inglês, comparado com a transcrição publicada pelo próprio programa, e dez minutos de uma
+entrevista em português, numa RTX 4070:
+
+| | Antes (em sequência) | Agora (em lotes) |
+|---|---|---|
+| Trechos que ninguém falou, 58 minutos em inglês | 24 | 0 |
+| Trechos que ninguém falou, 10 minutos em português | 4 | 0 |
+| Palavras erradas, faltando ou sobrando, 58 minutos em inglês | 6,5% | 6,8% |
+| O mesmo, nos 10 primeiros minutos e com a lista de nomes | 7,8% | 6,0% |
+| Tempo para 10 minutos | 40 s | 13 s, mais 15 s se houver glossário |
+
+No total de palavras os dois empatam. O que muda é o tipo de erro: some a frase inventada, que ia parar na legenda. A
+transcrição publicada foi editada por alguém (sem repetições e muletas), por isso nem uma escuta perfeita daria 0%.
+
 ```bash
 .venv\Scripts\python.exe -m esteira transcrever "<video>" --quadro "Meu Podcast" --numero 3 --convidado "Ana" --dispositivo cpu
 .venv\Scripts\python.exe -m esteira vozes "<video>" "<pasta do episódio>" --dispositivo cpu

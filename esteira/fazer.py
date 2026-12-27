@@ -92,12 +92,12 @@ def _criar(video: Path, quadro: str, numero: int, convidado: str) -> Path:
     return criar_episodio(video, quadro, numero, convidado)
 
 
-def _transcrever(video: Path, pasta: Path) -> None:
+def _transcrever(video: Path, pasta: Path, progresso: Callable[[float], None]) -> None:
     from esteira.transcrever import carregar_glossario, escolher_modos, transcrever
 
     glossario = caminhos.CONTEXTO / "glossario.md"
     nomes = carregar_glossario(glossario) if glossario.is_file() else []
-    transcrever(video, pasta, nomes, modos=escolher_modos("auto"), idioma=config.atual().transcricao_idioma)
+    transcrever(video, pasta, nomes, modos=escolher_modos("auto"), idioma=config.atual().transcricao_idioma, progresso=progresso)
 
 
 def _vozes(video: Path, pasta: Path, pessoas: int) -> None:
@@ -203,7 +203,7 @@ class Dependencias:
     faltas: Callable[[], list[str]] = _faltas
     baixar: Callable[..., tuple[Path, entrada.Origem]] = entrada.baixar
     criar: Callable[[Path, str, int, str], Path] = _criar
-    transcrever: Callable[[Path, Path], None] = _transcrever
+    transcrever: Callable[[Path, Path, Callable[[float], None]], None] = _transcrever
     vozes: Callable[[Path, Path, int], None] = _vozes
     planejar: Callable[[Path, set[int]], dict[int, str]] = _planejar
     preparar: Callable[[Path, int], str] = _preparar
@@ -388,7 +388,9 @@ class Rodada:
 def _transcricao(r: Rodada) -> None:
     if not (r.pasta / "transcricao" / "palavras.json").is_file():
         r.andamento.passo("transcricao", "é a parte mais demorada")
-        r.deps.transcrever(r.video, r.pasta)
+        from esteira.transcrever import de_dez_em_dez
+
+        r.deps.transcrever(r.video, r.pasta, de_dez_em_dez(lambda n: r.andamento.passo("transcricao", f"{n}%")))
     if not (r.pasta / "transcricao" / "vozes.json").is_file() and not (r.pasta / "aprovados.json").is_file():
         from esteira.vozes import ErroVozes
 

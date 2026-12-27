@@ -32,7 +32,7 @@ from esteira.publicar.http import ErroRede
 from esteira.publicar.post import ErroPost
 from esteira.receita import NOME_ARQUIVO
 from esteira.revisao import escrever_revisao
-from esteira.transcrever import aviso_de_dispositivo, carregar_glossario, escolher_modos, ler_palavras, transcrever
+from esteira.transcrever import aviso_de_dispositivo, carregar_glossario, de_dez_em_dez, escolher_modos, ler_palavras, transcrever
 from esteira.validar import validar_trecho
 from esteira import vozes as modulo_vozes
 
@@ -44,7 +44,8 @@ def _transcrever(args) -> int:
     if aviso := aviso_de_dispositivo(modos):
         print(aviso)
     palavras = transcrever(Path(args.video), pasta, nomes, forcar=args.forcar, modos=modos,
-                           idioma=config.atual().transcricao_idioma)
+                           idioma=config.atual().transcricao_idioma,
+                           progresso=de_dez_em_dez(lambda n: print(f"Transcrever a fala: {n}%", flush=True)))
     print(f"{len(palavras)} palavras em {pasta / 'transcricao'}")
     return 0
 
