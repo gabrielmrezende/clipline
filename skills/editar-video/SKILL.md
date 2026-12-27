@@ -35,7 +35,8 @@ precisa ler mais nada.
 esteira refazer "<pasta do episódio>" --numero 3 "começa mais tarde e tira a foto do Senado"
 ```
 
-Passe o que a pessoa disse, com as palavras dela. Se o comando recusar porque o corte já foi mexido ou aprovado, diga que
+Passe o que a pessoa disse, com as palavras dela. O `refazer` também pode parar com o código 3 e uma pergunta em
+`<episódio>/agente/`: responda como na tabela acima e rode **o mesmo comando**, com o mesmo texto. Se o comando recusar porque o corte já foi mexido ou aprovado, diga que
 ela pode pedir o mesmo no painel, em **Refazer**.
 
 ## O que é decisão do dono

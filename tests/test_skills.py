@@ -43,6 +43,19 @@ def test_o_copiador_acusa_falta_mudanca_e_sobra(tmp_path):
     assert ".agents/skills/a/SKILL.md: diferente de skills/a/SKILL.md" in m.diferencas(fonte, (destino,))
 
 
+def test_as_skills_e_a_operacao_dizem_o_mesmo_que_o_automatico():
+    imagens = (RAIZ / "skills" / "momentos-de-imagem" / "SKILL.md").read_text("utf-8")
+    operacao = (RAIZ / "docs" / "operacao.md").read_text("utf-8")
+    for texto in (imagens, operacao):
+        assert f"3 a {julgamento.MAXIMO_DE_MOMENTOS} momentos" in texto and "nenhum" in texto
+    corte = {"numero": 1, "titulo": "t", "inicio": 0, "fim": 60, "clima": "leve"}
+    escolhidos = julgamento.Escolhidos([corte], [{"notas": dict.fromkeys(julgamento.CRITERIOS, 8)}], [])
+    campos = [linha.split(":")[0] for linha in julgamento.texto_dos_candidatos(escolhidos).splitlines() if ": " in linha]
+    for onde in (operacao, (RAIZ / "skills" / "escolher-cortes" / "SKILL.md").read_text("utf-8")):
+        assert [c for c in campos if f"\n{c}: " not in onde] == []
+    assert "código 3" in (RAIZ / "skills" / "editar-video" / "SKILL.md").read_text("utf-8").split("## Mudar um corte pronto")[1]
+
+
 @pytest.mark.parametrize("pasta", SKILLS, ids=lambda p: p.name)
 def test_cabecalho_e_links(pasta):
     texto = (pasta / "SKILL.md").read_text("utf-8")

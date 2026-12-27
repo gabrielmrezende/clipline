@@ -27,6 +27,10 @@ O alvo pode ser um link, um arquivo de vídeo ou a pasta de um episódio já com
 
 - **Rodar de novo continua de onde parou.** Cada passo olha o que já está pronto.
 - **Um corte com problema não para os outros.** O motivo aparece no fim e em `fazer.json`.
+- **Começo fraco não toma o lugar de começo forte.** Cada corte leva uma nota de gancho, de 0 a 10, dada à primeira frase.
+  Abaixo de 6, ele só entra se não houver nada melhor, e com aviso.
+- **Só vai entre aspas o que foi dito.** Os textos das redes voltam para refazer se citam palavras que não estão na fala do
+  corte. Número que ninguém disse vira aviso.
 - **O que você mudou fica como está.** Se você editou a legenda, trocou uma foto, aprovou ou agendou, a esteira não
   mexe mais naquele corte.
 - Sem token do pyannote, o enquadramento segue o rosto que aparece, sem separar as vozes.
@@ -103,6 +107,9 @@ Códigos de saída: `0` pronto, `3` esperando respostas, `1` parado ou com erro 
 O texto livre vira uma mudança conferida: começo e fim (sempre em frase inteira), música, imagens e textos. Também dá
 para dizer direto: `--inicio`, `--fim`, `--clima tenso`, `--volume -24`, `--tirar-imagem 0012-senado`,
 `--foto "0012-senado=plenário vazio"`, `--sem-imagens`. Se a montagem falhar, o corte volta ao que era.
+
+O `refazer` usa os mesmos códigos de saída. Com o motor `sessao`, ele também para com o código 3: responda e rode o mesmo
+comando, com o mesmo texto.
 
 Pelo terminal, `refazer` só mexe no que o automático fez e ninguém tocou. No painel, o clique é seu, então vale para
 qualquer corte.
