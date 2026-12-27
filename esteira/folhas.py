@@ -1,3 +1,4 @@
+import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -7,7 +8,8 @@ from esteira.imagens import PROPORCAO_TELA_CHEIA
 from esteira.wikimedia import Candidata
 
 COLUNAS = 3
-LINHAS = 2
+LINHAS = 2  # no mínimo; uma terceira aparece com mais de 6 fotos
+MAXIMO_DE_LINHAS = 3
 CELULA = 400
 LEGENDA = 156
 MARGEM = 8
@@ -109,15 +111,34 @@ def _desenhar_celula(folha: Image.Image, desenho: ImageDraw.ImageDraw, indice: i
 
 
 def montar_folha(titulo: str, candidatas: list[Candidata], miniaturas: list[Path | None], saida: Path) -> Path:
-    folha = Image.new("RGB", (LARGURA_FOLHA, ALTURA_FOLHA), FUNDO)
+    linhas = min(MAXIMO_DE_LINHAS, max(LINHAS, math.ceil(len(candidatas) / COLUNAS)))
+    folha = Image.new("RGB", (LARGURA_FOLHA, ALTURA_CABECALHO + linhas * (CELULA + LEGENDA)), FUNDO)
     desenho = ImageDraw.Draw(folha)
     cabecalho = _texto_ajustado(desenho, titulo, 34, LARGURA_FOLHA - 40)
     desenho.text((20, ALTURA_CABECALHO / 2), titulo, font=cabecalho, fill=BRANCO, anchor="lm")
     if not candidatas:
         desenho.text((LARGURA_FOLHA / 2, ALTURA_FOLHA / 2), "nenhuma", font=_fonte(60), fill=BRANCO, anchor="mm")
-    for indice, candidata in enumerate(candidatas[: COLUNAS * LINHAS]):
+    for indice, candidata in enumerate(candidatas[: COLUNAS * linhas]):
         caminho = miniaturas[indice] if indice < len(miniaturas) else None
         _desenhar_celula(folha, desenho, indice, candidata, caminho)
+    saida.parent.mkdir(parents=True, exist_ok=True)
+    folha.save(saida, "JPEG", quality=QUALIDADE_JPEG)
+    return saida
+
+
+def montar_quadros(titulo: str, quadros: list[Path], saida: Path) -> Path:
+    """As fotos escolhidas de um momento já como vão aparecer na tela, lado a lado."""
+    altura = CELULA * 16 // 9
+    folha = Image.new("RGB", (LARGURA_FOLHA, ALTURA_CABECALHO + altura + MARGEM), FUNDO)
+    desenho = ImageDraw.Draw(folha)
+    fonte = _texto_ajustado(desenho, titulo, 34, LARGURA_FOLHA - 40)
+    desenho.text((20, ALTURA_CABECALHO / 2), titulo, font=fonte, fill=BRANCO, anchor="lm")
+    for i, caminho in enumerate(quadros[:COLUNAS]):
+        with Image.open(caminho) as quadro:
+            pequeno = quadro.convert("RGB").resize((CELULA - 2 * MARGEM, altura - 2 * MARGEM))
+        folha.paste(pequeno, (i * CELULA + MARGEM, ALTURA_CABECALHO + MARGEM))
+        desenho.rectangle((i * CELULA + 8, ALTURA_CABECALHO + 8, i * CELULA + 78, ALTURA_CABECALHO + 78), fill=DESTAQUE)
+        desenho.text((i * CELULA + 43, ALTURA_CABECALHO + 43), str(i + 1), font=_fonte(52), fill=BRANCO, anchor="mm")
     saida.parent.mkdir(parents=True, exist_ok=True)
     folha.save(saida, "JPEG", quality=QUALIDADE_JPEG)
     return saida

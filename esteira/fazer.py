@@ -17,12 +17,14 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from esteira import autoria, caminhos, config, diagnostico, entrada, julgamento, motor as motores
+from esteira import autoria, caminhos, config, diagnostico, entrada, escolha, julgamento, motor as motores
 from esteira.agente import ErroAgente
 from esteira.conferencia import Relatorio
 from esteira.consertos import conferir_e_consertar
 from esteira.cortar import CORTE_MP4, IMAGENS_SUGERIDAS, TRABALHO, ler_aprovados, pasta_do_corte
-from esteira.fluxo_imagens import ErroBusca, _ler_sugeridas, chave_momento, falta_buscar, ler_creditos
+from esteira.fluxo_imagens import (
+    ErroBusca, _ler_sugeridas, chave_momento, falta_buscar, ler_creditos, montar_ultimo_olhar,
+)
 from esteira.imagens_no_video import fotos_prontas, montagem_desatualizada
 from esteira.midia import ErroMidia
 from esteira.modelos import Corte
@@ -519,7 +521,7 @@ def _buscar_fotos(r: Rodada, corte: Corte) -> None:
     momentos = ler_pedidos(trabalho)
     for m in momentos:
         if falta_buscar(m) and not m.pendente:
-            m.descartar, m.motivo = True, "nenhuma foto livre encontrada"
+            m.descartar, m.motivo = True, m.motivo or "nenhuma foto livre encontrada"
     gravar_pedidos(trabalho, momentos)
     r.marcar(corte, MOMENTOS)
 
@@ -534,6 +536,21 @@ def _escolher_fotos(r: Rodada, corte: Corte) -> None:
     pergunta = julgamento.pergunta_fotos(corte.numero, corte.titulo, momentos, folhas)
     dados = r.motor.perguntar(r.pasta, pergunta, lambda d: julgamento.conferir_fotos(d, momentos))
     gravar_pedidos(trabalho, julgamento.aplicar_fotos(dados, momentos))
+    r.marcar(corte, MOMENTOS)
+
+
+def _olhar_quadros(r: Rodada, corte: Corte) -> None:
+    """O último olhar da busca conferida: as fotos escolhidas já como vão aparecer na tela."""
+    trabalho = r.destino(corte) / TRABALHO
+    momentos = ler_pedidos(trabalho)
+    ativos = escolha.por_olhar(momentos)
+    if not ativos:
+        return
+    folhas = montar_ultimo_olhar(r.destino(corte), corte.numero, ativos)
+    pergunta = julgamento.pergunta_quadros(corte.numero, corte.titulo, momentos, folhas)
+    dados = r.motor.perguntar(r.pasta, pergunta, lambda d: escolha.conferir_quadros(d, ativos))
+    escolha.aplicar_quadros(dados, ativos)
+    gravar_pedidos(trabalho, momentos)
     r.marcar(corte, MOMENTOS)
 
 
@@ -616,16 +633,31 @@ def completar_imagens(r: Rodada, corte: Corte) -> None:
         r.andamento.corte(corte, FAZENDO, [FOTO_PARA_DEPOIS])
 
 
-def _imagens(r: Rodada, cortes: list[Corte]) -> None:
-    r.andamento.passo("imagens")
-    _em_lote(r, [(c, lambda c=c: _imagens_e_textos(r, c)) for c in cortes], "ficou sem imagens e textos automáticos")
-    nossos = [c for c in cortes if autoria.e_nosso(r.destino(c), MOMENTOS)]  # os que a pessoa mudou ficam como estão
-    for c in nossos:
+def _achar_fotos(r: Rodada, cortes: list[Corte]) -> None:
+    for c in cortes:
         try:
             _buscar_fotos(r, c)
         except ERROS_DE_UM_CORTE as erro:
             r.andamento.corte(c, FAZENDO, [f"fotos não encontradas: {erro}"])
-    _em_lote(r, [(c, lambda c=c: _escolher_fotos(r, c)) for c in nossos], "fotos não escolhidas")
+    _em_lote(r, [(c, lambda c=c: _escolher_fotos(r, c)) for c in cortes], "fotos não escolhidas")
+
+
+def _tem_busca_nova(r: Rodada, corte: Corte) -> bool:
+    return any(falta_buscar(m) and m.rodada for m in ler_pedidos(r.destino(corte) / TRABALHO))
+
+
+def _imagens(r: Rodada, cortes: list[Corte]) -> None:
+    r.andamento.passo("imagens")
+    _em_lote(r, [(c, lambda c=c: _imagens_e_textos(r, c)) for c in cortes], "ficou sem imagens e textos automáticos")
+    nossos = [c for c in cortes if autoria.e_nosso(r.destino(c), MOMENTOS)]  # os que a pessoa mudou ficam como estão
+    conferida = config.atual().imagens_busca == "conferida"
+    _achar_fotos(r, nossos)
+    if conferida:
+        # O que não serviu é procurado mais uma vez, com termos novos.
+        _achar_fotos(r, [c for c in nossos if _tem_busca_nova(r, c)])
+        _em_lote(r, [(c, lambda c=c: _olhar_quadros(r, c)) for c in nossos], "as fotos não passaram pelo último olhar")
+        # Sem o último olhar, a foto não é baixada.
+        nossos = [c for c in nossos if not escolha.por_olhar(ler_pedidos(r.destino(c) / TRABALHO))]
     for c in nossos:
         for trazer, perda in ((_trazer_fotos, "fotos não baixadas"), (_gerar_ia, "imagem de IA não gerada")):
             try:

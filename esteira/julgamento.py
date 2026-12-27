@@ -7,9 +7,10 @@ formato, o crédito da música e os limites de cada rede não dependem de ningu�
 
 import json
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
-from esteira import caminhos, config, idiomas
+from esteira import caminhos, config, escolha, idiomas
 from esteira.agente import LIMITE_TRANSCRICAO, _contexto
 from esteira.contrato import conferir_aprovados, conferir_pedidos
 from esteira.modelos import Palavra
@@ -253,21 +254,31 @@ class DadosDoCorte:
         return self.musica.credito.strip() if self.musica else ""
 
 
+def _busca_conferida() -> bool:
+    return config.atual().imagens_busca == "conferida"
+
+
 def pergunta_corte(d: DadosDoCorte, contexto: Path | None = None) -> Pergunta:
     tipos = '"foto"' + (' ou "ia"' if d.aceita_ia else "")
     ia = ("Imagem de IA só para conceito abstrato ou cena genérica, com `prompt` em inglês, e nunca com pessoa real."
           if d.aceita_ia else "Imagem de IA está desligada: não use.")
-    tarefa = f"""Para o corte {d.numero} ("{d.titulo}"), escolha os momentos de imagem e escreva os textos das redes.
-
+    momentos = f"""\
 Momentos: de 3 a {MAXIMO_DE_MOMENTOS}, cada um de 2 a 5 segundos, sem sobreposição, nos tempos da legenda abaixo (o vídeo
 tem {d.duracao:.1f} s). Tipo {tipos}. Em `busca`, use um termo que ache o lugar, o objeto ou a pessoa pública no
 Wikimedia Commons (inglês costuma render mais). {ia} Cartão de notícia não entra no automático: exige conferir a fonte.
-Se nada na fala pede imagem, devolva a lista vazia: imagem fora do assunto é pior do que nenhuma.
+Se nada na fala pede imagem, devolva a lista vazia: imagem fora do assunto é pior do que nenhuma."""
+    exemplo = """{"inicio": 12.4, "fim": 15.8, "fala": "trecho dito nesse momento", "tipo": "foto",
+   "nome": "rótulo curto", "busca": "National Congress of Brazil building"}"""
+    if _busca_conferida():
+        momentos = escolha.texto_dos_momentos(d.duracao, tipos, ia, MAXIMO_DE_MOMENTOS)
+        exemplo = escolha.EXEMPLO_DE_MOMENTO
+    tarefa = f"""Para o corte {d.numero} ("{d.titulo}"), escolha os momentos de imagem e escreva os textos das redes.
+
+{momentos}
 
 Textos: não escreva o crédito da música nem aviso de IA (a esteira põe). Não prometa o que o corte não mostra. Nada de
 "<" ou ">". Não invente fala, dado, veículo nem data."""
-    resposta = """{"momentos": [{"inicio": 12.4, "fim": 15.8, "fala": "trecho dito nesse momento", "tipo": "foto",
-   "nome": "rótulo curto", "busca": "National Congress of Brazil building"}],
+    resposta = """{"momentos": [""" + exemplo + """],
  "youtube_titulo": "...", "youtube_descricao": "...", "instagram": "...", "tiktok": "...",
  "nomes_suspeitos": ["Massa: conferir 'Felipe Massa'"]}"""
     dados = f"<legenda>\n{d.legenda.strip()}\n</legenda>"
@@ -277,7 +288,8 @@ Textos: não escreva o crédito da música nem aviso de IA (a esteira põe). Nã
 def montar_momentos(dados: dict) -> list[Momento]:
     campos = ("fala", "tipo", "nome", "busca", "prompt")
     return [
-        Momento(inicio=float(m["inicio"]), fim=float(m["fim"]), **{c: _texto(m.get(c)) for c in campos})
+        Momento(inicio=float(m["inicio"]), fim=float(m["fim"]), **{
+            **{c: _texto(m.get(c)) for c in campos}, **(escolha.pedido_do_momento(m) if _busca_conferida() else {})})
         for m in dados.get("momentos") or []
     ]
 
@@ -313,6 +325,8 @@ def conferir_corte(dados: dict, d: DadosDoCorte) -> list[str]:
         problemas = [f"momento {i}: tipo {m.tipo} não entra no automático" for i, m in enumerate(lista, 1)
                      if m.tipo not in aceitos]
         problemas += validar_pedidos([m for m in lista if m.tipo in aceitos], d.duracao, d.pessoas)
+        if _busca_conferida():
+            problemas += escolha.conferir_momentos(lista, d.duracao)
     textos = montar_textos(dados, d.credito)
     problemas += conferir_textos(textos, d.credito or None, REDES)
     for nome, texto in (("youtube_descricao", textos.youtube_descricao), ("instagram", textos.instagram), ("tiktok", textos.tiktok)):
@@ -357,6 +371,8 @@ def fotos_por_escolher(momentos: list[Momento]) -> list[int]:
 
 
 def pergunta_fotos(numero: int, titulo: str, momentos: list[Momento], folhas: dict[int, Path], contexto: Path | None = None) -> Pergunta:
+    if _busca_conferida():
+        return _pergunta_conferida(numero, titulo, momentos, folhas, contexto)
     itens = []
     for posicao in fotos_por_escolher(momentos):
         m = momentos[posicao - 1]
@@ -380,7 +396,32 @@ escrito, ou se pode ser outra pessoa com o mesmo nome, ponha null. Olhe a data: 
     return Pergunta(f"{numero:02d}-fotos", _pedido(tarefa, resposta, (), "\n\n".join(itens), contexto), ativas)
 
 
+def _ativos(momentos: list[Momento]) -> dict[int, Momento]:
+    return {p: momentos[p - 1] for p in fotos_por_escolher(momentos)}
+
+
+def _pergunta_conferida(
+    numero: int, titulo: str, momentos: list[Momento], folhas: dict[int, Path], contexto: Path | None,
+) -> Pergunta:
+    ativos = _ativos(momentos)
+    tarefa, resposta, dados = escolha.texto_das_fotos(numero, titulo, ativos, folhas, f"{date.today():%m/%Y}")
+    rodada = "-2" if any(m.rodada for m in ativos.values()) else ""
+    imagens = tuple(folhas[p] for p in ativos if folhas[p].is_file())
+    return Pergunta(f"{numero:02d}-fotos{rodada}", _pedido(tarefa, resposta, (), dados, contexto), imagens)
+
+
+def pergunta_quadros(
+    numero: int, titulo: str, momentos: list[Momento], folhas: dict[int, Path], contexto: Path | None = None,
+) -> Pergunta:
+    ativos = escolha.por_olhar(momentos)
+    tarefa, resposta, dados = escolha.texto_dos_quadros(numero, titulo, ativos, folhas)
+    imagens = tuple(folhas[p] for p in ativos)
+    return Pergunta(f"{numero:02d}-quadros", _pedido(tarefa, resposta, (), dados, contexto), imagens)
+
+
 def conferir_fotos(dados: dict, momentos: list[Momento]) -> list[str]:
+    if _busca_conferida():
+        return escolha.conferir_escolhas(dados, _ativos(momentos))
     escolhas = dados.get("escolhas")
     if not isinstance(escolhas, dict):
         return ['falta o objeto "escolhas"']
@@ -400,6 +441,9 @@ def conferir_fotos(dados: dict, momentos: list[Momento]) -> list[str]:
 
 
 def aplicar_fotos(dados: dict, momentos: list[Momento]) -> list[Momento]:
+    if _busca_conferida():
+        escolha.aplicar_escolhas(dados, _ativos(momentos))
+        return momentos
     for posicao in fotos_por_escolher(momentos):
         m, valor = momentos[posicao - 1], dados["escolhas"][str(posicao)]
         if valor:
