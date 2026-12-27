@@ -25,6 +25,7 @@ from pathlib import Path
 from esteira import caminhos, config, idiomas
 from esteira.conferencia import JANELA_DO_GANCHO, _ouvir, _rostos, medir_som
 from esteira.entrada import AVISO_DIREITOS, ErroEntrada, _criar_ydl, _texto, baixar, canal_autorizado, ja_baixado, ler_origem
+from esteira.aparencia import resolver
 from esteira.legenda import _chave
 from esteira.midia import ErroMidia, executar_ffmpeg, saida_ffmpeg, sondar
 
@@ -346,12 +347,13 @@ def proposta(estilo: Estilo, atual: config.Config) -> list[tuple[str, str, str, 
     topo = f.get("legenda_topo")
     if topo and topo["videos"] >= max(3, total / 2):
         altura = round((topo["mediana"] - TOPO_DA_LETRA) / 10) * 10
-        if 200 <= altura <= 1700 and abs(altura - atual.legenda_altura) > 40:
+        visual = resolver(atual)
+        if 200 <= altura <= 1700 and abs(altura - visual.altura) > 40:
             linhas.append(("legenda", "altura", str(altura), f"a legenda fica a {topo['mediana']:.0f} px do topo em {topo['videos']} de {total} vídeos"))
         cor = f["legenda_colorida"]["mediana"]
-        if cor >= 0.6 and atual.legenda_estilo != "palavra":
+        if cor >= 0.6 and visual.legenda == "fixa":
             linhas.append(("legenda", "estilo", '"palavra"', f"{cor:.0%} das telas têm uma palavra em cor"))
-        elif cor <= 0.1 and atual.legenda_estilo == "palavra":
+        elif cor <= 0.1 and visual.legenda == "palavra":
             linhas.append(("legenda", "estilo", '"fixa"', "a legenda publicada é de uma cor só"))
     volume = f.get("lufs")
     if volume and not atual.normalizar_voz and -20 <= volume["mediana"] <= -10:

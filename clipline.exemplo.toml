@@ -6,16 +6,31 @@
 nome = "Meu canal"
 arroba = ""                        # "@meucanal": aparece nos cartões de notícia e no "SIGA" do encerramento
 perfil_tiktok = ""                 # vazio: tirado da arroba
-cor = "#1E50DC"                    # a cor da marca, no "SIGA" do encerramento
+cor = "#1E50DC"                    # a cor da marca, no "SIGA" do encerramento; escrita aqui, colore também a legenda e o
+                                   # cartão do gancho dos estilos de [visual]
 
 [duracao]
 minima = 60                        # segundos; o validar recusa cortes fora da faixa
 maxima = 120
 
+[visual]
+# A cara dos cortes, num nome só: legenda, gancho escrito na tela, tamanhos e cores. "impacto", "podcast", "sobrio" ou
+# "classico" (o de sempre; é o que vale sem a chave). Veja os quatro no seu vídeo: python -m esteira estilos --amostra "<pasta>"
+# estilo = "podcast"
+
 [legenda]
-estilo = "fixa"                    # "fixa" ou "palavra" (a palavra falada acende, no estilo dos Shorts)
-cor_destaque = "&H0000E5FF"        # cor ASS (&HAABBGGRR); o padrão é amarelo
-altura = 1530                      # onde a legenda começa, em pixels do topo; 1250 fica livre do texto dos aplicativos
+# Tudo aqui é opcional. Com um estilo em [visual], a chave escrita aqui vale mais que ele: escreva só o que quer diferente.
+# estilo = "fixa"                  # "fixa", "palavra" (a falada acende), "impacto", "caixa" ou "limpa"
+# cor_destaque = "&H0000E5FF"      # cor ASS (&HAABBGGRR); o padrão é amarelo
+# altura = 1530                    # onde a legenda começa, em pixels do topo; 1240 fica livre do texto dos aplicativos
+# tamanho = 100                    # por cento do tamanho do estilo, de 70 a 140
+# enfase = false                   # true: destaca a palavra dita com mais força, no máximo uma a cada 8 segundos
+# sobre_imagens = false            # true: a legenda continua por cima das fotos; nos estilos novos já é assim
+# quebra = "simples"               # "equilibrada": não deixa palavra sozinha nem termina a tela em artigo ou preposição
+
+[gancho]
+# ligado = false                   # true: a frase do gancho escrita na tela nos primeiros 2,8 segundos
+# cartao = "papel"                 # "papel", "bloco" ou "vidro"
 
 [voz]
 normalizar = false                 # true: a voz de todos os cortes fica no mesmo volume percebido

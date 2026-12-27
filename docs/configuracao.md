@@ -67,7 +67,7 @@ encerramentos, em ordem de nome, e a logo de `Logos/` entra em `logo`.
 | `nome` | texto | `"Meu canal"` | Nome do canal. Também dá nome à tarefa que publica no horário |
 | `arroba` | texto | `""` | Vai nos cartões de notícia e no "SIGA @arroba" da sobreposição. Vazia: só a logo |
 | `perfil_tiktok` | texto | `""` | Endereço que a fila mostra depois de publicar no TikTok. Vazio: tirado da arroba |
-| `cor` | texto | `"#1E50DC"` | Cor da marca, no "SIGA" da sobreposição |
+| `cor` | texto | `"#1E50DC"` | Cor da marca, no "SIGA" da sobreposição. Escrita no arquivo, colore também a legenda e o cartão do gancho dos estilos de `[visual]` |
 
 ### `[duracao]`
 
@@ -76,13 +76,60 @@ encerramentos, em ordem de nome, e a logo de `Logos/` entra em `logo`.
 | `minima` | número | `60` | Segundos. O `validar` recusa corte mais curto |
 | `maxima` | número | `120` | Segundos. O `validar` recusa corte mais longo. Precisa ser maior que a mínima |
 
+### `[visual]`
+
+| Chave | Tipo | Padrão | O que faz |
+|---|---|---|---|
+| `estilo` | texto | sem a chave | A cara dos cortes num nome só: `"podcast"`, `"impacto"`, `"sobrio"` ou `"classico"`. Sem a chave, a de sempre |
+
+| Estilo | Legenda | Gancho na tela | Palavra em destaque |
+|---|---|---|---|
+| `classico` | bloco branco, a 1530 px do topo, some enquanto há foto | não | não |
+| `podcast` | a palavra falada fica numa caixa da cor do canal, que anda de uma para a outra | cartão branco | sim |
+| `impacto` | até 3 palavras por vez, em maiúsculas; a falada cresce e acende | blocos da cor do canal | sim |
+| `sobrio` | frase inteira, com maiúscula e ponto, letra média e sombra leve | cartão escuro com um fio da cor do canal | não |
+
+Os três novos põem a legenda a 1240 px do topo (duas linhas terminam antes de 1440, onde o TikTok começa a cobrir) e a
+mantêm por cima das fotos. O `init` escreve `estilo = "podcast"` e `altura = 1240` para canal novo. A cor é a de
+`[canal] cor`, se ela estiver escrita, ou a de `[legenda] cor_destaque`; sem nenhuma, amarelo. A esteira escolhe sozinha
+letra clara ou escura para a cor que você usar.
+
+Uma chave escrita em `[legenda]` ou `[gancho]` vale mais que o estilo. Se o seu `clipline.toml` veio do exemplo antigo, ele
+tem `estilo = "fixa"` e `altura = 1530` escritos: apague essas linhas para ver o estilo inteiro (`esteira estilos` avisa).
+
+Para ver os quatro no seu vídeo, antes de escolher:
+
+```powershell
+.venv\Scripts\python.exe -m esteira estilos --amostra "..\2 - Cortes\Meu Podcast 12 - Nome"
+```
+
+Sai uma folha com o mesmo quadro nos quatro estilos e um vídeo de 4 segundos de cada um, em `trabalho/estilos/` do
+primeiro corte preparado. `--numero 3` escolhe outro corte e `--estilo impacto` faz só um. O corte não muda.
+
+Um corte só pode ter outra aparência: peça em Refazer ("muda o estilo para impacto", "legenda maior", "sem gancho").
+
 ### `[legenda]`
 
 | Chave | Tipo | Padrão | O que faz |
 |---|---|---|---|
-| `estilo` | texto | `"fixa"` | `"fixa"` (bloco branco) ou `"palavra"` (a palavra falada acende na cor de destaque) |
+| `estilo` | texto | `"fixa"` | `"fixa"` (bloco branco), `"palavra"` (a falada acende na cor de destaque), `"impacto"`, `"caixa"` ou `"limpa"` |
+| `tamanho` | inteiro | `100` | Por cento do tamanho do estilo, de 70 a 140. A palavra que não couber encolhe |
+| `enfase` | sim/não | `false` | `true`: destaca a palavra dita com mais força, medida no áudio contra a média de quem fala. No máximo uma a cada 8 segundos |
+| `sobre_imagens` | sim/não | `false` | `true`: a legenda continua por cima das fotos. Nos estilos novos já é assim; escreva `false` para desligar |
+| `quebra` | texto | sem a chave | `"simples"` enche cada tela até o limite. `"equilibrada"` não deixa palavra sozinha nem termina a linha em artigo, preposição ou conjunção quando dá para evitar. Sem a chave: simples na `"fixa"`, equilibrada nas outras |
 | `cor_destaque` | texto | `"&H0000E5FF"` | Cor ASS no formato `&HAABBGGRR`. O padrão é amarelo |
 | `altura` | inteiro | `1530` | Onde a legenda começa, em pixels do topo (a tela tem 1920; duas linhas ocupam 180). Os aplicativos cobrem a partir de uns 1500: ver [`conferencia.md`](conferencia.md) |
+
+### `[gancho]`
+
+| Chave | Tipo | Padrão | O que faz |
+|---|---|---|---|
+| `ligado` | sim/não | `false` | `true`: escreve a frase do gancho na tela nos primeiros 2,8 segundos. Ligado nos estilos `podcast`, `impacto` e `sobrio` |
+| `cartao` | texto | `"papel"` | `"papel"` (branco), `"bloco"` (cor do canal) ou `"vidro"` (escuro). Sem a chave, o do estilo |
+
+A frase vem da escolha dos trechos (`gancho`, no `aprovados.json`) ou do que você pedir em Refazer. Sem frase, não há
+cartão. Ele fica no alto, abaixo das abas dos aplicativos, e nunca por cima de um rosto: se o rosto ocupa o alto da tela, o
+cartão desce para o peito, acima da legenda; se nem ali couber, o corte sai sem ele e com um aviso.
 
 ### `[voz]`
 
