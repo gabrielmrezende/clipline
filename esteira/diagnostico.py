@@ -260,7 +260,7 @@ def modelo_inteiro(arquivo: Path, minimo: int) -> bool:
 
 
 def _arquivos() -> list[Item]:
-    from esteira.preparar import ROSTOS
+    from esteira.preparar import ROSTOS, TEXTO
 
     itens = []
     for arquivo, _ in ROSTOS:
@@ -270,6 +270,10 @@ def _arquivos() -> list[Item]:
         else:
             motivo = "chegou incompleto ou não é o modelo" if arquivo.destino.exists() else "não está no computador"
             itens.append(Item(nome, "falta", f"{motivo}: {COM_O_PREPARAR} (modelos/LEIA.md)"))
+    texto = TEXTO[0].destino
+    itens.append(Item(f"modelos/{texto.name}", "ok", "acha o texto que já vem na imagem (modelos/LEIA.md)")
+                 if modelo_inteiro(texto, TEXTO[0].bytes) else
+                 Item(f"modelos/{texto.name}", "aviso", f"sem ele a legenda pode cair em cima de um texto da imagem: {COM_O_PREPARAR}"))
     itens += _musicas(caminhos.MUSICAS)
     estatico = Path(__file__).parent / "painel" / "estatico" / "index.html"
     itens.append(Item("build do painel", "ok", "pronto") if estatico.is_file() else

@@ -24,7 +24,7 @@ BOTOES = {
 _LEGENDA = r"(?:legendas?|letras?|fontes?|captions?|subtitles?|subs|font|text)"
 _GANCHO = r"(?:gancho|titulo(?: na tela)?|cartao(?: do gancho)?|texto do comeco|hook|title(?: card)?|on ?screen hook)"
 _APELIDOS = {"classic": "classico", "classica": "classico", "impact": "impacto", "sober": "sobrio", "sobria": "sobrio"}
-_LEGENDAS = {"box": "caixa", "boxed": "caixa", "clean": "limpa", "word": "palavra"}
+_LEGENDAS = {"box": "caixa", "boxed": "caixa", "clean": "limpa", "word": "palavra", "giant": "gigante", "huge": "gigante", "plate": "placa"}
 _ENFEITE = re.compile(
     r"\b(?:por favor|please|pf|deixa|deixe|deixar|quero|queria|coloca|coloque|colocar|bota|bote|poe|ponha|por|faz|faca|"
     r"make|put|want|i|a|o|as|os|the|um|uma|an|it|ela|ele|corte|clip|do|da|dos|das|of|on|in|na|no|deste|desse|this|"
@@ -48,6 +48,8 @@ def _sem_quanto(parte: str) -> str:
 
 
 def _estilo(parte: str) -> dict | None:
+    if re.search(r"\b(?:uma palavra por vez|one word at a time)\b", parte):
+        return {"legenda": "gigante"} if not _sobra(parte, rf"palavra|vez|one|word|at|time|com|with|{_LEGENDA}") else None
     achado = re.search(r"\b(?:estilo|visual|aparencia|cara|style|look)\b", parte)
     palavras = parte.split()
     for palavra in palavras:
@@ -76,6 +78,22 @@ def _gancho(parte: str) -> dict | None:
     if re.search(rf"\b(?:{poe}|poe|ponha|coloca|coloque|put)\b", parte):
         return {"gancho": True} if not _sobra(parte, f"{poe}|{_GANCHO}") else None
     return None
+
+
+def _queimada(parte: str) -> dict | None:
+    """A legenda que já vinha desenhada no vídeo: "deixa a legenda original", "cobre a legenda do vídeo"."""
+    dela = r"original|originais|queimada|queimadas|antiga|antigas|burned|burnt|existing|(?:do|of the|in the) video"
+    if not (re.search(rf"\b{_LEGENDA}\b", parte) and re.search(rf"\b(?:{dela})\b", parte)):
+        return None
+    acoes = {
+        "cobrir": r"cobre|cubra|cobrir|tampa|tampe|tampar|esconde|esconda|esconder|desfoca|desfoque|desfocar|tira|tire|cover|hide|blur|remove",
+        "original": r"mantem|mantenha|manter|so|apenas|keep|leave|only|just",
+    }
+    for modo, palavras in acoes.items():
+        if re.search(rf"\b(?:{palavras})\b", parte):
+            return {"queimada": modo} if not _sobra(parte, f"{palavras}|{dela}|{_LEGENDA}") else None
+    deixa = re.search(r"\b(?:deixa|deixe|deixar|quero|usa|use|volta|volte)\b", parte)
+    return {"queimada": "original"} if deixa and not _sobra(parte, rf"volta|volte|{dela}|{_LEGENDA}") else None
 
 
 def _tamanho_e_altura(parte: str, visual: Visual, em_legenda: bool) -> dict | None:
@@ -122,7 +140,7 @@ def entender(pedido: str, visual: Visual) -> dict | None:
     for parte in re.split(r"\s*(?:,|;|\+|&|\be\b|\band\b|\bmas\b|\bbut\b)\s*", _simples(pedido)):
         if not _ENFEITE.sub(" ", parte).split():
             continue
-        achada = _gancho(parte) or _estilo(parte) or _tamanho_e_altura(parte, visual, em_legenda)
+        achada = _gancho(parte) or _queimada(parte) or _estilo(parte) or _tamanho_e_altura(parte, visual, em_legenda)
         if achada is None:
             return None
         em_legenda = bool(re.search(rf"\b{_LEGENDA}\b", parte)) or em_legenda

@@ -84,8 +84,9 @@ Eight to ten clips per episode, unless you ask for another number. Each one has 
   sentences and repeated words come out, and everything removed is listed.
 - **The speaker, full screen.** Clipline hears whose voice it is, finds that person's face and follows it. In a
   conversation between two people, the picture changes with the speech.
-- **Captions in the video**, in four styles (`podcast`, `impacto`, `sobrio` and `classico`), with the spoken word
-  highlighted, plus an `.srt` file you can edit. A short hook appears on screen in the first seconds.
+- **Captions in the video**, in seven styles (`podcast`, `impacto`, `sobrio`, `gigante`, `karaoke`, `placa` and
+  `classico`), with the spoken word highlighted, plus an `.srt` file you can edit. If the video already has captions, a name
+  tag or a logo in the picture, yours do not cover them. A short hook appears on screen in the first seconds.
 - **Music** that suits the mood, from a list of 40 free tracks. The credit goes into the post texts by itself.
 - **Photos** that match what is being said, from Wikimedia Commons and, when the subject is space, from NASA, only with
   licences that allow it. Wikidata confirms who the person mentioned is, your agent looks at each photo before it goes in,
@@ -179,7 +180,7 @@ leave, and when:
 - **To YouTube, Instagram or TikTok:** the clip and its texts, only after you confirm.
 - **To ntfy:** the episode name and how many clips are ready, only if you turn on the phone notice.
 
-Downloads come from the site of the link you paste, Hugging Face (speech model), GitHub (face and voice models) and incompetech.com
+Downloads come from the site of the link you paste, Hugging Face (speech model), GitHub (face, text and voice models) and incompetech.com
 (music). Account keys stay in your system's credential store, and Clipline never writes one to a file.
 
 ## Documentation

@@ -16,7 +16,8 @@ aplicativo, se a voz está baixa e o que não se ouve.
 | Palavra errada num corte | Painel, Edição avançada, Legenda. Só o texto muda; os tempos ficam |
 | Atrás do nome da conta e do texto do post | Num corte: `esteira refazer "<pasta>" --numero N "legenda mais para cima"`. Em todos: `[legenda] altura = 1240` no `clipline.toml` (quem aplica é o dono) |
 | Pequena, grande, outro estilo ou sem gancho, num corte | `esteira refazer "<pasta>" --numero N` com `"legenda maior"`, `"muda o estilo para impacto"` ou `"sem gancho"` |
-| Outra cara em todos os cortes | `esteira estilos --amostra "<pasta>"` mostra os quatro no vídeo dele. O dono escolhe e cola `[visual] estilo` no `clipline.toml` |
+| O vídeo já vinha com legenda, e ele prefere a original | `esteira refazer "<pasta>" --numero N "deixa a legenda original"`; o contrário é `"cobre a legenda original"`. Em todos: `[legenda] queimada`, quem aplica é o dono |
+| Outra cara em todos os cortes | `esteira estilos --amostra "<pasta>"` mostra todos no vídeo dele. O dono escolhe e cola `[visual] estilo` no `clipline.toml` |
 | Some enquanto há foto na tela | `[legenda] sobre_imagens = true`, idem. Nos estilos novos já é assim |
 
 Em outro idioma: `esteira traduzir "<pasta>" --para en` grava o `.srt`, e `--video` escreve na tela, noutro arquivo. Ele para

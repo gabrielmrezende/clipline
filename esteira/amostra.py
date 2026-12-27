@@ -1,5 +1,5 @@
 """Uma amostra de cada aparência no vídeo do próprio canal: os 4 primeiros segundos de um corte e uma folha com o
-mesmo quadro nos quatro estilos. É o que o comando `estilos` e quem escolhe pelo painel mostram antes de decidir."""
+mesmo quadro em todos os estilos. É o que o comando `estilos` e quem escolhe pelo painel mostram antes de decidir."""
 
 import json
 import textwrap

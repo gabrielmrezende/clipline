@@ -8,11 +8,13 @@ tudo. Sem a chave, ou com "classico", fica a aparência de sempre.
 import colorsys
 from dataclasses import dataclass, fields, replace
 
-LEGENDAS = ("fixa", "palavra", "impacto", "caixa", "limpa")
-LEGENDAS_NOVAS = ("impacto", "caixa", "limpa")  # desenhadas palavra por palavra em legenda_animada.py
+LEGENDAS_NOVAS = ("impacto", "caixa", "limpa", "gigante", "karaoke", "placa")  # desenhadas palavra por palavra em legenda_animada.py
+LEGENDAS = ("fixa", "palavra", *LEGENDAS_NOVAS)
 QUEBRAS = ("simples", "equilibrada")
 CARTOES = ("bloco", "papel", "vidro")
-ALTURA_LIVRE = 1240  # duas linhas terminam antes de 1440, onde o TikTok começa a cobrir o vídeo
+QUEIMADAS = ("cobrir", "desviar", "original")  # o que fazer com a legenda que já vem na imagem (lugar_da_legenda.py)
+FIM_DA_AREA_LIVRE = 1440  # onde o TikTok começa a cobrir o vídeo; o Shorts e os Reels, em 1500
+ALTURA_LIVRE = 1240  # duas linhas terminam antes dele
 ALTURA_MINIMA, ALTURA_MAXIMA = 200, 1700
 TAMANHO_MINIMO, TAMANHO_MAXIMO = 70, 140
 CONTRASTE_MINIMO = 4.5  # WCAG AA
@@ -23,6 +25,9 @@ ESTILOS: dict[str, dict] = {
     "impacto": {"legenda": "impacto", "altura": ALTURA_LIVRE, "enfase": True, "gancho": True, "cartao": "bloco"},
     "podcast": {"legenda": "caixa", "altura": ALTURA_LIVRE, "enfase": True, "gancho": True, "cartao": "papel"},
     "sobrio": {"legenda": "limpa", "altura": ALTURA_LIVRE, "enfase": False, "gancho": True, "cartao": "vidro"},
+    "gigante": {"legenda": "gigante", "altura": ALTURA_LIVRE, "enfase": True, "gancho": True, "cartao": "bloco"},
+    "karaoke": {"legenda": "karaoke", "altura": ALTURA_LIVRE, "enfase": False, "gancho": True, "cartao": "papel"},
+    "placa": {"legenda": "placa", "altura": ALTURA_LIVRE, "enfase": False, "gancho": True, "cartao": "vidro"},
 }
 ESTILO_DE_CANAL_NOVO = "podcast"  # o que o init escreve
 DESCRICOES = {
@@ -30,6 +35,9 @@ DESCRICOES = {
     "impacto": "poucas palavras, grandes, em maiúsculas; a falada salta na cor do canal",
     "podcast": "a palavra falada fica numa caixa na cor do canal, que anda de uma palavra para a outra",
     "sobrio": "frase inteira, letra média e sombra leve, para assunto sério",
+    "gigante": "uma palavra por vez, muito grande, no ritmo da fala",
+    "karaoke": "a frase se enche com a cor do canal, junto com a voz",
+    "placa": "a frase numa placa escura, que se lê em qualquer imagem; a falada acende na cor do canal",
 }
 
 
@@ -46,6 +54,7 @@ class Visual:
     gancho: bool = False
     cartao: str = "papel"
     estilo: str = "classico"
+    queimada: str = "cobrir"  # a legenda que já vem na imagem do episódio: uma de QUEIMADAS
 
     @property
     def nova(self) -> bool:
@@ -119,9 +128,9 @@ def para_ass(cor: str) -> str:
 # chave de `Visual` -> campo da Config que a pessoa pode ter escrito no clipline.toml
 _CHAVES = {
     "legenda": "legenda_estilo", "altura": "legenda_altura", "tamanho": "legenda_tamanho", "enfase": "legenda_enfase",
-    "gancho": "gancho_ligado", "cartao": "gancho_cartao",
+    "gancho": "gancho_ligado", "cartao": "gancho_cartao", "queimada": "legenda_queimada",
 }
-CAMPOS_DO_CORTE = ("estilo", "legenda", "altura", "tamanho", "gancho", "gancho_texto")
+CAMPOS_DO_CORTE = ("estilo", "legenda", "altura", "tamanho", "gancho", "gancho_texto", "queimada")
 
 
 def _escrita(ajustes, campo: str) -> bool:
@@ -154,16 +163,28 @@ def resolver(ajustes, do_corte: dict | None = None) -> Visual:
         valores["cor"], valores["cor_ass"] = _cor(ajustes)
     else:
         valores["cor"], valores["cor_ass"] = cor_de_ass(ajustes.legenda_cor_destaque), ajustes.legenda_cor_destaque
-    for chave in ("legenda", "altura", "tamanho", "gancho"):
+    for chave in ("legenda", "altura", "tamanho", "gancho", "queimada"):
         if chave in do_corte:
             valores[chave] = do_corte[chave]
     if valores["legenda"] in LEGENDAS_NOVAS and not conjunto:
         valores["cor"], valores["cor_ass"] = _cor(ajustes)
+        if "altura" not in do_corte and not _escrita(ajustes, "legenda_altura"):
+            valores["altura"] = ALTURA_LIVRE  # 1530 é o lugar da "fixa", já atrás do texto dos aplicativos
     nova = bool(conjunto) or valores["legenda"] in LEGENDAS_NOVAS
     valores["sobre_imagens"] = ajustes.legenda_sobre_imagens if _escrita(ajustes, "legenda_sobre_imagens") else nova
     # Quem já usava "palavra" continua com a quebra de sempre até pedir a outra.
     valores["quebra"] = ajustes.legenda_quebra or ("equilibrada" if nova and valores["legenda"] != "fixa" else "simples")
-    return Visual(**valores)
+    return _na_area_livre(Visual(**valores))
+
+
+def _na_area_livre(visual: Visual) -> Visual:
+    """A letra maior desce mais: quem está na área livre dos aplicativos sobe o bastante para continuar nela. A altura que
+    a pessoa escreveu mais para baixo fica como está, e a conferência avisa."""
+    if not visual.nova or visual.altura > ALTURA_LIVRE:
+        return visual
+    from esteira import legenda_animada
+
+    return replace(visual, altura=min(visual.altura, FIM_DA_AREA_LIVRE - legenda_animada.descida(visual)))
 
 
 def chaves_no_caminho(ajustes) -> list[str]:
@@ -194,6 +215,8 @@ def conferir_do_corte(dados: dict) -> list[str]:
         valor = dados.get(campo, minimo)
         if isinstance(valor, bool) or not isinstance(valor, int) or not minimo <= valor <= maximo:
             problemas.append(f"visual.{campo} vai de {minimo} a {maximo}")
+    if "queimada" in dados and dados["queimada"] not in QUEIMADAS:
+        problemas.append(f"visual.queimada precisa ser um destes: {', '.join(QUEIMADAS)}")
     if not isinstance(dados.get("gancho", True), bool):
         problemas.append("visual.gancho precisa ser true ou false")
     if not isinstance(dados.get("gancho_texto", ""), str):

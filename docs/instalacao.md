@@ -71,7 +71,7 @@ legenda os cortes.) Ele lista só o que falta, com origem, tamanho e licença, p
 | Modelo de transcrição | Systran, no Hugging Face | 3,1 GB com placa, 1,5 GB sem | MIT |
 | 40 músicas (opcional) | incompetech.com | 320 MB | CC BY 4.0, com crédito |
 
-- `--sim` não pergunta. `--essencial` deixa de fora as músicas e as bibliotecas da placa.
+- `--sim` não pergunta. `--essencial` deixa de fora as músicas, as bibliotecas da placa e o modelo de texto na imagem.
 - `--faltas` não baixa nada: diz numa frase o que ainda falta e o comando que resolve. É a última linha do instalador.
 - Pode rodar de novo quando quiser: o que já está no lugar é pulado. Queda de internet ou janela fechada não perdem o que já
   veio dos modelos: o download continua dali.

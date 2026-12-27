@@ -248,7 +248,8 @@ def _segundos_ass(texto: str) -> float:
 
 
 def legenda_no_meio(texto_ass: str, intervalos: list[tuple[float, float]]) -> str:
-    """Muda a posição dos eventos do .ass que caem num trecho de duas metades para cima da emenda."""
+    """Muda a posição dos eventos do .ass que caem num trecho de duas metades: uma linha em cima da emenda, a outra
+    embaixo. Uma linha só fica em cima, para o traço que separa as metades não passar no meio dela."""
     linhas = []
     for linha in texto_ass.split("\n"):
         if linha.startswith("Dialogue:"):
@@ -257,6 +258,8 @@ def legenda_no_meio(texto_ass: str, intervalos: list[tuple[float, float]]) -> st
             dentro = next((i for i in intervalos if i[0] <= meio < i[1]), None)
             if dentro is not None:
                 posicao = POSICAO_LEGENDA.replace("960", str(getattr(dentro, "y", 960)))
+                if r"\N" not in campos[3]:
+                    posicao = posicao.replace(r"\an5", r"\an2")
                 linha = re.sub(r"\\an\d\\pos\([^)]*\)", lambda _: posicao, linha, count=1)
         linhas.append(linha)
     return "\n".join(linhas)

@@ -49,7 +49,7 @@ class Config:
     # Aparência (aparencia.py): um conjunto pronto; "" = a de sempre. As chaves de [legenda] e [gancho] valem mais.
     visual_estilo: str = ""
     # Legenda: "fixa" (bloco branco, como sempre), "palavra" (a palavra falada acende na cor de destaque) ou uma das
-    # novas: "impacto", "caixa" e "limpa"
+    # novas (aparencia.LEGENDAS_NOVAS)
     legenda_estilo: str = "fixa"
     legenda_cor_destaque: str = "&H0000E5FF"  # ASS, &HAABBGGRR: amarelo
     legenda_altura: int = 1530  # onde a legenda começa, em pixels do topo (de 1920)
@@ -57,6 +57,8 @@ class Config:
     legenda_enfase: bool = False  # destacar a palavra dita com mais força, no máximo uma a cada 8 s
     legenda_sobre_imagens: bool = False  # a legenda continua por cima das fotos; sem a chave, some como sempre
     legenda_quebra: str = ""  # "simples" (como sempre) ou "equilibrada"; "" = equilibrada só nos estilos novos
+    # O vídeo que já vem com legenda na imagem: "cobrir" (desfoca a de antes e escreve a nova), "desviar" ou "original"
+    legenda_queimada: str = "cobrir"
     # Gancho escrito na tela nos primeiros segundos (cartao.py)
     gancho_ligado: bool = False
     gancho_cartao: str = "papel"
@@ -126,6 +128,7 @@ SECOES = {
     ("legenda", "altura"): "legenda_altura", ("legenda", "tamanho"): "legenda_tamanho",
     ("legenda", "enfase"): "legenda_enfase", ("legenda", "quebra"): "legenda_quebra",
     ("legenda", "sobre_imagens"): "legenda_sobre_imagens", ("legenda", "corrigir_nomes"): "legenda_corrigir_nomes",
+    ("legenda", "queimada"): "legenda_queimada",
     ("visual", "estilo"): "visual_estilo", ("gancho", "ligado"): "gancho_ligado", ("gancho", "cartao"): "gancho_cartao",
     ("voz", "normalizar"): "normalizar_voz", ("voz", "lufs"): "voz_lufs",
     ("voz", "por_pessoa"): "voz_por_pessoa", ("voz", "juntar_lados"): "voz_juntar_lados",
@@ -223,6 +226,7 @@ def _validar_aparencia(config: Config) -> None:
 
     um_destes("[visual] estilo", config.visual_estilo, aparencia.ESTILOS)
     um_destes("[legenda] quebra", config.legenda_quebra, aparencia.QUEBRAS)
+    um_destes("[legenda] queimada", config.legenda_queimada or "?", aparencia.QUEIMADAS)
     um_destes("[gancho] cartao", config.gancho_cartao or "?", aparencia.CARTOES)
     if not aparencia.TAMANHO_MINIMO <= config.legenda_tamanho <= aparencia.TAMANHO_MAXIMO:
         raise ErroConfig(f"clipline.toml: [legenda] tamanho vai de {aparencia.TAMANHO_MINIMO} a "

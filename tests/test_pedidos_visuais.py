@@ -19,10 +19,15 @@ VISUAL = Visual(legenda="caixa", altura=1240, tamanho=100, gancho=True, estilo="
     ("muda o estilo para impacto", {"estilo": "impacto"}), ("estilo sóbrio", {"estilo": "sobrio"}), ("podcast", {"estilo": "podcast"}),
     ("change the style to impact", {"estilo": "impacto"}), ("use the podcast look", {"estilo": "podcast"}),
     ("volta para o visual clássico", None), ("visual clássico", {"estilo": "classico"}),
+    ("legenda karaokê", {"legenda": "karaoke"}), ("muda o estilo para placa", {"estilo": "placa"}), ("uma palavra por vez", {"legenda": "gigante"}),
+    ("one word at a time", {"legenda": "gigante"}), ("legenda gigante", {"legenda": "gigante"}),
     ("legenda limpa", {"legenda": "limpa"}), ("boxed captions", {"legenda": "caixa"}),
     ("legenda maior e mais para cima", {"tamanho": 115, "altura": 1120}),
     ("captions bigger and higher, no hook", {"tamanho": 115, "altura": 1120, "gancho": False}),
     ("estilo impacto, sem gancho e legenda menor", {"estilo": "impacto", "gancho": False, "tamanho": 85}),
+    ("deixa a legenda original", {"queimada": "original"}), ("só a legenda do vídeo", {"queimada": "original"}),
+    ("keep the original captions", {"queimada": "original"}), ("cobre a legenda original", {"queimada": "cobrir"}),
+    ("hide the burned captions", {"queimada": "cobrir"}), ("esconde a legenda do vídeo, sem gancho", {"queimada": "cobrir", "gancho": False}),
     ('muda o gancho para "Ela largou tudo"', {"gancho": True, "gancho_texto": "Ela largou tudo"}),
     ('change the hook to “She quit NASA”', {"gancho": True, "gancho_texto": "She quit NASA"}),
 ])
@@ -35,6 +40,7 @@ def test_entende(pedido, esperado):
     "começa uma frase depois", "tira a legenda", "gancho mais forte", "muda o título do YouTube", "lower the music", "legenda azul",
     "o gancho está ruim, começa na parte da entrevista", "a legenda está cobrindo o rosto", "", 'muda o gancho para "' + "x" * 61 + '"',
     "make it bigger", "estilo impacto só no começo",
+    "a legenda original está errada", "a legenda cobre a original no começo",
 ])
 def test_o_resto_vai_para_o_agente(pedido):
     assert pedidos_visuais.entender(pedido, VISUAL) is None

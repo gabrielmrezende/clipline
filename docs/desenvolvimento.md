@@ -112,7 +112,7 @@ Automacao/
 ├── tests/                testes da esteira e da API
 ├── docs/                 documentação, marca e material de divulgação
 ├── musicas/              catálogo e uso da biblioteca (os .mp3 ficam fora do git)
-├── modelos/              modelos de rosto (os .onnx ficam fora do git)
+├── modelos/              modelos de rosto e de texto (os .onnx ficam fora do git)
 ├── assets/               fonte da legenda
 └── pyproject.toml
 ```

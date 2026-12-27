@@ -42,3 +42,6 @@ class Cue:
     # Cada palavra como saiu da transcrição (caixa e pontuação) e quem a disse, para outro estilo quebrar de novo.
     originais: list[str] | None = field(default=None, compare=False)
     vozes: list[str] | None = field(default=None, compare=False)
+    # A letra e o tamanho para os quais esta tela foi dividida ("caixa-100"). Com o mesmo estilo no vídeo, ela aparece
+    # como está escrita aqui; com outro (ou num corte antigo, sem isto), a fala é dividida de novo.
+    medida: str | None = field(default=None, compare=False)

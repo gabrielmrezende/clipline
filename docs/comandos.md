@@ -53,7 +53,7 @@ Códigos de saída: `0` pronto, `3` esperando respostas da sessão, `1` parado o
 | `--inicio S`, `--fim S` | Novo começo e novo fim, em segundos do episódio. Vão para a frase mais próxima |
 | `--tirar "a frase"`, `--devolver "a frase"` | Tira do meio uma frase inteira, como foi dita, ou a traz de volta. Pode repetir; `--devolver tudo` traz todas |
 | `--clima NOME`, `--volume DB` | Outra música, deste clima; volume de -30 a -18 dB |
-| `--estilo NOME` | A aparência da legenda: `podcast`, `impacto`, `sobrio` ou `classico` |
+| `--estilo NOME` | A aparência da legenda: `podcast`, `impacto`, `sobrio`, `gigante`, `karaoke`, `placa` ou `classico` |
 | `--legenda-tamanho N`, `--legenda-altura N` | Tamanho em por cento (70 a 140) e onde a legenda começa, em pixels do topo |
 | `--gancho "frase"`, `--sem-gancho` | A frase escrita na tela nos primeiros segundos, até 60 letras; ou nenhuma |
 | `--tirar-imagem CHAVE`, `--sem-imagens` | Tira uma imagem (`0012-senado`) ou todas |
@@ -140,7 +140,8 @@ As opções de cada etapa (aqui, `--numero N` pode repetir):
 | `montar` | `--numero N`, `--forcar`, `--sem-imagens` |
 
 **`preparar`**, sem pasta, prepara o computador: lista o que falta baixar, com origem, tamanho e licença, e baixa depois do sim.
-`--sim` não pergunta, `--essencial` deixa de fora as músicas e as bibliotecas da placa, e `--faltas` só diz o que falta.
+`--sim` não pergunta, `--essencial` deixa de fora os opcionais (as músicas, as bibliotecas
+da placa e o modelo de texto na imagem), e `--faltas` só diz o que falta.
 
 ## Apoio
 

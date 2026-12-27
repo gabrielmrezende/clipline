@@ -71,10 +71,14 @@ def _telas_novas(pasta: Path, corte: Corte, receita: Receita, visual: dict, vide
     return None if perdidas else _com_enfase(novas, trecho, receita.faixas, video, visual)
 
 
+def _divide_diferente(velho: Visual, novo: Visual) -> bool:
+    """A letra nova muda o que cabe em cada tela: o texto guardado (o que se revisa) precisa mudar junto."""
+    return any(getattr(velho, campo) != getattr(novo, campo) for campo in ("legenda", "tamanho", "quebra", "frase", "enfase"))
+
+
 def legenda_nova(pasta: Path, corte: Corte, receita: Receita, visual: dict, video: Path, nomes: list[str]) -> list[Cue]:
     """As telas do corte com a aparência `visual`: as mesmas, ou divididas de novo quando o estilo pede."""
-    velho, novo = resolver(config.atual(), receita.visual), resolver(config.atual(), visual)
-    if (velho.quebra, velho.frase, velho.enfase) == (novo.quebra, novo.frase, novo.enfase):
+    if not _divide_diferente(resolver(config.atual(), receita.visual), resolver(config.atual(), visual)):
         return receita.legenda
     return _telas_novas(pasta, corte, receita, visual, video, nomes) or receita.legenda
 

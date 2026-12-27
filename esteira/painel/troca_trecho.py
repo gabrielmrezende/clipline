@@ -200,7 +200,7 @@ def cues_da_receita(palavras: list[Palavra], corte: Corte, receita: Receita, nom
     opcoes = [
         montar_cues(trecho, receita.faixas, nomes, quebra, frase, idioma)
         for quebra, frase in (("simples", False), ("equilibrada", False), ("equilibrada", True))
-    ]
+    ] + [cues_do_canal([p for p in palavras if p.fim > corte.inicio and p.inicio < corte.fim], receita.faixas, nomes, receita.visual)]
     return max(opcoes, key=lambda cues: sum((*_tempos(c), *c.linhas) in guardadas for c in cues))
 
 
@@ -215,17 +215,35 @@ def correcoes_da_legenda(guardadas: list[Cue], geradas: list[Cue]) -> list[tuple
     por_tempo: dict[tuple[float, float], list[Cue]] = {}
     for cue in geradas:
         por_tempo.setdefault(_tempos(cue), []).append(cue)
+    escritas = _escritas_por_tempo(geradas)
     correcoes = []
     for cue in guardadas:
         candidatas = por_tempo.get(_tempos(cue))
         if not candidatas and cue is guardadas[-1] and geradas and _tempos(geradas[-1])[0] == _tempos(cue)[0]:
             candidatas = [geradas[-1]]  # nos cortes de antes, a última tela sumia junto com a última palavra
         if not candidatas:
+            # O corte é de antes de o jeito de dividir mudar: não há tela igual, mas cada palavra guarda o seu tempo.
+            gerado = [texto for a, b in cue.palavras or [] if (texto := escritas.get((round(a, 2), round(b, 2))))]
+            if len(gerado) == len(cue.palavras or []) and gerado and _so_letras(gerado) != _so_letras(cue.linhas):
+                correcoes.append(([" ".join(gerado)], list(cue.linhas)))
             continue
         gerada = candidatas.pop(0)
         if gerada.linhas != cue.linhas:
             correcoes.append((list(gerada.linhas), list(cue.linhas)))
     return correcoes
+
+
+def _escritas_por_tempo(cues: list[Cue]) -> dict[tuple[float, float], str]:
+    escritas = {}
+    for cue in cues:
+        textos = [p for linha in cue.linhas for p in linha.split()]
+        if cue.palavras and len(cue.palavras) == len(textos):
+            escritas.update({(round(a, 2), round(b, 2)): texto for (a, b), texto in zip(cue.palavras, textos)})
+    return escritas
+
+
+def _so_letras(linhas: list[str]) -> list[str]:
+    return re.sub(r"[^\w\s]", "", " ".join(linhas)).casefold().split()
 
 
 def _contar_palavras(linhas: list[str]) -> int:

@@ -156,7 +156,7 @@ perfil_tiktok = {_texto(canal.perfil_tiktok)}
 # cor = "#1E50DC"                  # a cor da marca: acende a legenda e pinta o cartão do gancho (sem a chave: amarelo)
 
 [visual]
-# A cara dos cortes: "podcast", "impacto", "sobrio" ou "classico". Para ver os quatro no seu vídeo:
+# A cara dos cortes: "podcast", "impacto", "sobrio", "gigante", "karaoke", "placa" ou "classico". Para ver todos no seu vídeo:
 #   python -m esteira estilos --amostra "<pasta do episódio>"
 estilo = "{ESTILO_DE_CANAL_NOVO}"
 

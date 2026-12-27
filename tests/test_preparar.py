@@ -27,11 +27,12 @@ class Maquina:
         gravar_catalogo(musicas, [Faixa(n, "leve", 200.0, f"leve/{n}.mp3", credito(n)) for n in ("A", "B")])
         (musicas / "aprovadas.json").write_text(json.dumps({"leve": ["A.mp3", "B.mp3"]}), "utf-8")
         self.rosto = Arquivo("https://zoo/rosto.onnx", tmp_path / "modelos" / "rosto.onnx", "", len(ONNX))
+        self.texto_na_imagem = Arquivo("https://zoo/letras.onnx", tmp_path / "modelos" / "letras.onnx", "", len(ONNX))
         self.c = preparar.Computador(
             sistema=sistema, rodar=self.rodar, achar=lambda nome: nome if nome in programas else None,
             ffmpeg_serve=lambda: self.ffmpeg, tem_modulo=lambda nome: nome in self.modulos, tem_placa=lambda: placa,
             tem_cuda=lambda: self.cuda, baixar=self.baixar, livre=lambda pasta: 10**12, musicas=musicas,
-            rostos=((self.rosto, "MIT"),), vozes_faltando=lambda: [] if self.vozes else ["voz.onnx"],
+            rostos=((self.rosto, "MIT"),), texto=(self.texto_na_imagem, "Apache 2.0"), vozes_faltando=lambda: [] if self.vozes else ["voz.onnx"],
             baixar_vozes=self.baixar_vozes, ruido_falta=lambda: not self.ruido, baixar_ruido=self.baixar_ruido, raiz=False, terminal=True, dizer=self.dito.append)
 
     def rodar(self, argumentos):
@@ -97,11 +98,11 @@ def test_uma_lista_uma_pergunta_e_a_segunda_vez_nao_faz_nada(tmp_path):
     perguntas = []
     assert preparar.executar(c=m.c, perguntar=lambda p: perguntas.append(p) or "") == 0
     assert len(perguntas) == 1
-    for trecho in ("ffmpeg", "modelos de rosto", "yt-dlp", "separação de vozes", "limpeza de barulho (opcional)", "NVIDIA (opcional)", "modelo de transcrição large-v3",
-                   "2 músicas de fundo (opcional)", "licença MIT", "CC BY 4.0", "1,3 GB", "Total: cerca de"):
+    for trecho in ("ffmpeg", "modelos de rosto", "modelo de texto na imagem (opcional)", "yt-dlp", "separação de vozes", "limpeza de barulho (opcional)",
+                   "NVIDIA (opcional)", "modelo de transcrição large-v3", "2 músicas de fundo (opcional)", "licença MIT", "CC BY 4.0", "1,3 GB", "Total: cerca de"):
         assert trecho in m.texto, trecho
-    assert [f.split()[0] if "winget" in f else f for f in m.feito][:2] == ["winget", "rosto.onnx"]
-    assert "pip install" in m.feito[2] and "yt-dlp" in m.feito[2] and "sherpa-onnx" in m.feito[3] and m.feito[4:6] == ["voz.onnx", "ruido.onnx"]
+    assert [f.split()[0] if "winget" in f else f for f in m.feito][:3] == ["winget", "rosto.onnx", "letras.onnx"]
+    assert "pip install" in m.feito[3] and "yt-dlp" in m.feito[3] and "sherpa-onnx" in m.feito[4] and m.feito[5:7] == ["voz.onnx", "ruido.onnx"]
     assert "nvidia-cublas" in m.feito[6] and m.feito[7] == "model.bin" and (tmp_path / "hf/clipline/whisper-large-v3/model.bin").is_file()
     m.feito.clear()
     m.dito.clear()
@@ -252,7 +253,7 @@ def test_nvidia_saiu_do_pacote_base_e_virou_extra():
 
 
 def test_modelos_de_rosto_tem_endereco_fixo_e_sha256():
-    for arquivo, licenca in preparar.ROSTOS:
+    for arquivo, licenca in (*preparar.ROSTOS, preparar.TEXTO):
         assert "/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/" in arquivo.url
         assert len(arquivo.sha256) == 64 and arquivo.bytes > 200_000 and licenca
 

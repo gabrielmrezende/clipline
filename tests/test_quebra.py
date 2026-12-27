@@ -124,8 +124,93 @@ def test_tempos_fora_de_ordem_e_palavras_espremidas_nao_quebram():
 
 
 def test_idioma_sem_lista_ainda_divide():
-    telas = _telas(_fala("una frase in italiano che nessuno ha messo nelle liste"), "it")
-    assert " ".join(telas) == "una frase in italiano che nessuno ha messo nelle liste"
+    texto = "w tym roku pojechaliśmy nad morze i na wyspę do naszych przyjaciół"
+    telas = _telas(_fala(texto), "pl")
+    assert " ".join(telas) == texto
+    assert not any(t.split()[-1] in ("w", "i", "na", "do", "nad") for t in telas), telas
+
+
+# --- o fim de uma ideia e o começo de outra ------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "idioma, texto, juntas",
+    [
+        # Vídeo 01, 0:12: a tela era "muestran tu portafolio, hablan".
+        ("es", "Cuestionan dos veces el sentido que sabes hacer, muestran tu portafolio, hablan de tu proyecto.", "portafolio, hablan"),
+        ("es", "Así lo somos, pero no necesariamente tiene que ser un obstáculo.", "somos, pero"),
+        ("pt", "O professor lê, devolve para ele, ele joga na lata política.", "lê, devolve"),
+        ("en", "We walked back to the station, nobody said a single word on the way.", "station, nobody"),
+        ("fr", "On allait chercher l'eau dans les puits, personne ne nous disait rien.", "puits, personne"),
+        # Sem vírgula nenhuma, quem avisa é o "e": "directivos además", "rudezas y ella".
+        ("pt", "ela falou sobre toda essa informação e disse que mesmo assim a gente tinha que voltar", "informação e disse"),
+    ],
+)
+def test_o_fim_de_uma_ideia_nao_divide_a_tela_com_o_comeco_de_outra(idioma, texto, juntas):
+    telas = _telas(_fala(texto), idioma)
+    assert not any(juntas in t for t in telas), telas
+
+
+def test_a_abertura_curta_fica_com_a_frase_que_ela_abre():
+    telas = _telas(_fala("Fábio, quais são as habilidades que o estudante aprende?"), "pt")
+    assert telas[0].startswith("Fábio, quais são")
+
+
+def test_o_ou_com_reticencias_e_da_ideia_seguinte():
+    """Vídeo 05, 0:16: a tela era "que você beba um pouco ou" e a seguinte começava em "em níveis"."""
+    fala = _fala("e disse que mesmo que você beba um pouco ou... em níveis consideráveis há riscos", pausas={9: 0.22})
+    telas = _telas(fala, "pt")
+    assert any("ou... em níveis" in t for t in telas), telas
+
+
+def test_a_virgula_depois_do_que_e_hesitacao():
+    telas = _telas(_fala("como muito grave porque indica que, no fim das contas, acabou sendo assim"), "pt")
+    assert not any(t.endswith("que,") for t in telas), telas
+
+
+def test_a_tela_nao_fica_parada_quando_a_pessoa_estica_a_palavra():
+    """Vídeo 11, 0:47: "por ser essa, digamos assim," ficava 4,4 segundos sem mudar. Os tempos são os da transcrição."""
+    tempos = [(45.78, 46.34), (46.34, 46.68), (46.68, 47.74), (47.76, 49.16), (49.61, 50.01), (50.19, 50.91), (50.91, 51.75)]
+    fala = [Falada(p, *t) for p, t in zip("por ser essa, digamos assim, essa enciclopédia".split(), tempos)]
+    q = quebra.Quebra(fala, "pt")
+    duracoes = [b - a for a, b in quebra.tempos(q, quebra.dividir(q, MEDIDA))]
+    assert max(duracoes) < 3.0, duracoes
+
+
+def test_a_tela_com_uma_palavra_solta_antes_do_silencio_espera_a_frase():
+    fala = _fala("do interesse deles e também alguma coisa que dá certo", pausas={3: 3.2})
+    q = quebra.Quebra(fala, "pt")
+    telas = quebra.dividir(q, MEDIDA)
+    textos = [" ".join(p.texto for p in fala[i:j]) for i, j in telas]
+    n = next(n for n, t in enumerate(textos) if t.startswith("e também"))
+    assert quebra.tempos(q, telas)[n][0] == pytest.approx(fala[4].inicio - quebra.ANTES_DA_FALA)
+
+
+@pytest.mark.parametrize(
+    "idioma, texto, juntos",
+    [
+        ("fr", "Quand j'étais jeune il n'y avait pas de cabinet de toilettes dans les maisons du village",
+         ["de cabinet", "les maisons"]),
+        ("it", "una frase in italiano con tutti gli articoli della lingua messa nelle liste di quebra", ["gli articoli", "della lingua"]),
+        ("de", "wir sind mit dem Auto in die Stadt gefahren weil der Zug an diesem Tag nicht kam", ["dem Auto", "die Stadt", "der Zug"]),
+    ],
+)
+def test_frances_italiano_e_alemao_tambem_nao_partem_o_artigo(idioma, texto, juntos):
+    telas = _telas(_fala(texto), idioma)
+    for expressao in juntos:
+        assert any(expressao in t for t in telas), telas
+
+
+def test_a_palavra_que_a_transcricao_separou_nao_muda_de_tela():
+    telas = _telas(_fala("Il n 'y avait pas d 'eau à terre et on allait chercher l 'eau dans les puits du village"), "fr")
+    assert not any(t.startswith("'") for t in telas), telas
+    telas = _telas(_fala("The view transition works from yuna .com only when it is 100 % on the same domain"), "en")
+    assert not any(t.startswith((".com", "%")) for t in telas), telas
+
+
+def test_a_voz_que_muda_depois_do_artigo_e_medicao_fora_do_lugar():
+    fala = _fala("para a Thais qual é a importância dos dados abertos", vozes={k: "A" if k < 6 else "B" for k in range(10)})
+    assert not any(t.endswith(" a") for t in _telas(fala, "pt"))
 
 
 # --- na legenda do corte -----------------------------------------------------------------------------------------

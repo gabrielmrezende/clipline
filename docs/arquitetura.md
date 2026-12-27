@@ -227,13 +227,15 @@ flowchart TB
 | `legenda.py` | Monta as telas de legenda, aplica glossário e caixa, escreve SRT e ASS. |
 | `quebra.py` | Divide a fala em telas e linhas, sem palavra sozinha nem fim de linha em artigo ou preposição. |
 | `aparencia.py` | Os estilos de `[visual]`, qual chave manda e as contas de cor. |
-| `legenda_animada.py` / `letras.py` | As legendas `impacto`, `caixa` e `limpa`, com cada palavra no seu lugar, e as medidas das fontes. |
+| `legenda_animada.py` / `letras.py` | As legendas `impacto`, `caixa`, `limpa`, `gigante`, `karaoke` e `placa`, com cada palavra no seu lugar, e as medidas das fontes. |
+| `texto_na_imagem.py` | Acha o texto que já vem na imagem e diz se é legenda, tarja ou logotipo. `areas_em(areas, tempo)` responde o que está na tela num instante, em frações do quadro. |
+| `lugar_da_legenda.py` | A altura de cada tela de legenda, longe do texto da imagem e do rosto, e a faixa desfocada sobre a legenda que já vinha. |
 | `enfase.py` | Mede no áudio a palavra dita com mais força. |
-| `gancho.py` | O cartão do gancho: lugar livre de rosto, entrada e saída. |
+| `gancho.py` | O cartão do gancho: lugar livre de rosto e de texto, entrada e saída. |
 | `pedidos_visuais.py` / `mudar_visual.py` | Os pedidos de aparência do `refazer`: entender e gravar no corte. |
 | `amostra.py` | Comando `estilos`: a folha e os vídeos de 4 segundos. |
 | `previa_visual.py` | A abertura do corte em cada aparência, num quadro parado, para o painel mostrar antes de montar. |
-| `conferencia_visual.py` | Contraste, lugar, hora e falta de legenda e o cartão do gancho, medidos no corte pronto. |
+| `conferencia_visual.py` | Contraste, lugar, hora e falta de legenda, texto sobre texto e o cartão do gancho, medidos no corte pronto. |
 | `receita.py` | O `montagem.json`: tudo o que o render precisa. |
 | `musica.py` | Biblioteca de música: proposta, download, normalização, escolha por clima. |
 | `cortar.py` | Comando `preparar`, mais utilidades de pasta de corte. |
@@ -542,6 +544,9 @@ linha do episódio. Cada remoção vai para `edicoes.md`, para revisão humana.
   (`[legenda] quebra`, ou um estilo novo), `quebra.py` divide a fala inteira
   de uma vez e a tela guarda a maiúscula e a pontuação (`originais`). Nos
   estilos novos, `legenda_animada.py` desenha palavra por palavra no render.
+- No render, `texto_na_imagem.py` olha um quadro por segundo do trecho e guarda
+  o que achou em `trabalho/texto-na-imagem.json`. Com isso, `lugar_da_legenda.py`
+  escolhe a altura de cada tela e onde a imagem é desfocada.
 
 **3. Receita (`montagem.json`).** Junta faixas, planos do
 `enquadramento.json`, telas de legenda, música e `encerramento: true`.

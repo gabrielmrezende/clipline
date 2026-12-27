@@ -66,7 +66,7 @@ def gravar_receita(pasta: Path, receita: Receita) -> None:
         if not dados[campo]:
             del dados[campo]
     for cue in dados["legenda"]:
-        for campo in ("originais", "vozes"):
+        for campo in ("originais", "vozes", "medida"):
             if cue[campo] is None:
                 del cue[campo]
     texto = json.dumps(dados, ensure_ascii=False, indent=2)

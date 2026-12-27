@@ -126,6 +126,12 @@ Downloaded on first use from the sherpa-onnx releases, never stored in this repo
 background noise (Ceva, https://github.com/ceva-ip/DPDFNet, Apache License 2.0). They run on **sherpa-onnx** (Apache
 License 2.0), the optional extra `vozes-locais`.
 
+## Text detection model / Modelo de texto na imagem
+
+Downloaded by `clipline preparar` from the OpenCV Zoo (commit `48b10fa`), never stored in this repository: **PP-OCRv3
+text detection** (Apache License 2.0, Copyright (c) 2016 PaddlePaddle Authors), used in `esteira/texto_na_imagem.py` to
+find where there is text in the picture. It does not read the words.
+
 ## Tools called, not copied / Ferramentas chamadas, não copiadas
 
 - **rea-video**: also optional as a tool, installed by the owner in its own environment and called from the command line.

@@ -7,7 +7,8 @@ from datetime import datetime
 
 import pytest
 
-from esteira import conferencia, conferencia_visual, config
+from esteira import conferencia, conferencia_visual, config, texto_na_imagem
+from esteira.aparencia import LEGENDAS_NOVAS
 from esteira.caminhos import FONTES
 from esteira.conferencia import AVISO, FALHA, OK, PULADO
 from esteira.legenda import escrever_ass, lembrar_originais
@@ -18,6 +19,7 @@ from esteira.planos import Plano
 from esteira.quem_fala import Fala
 from esteira.receita import Musica, Receita, gravar_receita, ler_receita
 from esteira.rostos import Deteccao
+from esteira.texto_na_imagem import Area
 from esteira.transcrever import ler_palavras
 
 DURACAO = 10
@@ -115,10 +117,10 @@ def corte(tmp_path, monkeypatch, filmes):
     c.rosto = (0.5, 0.45, 0.3, 0.2)
     c.quem = QuemOnde([Fala(100.0, 110.0, "P1", 0.99)], {"P1": [[100 + i * 0.5, 0.45, 0.4, 0.1, 0.2] for i in range(20)]})
     (pasta / "episodio.json").write_text(json.dumps({"video": str(tmp_path / "nao-existe.mp4")}), "utf-8")
-    c.ouvidas = FRASE * 2
+    c.ouvidas, c.textos = FRASE * 2, []
     c.conferir = lambda **o: conferencia.conferir_corte(pasta, 1, **{
         "rostos": lambda v, d: [Deteccao(i * 0.5, *c.rosto, []) for i in range(int(d * 2))],
-        "ouvir": lambda v, d: c.ouvidas, "quem_fala": lambda p, corte: c.quem, "agora": lambda: datetime(2026, 12, 26, 10), **o})
+        "textos": lambda v, d: c.textos, "ouvir": lambda v, d: c.ouvidas, "quem_fala": lambda p, corte: c.quem, "agora": lambda: datetime(2026, 12, 26, 10), **o})
     c.item = lambda chave, **o: next(i for i in c.conferir(folha=False, **o).itens if i.chave == chave)
     return c
 
@@ -127,7 +129,7 @@ def test_corte_bom_passa_em_tudo(corte):
     r = corte.conferir()
     assert r.aprovado and {i.estado for i in r.itens} == {OK}, [i for i in r.itens if i.estado != OK]
     assert {i.chave for i in r.itens} == {"formato", "som", "imagem", "rosto", "quem-fala", "quadro", "legenda", "contraste", "sem-legenda",
-                                          "hora", "pontas", "palavras", "gancho", "ritmo", "creditos"}
+                                          "texto-na-imagem", "hora", "pontas", "palavras", "gancho", "ritmo", "creditos"}
     assert r.avisos == []
     gravado = json.loads((corte.destino / "trabalho" / "conferencia.json").read_text("utf-8"))
     assert gravado["aprovado"] and gravado["data"] == "2026-12-26T10:00:00"
@@ -341,6 +343,7 @@ def test_pela_linha_de_comando(corte, monkeypatch, capsys):
 
     monkeypatch.setattr(cli, "garantir_escrita", lambda p, base_extra=None: p)
     monkeypatch.setattr(conferencia, "_ouvir", lambda v, d: corte.ouvidas)
+    monkeypatch.setattr(texto_na_imagem, "ha_modelo", lambda: False)  # o vídeo de teste tem números desenhados
     assert cli.principal(["conferir-corte", str(corte.pasta), "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["cortes"][0]["aprovado"]
     corte.ouvidas = []
@@ -415,7 +418,7 @@ def test_legenda_fora_da_hora_da_fala(corte):
     assert corte.item("hora").estado == OK
 
 
-@pytest.mark.parametrize("nome", ["impacto", "caixa", "limpa"])
+@pytest.mark.parametrize("nome", LEGENDAS_NOVAS)
 def test_estilos_novos_na_area_livre_e_fora_do_rosto(corte, monkeypatch, nome):
     _mudar_config(monkeypatch, legenda_estilo=nome, legenda_altura=1240)
     assert corte.item("legenda").estado == OK
@@ -445,6 +448,60 @@ def test_o_cartao_do_gancho_no_video_e_o_rosto(corte, monkeypatch, tmp_path):
     assert corte.item("gancho-na-tela").estado == AVISO
     _guardar(corte, visual={"gancho": False})
     assert "gancho-na-tela" not in {i.chave for i in corte.conferir(folha=False).itens}
+
+
+# --- o texto que já vem na imagem ---
+
+
+def _regiao(x0, y0, x1, y1):
+    return x0 / 1080, y0 / 1920, x1 / 1080, y1 / 1920
+
+
+def _guardar_areas(corte, *areas):
+    dados = {**texto_na_imagem._chave(100.0, 110.0), "areas": [dataclasses.asdict(a) for a in areas]}
+    (corte.destino / "trabalho" / texto_na_imagem.ARQUIVO).write_text(json.dumps(dados), "utf-8")
+
+
+def test_legenda_por_cima_de_outro_texto_reprova(corte):
+    """Vídeo 01: a legenda nova por cima da queimada. O detector vê uma região mais larga que a nossa legenda."""
+    nossa = _regiao(180, 1255, 900, 1335)
+    corte.textos = [(float(t), [nossa]) for t in range(10)]
+    assert corte.item("texto-na-imagem").estado == OK
+    corte.textos = [(float(t), [nossa, _regiao(60, 1100, 480, 1190), _regiao(800, 60, 1000, 160)]) for t in range(10)]
+    assert corte.item("texto-na-imagem").estado == OK  # tarja e logotipo longe dela
+    corte.textos = [(6.5, [_regiao(10, 1230, 1070, 1330)])]
+    assert corte.item("texto-na-imagem").estado == OK  # a foto que a esteira pôs entre 6 e 8 s tem letras: é de propósito
+    corte.textos = [(1.0, [nossa]), (2.0, [_regiao(10, 1230, 1070, 1330)]), (3.0, [nossa, _regiao(300, 1180, 700, 1275)])]
+    item = corte.item("texto-na-imagem")
+    assert item.estado == FALHA and item.em == 2.0 and "2 momentos" in item.mensagem and item.acao == "remontar"
+    _guardar_areas(corte)  # a montagem já olhou o texto da imagem: montar de novo daria no mesmo
+    item = corte.item("texto-na-imagem")
+    assert item.estado == FALHA and not item.acao and "Refazer" in item.conserto
+
+
+def test_sem_o_modelo_o_texto_fica_nao_conferido(corte):
+    assert corte.item("texto-na-imagem", textos=lambda v, d: None).estado == PULADO
+    assert corte.item("texto-na-imagem", textos=None).estado == PULADO
+
+
+def test_onde_so_a_legenda_da_imagem_aparece_a_fala_nao_esta_sem_legenda(corte, monkeypatch):
+    frases = [(100.0 + k, 101.0 + k, 0.5 - 0.1 - 0.02 * k, 0.5 + 0.1 + 0.02 * k) for k in range(5)]
+    _guardar_areas(corte, *(Area(a, b, x0, 0.8, x1, 0.85, "legenda") for a, b, x0, x1 in frases))
+    _mudar_config(monkeypatch, legenda_queimada="original")
+    assert corte.item("sem-legenda").estado == OK
+    (corte.destino / "trabalho" / texto_na_imagem.ARQUIVO).unlink()
+    assert corte.item("sem-legenda").estado == OK  # um corte antigo: a legenda é a nossa
+
+
+def test_o_cartao_por_cima_do_logotipo():
+    """Vídeo 04: o cartão do gancho tapava metade do logotipo, que reaparece quando ele sai."""
+    cartao, logo = (90.0, 250.0, 990.0, 440.0), _regiao(730, 255, 986, 307)
+    quadros = [(0.0, []), (1.0, []), (2.0, []), (3.0, [logo]), (4.0, [logo])]
+    assert conferencia_visual.atras_do_cartao(quadros, cartao, 2.8, [])
+    assert not conferencia_visual.atras_do_cartao(quadros, (90.0, 850.0, 990.0, 1040.0), 2.8, [])
+    assert not conferencia_visual.atras_do_cartao(quadros, cartao, 2.8, [2.5])  # outro enquadramento: não estava ali antes
+
+
 # --- quem fala na tela ---
 
 

@@ -17,11 +17,12 @@ folha com 8 quadros, `trabalho/conferencia.jpg`, com os pontos ruins marcados em
 | Quem fala | está na tela em menos de 90% da fala, ou some por mais de 1,5 s seguidos com a câmera do episódio mostrando essa pessoa | não dá para saber quem fala |
 | Enquadramento | o rosto de quem o plano mostra, ou de quem fala, cortado pela borda em mais de 5% dos momentos ou por mais de 1 s seguido; recorte que anda mais de 0,7 tela por segundo; rosto borrado num plano que a esteira pode afastar | rosto de quem está ao lado pela metade na borda; rosto borrado porque o episódio tem pouca definição |
 | Legenda | encosta na borda da tela ou cobre mais de 3% do rosto | fica atrás do nome e do texto que os aplicativos mostram |
+| Texto sobre texto | a legenda fica por cima de uma legenda, uma tarja ou um logotipo que já vem na imagem | |
 | Contraste | uma tela com contraste abaixo de 3 entre a letra e o que está em volta | abaixo de 4,5 |
 | Fala sem legenda | qualquer trecho de 0,25 s ou mais | só a foto esconde a legenda e o canal não pediu `sobre_imagens` |
 | Hora da legenda | 3 ou mais palavras a mais de 0,35 s da fala | 1 ou 2 |
 | Leitura | | tela com menos de 0,35 s, na quebra equilibrada (a frase que só muda de altura com o plano é uma tela só) |
-| Gancho na tela | o cartão passa por cima de um rosto | há frase de gancho e o cartão não apareceu |
+| Gancho na tela | o cartão passa por cima de um rosto ou tapa um texto da imagem | há frase de gancho e o cartão não apareceu |
 | Pontas | começa ou termina no meio de uma frase, ou parte uma palavra | |
 | Palavras | três ou mais palavras seguidas da legenda não se ouvem; mais de 15% diferente | mais de 8% diferente |
 | Começo | | fala depois de 0,6 s, menos de 5 palavras em 3 s, abre com muleta ("então", "bom") |
@@ -39,6 +40,24 @@ medido (falta o Whisper ou os modelos de rosto) sai como **não conferido**, nun
 
 Se a frase de abertura é forte e se a imagem combina com a fala são julgamento: quem responde é a nota de gancho da
 escolha e a folha de quadros, que o agente e você olham.
+
+## Texto que já vem na imagem
+
+Muito vídeo chega com texto desenhado: a legenda de outra pessoa, a tarja com o nome de quem fala, o logotipo do programa.
+Antes de montar, a esteira olha um quadro por segundo do trecho e separa os três pelo comportamento: a legenda muda junto
+com a fala e fica centrada na mesma faixa; a tarja aparece por um tempo; o logotipo não sai do lugar.
+
+- **Legenda que já vinha.** A regra é uma legenda só, inteira, na área livre dos aplicativos e na hora da fala, perdendo o
+  mínimo da imagem. Por isso a original fica desfocada, numa faixa do tamanho dela, e a do canal entra no mesmo lugar. Pôr a
+  nova em outra altura deixaria duas dizendo a mesma coisa; ficar só com a original não serve quando o zoom corta as pontas
+  dela. O corte sai com um aviso. Para mudar todos, `[legenda] queimada`; para mudar um, "deixa a legenda original" em
+  Refazer.
+- **Tarja.** A legenda sai de cima dela enquanto ela está na tela e volta depois. Se não há lugar livre, a parte da imagem
+  atrás da legenda é desfocada.
+- **Logotipo.** O cartão do gancho e a legenda ficam longe dele.
+
+"Texto sobre texto" é medido de novo no corte pronto, num quadro por segundo. O modelo que acha o texto vem com o `clipline
+preparar`; sem ele, o corte sai como antes e esse item fica **não conferido**.
 
 ## O que ele conserta sozinho
 
@@ -94,5 +113,5 @@ mudou, para não alterar o visual de um canal que já publica. Para subir a lege
 altura = 1240
 ```
 
-Os estilos `podcast`, `impacto` e `sobrio` de `[visual]` já ficam nessa altura. Para um corte só, peça "legenda mais para
+Os outros estilos de `[visual]` já ficam nessa altura. Para um corte só, peça "legenda mais para
 cima" em Refazer.

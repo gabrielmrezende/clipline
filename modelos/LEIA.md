@@ -1,12 +1,16 @@
-# Modelos de rosto e de voz
+# Modelos de rosto, de texto e de voz
 
-Os arquivos `.onnx` não vão para o git (ver `.gitignore`). `clipline preparar` baixa os dois, confere o SHA-256 e só então
+Os arquivos `.onnx` não vão para o git (ver `.gitignore`). `clipline preparar` baixa os três, confere o SHA-256 e só então
 põe aqui. Antes, mostra a lista e pergunta.
 
 | Arquivo | Para quê | Tamanho | Licença | Origem |
 |---|---|---|---|---|
 | `face_detection_yunet_2023mar.onnx` | detecta rostos (YuNet) | 0,2 MB | MIT | https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet |
 | `face_recognition_sface_2021dec.onnx` | reconhece a mesma pessoa (SFace) | 38,7 MB | Apache 2.0 | https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface |
+| `text_detection_en_ppocrv3_2023may.onnx` | acha onde há texto na imagem (PP-OCRv3), sem ler o que está escrito | 2,4 MB | Apache 2.0, Copyright 2016 PaddlePaddle Authors | https://github.com/opencv/opencv_zoo/tree/main/models/text_detection_ppocr |
+
+Sem o modelo de texto os cortes saem do mesmo jeito, mas a legenda não desvia da legenda, da tarja e do logotipo que já
+vêm no vídeo.
 
 Os de voz (extra `vozes-locais`) a esteira baixa sozinha no primeiro `vozes`, das versões oficiais do sherpa-onnx no
 GitHub, e só usa se o SHA-256 bater (`esteira/vozes_locais.py`):
@@ -33,6 +37,7 @@ e o SHA-256 precisa ser este:
 ```
 8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4  face_detection_yunet_2023mar.onnx
 0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79  face_recognition_sface_2021dec.onnx
+03f550c6b406fda8bf54bd8327815f6c7e2edd98cea02348c93d879254366587  text_detection_en_ppocrv3_2023may.onnx
 ```
 
 Baixar pela página do GitHub costuma salvar a página em vez do modelo. O `clipline doctor` percebe e avisa.

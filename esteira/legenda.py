@@ -1,5 +1,6 @@
 import re
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
@@ -149,11 +150,19 @@ def _ate_o_fim(cues: list[Cue], faixas: list[tuple[float, float]]) -> list[Cue]:
 def cues_do_canal(
     palavras: list[Palavra], faixas: list[tuple[float, float]], nomes: list[str], do_corte: dict | None = None
 ) -> list[Cue]:
-    """As telas de um corte no estilo e no idioma do canal. `do_corte`: o `visual` do montagem.json, quando há."""
-    ajustes = config.atual()
+    """As telas de um corte no estilo e no idioma do canal. `do_corte`: o `visual` do montagem.json, quando há.
+
+    Nos estilos animados elas já saem divididas pelo tamanho da letra que vai no vídeo: o texto que o agente e a pessoa
+    conferem é, tela por tela, o que aparece."""
+    ajustes, idioma = config.atual(), fala.idioma()
     visual = aparencia.resolver(ajustes, do_corte)
+    if visual.nova and visual.quebra == "equilibrada":
+        from esteira import legenda_animada  # ele importa este módulo
+
+        faladas = quebras.limpar(_no_corte(corrigir_palavras(palavras, nomes), faixas), idioma)
+        return legenda_animada.dividir_fala(faladas, visual, idioma, nomes)
     return montar_cues(
-        corrigir_palavras(palavras, nomes), faixas, nomes, visual.quebra, visual.frase, fala.idioma()
+        corrigir_palavras(palavras, nomes), faixas, nomes, visual.quebra, visual.frase, idioma
     )
 
 
@@ -320,16 +329,16 @@ def tamanho_que_cabe(linhas: list[str], fontsize: float) -> float:
 
 
 def escrever_ass(
-    cues: list[Cue], caminho: Path, estilo: str = "fixa", cor_destaque: str = "&H0000E5FF", altura: int = ALTURA_PADRAO,
-    tamanho: int = 100,
+    cues: list[Cue], caminho: Path, estilo: str = "fixa", cor_destaque: str = "&H0000E5FF",
+    altura: int | Sequence[int] = ALTURA_PADRAO, tamanho: int = 100,
 ) -> None:
     """`estilo`: "fixa" (a tela inteira branca) ou "palavra" (a palavra falada acende em `cor_destaque`).
-    `tamanho`: por cento do tamanho de sempre. Os estilos novos são de legenda_animada.py."""
-    cor, posicao = _cor_ass(cor_destaque), _posicao(altura)
+    `altura`: a mesma para todas as telas ou uma para cada. `tamanho`: por cento do tamanho de sempre. Os estilos novos
+    são de legenda_animada.py."""
+    cor = _cor_ass(cor_destaque)
     eventos: list[str] = []
-    for c in cues:
-        if tamanho != 100:
-            posicao = _posicao_com_tamanho(altura, c.linhas, tamanho)
+    for c, y in zip(cues, [altura] * len(cues) if isinstance(altura, int) else altura, strict=True):
+        posicao = _posicao(y) if tamanho == 100 else _posicao_com_tamanho(y, c.linhas, tamanho)
         por_palavra = _eventos_por_palavra(c, cor, posicao) if estilo == "palavra" else None
         eventos += por_palavra or [
             f"Dialogue: 0,{_tempo_ass(c.inicio)},{_tempo_ass(c.fim)},Default,,0,0,0,,"
