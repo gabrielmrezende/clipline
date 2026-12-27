@@ -21,20 +21,36 @@ def _bgr(texto: str) -> tuple[int, int, int]:
     return b, g, r
 
 
+def _bgra(texto: str) -> tuple[int, int, int, int]:
+    """"#rrggbb" ou "#rrggbbaa": os dois últimos dizem quanto a cor cobre o que está embaixo."""
+    return *_bgr(texto), int(texto[7:9], 16) if len(texto) == 9 else 255
+
+
 @lru_cache(maxsize=32)
-def _lisa(texto: str, largura: int, altura: int) -> np.ndarray:
-    """Uma cor ou, com duas separadas por vírgula, um degradê de cima para baixo, com ruído fino contra as faixas."""
+def _lisa(texto: str, largura: int, altura: int) -> tuple[np.ndarray, np.ndarray | None]:
+    """(cor, opacidade) de uma cor lisa ou de um degradê, com ruído fino contra as faixas.
+
+    "#a": uma cor. "#a,#b": de cima para baixo. "#a,#b,redondo": do meio para as bordas."""
     cores = [c.strip() for c in texto.split(",")]
     if len(cores) == 1:
-        return np.full((altura, largura, 3), _bgr(cores[0]), np.uint8)
-    a, b = np.float32(_bgr(cores[0])), np.float32(_bgr(cores[1]))
-    t = np.linspace(0, 1, altura, dtype=np.float32)[:, None, None]
+        *cor_dela, opaca = _bgra(cores[0])
+        return np.full((altura, largura, 3), cor_dela, np.uint8), None if opaca == 255 else np.full((altura, largura), opaca, np.uint8)
+    if cores[2:] == ["redondo"]:
+        y, x = np.ogrid[-1:1:altura * 1j, -1:1:largura * 1j]
+        lado = max(largura, altura)
+        t = np.sqrt((x * largura / lado) ** 2 + (y * altura / lado) ** 2).astype(np.float32)
+        t = np.clip(t / math.hypot(largura / lado, altura / lado) * 1.15, 0, 1)[..., None]
+        t = t * t * (3 - 2 * t)
+    else:
+        t = np.linspace(0, 1, altura, dtype=np.float32)[:, None, None]
+    a, b = np.float32(_bgra(cores[0])), np.float32(_bgra(cores[1]))
     ruido = np.random.default_rng(7).uniform(-0.5, 0.5, (altura, largura, 1)).astype(np.float32)
-    return np.clip(np.round(a + (b - a) * t + ruido), 0, 255).astype(np.uint8)
+    pontos = np.clip(np.round(a + (b - a) * t + ruido), 0, 255).astype(np.uint8)
+    return pontos[..., :3].copy(), None if a[3] == b[3] == 255 else pontos[..., 3].copy()
 
 
 def fundo(linha: Linha, largura: int, altura: int) -> np.ndarray:
-    return _lisa(linha.fundo, largura, altura).copy()
+    return _lisa(linha.fundo, largura, altura)[0].copy()
 
 
 def _borrado(imagem: np.ndarray, largura: int, altura: int) -> np.ndarray:
@@ -102,6 +118,23 @@ def _sombra(largura: int, altura: int, raio: int, forca: float) -> np.ndarray:
     saida = np.zeros((*alfa.shape, 4), np.uint8)
     saida[..., 3] = np.round(alfa)
     return saida
+
+
+def _sombra_da_forma(alfa: np.ndarray, forca: float) -> tuple[np.ndarray, int]:
+    """(a sombra, a folga em volta) de uma imagem recortada ou que não enche a caixa: segue o contorno dela, e não a
+    caixa. É desfocada pequena, que é onde não faz diferença."""
+    import cv2
+
+    h, w = alfa.shape
+    borrao = max(4, round(min(w, h) * 0.035))
+    folga, menos = 3 * borrao, max(1, borrao // 4)
+    cheia = cv2.copyMakeBorder(alfa, folga, folga, folga, folga, cv2.BORDER_CONSTANT, value=0)
+    tamanho = cheia.shape[1], cheia.shape[0]
+    pequena = cv2.resize(cheia, (max(1, tamanho[0] // menos), max(1, tamanho[1] // menos)), interpolation=cv2.INTER_AREA)
+    pequena = cv2.GaussianBlur(pequena, (0, 0), borrao / menos)
+    saida = np.zeros((*cheia.shape, 4), np.uint8)
+    saida[..., 3] = cv2.convertScaleAbs(cv2.resize(pequena, tamanho, interpolation=cv2.INTER_LINEAR), alpha=forca)
+    return saida, folga
 
 
 def _encaixar(item: Visual, imagem: np.ndarray, quadro: int, fps: int, w: int, h: int, crescer: float) -> tuple[np.ndarray, np.ndarray | None]:
@@ -218,7 +251,7 @@ def desenhar_visual(tela: np.ndarray, item: Visual, imagem: np.ndarray | None, q
     if opacidade <= 0.002:
         return
     if imagem is None:
-        cores, alfa = _lisa(item.cor_lisa or "#000000", w, h), None
+        cores, alfa = _lisa(item.cor_lisa or "#000000", w, h)
     else:
         cores, alfa = _encaixar(item, imagem, quadro, fps, w, h, crescer)
     if borrao > 1:
@@ -226,6 +259,7 @@ def desenhar_visual(tela: np.ndarray, item: Visual, imagem: np.ndarray | None, q
     cores = _aplicar_grao(_aplicar_vinheta(cores, item), item, quadro)
     if flash:
         cores = cv2.addWeighted(cores, 1 - flash * 0.92, np.full_like(cores, 255), flash * 0.92, 0)
+    forma = alfa if imagem is not None else None  # recortada, ou menor que a caixa
     raio = round(item.raio * min(largura, altura))
     if raio:
         cantos = _mascara_redonda(w, h, raio)
@@ -234,7 +268,10 @@ def desenhar_visual(tela: np.ndarray, item: Visual, imagem: np.ndarray | None, q
         disco = np.zeros((h, w), np.uint8)
         cv2.circle(disco, (w // 2, h // 2), round(math.hypot(w, h) / 2 * circulo), 255, -1, cv2.LINE_AA)
         alfa = disco if alfa is None else cv2.multiply(alfa, disco, scale=1 / 255)
-    if item.sombra:
+    if item.sombra and forma is not None:
+        sombra, folga = _sombra_da_forma(forma, item.sombra)
+        _colar_recortado(tela, sombra, round(x + dx) - folga, round(y + dy) - folga + folga // 3, opacidade)
+    elif item.sombra:
         folga = 2 * max(4, round(min(w, h) * 0.05))
         _colar_recortado(tela, _sombra(w, h, raio, item.sombra), round(x + dx) - folga, round(y + dy) - folga + folga // 3, opacidade)
     x0, y0, x1, y1 = 0, 0, w, h

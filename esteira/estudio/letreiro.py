@@ -68,6 +68,10 @@ ESTILOS: dict[str, Estilo] = {
     "cartaz": Estilo("Anton-Regular.ttf", 0.17, 1.02, 0, 0.22, True, sombra=0.0, linhas=5,
                      descricao="as palavras são a imagem: letra gigante"),
     "etiqueta": Estilo("Inter-SemiBold.ttf", 0.036, 1.40, 0.01, fundo="faixa", linhas=2, descricao="nome, preço, data"),
+    "liso": Estilo("Montserrat-Bold.ttf", 0.058, 1.20, -0.012, 0.25, linhas=4,
+                   descricao="sem sombra nem contorno, para escrever sobre cartão e fundo liso"),
+    "espacado": Estilo("Inter-SemiBold.ttf", 0.030, 1.55, 0.16, 0.55, True, linhas=2,
+                       descricao="maiúsculas pequenas e espaçadas: nome, assinatura, chamada discreta"),
 }
 
 
