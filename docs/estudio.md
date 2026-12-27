@@ -22,6 +22,27 @@ As Skills se combinam. Com um vídeo já começado, `clipline criar --projeto "m
 noutra Skill, com os mesmos arquivos. Com `--usar video`, o arquivo de partida é o vídeo pronto. O primeiro não muda. Se o
 vídeo pronto já tem legenda, o novo começa sem outra por cima. No painel, é o botão "Usar em outro tipo de vídeo".
 
+## A voz da narração
+
+A narração é feita no seu computador, sem conta e sem internet depois de instalada. Há dois motores, e a escolha da voz já
+escolhe o motor:
+
+| | Natural | Comum |
+|---|---|---|
+| Como soa | Como gente | Artificial: é experimental |
+| Precisa de | Placa NVIDIA com 8 GB ou mais | Qualquer computador |
+| Instalar | `python -m esteira.estudio.voz baixar --natural` | `python -m esteira.estudio.voz baixar` |
+| Download | 11,5 GB, uma vez. Depois de pronta, a pasta ocupa uns 10 GB | 145 MB, uma vez |
+| Modelo e licença | Qwen3-TTS, Apache 2.0 | Supertonic 3, OpenRAIL-M |
+
+As vozes naturais são Helena, Otávio, Bia, Rafael, Ana, Caio, Clara e Miguel (`pt-helena`, `pt-otavio`...). As mesmas falam
+inglês, espanhol e francês (`en-helena`, `es-helena`, `fr-helena`). Elas não são de ninguém: cada uma foi inventada pelo
+modelo a partir de uma descrição de idade e tom, na instalação, e o som guardado ali mantém a voz igual em todos os
+vídeos. Em outro computador a mesma descrição pode dar uma voz um pouco diferente.
+
+Tudo fica em `.voz-natural/`, na pasta do canal e fora do git. Para desinstalar, apague essa pasta: o Estúdio volta para a
+voz comum. Não há como dar uma gravação para imitar.
+
 ## Os arquivos de um projeto
 
 | Arquivo | O que é |

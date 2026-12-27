@@ -144,6 +144,14 @@ License** (full text in `docs/licencas/supertonic-3-openrail-m.txt`) and the ori
   recording to imitate.
 - Only generic voices that come with the model are used.
 
+Optional, installed by the owner in its own environment and never stored in this repository: **Qwen3-TTS 12Hz 1.7B**, Base
+and VoiceDesign (Copyright 2026 Alibaba Qwen team, https://github.com/QwenLM/Qwen3-TTS), code and weights under the
+**Apache License 2.0**, called as a separate program by `esteira/estudio/voz_natural.py`. It runs on **PyTorch** (BSD-3-Clause),
+**transformers** and **accelerate** (Apache License 2.0).
+
+- The voices are invented by the VoiceDesign model from a written description of age and tone. No recording of a person is
+  used, and there is no way to provide one.
+
 ## Tools called, not copied / Ferramentas chamadas, não copiadas
 
 - **rea-video**: also optional as a tool, installed by the owner in its own environment and called from the command line.

@@ -211,7 +211,8 @@ flowchart TB
 | `ruido.py` | Barulho de fundo: mede cada corte e, só quando atrapalha a fala, deixa rua e chiado 14 dB mais baixos. |
 | `microfones.py` | Voz gravada num canal só: mede os dois lados e junta. Estéreo de verdade não muda. |
 | `vozes_locais.py` | Diarização na CPU, sem conta: turnos, assinatura de voz e agrupamento. Baixa e confere os modelos. |
-| `estudio/voz.py` | A narração do Estúdio, por computador e na CPU: vozes genéricas, download do modelo, uma frase por vez no WAV, com o tempo de cada uma. |
+| `estudio/voz.py` | A narração do Estúdio, por computador: as vozes dos dois motores, uma frase por vez no WAV, com o tempo de cada uma, e o volume final. |
+| `estudio/voz_natural.py`, `estudio/voz_natural_motor.py` | O motor natural, opcional: instala o ambiente próprio, cria as vozes e chama o modelo como programa à parte. |
 | `estudio/por_extenso.py` | O texto como é dito em voz alta (número, moeda, data, hora, sigla), em português, inglês, espanhol e francês. |
 | `estudio/linguas.py`, `estudio/numeros.py` | As palavras de cada língua (moedas, unidades, letras, siglas) e o número por extenso, usados por `por_extenso.py`. |
 | `validar.py` | Confere os cortes de `aprovados.json`. |

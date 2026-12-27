@@ -487,6 +487,8 @@ def narrar(texto: str, voz: str | Voz, destino: Path, velocidade: float = 1.0,
     parcial = destino.with_name(destino.name + ".parcial")
     try:
         sintetizar = sintetizar or criar_sintetizador(voz, velocidade)
+        if preparar := getattr(sintetizar, "preparar", None):
+            preparar([dito for fala in falas for dito, _ in fala.pedacos])
         with wave.open(str(parcial), "wb") as saida:
             fita = _Fita(saida)
             frases = _gravar(falas, fita, sintetizar, velocidade, avisar, parar)
@@ -523,8 +525,8 @@ def _baixar_natural() -> int:
         print(motivo[0].upper() + motivo[1:] + ".", file=sys.stderr)
         return 1
     print(f"Instalando as vozes naturais em {voz_natural.VOZ_NATURAL}: faltam {por_extenso(voz_natural.faltam())} para "
-          f"baixar, só uma vez, e a pasta ocupa uns 11 GB. No fim, as {len(voz_natural.TIMBRES)} vozes são criadas na "
-          f"sua placa, o que leva uns três minutos.\nModelo VoxCPM2, licença {voz_natural.LICENCA} "
+          f"baixar, só uma vez, e a pasta ocupa uns 10 GB depois de pronta. No fim, as {len(voz_natural.TIMBRES)} vozes são criadas na "
+          f"sua placa, o que leva uns seis minutos.\nModelo Qwen3-TTS, licença {voz_natural.LICENCA} "
           f"({voz_natural.PAGINA}). {voz_natural.REGRAS_DE_USO['pt']}", flush=True)
     try:
         voz_natural.instalar(_no_terminal())
