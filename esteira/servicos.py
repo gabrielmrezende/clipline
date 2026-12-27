@@ -1,10 +1,11 @@
 """Pedidos aos serviços de fotos (Wikimedia, Wikidata, NASA...), que ora respondem, ora estão ocupados.
 
-Três regras, para um serviço ocupado nunca custar as fotos do corte inteiro nem minutos de espera:
+Quatro regras, para um serviço ocupado nunca custar as fotos do corte inteiro nem minutos de espera:
 
 - um pedido tenta uma vez só. Ocupado, lento ou sem rede vira `Ocupado`, e quem chamou segue com o próximo momento;
 - cada porta (a busca em texto do Commons é uma, as páginas dele são outra) guarda a hora em que vale voltar: a do
   `Retry-After` ou uma espera que dobra. A marca vale para o processo inteiro, então o corte seguinte não insiste;
+- um pedido de cada vez por servidor. O 429 ("diminua o ritmo") é para quem pergunta, e fecha todas as portas dele;
 - tudo cabe no `Prazo` do corte, inclusive a resposta que chega aos pingos.
 
 Resposta boa fica em disco (`Memoria`): rodar de novo não pergunta outra vez.
@@ -17,7 +18,8 @@ import threading
 import time
 import urllib.error
 import urllib.parse
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -34,7 +36,7 @@ ESPERA_MAXIMA = 300.0
 VALIDADE = 7 * 24 * 3600  # segundos: licença e categoria podem mudar, então a memória vence
 PASTA_DA_MEMORIA = caminhos.AUTOMACAO / ".cache" / "fotos"
 CODIGOS_OCUPADOS = {429, 500, 502, 503, 504}
-ERROS_TEMPORARIOS = {"cirrussearch-too-busy-error", "ratelimited", "maxlag", "readonly"}
+ERROS_TEMPORARIOS = {"cirrussearch-too-busy-error", "maxlag", "readonly"}
 PEDACO = 64 * 1024
 
 
@@ -80,6 +82,7 @@ class Portas:
     recusas: dict[str, int] = field(default_factory=dict)
     ultimo: dict[str, float] = field(default_factory=dict)
     trava: threading.Lock = field(default_factory=threading.Lock)
+    vezes: dict[str, threading.Lock] = field(default_factory=dict)  # a vez em cada servidor
 
 
 DO_PROCESSO = Portas()
@@ -121,11 +124,9 @@ class Memoria:
                 continue
 
 
-def _segundos_do_retry_after(cabecalhos) -> float | None:
-    try:
-        return max(0.0, float(cabecalhos.get("Retry-After")))
-    except (AttributeError, TypeError, ValueError):
-        return None
+def _servidor(porta: str) -> str:
+    """A marca que vale para todas as portas do mesmo servidor ("https://... busca", "arquivos upload...")."""
+    return "servidor " + (porta.split(" ")[0] if porta.startswith("http") else porta)
 
 
 class Servicos:
@@ -144,7 +145,8 @@ class Servicos:
 
     def espera(self, porta: str) -> float:
         """Segundos até valer a pena voltar a esta porta; 0 se ela está livre."""
-        return max(0.0, self.portas.livre_em.get(porta, 0.0) - self._relogio())
+        livre = max(self.portas.livre_em.get(p, 0.0) for p in (porta, _servidor(porta)))
+        return max(0.0, livre - self._relogio())
 
     def esperar(self, portas: set[str]) -> bool:
         """Dorme até a primeira destas portas abrir. False: nenhuma abre dentro do prazo do corte."""
@@ -154,19 +156,35 @@ class Servicos:
         self._dormir(espera)
         return True
 
-    def _recusou(self, porta: str, nome: str, retry_after: float | None, motivo: str) -> Ocupado:
+    def _recusou(
+        self, porta: str, nome: str, retry_after: float | None, motivo: str, servidor_todo: bool = False,
+    ) -> Ocupado:
+        marca = _servidor(porta) if servidor_todo else porta
         with self.portas.trava:
-            seguidas = self.portas.recusas.get(porta, 0)
-            self.portas.recusas[porta] = seguidas + 1
+            seguidas = self.portas.recusas.get(marca, 0)
+            self.portas.recusas[marca] = seguidas + 1
             dobrada = min(ESPERA_MAXIMA, ESPERA_INICIAL * 2 ** min(seguidas, 10))
             espera = dobrada if retry_after is None else max(ESPERA_MINIMA, retry_after)
-            self.portas.livre_em[porta] = self._relogio() + espera
+            self.portas.livre_em[marca] = self._relogio() + espera
         return Ocupado(nome, motivo, porta)
 
     def _atendeu(self, porta: str) -> None:
         with self.portas.trava:
-            self.portas.recusas.pop(porta, None)
-            self.portas.livre_em.pop(porta, None)
+            for marca in (porta, _servidor(porta)):
+                self.portas.recusas.pop(marca, None)
+                self.portas.livre_em.pop(marca, None)
+
+    @contextmanager
+    def _vez(self, porta: str, nome: str) -> Iterator[None]:
+        """Um pedido de cada vez por servidor, mesmo com vários cortes ao mesmo tempo. Esperar a vez gasta o prazo."""
+        with self.portas.trava:
+            vez = self.portas.vezes.setdefault(_servidor(porta), threading.Lock())
+        if not vez.acquire(timeout=min(self.prazo.resta(), threading.TIMEOUT_MAX)):
+            raise Ocupado(nome, "não respondeu a tempo", porta)
+        try:
+            yield
+        finally:
+            vez.release()
 
     def _respeitar_intervalo(self, servico: Servico) -> None:
         with self.portas.trava:
@@ -179,7 +197,7 @@ class Servicos:
 
     def _abrir(self, url: str, porta: str, nome: str, cabecalhos: dict[str, str], maximo: float | None = None) -> bytes:
         if self.prazo.resta() <= 0:
-            recusou = self.portas.recusas.get(porta, 0) > 0
+            recusou = any(self.portas.recusas.get(marca) for marca in (porta, _servidor(porta)))
             raise Ocupado(nome, "estava ocupado" if recusou else "não respondeu a tempo", porta)
         if self.espera(porta) > 0:
             raise Ocupado(nome, porta=porta)
@@ -195,7 +213,9 @@ class Servicos:
                 return b"".join(partes)
         except urllib.error.HTTPError as erro:
             if erro.code in CODIGOS_OCUPADOS:
-                raise self._recusou(porta, nome, _segundos_do_retry_after(erro.headers), "estava ocupado") from erro
+                muitos = erro.code == 429
+                motivo = "pediu para diminuir o ritmo" if muitos else "estava ocupado"
+                raise self._recusou(porta, nome, rede.segundos_do_retry_after(erro.headers), motivo, muitos) from erro
             raise ValueError(f"{nome} recusou o pedido (HTTP {erro.code})") from erro
         except TimeoutError as erro:
             raise self._recusou(porta, nome, None, "demorou demais para responder") from erro
@@ -211,9 +231,18 @@ class Servicos:
         guardada = self.memoria.ler(chave) if self.memoria else None
         if guardada is not None:
             return guardada
-        if self.espera(porta) <= 0 < self.prazo.resta():
-            self._respeitar_intervalo(servico)
-        corpo = self._abrir(f"{self._enderecos.get(servico.url, servico.url)}?{consulta}", porta, servico.nome, cabecalhos or {})
+        with self._vez(porta, servico.nome):
+            if self.espera(porta) <= 0 < self.prazo.resta():
+                self._respeitar_intervalo(servico)
+            endereco = f"{self._enderecos.get(servico.url, servico.url)}?{consulta}"
+            corpo = self._abrir(endereco, porta, servico.nome, cabecalhos or {})
+            dados = self._ler(corpo, servico, porta)
+            self._atendeu(porta)
+        if self.memoria:
+            self.memoria.guardar(chave, dados)
+        return dados
+
+    def _ler(self, corpo: bytes, servico: Servico, porta: str) -> dict:
         try:
             dados = json.loads(corpo.decode("utf-8"))
         except ValueError as erro:  # página de erro no lugar do JSON
@@ -223,12 +252,11 @@ class Servicos:
         if "error" in dados:
             erro = dados["error"] if isinstance(dados["error"], dict) else {}
             codigo = str(erro.get("code", "desconhecido"))
+            if codigo == "ratelimited":
+                raise self._recusou(porta, servico.nome, None, "pediu para diminuir o ritmo", True)
             if codigo in ERROS_TEMPORARIOS or codigo.startswith("internal_api_error"):
                 raise self._recusou(porta, servico.nome, None, "estava ocupado")
             raise ValueError(f"{servico.nome}: {codigo}: {erro.get('info', dados['error'])}")
-        self._atendeu(porta)
-        if self.memoria:
-            self.memoria.guardar(chave, dados)
         return dados
 
     def commons(self, params: dict) -> dict:
@@ -246,8 +274,10 @@ class Servicos:
         porta, limite = f"arquivos {servidor}", 2
         for tentativa in range(1, limite + 1):
             try:
-                Path(destino).write_bytes(self._abrir(url, porta, "o servidor de fotos", {}, LIMITE_DA_FOTO))
-                self._atendeu(porta)
+                with self._vez(porta, "o servidor de fotos"):
+                    foto = self._abrir(url, porta, "o servidor de fotos", {}, LIMITE_DA_FOTO)
+                    self._atendeu(porta)
+                Path(destino).write_bytes(foto)
                 return
             except Ocupado:
                 if tentativa == limite or not self.esperar({porta}):

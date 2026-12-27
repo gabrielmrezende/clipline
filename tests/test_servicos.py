@@ -1,6 +1,7 @@
 """Serviço ocupado, lento ou fora do ar: um momento espera, os outros seguem, e nada passa do prazo."""
 
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -113,6 +114,46 @@ def test_retry_after_maior_que_o_prazo_nao_espera():
             meus.commons({"action": "query"})
         assert not meus.esperar({erro.value.porta})
         assert time.monotonic() - inicio < 1.0
+
+
+def test_429_fecha_todas_as_portas_do_servidor_e_so_dele():
+    def regra(params, vez):
+        return ("http", 429, {"Retry-After": "600"}) if "gsrsearch" in params else {"collection": {"items": []}}
+
+    with servidor_de_fotos(regra) as s:
+        meus = s.servicos(5.0)
+        with pytest.raises(Ocupado, match="diminuir o ritmo"):
+            meus.commons({"action": "query", "generator": "search", "gsrsearch": "x"})
+        with pytest.raises(Ocupado):
+            meus.commons({"action": "query", "titles": "File:A.jpg"})
+        assert len(s.pedidos) == 1  # nem perguntou: o Wikimedia pediu calma para tudo
+        assert meus.perguntar(servicos.NASA, {"q": "lua"}) and len(s.pedidos) == 2
+
+
+def test_429_sem_prazo_para_esperar_termina_o_corte_sem_foto(tmp_path):
+    ep, corte = _episodio(tmp_path, [_foto(5.0 * i, f"termo {i}") for i in range(4)])
+    with servidor_de_fotos(lambda p, vez: ("http", 429, {"Retry-After": "600"})) as s:
+        inicio = time.monotonic()
+        resultado = buscar_episodio(ep, None, [], servicos=s.servicos(30.0))[1]
+        assert time.monotonic() - inicio < 3.0 and len(s.pedidos) == 1
+    assert "ficou para depois" in resultado and all(m.pendente for m in ler_pedidos(corte / "trabalho"))
+
+
+def test_uma_busca_por_vez_mesmo_com_varios_cortes():
+    dentro, juntas = [], []
+
+    def regra(params, vez):
+        dentro.append(1)
+        juntas.append(len(dentro))
+        time.sleep(0.05)
+        dentro.pop()
+        return {"ok": 1}
+
+    portas = Portas()
+    with servidor_de_fotos(regra) as s, ThreadPoolExecutor(4) as grupo:
+        cortes = [s.servicos(10.0, portas=portas) for _ in range(4)]
+        list(grupo.map(lambda k: cortes[k].commons({"action": "query", "titles": f"File:{k}.jpg"}), range(4)))
+    assert juntas == [1, 1, 1, 1]
 
 
 def test_busca_ocupada_nao_fecha_as_paginas_do_commons():

@@ -1,5 +1,9 @@
 import io
+import time
 import urllib.error
+from email.utils import formatdate
+
+import pytest
 
 from esteira import rede
 
@@ -28,13 +32,20 @@ def test_abrir_desiste_depois_de_varias_recusas(monkeypatch):
         raise AssertionError("deveria desistir")
 
 
-def test_abrir_limita_espera_longa(monkeypatch):
-    respostas = [_erro_429("600"), "ok"]
-    esperas = []
-    monkeypatch.setattr(rede, "_urlopen", lambda pedido, timeout: _proxima(respostas))
+def test_abrir_nao_volta_antes_da_hora_quando_a_espera_e_longa(monkeypatch):
+    chamadas, esperas = [], []
+    monkeypatch.setattr(rede, "_urlopen", lambda pedido, timeout: chamadas.append(1) or _proxima([_erro_429("600")]))
     monkeypatch.setattr(rede.time, "sleep", esperas.append)
-    rede.abrir("https://x")
-    assert esperas == [rede.ESPERA_MAXIMA]
+    with pytest.raises(urllib.error.HTTPError):
+        rede.abrir("https://x")
+    assert len(chamadas) == 1 and esperas == []
+
+
+def test_retry_after_em_segundos_em_data_ou_ausente():
+    daqui_a_40 = formatdate(time.time() + 40, usegmt=True)
+    assert rede.segundos_do_retry_after({"Retry-After": "7"}) == 7.0
+    assert 35 < rede.segundos_do_retry_after({"Retry-After": daqui_a_40}) <= 41
+    assert rede.segundos_do_retry_after({"Retry-After": "logo"}) is None and rede.segundos_do_retry_after(None) is None
 
 
 def test_abrir_nao_repete_outros_erros(monkeypatch):
