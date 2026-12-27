@@ -10,11 +10,13 @@ Os nomes dos serviços no Gerenciador de Credenciais só mudam por `[credenciais
 continuam lá com o nome antigo até alguém conectar de novo.
 """
 
+import ipaddress
 import re
 import tomllib
 from dataclasses import dataclass, field, fields
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from esteira.caminhos import AUTOMACAO, ErroPastas, resolver
 
@@ -73,6 +75,10 @@ class Config:
     # Vigia ([vigia], docs/vigiar.md): só age depois de `clipline vigiar --ligar`, e só nos canais de [automatico] canais
     vigia_por_dia: int = 1  # episódios por dia: cada um gasta do limite da assinatura do Claude ou do ChatGPT
     vigia_minimo_minutos: int = 10  # vídeo mais curto que isto não é episódio
+    # Aviso no celular pelo ntfy ([aviso]). O tópico vale como senha: fora do repr, para não sair num log ou num erro
+    aviso_ntfy: str = field(default="", repr=False)  # "" = desligado
+    aviso_servidor: str = "https://ntfy.sh"
+    aviso_mostrar_nome: bool = False  # True: o nome do episódio vai na mensagem
 
 
 _TIPOS = {f.name: f.type for f in fields(Config) if f.name != "extras"}
@@ -95,7 +101,8 @@ SECOES.update({
     for chave in ("canais", "fotos_livres", "imagens_ia", "teto_ia_usd", "olhar", "quadro", "motor", "modelo")
 })
 SECOES.update({("vigia", chave): f"vigia_{chave}" for chave in ("por_dia", "minimo_minutos")})
-SECOES_CONFERIDAS = ("automatico", "vigia")  # chave desconhecida nelas é erro
+SECOES.update({("aviso", chave): f"aviso_{chave}" for chave in ("ntfy", "servidor", "mostrar_nome")})
+SECOES_CONFERIDAS = ("automatico", "vigia", "aviso")  # chave desconhecida nelas é erro
 MOTORES = ("claude", "codex", "sessao")
 SECOES_DE_CAMINHOS = ("pastas", "identidade")  # lidas e conferidas por caminhos.py, fora da Config
 SECOES.update({
@@ -152,6 +159,7 @@ def ler(caminho: Path = ARQUIVO) -> Config:
     _validar_entrada_e_idiomas(config)
     _validar_automatico(config)
     _validar_vigia(config)
+    _validar_aviso(config)
     if not config.credenciais_prefixo.strip():
         raise ErroConfig("clipline.toml: [credenciais] prefixo não pode ser vazio")
     return config
@@ -192,6 +200,31 @@ def _validar_vigia(config: Config) -> None:
         raise ErroConfig("clipline.toml: [vigia] por_dia vai de 1 a 24. Para a vigia parar: clipline vigiar --desligar")
     if not 1 <= config.vigia_minimo_minutos <= 600:
         raise ErroConfig("clipline.toml: [vigia] minimo_minutos vai de 1 a 600")
+
+
+def _validar_aviso(config: Config) -> None:
+    if config.aviso_ntfy and not re.fullmatch(r"[-_A-Za-z0-9]{1,64}", config.aviso_ntfy):  # a frase não mostra o que leu
+        raise ErroConfig("clipline.toml: [aviso] ntfy aceita só letras sem acento, números, - e _, até 64. É o nome do "
+                         "tópico, sem o endereço. Para receber um nome pronto: clipline aviso")
+    erro = ErroConfig("clipline.toml: [aviso] servidor é um endereço como https://ntfy.exemplo.com, sem usuário, senha "
+                      "nem caminho. Com http, só um computador da sua rede")
+    try:
+        partes = urlsplit(config.aviso_servidor)
+        _ = partes.port  # porta fora da faixa levanta ValueError
+    except ValueError:
+        raise erro from None
+    limpo = not (partes.username or partes.password or partes.query or partes.fragment) and partes.path in ("", "/")
+    if not partes.hostname or not limpo or not (
+            partes.scheme == "https" or partes.scheme == "http" and _da_rede_de_casa(partes.hostname)):
+        raise erro
+
+
+def _da_rede_de_casa(nome: str) -> bool:
+    try:
+        endereco = ipaddress.ip_address(nome)
+    except ValueError:
+        return nome == "localhost" or nome.endswith((".local", ".lan", ".home.arpa")) or "." not in nome
+    return endereco.is_private or endereco.is_loopback
 
 
 @lru_cache(maxsize=1)

@@ -1,11 +1,11 @@
-"""O subcomando `clipline vigiar`: uma rodada agora, ou ligar e desligar a tarefa que roda sozinha de hora em hora."""
+"""`clipline vigiar` (uma rodada agora, ou ligar e desligar a tarefa que roda sozinha de hora em hora) e `clipline aviso`."""
 
 import dataclasses
 import os
 import sys
 from pathlib import Path
 
-from esteira import caminhos, config, vigia
+from esteira import aviso, caminhos, config, vigia
 from esteira.publicar import agendador, registro
 from esteira.publicar.agendador import ErroTarefa
 from esteira.publicar.fila import Ocupado
@@ -79,8 +79,8 @@ def ligar(confirmado: bool) -> int:
     if onde_esta() is None:
         vigia.esquecer()  # quem ligou de novo só para atualizar a tarefa não perde a fila
     vigia.rodar(DEPENDENCIAS(), print, so_olhar=True)  # antes da tarefa: marca de quando vale e o que já estava no canal
-    for aviso in agendador.aplicar(plano, EXECUTAR):
-        print(aviso)
+    for falha in agendador.aplicar(plano, EXECUTAR):
+        print(falha)
     print(f"Vigia ligada {plano.onde}. Para desligar: {comando('vigiar --desligar --confirmar')}")
     return 0
 
@@ -92,8 +92,8 @@ def desligar(confirmado: bool) -> int:
         print("\n".join(agendador.descrever(plano)))
         print(f"\nNada foi mudado. Para desligar: {comando('vigiar --desligar --confirmar')}")
         return 0
-    for aviso in agendador.aplicar(plano, EXECUTAR):
-        print(aviso)
+    for falha in agendador.aplicar(plano, EXECUTAR):
+        print(falha)
     try:
         vigia.esquecer()
     except Ocupado:
@@ -134,6 +134,32 @@ def _uma_rodada() -> int:
     return 0
 
 
+def avisar(args) -> int:
+    ligado = bool(config.atual().aviso_ntfy)
+    if args.testar:
+        if not ligado:
+            print("O aviso está desligado. Rode sem --testar para ver como ligar.", file=sys.stderr)
+            return 1
+        falha = aviso.enviar("O aviso do Clipline está funcionando")
+        print(f"O aviso não saiu: {falha}." if falha else "Aviso enviado. Se ele não chegou, confira o nome do tópico no aplicativo.",
+              file=sys.stderr if falha else sys.stdout)
+        return 1 if falha else 0
+    if ligado:
+        print(f"O aviso no celular está ligado. Para mandar um teste: {comando('aviso --testar')}\n"
+              "Para trocar o tópico, use este nome novo no clipline.toml e no aplicativo:\n")
+    else:
+        print("O aviso no celular está desligado. Para ligar:\n\n"
+              "1. Instale o aplicativo ntfy no celular (ntfy.sh).\n"
+              "2. Nele, assine um tópico com este nome:\n")
+    topico = aviso.topico_novo()
+    print(f"    {topico}\n")
+    if not ligado:
+        print(f"3. Ponha no clipline.toml:\n\n    [aviso]\n    ntfy = \"{topico}\"\n\n4. Teste: {comando('aviso --testar')}\n")
+    print("Esse nome vale como senha: quem souber lê os seus avisos. Não mostre em vídeo nem em print.\n"
+          "A mensagem diz só quantos cortes ficaram prontos. O nome do episódio só vai com mostrar_nome = true.")
+    return 0
+
+
 def registrar(comandos) -> None:
     c = comandos.add_parser("vigiar", allow_abbrev=False,  # "--lig" passaria pelas travas do agente
                             help="acha o episódio novo dos canais liberados e faz os cortes; --ligar deixa de hora em hora")
@@ -142,3 +168,7 @@ def registrar(comandos) -> None:
     qual.add_argument("--desligar", action="store_true", help="só o dono: tira a tarefa")
     c.add_argument("--confirmar", action="store_true", help="só o dono: liga ou desliga de verdade")
     c.set_defaults(funcao=vigiar)
+
+    c = comandos.add_parser("aviso", allow_abbrev=False, help="o aviso no celular quando os cortes ficam prontos: como ligar")
+    c.add_argument("--testar", action="store_true", help="manda um aviso de teste para o seu celular")
+    c.set_defaults(funcao=avisar)

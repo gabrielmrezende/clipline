@@ -37,7 +37,7 @@ class Mundo:
         self.base, self.agora = base, LIGOU
         self.abas = {CANAL: ([], []), OUTRO: ([], [])}
         self.fichas, self.consultas, self.feitos, self.ditos, self.motores = {}, [], [], [], []
-        self.erro_da_lista = None
+        self.erro_da_lista, self.recados = None, []
         self.livre = 500 * vigia.GB
         self.resultado = lambda id: self.pronto(id)
 
@@ -76,7 +76,7 @@ class Mundo:
 
     def deps(self):
         return vigia.Dependencias(self._listar, self._consultar, self._fazer, lambda: Motor("claude"), lambda _: self.livre,
-                                  base=self.base, pasta_entrada=self.base / "entrada", agora=lambda: self.agora)
+                                  lambda mensagem, nome: self.recados.append((mensagem, nome)), base=self.base, pasta_entrada=self.base / "entrada", agora=lambda: self.agora)
 
     def rodar(self, passou=timedelta(0), **opcoes):
         self.agora += passou
@@ -126,6 +126,7 @@ def test_episodio_novo_vira_cortes_uma_vez_so(mundo):
     assert mundo.feitos == ["novo"]
     video = mundo.video("novo")
     assert (video.estado, video.pasta, video.prontos, video.precisam) == (vigia.PRONTO, "Ep novo_______", 1, 1)
+    assert mundo.recados == [("1 corte pronto para ver. Um corte precisa de você", "Título novo")]
 
 
 def test_ligou_sem_internet_e_o_acervo_continua_de_fora(mundo):
@@ -228,6 +229,7 @@ def test_apagado_entre_a_lista_e_o_download_nao_gasta_a_vaga(mundo):
     mundo.rodar(3 * HORA)
     mundo.rodar(DIA)
     assert mundo.feitos == ["sumiu", "fica"] and mundo.video("sumiu").estado == vigia.SUMIU
+    assert len(mundo.recados) == 1  # só o do que ficou pronto
 
 
 def test_falha_tenta_tres_vezes_com_intervalo_e_para(mundo):
@@ -243,7 +245,7 @@ def test_falha_tenta_tres_vezes_com_intervalo_e_para(mundo):
     assert len(mundo.feitos) == 3 and mundo.video("ruim").estado == vigia.PAROU
     for _ in range(5):
         mundo.rodar(DIA)
-    assert len(mundo.feitos) == 3
+    assert len(mundo.feitos) == 3 and mundo.recados == [("Um episódio precisa de você", "Título ruim")]
 
 
 def test_canal_nao_liberado_pelo_fazer_para_na_hora(mundo):
@@ -261,6 +263,7 @@ def test_ytdlp_velho_diz_como_atualizar_e_chama_a_pessoa_uma_vez(mundo, monkeypa
     for n in range(1, vigia.TROPECOS + 3):
         estado = mundo.rodar(HORA)
         assert estado.avisados == ([f"canal {CANAL}"] if n >= vigia.TROPECOS else [])
+    assert mundo.recados == [("A vigia precisa de você", "")]
     assert "10/01/2026" in estado.mensagem and "pip install -U yt-dlp" in estado.mensagem
     mundo.erro_da_lista = None
     assert mundo.rodar(HORA).avisados == []
@@ -287,6 +290,7 @@ def test_disco_cheio_espera_sem_gastar_nada(mundo):
     assert mundo.rodar(HORA).avisados == [vigia.SEM_ESPACO] and mundo.video("novo").tentativas == 0
     mundo.livre = 100 * vigia.GB
     assert mundo.rodar(HORA).avisados == [] and mundo.feitos == ["novo"]
+    assert [m for m, _ in mundo.recados] == ["A vigia precisa de você", "1 corte pronto para ver. Um corte precisa de você"]
 
 
 def test_disco_que_enche_no_meio_nao_conta_como_falha_do_video(mundo):
@@ -441,6 +445,7 @@ def test_sem_claude_nem_codex_deixa_pronto_para_escolher(mundo, monkeypatch, tmp
     mundo.rodar(2 * HORA)
     mundo.rodar(DIA)
     assert mundo.feitos == ["novo"] and mundo.video("novo").estado == vigia.ESCOLHER
+    assert mundo.recados == [("Um episódio precisa de você", "Título novo")]
 
 
 def test_computador_sem_preparo_nao_gasta_tentativa(mundo):

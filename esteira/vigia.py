@@ -19,7 +19,7 @@ from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from esteira import caminhos, config, entrada, fazer, motor as motores, novidades
+from esteira import aviso, caminhos, config, entrada, fazer, motor as motores, novidades
 from esteira.agente import ErroAgente
 from esteira.entrada import ErroEntrada
 from esteira.fazer import Resultado
@@ -176,6 +176,7 @@ class Dependencias:
     fazer: Callable[[str, Motor, Callable[[str], None]], Resultado] = _fazer
     motor: Callable[[], Motor] = escolher_motor
     livre: Callable[[Path], int] = espaco_livre
+    chamar: Callable[..., object] = aviso.enviar  # (mensagem, nome do episódio): o aviso no celular, se o dono ligou
     passos: Callable[[str], None] = lambda _: None  # o andamento do `fazer`: só para quem olha o terminal
     base: Path = field(default_factory=lambda: caminhos.CORTES)
     pasta_entrada: Path = field(default_factory=lambda: entrada.PASTA)
@@ -187,9 +188,14 @@ class Ronda:
     estado: Estado
     deps: Dependencias
     dizer: Callable[[str], None]
+    recados: list[tuple[str, str]] = field(default_factory=list)
 
     def gravar(self) -> None:
+        """Guarda e só então avisa: o contrário avisaria duas vezes se o processo caísse no meio."""
         gravar(self.deps.base, self.estado)
+        recados, self.recados = self.recados, []
+        for mensagem, nome in recados:
+            self.deps.chamar(mensagem, nome)
 
     def agora(self) -> datetime:
         return self.deps.agora()
@@ -200,6 +206,7 @@ class Ronda:
         self.dizer(texto)
         if chamar and chave not in self.estado.avisados:
             self.estado.avisados.append(chave)
+            self.recados.append((aviso.A_VIGIA, ""))
 
     def resolvido(self, chave: str) -> None:
         if chave in self.estado.avisados:
@@ -347,6 +354,9 @@ def _frase(r: Ronda, erro: object) -> str:
 def _terminar(r: Ronda, video: Video, estado: str, motivo: str = "") -> None:
     video.estado, video.motivo, video.quando, video.depois_de = estado, motivo, _iso(r.agora()), ""
     r.dizer(f"{video.titulo or video.id}: {estado}" + (f" ({motivo})" if motivo else ""))
+    recado = {PRONTO: aviso.frase(video.prontos, video.precisam), ESCOLHER: aviso.UM_EPISODIO, PAROU: aviso.UM_EPISODIO}
+    if recado.get(estado):
+        r.recados.append((recado[estado], video.titulo))
 
 
 def _levantar_caidos(r: Ronda) -> None:
@@ -418,19 +428,12 @@ def _devolver(r: Ronda, video: Video) -> None:
         _hoje(r).remove(video.id)
 
 
-def contar(cortes: dict[int, dict]) -> tuple[int, int]:
-    """(prontos para ver, os que precisam da pessoa): com erro, ou reprovados na conferência."""
-    precisam = sum(1 for c in cortes.values() if c.get("estado") == fazer.ERRO or c.get("conferencia") == "não passou")
-    prontos = sum(1 for c in cortes.values() if c.get("estado") == fazer.PRONTO and c.get("conferencia") != "não passou")
-    return prontos, precisam
-
-
 def _anotar(r: Ronda, video: Video, feito: Resultado) -> bool:
     """Guarda como terminou. Falso se não adianta tentar o próximo agora."""
     if feito.pasta is not None:
         video.pasta = Path(feito.pasta).name
     if feito.estado == fazer.PRONTO:
-        video.prontos, video.precisam = contar(feito.cortes)
+        video.prontos, video.precisam = aviso.contar(feito.cortes)
         _terminar(r, video, PRONTO, feito.mensagem)
         return True
     if feito.estado == fazer.ESPERANDO:

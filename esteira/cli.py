@@ -4,6 +4,7 @@ import getpass
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 from esteira import agente, canal, caminhos, config, contrato, diagnostico, entrada, falantes, vigia_comandos
@@ -419,7 +420,7 @@ CODIGOS_DO_FAZER = {"pronto": 0, "esperando": 3}
 
 def _fazer(args) -> int:
     """Do link ao corte pronto. Não publica, não aprova e só baixa ou gasta o que o clipline.toml autorizou."""
-    from esteira import fazer, motor
+    from esteira import aviso, fazer, motor
 
     if args.fotos_livres and not args.confirmar:
         print("Baixar as fotos é decisão do dono do canal: use o botão do painel, ou rode você mesmo com --confirmar.", file=sys.stderr)
@@ -428,7 +429,9 @@ def _fazer(args) -> int:
     escolhido = motor.Motor(motor.escolher(args.motor or "", ajustes.auto_motor), args.modelo or ajustes.auto_modelo)
     opcoes = fazer.Opcoes(args.quadro or "", args.numero, args.convidado or "", args.quantos, args.pessoas, args.fotos_livres)
     avisar = (lambda texto: print(texto, file=sys.stderr, flush=True)) if args.json else (lambda texto: print(texto, flush=True))
+    comecou = time.monotonic()
     resultado = fazer.fazer(args.alvo, escolhido, opcoes, avisar=avisar)
+    aviso.do_fazer(resultado, comecou)
     if args.json:
         print(json.dumps({
             "estado": resultado.estado, "mensagem": resultado.mensagem,
