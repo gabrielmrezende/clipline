@@ -195,6 +195,9 @@ flowchart TB
 | `modelos.py` | Tipos básicos: `Palavra`, `Corte`, `Edicao`, `Cue`. |
 | `midia.py` | Chamadas ao ffmpeg/ffprobe: sondar vídeo, medir duração e pico de áudio. |
 | `rede.py` | HTTP com User-Agent próprio e nova tentativa em 429 (respeita `Retry-After`). |
+| `downloads.py` | Arquivo grande de endereço fixo: continua de onde parou, confere tamanho e SHA-256 e só então põe no lugar. |
+| `pesos.py` | Onde estão os pesos do Whisper e o download deles, com progresso. |
+| `preparar.py` | O que falta no computador, a pergunta única e as instalações (`esteira preparar` sem pasta). |
 | `episodio.py` | Cria a pasta do episódio e o `episodio.json`; recusa vídeo vertical ou sem áudio, e pasta que já pertence a outro vídeo. |
 | `transcrever.py` | Whisper na GPU, com recuo em falta de memória. Lê nomes do glossário. |
 | `vozes.py` | Diarização com pyannote. |
