@@ -11,7 +11,7 @@ from esteira import agente, canal, caminhos, config, contrato, diagnostico, entr
 from esteira.caminhos import CONTEXTO, CORTES, MUSICAS, EscritaProibida, garantir_escrita
 from esteira.cartao import gerar_cartao
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_de_trabalho, pasta_do_corte, preparar_episodio
-from esteira.episodio import criar_episodio
+from esteira.episodio import criar_episodio, video_do_episodio
 from esteira.fluxo_imagens import ErroBusca, buscar_episodio, cortes_com_pedidos, resumir_episodio, sugerir_episodio
 from esteira.fluxo_planos import planejar_episodio
 from esteira.imagens_ia.chaves import gravar_chave
@@ -43,7 +43,7 @@ def _transcrever(args) -> int:
     modos = escolher_modos(args.dispositivo)
     if aviso := aviso_de_dispositivo(modos):
         print(aviso)
-    palavras = transcrever(Path(args.video), pasta, nomes, forcar=args.forcar, modos=modos,
+    palavras = transcrever(video_do_episodio(pasta), pasta, nomes, forcar=args.forcar, modos=modos,
                            idioma=config.atual().transcricao_idioma)
     print(f"{len(palavras)} palavras em {pasta / 'transcricao'}")
     return 0
@@ -52,8 +52,12 @@ def _transcrever(args) -> int:
 def _vozes(args) -> int:
     pasta = garantir_escrita(Path(args.pasta))
     try:
+        video = video_do_episodio(pasta)  # a cópia de trabalho, quando há
+    except (OSError, ValueError, KeyError):
+        video = Path(args.video)
+    try:
         criar = functools.partial(modulo_vozes.criar_pipeline, args.dispositivo)
-        trechos = modulo_vozes.separar_vozes(Path(args.video), pasta, args.pessoas, criar=criar, forcar=args.forcar)
+        trechos = modulo_vozes.separar_vozes(video, pasta, args.pessoas, criar=criar, forcar=args.forcar)
     except (modulo_vozes.ErroVozes, FileExistsError) as erro:
         print(f"Erro: {erro}", file=sys.stderr)
         return 1

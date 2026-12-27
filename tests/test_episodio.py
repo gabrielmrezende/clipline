@@ -13,15 +13,15 @@ def test_sonda_video(tmp_path):
     assert m.duracao == pytest.approx(2, abs=0.2)
 
 
-def test_rejeita_video_vertical(tmp_path):
+def test_aceita_video_em_pe(tmp_path):
     v = gerar_video_teste(tmp_path / "v.mp4", 1, 1080, 1920)
-    with pytest.raises(ErroMidia, match="horizontal"):
-        criar_episodio(v, "Meu Podcast", 3, "Ana", tmp_path)
+    p = criar_episodio(v, "Meu Podcast", 3, "Ana", tmp_path)
+    assert json.loads((p / "episodio.json").read_text("utf-8"))["video"] == str(v.resolve())
 
 
 def test_rejeita_sem_audio(tmp_path):
     v = gerar_video_teste(tmp_path / "s.mp4", 1, audio=False)
-    with pytest.raises(ErroMidia, match="áudio"):
+    with pytest.raises(ErroMidia, match="não tem som"):
         criar_episodio(v, "Meu Podcast", 3, "Ana", tmp_path)
 
 
