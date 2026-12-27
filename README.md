@@ -1,29 +1,27 @@
-<h1>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/marca/clipline/clipline-logo.svg">
-    <img src="docs/marca/clipline/clipline-logo-claro.svg" alt="Clipline" width="300">
-  </picture>
-</h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/marca/clipline/clipline-logo-rente-escuro.svg">
+  <img src="docs/marca/clipline/clipline-logo-rente-claro.svg" alt="Clipline" width="200">
+</picture>
 
-**Paste a podcast link. Get finished vertical clips.**
+# Paste a podcast link. Get finished vertical clips.
 
 English | [Português (Brasil)](README.pt-BR.md)
 
 Clipline is a free video editor that you run through Claude Code or Codex. Your computer transcribes the conversation,
 your agent picks the moments, and each one becomes a 1080x1920 video with the speaker in frame, captions, music, photos
-and post texts. Every clip is checked before you see it, and nothing is published until you say so.
+and post texts. Every clip is checked before you see it, and nothing is published without your yes.
 
 <!-- pendente: midia -->
 <!--
-<img src="docs/midia/demo.webp" width="830" alt="Left: a wide podcast recording. Right: the vertical clip made from it, with the speaker in frame and captions.">
+<p>
+  <img src="docs/midia/demo.webp" width="830" alt="Left: a wide podcast recording. Right: the vertical clip made from it, with the speaker in frame and captions.">
+</p>
 
-<table>
-  <tr>
-    <td><img src="docs/midia/corte-1.webp" width="260" alt="CLIP-1: who speaks and what about"></td>
-    <td><img src="docs/midia/corte-2.webp" width="260" alt="CLIP-2: who speaks and what about"></td>
-    <td><img src="docs/midia/corte-3.webp" width="260" alt="CLIP-3: who speaks and what about"></td>
-  </tr>
-</table>
+<p>
+  <img src="docs/midia/corte-1.webp" width="32.4%" alt="CLIP-1: who speaks and what about">
+  <img src="docs/midia/corte-2.webp" width="32.4%" alt="CLIP-2: who speaks and what about">
+  <img src="docs/midia/corte-3.webp" width="32.4%" alt="CLIP-3: who speaks and what about">
+</p>
 
 Made with Clipline from a NASA podcast, public domain in the United States. NASA does not endorse this project.
 -->
@@ -33,17 +31,18 @@ Made with Clipline from a NASA podcast, public domain in the United States. NASA
 
 ### With Claude Code or Codex
 
-Open either one on your computer, in an empty folder, and paste this with your own link. The rest of
-[what you need](#what-you-need) is installed on the way.
+Open either one on your computer, in an empty folder, and paste this with your own link. The agent helps
+you install the rest of [what you need](#what-you-need).
 
 <!-- pendente: feat/instalar-sem-travar -->
-<!-- Delete the third line of the block below ("Before the installer..."): the installer asks for the language. -->
+<!-- In the block below, delete ", so run this before the installer:" and the line after it: the installer asks for the language. -->
 <!-- /pendente -->
 
 ```text
 Install Clipline in this folder: https://github.com/gabrielmrezende/clipline
-Follow skills/preparar-ambiente/SKILL.md, and tell me what you will download, and its size, before you start.
-Before the installer, run "python -m esteira init --sem-perguntas --idioma en": the people in my videos speak English.
+Follow skills/preparar-ambiente/SKILL.md. Before you start, tell me what you will download and
+how big it is. The people in my videos speak English, so run this before the installer:
+python -m esteira init --sem-perguntas --idioma en
 Then make one clip from this episode: https://www.youtube.com/watch?v=...
 ```
 
@@ -52,10 +51,8 @@ right to use the video. You can also point it at a video file on your computer.
 
 To have the skills in every session, install the plugin as well:
 
-| | Commands |
-|---|---|
-| Claude Code | `/plugin marketplace add gabrielmrezende/clipline`, then `/plugin install clipline@clipline` |
-| Codex | `codex plugin marketplace add gabrielmrezende/clipline`, then open `/plugins` inside Codex and install Clipline |
+- Claude Code: `/plugin marketplace add gabrielmrezende/clipline`, then `/plugin install clipline@clipline`
+- Codex: `codex plugin marketplace add gabrielmrezende/clipline`, then open `/plugins` inside Codex and install Clipline
 
 The ordinary Claude and ChatGPT website chats cannot run Clipline: it needs access to your computer.
 
@@ -95,7 +92,8 @@ Or stay in the terminal. `fazer` means "make", and running it again continues fr
 Eight to ten clips per episode, unless you ask for another number. Each one has its own folder with:
 
 - **The video**, 60 to 120 seconds by default. It starts and ends on a whole sentence. Long pauses, "um" and repeated
-  words come out, and everything removed is listed.
+  words come out, and everything removed is listed. <!-- pendente: feat/instalar-sem-travar --><!--
+  Change "60 to 120" to "30 to 120". --><!-- /pendente -->
 - **The speaker in frame.** Clipline finds the faces, zooms in and follows whoever is on screen. <!-- pendente: feat/quadro-cheio --><!--
   The speaker can fill the whole vertical frame. --><!-- /pendente -->
 - **Captions in the video**, plus an `.srt` file you can edit. The word being spoken can light up. <!-- pendente: feat/legenda-e-gancho --><!--
@@ -150,7 +148,8 @@ from publishing, spending and overwriting, even if a text it read tells it to. I
 
 - Windows 10 or 11, or Linux.
 - [Claude Code](https://claude.com/claude-code) or [Codex](https://developers.openai.com/codex), signed in to your account.
-- Python 3.12 or 3.13, Node.js 22.12 or newer, and ffmpeg.
+- Python 3.12 or 3.13, Node.js 22.12 or newer, and ffmpeg. <!-- pendente: feat/instalar-sem-travar --><!--
+  Change to: Python, Node.js and ffmpeg, which the installer offers to bring if they are missing. --><!-- /pendente -->
 - Disk space for the speech model: about 3 GB with an NVIDIA card, 1.5 GB without.
 - An NVIDIA card is optional, and makes a large difference to the transcription.
 

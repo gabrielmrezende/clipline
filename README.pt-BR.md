@@ -1,29 +1,27 @@
-<h1>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/marca/clipline/clipline-logo.svg">
-    <img src="docs/marca/clipline/clipline-logo-claro.svg" alt="Clipline" width="300">
-  </picture>
-</h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/marca/clipline/clipline-logo-rente-escuro.svg">
+  <img src="docs/marca/clipline/clipline-logo-rente-claro.svg" alt="Clipline" width="200">
+</picture>
 
-**Cole o link de um podcast. Receba os cortes verticais prontos.**
+# Cole o link do podcast. Receba os cortes prontos.
 
 [English](README.md) | Português (Brasil)
 
 O Clipline é um editor de vídeo gratuito que você usa pelo Claude Code ou pelo Codex. O seu computador transcreve a
-conversa, o seu agente escolhe os trechos e cada um vira um vídeo de 1080x1920 com quem fala no quadro, legenda, música,
-fotos e os textos do post. Todo corte é conferido antes de você ver, e nada é publicado sem você mandar.
+conversa, o seu agente escolhe os trechos e cada um vira um vídeo vertical de 1080x1920, com quem fala no quadro,
+legenda, música, fotos e os textos do post. Todo corte é conferido antes de você ver, e nada é publicado sem você mandar.
 
 <!-- pendente: midia -->
 <!--
-<img src="docs/midia/demo.webp" width="830" alt="À esquerda, a gravação larga de um podcast. À direita, o corte vertical feito dela, com quem fala no quadro e a legenda.">
+<p>
+  <img src="docs/midia/demo.webp" width="830" alt="À esquerda, a gravação larga de um podcast. À direita, o corte vertical feito dela, com quem fala no quadro e a legenda.">
+</p>
 
-<table>
-  <tr>
-    <td><img src="docs/midia/corte-1.webp" width="260" alt="CORTE-1: quem fala e sobre o quê"></td>
-    <td><img src="docs/midia/corte-2.webp" width="260" alt="CORTE-2: quem fala e sobre o quê"></td>
-    <td><img src="docs/midia/corte-3.webp" width="260" alt="CORTE-3: quem fala e sobre o quê"></td>
-  </tr>
-</table>
+<p>
+  <img src="docs/midia/corte-1.webp" width="32.4%" alt="CORTE-1: quem fala e sobre o quê">
+  <img src="docs/midia/corte-2.webp" width="32.4%" alt="CORTE-2: quem fala e sobre o quê">
+  <img src="docs/midia/corte-3.webp" width="32.4%" alt="CORTE-3: quem fala e sobre o quê">
+</p>
 
 Feito com o Clipline a partir de um podcast da NASA, em domínio público nos Estados Unidos. A NASA não endossa este projeto.
 -->
@@ -33,13 +31,13 @@ Feito com o Clipline a partir de um podcast da NASA, em domínio público nos Es
 
 ### Pelo Claude Code ou pelo Codex
 
-Abra um dos dois no seu computador, numa pasta vazia, e cole isto com o seu link. O resto do
-[que você precisa](#o-que-você-precisa) é instalado no caminho.
+Abra um dos dois no seu computador, numa pasta vazia, e cole isto com o seu link. O agente ajuda a
+instalar o resto [do que você precisa](#o-que-você-precisa).
 
 ```text
 Instale o Clipline nesta pasta: https://github.com/gabrielmrezende/clipline
-Siga o skills/preparar-ambiente/SKILL.md e me diga o que vai baixar, e o tamanho, antes de começar.
-Depois faça um corte deste episódio: https://www.youtube.com/watch?v=...
+Siga o skills/preparar-ambiente/SKILL.md. Antes de começar, me diga o que vai baixar e o
+tamanho. Depois faça um corte deste episódio: https://www.youtube.com/watch?v=...
 ```
 
 Na primeira vez que ele encontra um canal do YouTube, ele para e mostra como liberar, porque só você sabe se tem o direito
@@ -47,10 +45,8 @@ de usar aquele vídeo. Também dá para apontar um arquivo de vídeo do seu comp
 
 Para ter as skills em qualquer sessão, instale também o plugin:
 
-| | Comandos |
-|---|---|
-| Claude Code | `/plugin marketplace add gabrielmrezende/clipline` e depois `/plugin install clipline@clipline` |
-| Codex | `codex plugin marketplace add gabrielmrezende/clipline`; depois abra `/plugins` dentro do Codex e instale o Clipline |
+- Claude Code: `/plugin marketplace add gabrielmrezende/clipline` e depois `/plugin install clipline@clipline`
+- Codex: `codex plugin marketplace add gabrielmrezende/clipline`; depois abra `/plugins` dentro do Codex e instale o Clipline
 
 O chat comum do Claude e do ChatGPT, no navegador, não roda o Clipline: ele precisa trabalhar no seu computador.
 
@@ -90,7 +86,8 @@ Ou siga pelo terminal. Rodar de novo continua de onde parou:
 De oito a dez cortes por episódio, se você não pedir outro número. Cada um tem a própria pasta, com:
 
 - **O vídeo**, de 60 a 120 segundos por padrão. Começa e termina em frase inteira. Pausas longas, "hum" e palavras
-  repetidas saem, e tudo o que saiu fica numa lista.
+  repetidas saem, e tudo o que saiu fica numa lista. <!-- pendente: feat/instalar-sem-travar --><!--
+  Trocar "60 a 120" por "30 a 120". --><!-- /pendente -->
 - **Quem fala no quadro.** O Clipline acha os rostos, aproxima e segue quem está na tela. <!-- pendente: feat/quadro-cheio --><!--
   Quem fala pode ocupar a tela inteira. --><!-- /pendente -->
 - **Legenda no vídeo**, e uma cópia `.srt` que você pode editar. A palavra falada pode acender. <!-- pendente: feat/legenda-e-gancho --><!--
@@ -145,7 +142,8 @@ uma vez com `/hooks`. O plugin sozinho traz as skills, não a trava.
 
 - Windows 10 ou 11, ou Linux.
 - [Claude Code](https://claude.com/claude-code) ou [Codex](https://developers.openai.com/codex), com a sua conta.
-- Python 3.12 ou 3.13, Node.js 22.12 ou mais novo e ffmpeg.
+- Python 3.12 ou 3.13, Node.js 22.12 ou mais novo e ffmpeg. <!-- pendente: feat/instalar-sem-travar --><!--
+  Trocar por: Python, Node.js e ffmpeg, que o instalador se oferece para trazer se faltarem. --><!-- /pendente -->
 - Espaço em disco para o modelo de fala: cerca de 3 GB com placa NVIDIA, 1,5 GB sem.
 - Placa NVIDIA é opcional, e faz muita diferença na transcrição.
 

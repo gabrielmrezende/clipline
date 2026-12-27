@@ -66,6 +66,21 @@ Retângulos são comandos da CLI; hexágonos, decisões do agente; colchetes dup
 | React 18, TypeScript, React Router 7 e Vite 8 | Interface do painel |
 | pytest, Vitest e Playwright | Testes |
 
+A placa NVIDIA (CUDA 12) é opcional. O uso real, até aqui, foi numa RTX 4060 de 8 GB.
+
+### Créditos de terceiros
+
+| Item | Autor e licença | No repositório? |
+|---|---|---|
+| Músicas | Kevin MacLeod ([incompetech.com](https://incompetech.com)), CC BY 4.0 | Só o catálogo |
+| Fonte da legenda: Montserrat | Julieta Ulanovsky e colaboradores, SIL OFL 1.1 | Sim (`assets/fonts/`) |
+| Fonte do painel: Schibsted Grotesk | Bakken & Bæck para a Schibsted, SIL OFL 1.1 | Pelo npm (`@fontsource-variable`) |
+| YuNet e SFace | OpenCV Zoo, MIT e Apache 2.0 | Não |
+| Fotos | Wikimedia Commons, licença de cada arquivo, creditada nos posts | Não |
+
+O código adaptado de outros projetos está em [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md). As marcas do canal e a do
+clipline (`docs/marca/`) não fazem parte da licença do código.
+
 ## Estrutura do repositório
 
 ```text
