@@ -58,6 +58,9 @@ quadro = "Meu Podcast"              # nome do quadro quando você não diz
 
 Publicar não tem chave aqui, de propósito.
 
+Com o canal liberado, o `fazer` também lê, a cada 3 dias, quantas visualizações os cortes já publicados tiveram, e usa isso
+como indício na próxima escolha ([como](resultados.md)).
+
 ## Quem escolhe: o motor
 
 | Motor | Quando |

@@ -556,6 +556,24 @@ def _erro_de_configuracao() -> str | None:
 # --- agente: servidor MCP e revisão visual por IA ---------------------------------------------------------
 
 
+def _resultados(args) -> int:
+    """Quanto cada corte publicado rendeu. Só lê a lista pública do canal; não baixa vídeo nem entra em conta."""
+    from esteira import resultados
+
+    canal = args.canal or next(iter(config.atual().auto_canais), "")
+    if not canal:
+        print("Erro: diga o canal: clipline resultados https://www.youtube.com/@seucanal (ou ponha o ID dele em [automatico] "
+              "canais, no clipline.toml)", file=sys.stderr)
+        return 1
+    try:
+        achados = resultados.atualizar(Path(args.cortes).resolve() if args.cortes else CORTES, canal)
+    except entrada.ErroEntrada as erro:
+        print(f"Erro: {erro}", file=sys.stderr)
+        return 1
+    print(resultados.texto(achados))
+    return 0
+
+
 def _mcp(args) -> int:
     try:
         from esteira import mcp_servidor
@@ -589,6 +607,11 @@ def _revisao_visual(args) -> int:
 
 
 def _registrar_agente(comandos) -> None:
+    c = comandos.add_parser("resultados", help="quanto cada corte publicado rendeu, e o que isso ensina para a próxima escolha")
+    c.add_argument("canal", nargs="?", help="link do canal; sem ele, o primeiro de [automatico] canais")
+    c.add_argument("--cortes", help="pasta dos episódios (padrão: ../2 - Cortes)")
+    c.set_defaults(funcao=_resultados)
+
     c = comandos.add_parser("mcp", help="servidor MCP (stdio): a esteira como ferramentas para o agente, sem shell")
     c.add_argument("--cortes", help="pasta dos episódios (padrão: ../2 - Cortes)")
     c.set_defaults(funcao=_mcp)

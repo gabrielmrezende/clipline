@@ -21,6 +21,12 @@ episódio que o canal também publicou.
 2. Mostre à pessoa, em linguagem comum, as três ou quatro diferenças que mais aparecem na tela, cada uma com o número.
 3. Entregue a proposta de `clipline.toml` como está no arquivo. **Quem aplica é ela.**
 
+## O que os cortes daqui renderam
+
+`esteira resultados "https://www.youtube.com/@canal"` liga cada Short publicado ao corte que saiu da esteira e diz quantas
+vezes a mediana ele fez. Com 8 cortes no ar há uma semana, a escolha dos trechos já leva isso em conta sozinha
+(`docs/resultados.md`). Use quando a pessoa perguntar "qual foi melhor?" ou "o que funciona no meu canal?".
+
 ## Olhar de perto
 
 Os vídeos com `*` em `0 - Entrada/estilo/videos-medidos.md` são os mais vistos, os do meio e os menos vistos. Se o
