@@ -157,6 +157,14 @@ def test_som(medidas, estado, trecho):
     assert item.estado == estado and trecho in item.mensagem
 
 
+@pytest.mark.parametrize("volume, pico, estado", [
+    (-14.0, -1.4, OK), (-15.0, -1.4, OK), (-13.0, -1.4, OK), (-16.1, -1.5, FALHA), (-12.9, -1.4, FALHA), (-14.0, -0.7, AVISO)])
+def test_corte_nivelado_tem_de_sair_no_alvo(volume, pico, estado):
+    """O defeito real: -16,1 LUFS num canal com o volume em -14 passava como "volume -16,1"."""
+    item = conferencia.julgar_som({"lufs": volume, "pico": pico}, nivelado=True)[0]
+    assert item.estado == estado and (estado == OK or item.acao == "voz")
+
+
 def test_imagem_parada():
     assert conferencia.julgar_imagem({"preto": [], "parado": [(2.0, 6.0)]})[0].estado == AVISO
     assert conferencia.julgar_imagem({"preto": [], "parado": [(2.0, 14.0)]})[0].estado == FALHA

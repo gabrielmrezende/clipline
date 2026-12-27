@@ -47,6 +47,7 @@ LARGURA, ALTURA, FPS = 1080, 1920, 30
 ALVO_LUFS = -14.0
 ABAIXO_FALHA, ABAIXO_AVISO, ACIMA_AVISO, ACIMA_FALHA = 7.0, 4.0, 2.0, 4.0  # LU em relação ao alvo
 PICO_AVISO, PICO_FALHA = -0.5, 0.5  # dBTP
+MARGEM_NIVELADO, PICO_NIVELADO = 1.0, -1.0  # LU e dBTP; o corte em que a esteira nivela a voz tem de sair no alvo
 FAIXA_DINAMICA = 10.0  # LU
 PRETO_MINIMO = 0.4
 PARADO_AVISO, PARADO_FALHA = 3.0, 10.0
@@ -166,7 +167,9 @@ def medir_som(video: Path, duracao: float) -> dict[str, float]:
     return {nome: float(valores[-1]) for nome, valores in achados.items() if valores}
 
 
-def julgar_som(medidas: dict[str, float], alvo: float = ALVO_LUFS) -> list[Item]:
+def julgar_som(medidas: dict[str, float], alvo: float = ALVO_LUFS, nivelado: bool = False) -> list[Item]:
+    """`nivelado`: a esteira acerta a voz deste corte (`[voz] normalizar`, ou um conserto). Sem isso, o volume é o da
+    gravação, e só o que atrapalha quem ouve é problema."""
     volume, pico = medidas["lufs"], medidas["pico"]
     itens = []
     if volume < -50:
@@ -174,13 +177,16 @@ def julgar_som(medidas: dict[str, float], alvo: float = ALVO_LUFS) -> list[Item]
     diferenca = volume - alvo
     texto = f"a voz está {'baixa' if diferenca < 0 else 'alta'} demais ({volume:.1f} LUFS; o alvo é {alvo:g})"
     conserto = "nivele a voz: [voz] normalizar = true no clipline.toml vale para todos os cortes"
-    if diferenca < -ABAIXO_FALHA or diferenca > ACIMA_FALHA:
+    abaixo, acima = (MARGEM_NIVELADO, MARGEM_NIVELADO) if nivelado else (ABAIXO_FALHA, ACIMA_FALHA)
+    if nivelado:
+        texto, conserto = texto.replace(" demais", ""), "monte o corte de novo: a montagem acerta o volume"
+    if diferenca < -abaixo or diferenca > acima:
         itens.append(Item("som", FALHA, texto, conserto, acao="voz"))
-    elif diferenca < -ABAIXO_AVISO or diferenca > ACIMA_AVISO:
+    elif not nivelado and (diferenca < -ABAIXO_AVISO or diferenca > ACIMA_AVISO):
         itens.append(Item("som", AVISO, texto, conserto, acao="voz"))
     if pico > PICO_FALHA:
         itens.append(Item("som", FALHA, f"o som estoura (pico de {pico:.1f} dBTP)", conserto, acao="voz"))
-    elif pico > PICO_AVISO:
+    elif pico > (PICO_NIVELADO if nivelado else PICO_AVISO):
         itens.append(Item("som", AVISO, f"o som está perto de estourar (pico de {pico:.1f} dBTP)", conserto, acao="voz"))
     if medidas.get("variacao", 0.0) > FAIXA_DINAMICA:
         itens.append(Item("som", AVISO, f"a voz varia muito de volume ({medidas['variacao']:.0f} LU): partes baixas somem no celular", conserto))
@@ -686,7 +692,7 @@ def conferir_corte(
 
     def do_som() -> list[Item]:
         relatorio.medidas.update(medir_som(video, duracao))
-        return julgar_som(relatorio.medidas, receita.lufs or ajustes.voz_lufs)
+        return julgar_som(relatorio.medidas, receita.lufs or ajustes.voz_lufs, receita.lufs is not None or ajustes.normalizar_voz)
 
     def dos_rostos() -> list[Item]:
         deteccoes = rostos(video, duracao) if rostos else None

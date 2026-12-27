@@ -11,7 +11,7 @@ folha com 8 quadros, `trabalho/conferencia.jpg`, com os pontos ruins marcados em
 | Item | Falha | Aviso |
 |---|---|---|
 | Formato | não é 1080x1920 a 30 quadros, sem som, fim cortado | passa do limite dos Shorts |
-| Som | mais de 7 LU abaixo ou 4 acima do alvo, mudo, pico acima de +0,5 dBTP | 4 LU abaixo ou 2 acima, pico acima de -0,5, volume que varia mais de 10 LU |
+| Som | mudo, pico acima de +0,5 dBTP, ou mais de 1 LU longe do alvo (7 abaixo ou 4 acima num canal que não nivela a voz) | pico acima de -1 dBTP (-0,5 sem nivelar), volume que varia mais de 10 LU; sem nivelar, 4 LU abaixo ou 2 acima |
 | Imagem | tela preta de 0,4 s ou mais, parada por 10 s | parada por 3 s |
 | Rosto | sai pela borda em mais de 20% dos quadros com rosto | aparece em menos da metade do vídeo |
 | Quem fala | está na tela em menos de 90% da fala, ou some por mais de 1,5 s seguidos com a câmera do episódio mostrando essa pessoa | não dá para saber quem fala |
@@ -42,7 +42,7 @@ escolha e a folha de quadros, que o agente e você olham.
 No `fazer`, uma falha com conserto conhecido é refeita e conferida de novo, no máximo duas vezes:
 
 - tela preta, formato errado ou fim cortado: monta de novo;
-- voz fora do volume: nivela a voz só daquele corte;
+- voz fora do volume: monta de novo com a voz daquele corte nivelada, no `[voz] lufs` do canal (-14);
 - fala coberta pela música: baixa a música 4 dB;
 - ponta no meio da frase: encaixa na frase inteira;
 - quem fala fora da tela, rosto cortado, borrado ou debaixo da legenda, recorte que corre: só naquele plano, volta à faixa em

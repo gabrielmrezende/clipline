@@ -64,6 +64,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `[automatico] olhar`: o agente olha doze quadros do corte pronto e tira a imagem que não combina com a fala.
 
 ### Som
+- O corte nivelado sai no volume pedido: a montagem mede o som pronto, com a música, e acerta o que falta, com o pico abaixo
+  de -1 dBTP. Antes saía até 2 LU abaixo, e a conferência aprovava; agora ela aceita 1 LU para cada lado. Um corte antigo que
+  ficou baixo é acertado na próxima vez que o `fazer` passar por ele. Sem `normalizar`, nada muda.
 - O crédito da música sai no idioma do vídeo, também quando a esteira ou você muda só o volume, e a conferência aceita o
   mesmo crédito em qualquer idioma: título, autor e licença.
 - `[voz] normalizar`: todos os cortes saem no mesmo volume. `por_pessoa`: aproxima o volume de quem fala baixo.
