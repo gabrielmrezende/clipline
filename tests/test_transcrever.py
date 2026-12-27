@@ -222,7 +222,7 @@ def _sem_chamar():
 def test_escolher_modos(dispositivo, tem_gpu, primeiro):
     from esteira.transcrever import escolher_modos
 
-    assert escolher_modos(dispositivo, lambda: tem_gpu)[0] == primeiro
+    assert escolher_modos(dispositivo, lambda: tem_gpu, lambda: None)[0] == primeiro
 
 
 def test_cpu_e_cuda_explicitos_nao_consultam_a_gpu():
@@ -308,7 +308,7 @@ def test_cli_transcrever_escolhe_dispositivo_e_idioma(tmp_path, monkeypatch, cap
 def test_auto_com_gpu_guarda_a_cpu_de_reserva():
     from esteira.transcrever import MODOS, MODOS_CPU, escolher_modos
 
-    assert escolher_modos("auto", lambda: True) == MODOS + MODOS_CPU
+    assert escolher_modos("auto", lambda: True, lambda: None) == MODOS + MODOS_CPU
 
 
 def test_sem_cublas_o_auto_pula_para_a_cpu(tmp_path, capsys):

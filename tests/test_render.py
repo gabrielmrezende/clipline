@@ -588,3 +588,36 @@ def test_tela_dividida_com_um_quadro_so_e_erro(tmp_path):
 )
 def test_opcao_do_filtro_em_arquivo_pela_versao(versao, opcao):
     assert render.opcao_filtro_em_arquivo(versao) == opcao
+
+
+def _tela_gravada(caminho):
+    """Gravação de tela: só há quadro em 0 s (vermelho), 5 s (azul) e 9 s, com som o tempo todo."""
+    executar_ffmpeg([
+        "-y", "-f", "lavfi", "-i",
+        "color=c=red:s=640x360:r=1:d=12,drawbox=color=blue:t=fill:enable='gte(t,5)',select='eq(n,0)+eq(n,5)+eq(n,9)'",
+        "-f", "lavfi", "-i", "sine=frequency=440:duration=12", "-fps_mode", "vfr",
+        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", str(caminho),
+    ])
+    return caminho
+
+
+def test_quadro_parado_so_onde_falta_quadro(tmp_path):
+    from esteira.midia import quadro_parado
+
+    tela = _tela_gravada(tmp_path / "tela.mkv")
+    assert quadro_parado(tela, 2.0, 4.0) == 0.0 and quadro_parado(tela, 6.0, 11.0) == 5.0
+    assert quadro_parado(tela, 10.0, 11.5) == 9.0  # depois do último quadro
+    assert quadro_parado(_vermelho_e_azul(tmp_path / "camera.mp4"), 1.0, 3.0) is None
+
+
+def test_gravacao_de_tela_com_poucos_quadros_sai_inteira(tmp_path):
+    """O corte começa e termina longe de qualquer quadro novo: vale o que estava na tela."""
+    tela, saida = _tela_gravada(tmp_path / "tela.mkv"), tmp_path / "corte.mp4"
+    renderizar_final(Receita([(2.0, 4.0), (4.5, 8.0)], [], [], encerramento=False), tela, tmp_path, tmp_path, saida)
+    assert abs(sondar(saida).duracao - 5.5) < 0.1
+    for segundo, cor in ((0.0, 0), (1.9, 0), (2.4, 0), (2.7, 2), (5.4, 2)):
+        quadro = tmp_path / "q.png"
+        executar_ffmpeg(["-y", "-ss", str(segundo), "-i", str(saida), "-frames:v", "1", str(quadro)])
+        with Image.open(quadro) as imagem:
+            centro = imagem.convert("RGB").getpixel((540, 960))
+        assert centro.index(max(centro)) == cor, (segundo, centro)

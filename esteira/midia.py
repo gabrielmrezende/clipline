@@ -44,6 +44,9 @@ class Midia:
     fps: float = 0.0
 
 
+SEM_QUADRO = 0.4  # segundos sem quadro novo: um vídeo de câmera nunca fica tanto
+
+
 def _rodar(
     comando: list[str], cwd: Path | None, timeout: float | None = None
 ) -> subprocess.CompletedProcess:
@@ -82,6 +85,24 @@ def pico_de_audio(video: Path, duracao: float | None = None) -> float:
 
 LIMIAR_SILENCIO_DB = -35.0
 SILENCIO_MINIMO = 0.25
+
+
+def quadro_parado(video: Path, inicio: float, fim: float) -> float | None:
+    """O tempo do quadro que está na tela em `inicio`, se entre `inicio` e `fim` o vídeo passa um tempo sem quadro novo.
+
+    Gravação de tela e de chamada só grava quadro quando algo muda: um slide parado pode ficar 30 s sem nenhum. Quem corta
+    ali precisa começar a ler no quadro anterior e segurar cada um até o próximo. None: os quadros são regulares."""
+    resultado = _rodar([
+        binario("ffprobe"), "-v", "error", "-select_streams", "v:0", "-show_entries", "packet=pts_time",
+        "-read_intervals", f"{max(0.0, inicio):.3f}%{fim:.3f}", "-of", "csv=p=0", str(video)], None)
+    tempos = sorted(float(t) for t in re.findall(r"^-?\d+(?:\.\d+)?", resultado.stdout, re.MULTILINE))
+    if resultado.returncode != 0 or not tempos:
+        return None
+    na_tela = max((t for t in tempos if t <= inicio), default=tempos[0])
+    dentro = [t for t in tempos if na_tela <= t <= fim]
+    if all(b - a <= SEM_QUADRO for a, b in zip(dentro, [*dentro[1:], fim])):
+        return None
+    return na_tela
 
 
 def silencios(video: Path, inicio: float, fim: float) -> list[tuple[float, float]]:

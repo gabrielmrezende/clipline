@@ -197,6 +197,22 @@ def test_folhas_grandes_encolhem_ate_caber(tmp_path):
 # --- refazer e configuração ----------------------------------------------------------------------------------------
 
 
+def test_frase_do_meio_assunto_e_aparencia_chegam_ao_comando(servidor):
+    f = servidor()
+    f.refazer("Podcast 01 - Ana", 1, tirar_frases=["deixa eu\nbeber uma água", "--confirmar"], devolver_frases=["tudo"],
+              estilo="impacto", legenda_tamanho=120, legenda_altura=1100, gancho="Ninguém avisou", sem_gancho=False)
+    linha = f.computador.linhas[0]
+    assert linha[5:] == ["--legenda-tamanho=120", "--legenda-altura=1100", "--estilo=impacto", "--gancho=Ninguém avisou",
+                         "--tirar=deixa eu beber uma água", "--tirar=--confirmar", "--devolver=tudo"]
+    from esteira.cli import criar_parser
+
+    lido = criar_parser().parse_args(linha)
+    assert lido.tirar == ["deixa eu beber uma água", "--confirmar"] and lido.estilo == "impacto"  # o texto nunca vira opção
+    f = servidor()
+    f.fazer("Podcast 01 - Ana", sobre="impostos e pão")
+    assert f.computador.linhas[0][-1] == "--sobre=impostos e pão"
+
+
 def test_refazer_monta_a_linha(servidor):
     f = servidor()
     f.refazer("Podcast 01 - Ana", 1, inicio=2, fim=20.5, volume_db=-24, sem_imagens=True)

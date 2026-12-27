@@ -10,7 +10,7 @@ from esteira.enquadrar import TrechoVoz
 from esteira.dividida import intervalos_na_saida, legenda_no_meio, partir_legenda
 from esteira.legenda import escrever_ass, ocultar_durante
 from esteira.microfones import juntar_lados
-from esteira.midia import ErroMidia, executar_ffmpeg, pico_de_audio, sondar, versao_ffmpeg
+from esteira.midia import ErroMidia, executar_ffmpeg, pico_de_audio, quadro_parado, sondar, versao_ffmpeg
 from esteira.planos import PROPORCAO_PAINEL, Plano, dividir_em_segmentos, paineis, recorte_no_tempo
 from esteira.quadro import Fonte
 from esteira.quadro_filtros import filtro_do_quadro, so_no_quadro
@@ -130,17 +130,22 @@ def _filtro_das_falas(
 
 
 def _filtro_segmentos(
-    segmentos: list[tuple[float, float, Plano]], largura: int, altura: int, deslocamento: float, lados: str = ""
+    segmentos: list[tuple[float, float, Plano]], largura: int, altura: int, deslocamento: float, lados: str = "",
+    segurar: bool = False,
 ) -> list[str]:
-    """Os segmentos emendados: a imagem em [vprin] e o som em [abruto], os dois com a mesma conta de quadros."""
+    """Os segmentos emendados: a imagem em [vprin] e o som em [abruto], os dois com a mesma conta de quadros.
+    `segurar`: o vídeo tem buracos sem quadro novo, e cada quadro fica na tela até o próximo."""
     partes: list[str] = []
     imagens = ""
+    if segurar:
+        copias = "".join(f"[q{i}]" for i, n in enumerate(quadros_dos_segmentos(segmentos)) if n)
+        partes.append(f"[0:v]fps={QUADROS}:start_time=0,tpad=stop_mode=clone:stop=-1,split={copias.count('[')}{copias}")
     for i, ((de, ate, plano), n) in enumerate(zip(segmentos, quadros_dos_segmentos(segmentos))):
         if n == 0:  # menos de meio quadro
             continue
         a, b = de - deslocamento, ate - deslocamento
         partes.append(
-            f"[0:v]trim=start={max(0.0, a - FOLGA_DO_TRECHO):.3f}:end={b + FOLGA_DO_TRECHO:.3f},setpts=PTS-{a:.3f}/TB,"
+            f"[{f'q{i}' if segurar else '0:v'}]trim=start={max(0.0, a - FOLGA_DO_TRECHO):.3f}:end={b + FOLGA_DO_TRECHO:.3f},setpts=PTS-{a:.3f}/TB,"
             f"fps={QUADROS}:start_time=0,tpad=stop_mode=clone:stop={n},trim=end_frame={n}[t{i}]"
         )
         partes.append(_filtro_do_plano(f"t{i}", f"v{i}", plano, largura, altura, de, ate))
@@ -294,6 +299,9 @@ def renderizar_final(
     fim = sondar(cartao) if receita.encerramento else None
     faixas = receita.faixas
     deslocamento = max(0.0, faixas[0][0] - FOLGA_BUSCA)
+    parado = quadro_parado(video, faixas[0][0], faixas[-1][1])
+    if parado is not None:
+        deslocamento = max(0.0, min(deslocamento, parado - 0.05))
     divididas = [i for i in imagens if foto_em_cima.e_dividida(i)]
     segmentos = dividir_em_segmentos(faixas, receita.planos)
     segmentos = foto_em_cima.abrir_espaco(segmentos, divididas, Fonte(origem.largura, origem.altura))
@@ -303,7 +311,7 @@ def renderizar_final(
     ajustes = config.atual()
     visual = resolver(ajustes, receita.visual)
     lados = juntar_lados(video, faixas) if ajustes.voz_juntar_lados and origem.tem_audio else ""
-    partes = _filtro_segmentos(segmentos, origem.largura, origem.altura, deslocamento, lados)
+    partes = _filtro_segmentos(segmentos, origem.largura, origem.altura, deslocamento, lados, parado is not None)
     lufs = receita.lufs if receita.lufs is not None else ajustes.voz_lufs if ajustes.normalizar_voz else None
     curva = nivelar(video, faixas, vozes, lados)
     if curva:

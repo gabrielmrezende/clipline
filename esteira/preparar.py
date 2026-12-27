@@ -219,9 +219,9 @@ def _gpu(c: Computador) -> list[Tarefa]:
 
 
 def _modelo_de_transcricao(com_placa: bool) -> str:
-    from esteira.transcrever import escolher_modos
+    from esteira.transcrever import escolher_modos, memoria_livre
 
-    return escolher_modos("auto", tem_cuda=lambda: com_placa)[0][0]
+    return escolher_modos("auto", lambda: com_placa, lambda: memoria_livre("total"))[0][0]
 
 
 def _pesos(c: Computador, com_placa: bool) -> list[Tarefa]:

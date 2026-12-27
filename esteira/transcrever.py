@@ -2,6 +2,7 @@ import gc
 import json
 import os
 import re
+import subprocess
 import sys
 import sysconfig
 from collections.abc import Callable
@@ -9,7 +10,7 @@ from dataclasses import replace
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from esteira import fala, pesos
+from esteira import certeza, fala, pesos
 from esteira.modelos import Palavra
 
 MODOS = [
@@ -22,6 +23,9 @@ MODOS_CPU = [
     ("medium", "cpu", "int8"),
     ("small", "cpu", "int8"),
 ]
+# Memória livre na placa que cada modo pede, em MB (medido com 8 pedaços por vez, e uma folga). No Windows, quem passa do que
+# há não recebe erro: a placa usa a memória do computador, e a mesma transcrição leva dez vezes mais.
+MEMORIA = {MODOS[0]: 6400, MODOS[1]: 4700, MODOS[2]: 2800}
 DISPOSITIVOS = ("auto", "cuda", "cpu")
 FALTA_DE_MEMORIA = ("out of memory", "alloc_failed", "status_not_initialized", "bad_alloc", "cannot allocate memory")
 # A GPU aparece, mas falta a biblioteca do CUDA (cuBLAS/cuDNN) que o CTranslate2 carrega na hora de rodar: quem
@@ -145,14 +149,33 @@ def cuda_disponivel() -> bool:
         return False
 
 
-def escolher_modos(dispositivo: str, tem_cuda: Callable[[], bool] = cuda_disponivel) -> list[tuple[str, str, str]]:
-    """Os modos a tentar, do mais pesado ao mais leve. `cuda` é o de sempre; `auto` recua para a CPU sem GPU."""
+def memoria_livre(campo: str = "free") -> int | None:
+    """MB livres (ou, com "total", os que a placa tem) na primeira placa NVIDIA; None quando não dá para saber."""
+    try:
+        saida = subprocess.run(
+            ["nvidia-smi", f"--query-gpu=memory.{campo}", "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=10,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+        return int(saida.split()[0])
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        return None
+
+
+def _que_cabem(livre: int | None) -> list[tuple[str, str, str]]:
+    cabem = [m for m in MODOS if livre is None or MEMORIA[m] <= livre]
+    return cabem or MODOS[-1:]
+
+
+def escolher_modos(
+    dispositivo: str, tem_cuda: Callable[[], bool] = cuda_disponivel, livre: Callable[[], int | None] = memoria_livre,
+) -> list[tuple[str, str, str]]:
+    """Os modos a tentar, do mais pesado ao mais leve. `cuda` é o de sempre; `auto` pula o que não cabe na memória livre da
+    placa e recua para a CPU sem GPU."""
     if dispositivo not in DISPOSITIVOS:
         raise ValueError(f"dispositivo deve ser um destes: {', '.join(DISPOSITIVOS)}")
     if dispositivo == "cuda":
         return list(MODOS)
     if dispositivo == "auto" and tem_cuda():
-        return list(MODOS) + list(MODOS_CPU)  # a CPU fica de reserva se a biblioteca do CUDA falhar na hora
+        return _que_cabem(livre()) + list(MODOS_CPU)  # a CPU fica de reserva se a biblioteca do CUDA falhar na hora
     return list(MODOS_CPU)
 
 
@@ -202,7 +225,7 @@ def _escutar(
                 str(video), language=idioma, word_timestamps=True, vad_filter=True, batch_size=lote, **opcoes)
             blocos, total = [], getattr(info, "duration", 0) or 0
             for s in segmentos:
-                blocos.append([Palavra(p.word.strip(), p.start, p.end) for p in s.words])
+                blocos.append([Palavra(p.word.strip(), p.start, p.end, certeza=getattr(p, "probability", 1.0)) for p in s.words])
                 if progresso and total and s.words:
                     progresso(min(1.0, s.words[-1].end / total))
             return blocos
@@ -243,8 +266,8 @@ def transcrever(
         try:
             modelo = criar_modelo(modo)
             if idioma == fala.AUTO:
-                idioma, certeza = fala.descobrir(modelo, video)
-                fala.guardar(pasta, idioma, certeza)
+                idioma, seguranca = fala.descobrir(modelo, video)
+                fala.guardar(pasta, idioma, seguranca)
             blocos = _escutar(modelo, video, idioma, LOTES[modo[1]], progresso)
             break
         except (RuntimeError, MemoryError) as erro:
@@ -269,9 +292,13 @@ def transcrever(
         f"[{_tempo(b[0].inicio)}] " + " ".join(p.texto for p in b) for b in blocos if b
     ]
     _gravar(saida / "texto.md", "\n".join(linhas) + "\n")
-    _gravar(arquivo, json.dumps(
-        [{"texto": p.texto, "inicio": p.inicio, "fim": p.fim} for p in palavras], ensure_ascii=False, indent=0))
+    _gravar(arquivo, json.dumps([_como_dict(p) for p in palavras], ensure_ascii=False, indent=0))
     return palavras
+
+
+def _como_dict(p: Palavra) -> dict:
+    duvida = {"certeza": round(p.certeza, 2)} if p.certeza < certeza.DUVIDA else {}
+    return {"texto": p.texto, "inicio": p.inicio, "fim": p.fim, **duvida}
 
 
 def de_dez_em_dez(mostrar: Callable[[int], None]) -> Callable[[float], None]:

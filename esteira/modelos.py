@@ -7,6 +7,7 @@ class Palavra:
     inicio: float
     fim: float
     voz: str = field(default="", compare=False)  # da diarização, quando o episódio tem vozes.json
+    certeza: float = field(default=1.0, compare=False)  # quanto o Whisper confiou nela; só as duvidosas são gravadas
 
 
 @dataclass

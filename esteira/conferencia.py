@@ -21,7 +21,7 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
-from esteira import caminhos, conferir_quadro, config, fala, foto_em_cima, idiomas
+from esteira import caminhos, certeza, conferir_quadro, config, fala, foto_em_cima, idiomas
 from esteira.aparencia import resolver
 from esteira.caminhos import FONTES
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
@@ -545,6 +545,14 @@ def _rostos(video: Path, duracao: float) -> list | None:
 
 
 @lru_cache(maxsize=1)
+def _modos_da_escuta() -> tuple:
+    """Uma vez por programa: o próprio modelo carregado ocupa a placa, e a conta seguinte mandaria trocar por um menor."""
+    from esteira.transcrever import escolher_modos
+
+    return tuple(escolher_modos("auto"))
+
+
+@lru_cache(maxsize=1)
 def _whisper(modo):
     from esteira.transcrever import criar_whisper
 
@@ -556,7 +564,7 @@ def _ouvir(video: Path, duracao: float, com_tempos: bool = False) -> list | None
     None: ele não está instalado."""
     from importlib.util import find_spec
 
-    from esteira.transcrever import carregar_glossario, escolher_modos, transcrever
+    from esteira.transcrever import carregar_glossario, transcrever
 
     if find_spec("faster_whisper") is None:
         return None
@@ -565,9 +573,15 @@ def _ouvir(video: Path, duracao: float, com_tempos: bool = False) -> list | None
         audio = Path(pasta) / "corte.wav"
         executar_ffmpeg(["-t", f"{duracao:.3f}", "-i", str(video), "-vn", "-ac", "1", "-ar", "16000", str(audio)])
         nomes = carregar_glossario(glossario) if glossario.is_file() else []
-        palavras = transcrever(audio, Path(pasta), nomes, _whisper, modos=escolher_modos("auto"),
+        palavras = transcrever(audio, Path(pasta), nomes, _whisper, modos=list(_modos_da_escuta()),
                                idioma=fala.idioma())
     return palavras if com_tempos else [p.texto for p in palavras]
+
+
+def julgar_duvidas(palavras: list[Palavra], receita: Receita) -> list[Item]:
+    escrito = " ".join(linha for cue in receita.legenda for linha in cue.linhas)
+    duvidas = certeza.aviso_da_legenda(palavras, receita.faixas, escrito)
+    return [Item("duvidas", AVISO, duvidas, "corrija a palavra na aba da legenda, no painel")] if duvidas else []
 
 
 # --- a conferência ----------------------------------------------------------------------------------------------
@@ -728,6 +742,7 @@ def conferir_corte(
     _isolado(itens, "gancho-na-tela", lambda: na_tela.julgar_cartao(video, receita, visual, idioma, caixas, duracao))
     _isolado(itens, "pontas", lambda: julgar_pontas(ler_palavras(pasta), corte))
     _isolado(itens, "palavras", das_palavras)
+    _isolado(itens, "duvidas", lambda: julgar_duvidas(ler_palavras(pasta), receita))
     _isolado(itens, "gancho", lambda: julgar_gancho(receita.legenda, idioma))
     _isolado(itens, "ritmo", lambda: julgar_ritmo(receita, das_imagens, _maior_plano_do_canal()))
     _isolado(itens, "creditos", dos_creditos)

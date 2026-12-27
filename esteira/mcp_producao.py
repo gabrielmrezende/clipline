@@ -22,6 +22,8 @@ from typing import Annotated, Any
 from pydantic import Field
 
 from esteira import caminhos, conferencia, motor
+from esteira.aparencia import ALTURA_MAXIMA, ALTURA_MINIMA, ESTILOS, TAMANHO_MAXIMO, TAMANHO_MINIMO
+from esteira.cartao import GANCHO_MAXIMO
 from esteira.cortar import CORTE_MP4, TRABALHO
 from esteira.fazer import ERRO, ESPERANDO, FAZENDO, PASSOS, PRONTO, e_link, ler_andamento
 from esteira.imagens_no_video import no_corte
@@ -174,13 +176,15 @@ class Producao:
         quantos: Annotated[int | None, Field(description="Quantos cortes, no máximo. Vazio: os que forem bons.", ge=1, le=20)] = None,
         convidado: Annotated[str, Field(description="Nome do convidado, para a pasta do episódio.")] = "",
         quadro: Annotated[str, Field(description="Nome do quadro ou do podcast.")] = "",
+        sobre: Annotated[str, Field(description="Só trechos sobre isto, nas palavras da pessoa: \"impostos e pão\".")] = "",
     ) -> dict:
         """Do vídeo aos cortes prontos: transcreve, escolhe os trechos, enquadra, legenda, monta e confere. Começa (ou
         continua) o trabalho e volta logo; acompanhe com andamento. Baixa só de canal que o dono liberou no clipline.toml."""
         argumentos = ["fazer", self._alvo(alvo), "--motor=sessao", "--json"]
         if quantos:
             argumentos.append(f"--quantos={int(quantos)}")
-        argumentos += [f"--{nome}={valor.strip()}" for nome, valor in (("convidado", convidado), ("quadro", quadro)) if valor.strip()]
+        argumentos += [f"--{nome}={valor.strip()}" for nome, valor in (("convidado", convidado), ("quadro", quadro), ("sobre", sobre))
+                       if valor.strip()]
         return self._comecar(argumentos)
 
     @protegida
@@ -261,22 +265,34 @@ class Producao:
         sem_imagens: Annotated[bool, Field(description="Tira todas as imagens do corte.")] = False,
         tirar_imagens: Annotated[list[str] | None, Field(description="Chaves das imagens que saem (ex.: 0012-senado; veja ver_corte).")] = None,
         trocar_fotos: Annotated[dict[str, str] | None, Field(description="Chave da imagem e a nova busca de foto.")] = None,
+        tirar_frases: Annotated[list[str] | None, Field(description="Frases que saem do meio, inteiras e como foram ditas.")] = None,
+        devolver_frases: Annotated[list[str] | None, Field(description="Frases tiradas que voltam, ou \"tudo\".")] = None,
+        estilo: Annotated[str, Field(description=f"Aparência da legenda: {', '.join(ESTILOS)}.")] = "",
+        legenda_tamanho: Annotated[int | None, Field(description=f"Em por cento, de {TAMANHO_MINIMO} a {TAMANHO_MAXIMO}.")] = None,
+        legenda_altura: Annotated[
+            int | None, Field(description=f"Onde começa, em pixels do topo: {ALTURA_MINIMA} a {ALTURA_MAXIMA}; menor sobe.")] = None,
+        gancho: Annotated[
+            str, Field(description=f"Frase escrita na tela no começo, fiel à fala, até {GANCHO_MAXIMO} letras.")] = "",
+        sem_gancho: Annotated[bool, Field(description="Tira a frase escrita no começo.")] = False,
     ) -> dict:
-        """Muda um corte que ficou pronto: começo e fim, música ou imagens. Só mexe no que o automático fez: corte que o dono
+        """Muda um corte que ficou pronto: começo e fim, uma frase do meio, música, imagens ou aparência da legenda. Só mexe no que o automático fez: corte que o dono
         mudou, aprovou ou agendou é recusado. Os textos das redes mudam com gravar_post."""
         pasta = self._escrita(self._pasta(episodio))
         self._corte(pasta, numero)
         argumentos = ["refazer", str(pasta), f"--numero={int(numero)}", "--motor=sessao", "--json"]
         numeros = (("inicio", inicio), ("fim", fim), ("volume", volume_db))
         argumentos += [f"--{nome}={float(valor)}" for nome, valor in numeros if valor is not None]
-        if clima.strip():
-            argumentos.append(f"--clima={clima.strip()}")
-        if sem_imagens:
-            argumentos.append("--sem-imagens")
+        argumentos += [f"--{nome}={int(valor)}" for nome, valor in (
+            ("legenda-tamanho", legenda_tamanho), ("legenda-altura", legenda_altura)) if valor is not None]
+        argumentos += [f"--{nome}={valor.strip()}" for nome, valor in (
+            ("clima", clima), ("estilo", estilo), ("gancho", gancho)) if valor.strip()]
+        argumentos += [f"--{nome}" for nome, ligado in (("sem-imagens", sem_imagens), ("sem-gancho", sem_gancho)) if ligado]
+        argumentos += [f"--tirar={' '.join(frase.split())}" for frase in tirar_frases or [] if frase.strip()]
+        argumentos += [f"--devolver={' '.join(frase.split())}" for frase in devolver_frases or [] if frase.strip()]
         argumentos += [f"--tirar-imagem={chave}" for chave in tirar_imagens or []]
         argumentos += [f"--foto={chave}={busca}" for chave, busca in (trocar_fotos or {}).items()]
         if len(argumentos) == 5:
-            raise ErroFerramenta("diga o que mudar: começo, fim, música ou imagens")
+            raise ErroFerramenta("diga o que mudar: começo, fim, frase, música, imagens ou aparência")
         return self._comecar(argumentos)
 
     @protegida

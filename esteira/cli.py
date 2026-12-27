@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from esteira.argumentos import SemAbreviar
-from esteira import agente, canal, caminhos, config, contrato, diagnostico, entrada, falantes, preparar, vigia_comandos
+from esteira import agente, canal, caminhos, certeza, config, contrato, diagnostico, entrada, falantes, preparar, vigia_comandos
 
 from esteira.aparencia import ESTILOS
 from esteira.caminhos import CONTEXTO, CORTES, MUSICAS, EscritaProibida, garantir_escrita
@@ -53,6 +53,8 @@ def _transcrever(args) -> int:
                            idioma=config.atual().transcricao_idioma,
                            progresso=de_dez_em_dez(lambda n: print(f"Transcrever a fala: {n}%", flush=True)))
     print(f"{len(palavras)} palavras em {pasta / 'transcricao'}")
+    if aviso := certeza.aviso(palavras):
+        print(f"Aviso: {aviso}.")
     return 0
 
 

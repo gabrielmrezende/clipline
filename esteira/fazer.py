@@ -19,8 +19,8 @@ from datetime import datetime
 from pathlib import Path
 
 from esteira import (
-    assunto, autoria, caminhos, config, diagnostico, entrada, escolha, escolha_dos_cortes, fala, julgamento, motor as motores, nomes,
-    preparar, recomecos,
+    assunto, autoria, caminhos, certeza, config, diagnostico, entrada, escolha, escolha_dos_cortes, fala, julgamento,
+    motor as motores, nomes, preparar, recomecos,
 )
 from esteira.agente import ErroAgente
 from esteira.citacoes import ASPAS_DUPLAS
@@ -497,6 +497,8 @@ def _transcricao(r: Rodada) -> None:
         from esteira.transcrever import de_dez_em_dez
 
         r.deps.transcrever(r.video, r.pasta, de_dez_em_dez(lambda n: r.andamento.passo("transcricao", f"{n}%")))
+        if aviso := certeza.aviso(ler_palavras(r.pasta)):
+            r.andamento.aviso(aviso)
     if not (r.pasta / "transcricao" / "vozes.json").is_file() and not (r.pasta / "aprovados.json").is_file():
         from esteira.vozes import ErroVozes
 

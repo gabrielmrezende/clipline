@@ -11,7 +11,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import date
 from pathlib import Path
 
-from esteira import assunto, caminhos, config, escolha, fala, idiomas, nomes, recomecos
+from esteira import assunto, caminhos, certeza, config, escolha, fala, idiomas, nomes, recomecos
 from esteira.agente import LIMITE_TRANSCRICAO, _contexto
 from esteira.citacoes import ASPAS_DUPLAS, achar, citacoes_falsas
 from esteira.contrato import LIMITE_DO_GANCHO, conferir_aprovados, conferir_pedidos
@@ -23,6 +23,7 @@ from esteira.pedidos import MAXIMO_ESCOLHAS, Momento, validar_pedidos
 from esteira.publicar.post import LIMITE_TITULO, Textos, conferir_textos
 from esteira.receita import Musica
 from esteira.textos import fala_da_legenda, problemas_com_a_fala
+from esteira.transcrever import ler_palavras
 
 SKILLS = caminhos.AUTOMACAO / "skills"  # a fonte; .claude/skills e .agents/skills são cópias
 CRITERIOS = {"gancho": "gancho", "autonomia": "autonomia", "clareza": "clareza", "contexto": "risco de contexto",
@@ -94,6 +95,13 @@ class Escolhidos:
     avisos: list[str] = field(default_factory=list)  # o que a pessoa precisa conferir nos cortes que entraram
 
 
+def _palavras_ouvidas(pasta: Path) -> list[Palavra]:
+    try:
+        return ler_palavras(pasta)
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
 @fala.no_idioma_do_episodio
 def pergunta_cortes(
     pasta: Path, minimo: float, maximo: float, quantos: int | None = None, contexto: Path | None = None, sobre: str = "",
@@ -131,6 +139,7 @@ foi dito no corte, com as mesmas palavras."""
 Em <resultados> está o que este público já assistiu, em relação à mediana do canal. Use como indício do tipo de abertura,
 de duração e de assunto que prende aqui. É pouca amostra: não troque um trecho forte por um fraco só porque parece com um
 que foi bem, e nada ali justifica mudar o sentido da fala."""
+    tarefa += certeza.para_o_agente(_palavras_ouvidas(pasta))
     tarefa += assunto.TAREFA if sobre else ""
     resposta = f"""{{"cortes": [{{"titulo": "até {LIMITE_TITULO} caracteres", "inicio": 724.1, "fim": 801.4,
   "clima": "{'|'.join(CLIMAS_VALIDOS)}", "instagram": true,
