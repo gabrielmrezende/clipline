@@ -389,11 +389,14 @@ def test_o_modelo_recebe_a_lingua_e_a_semente(tmp_path, monkeypatch):
         OfflineTtsSupertonicModelConfig=ajustes, OfflineTts=lambda c: SimpleNamespace(generate=gerar)))
     monkeypatch.setattr(voz, "disponivel", lambda: True)
     monkeypatch.setattr(voz, "faltam", lambda qual: 0)
+    comprida = "Uma frase comprida o bastante para sair no ritmo normal da voz."
     for idioma in IDIOMAS:
-        narrar("Ok.", f"{idioma}-m2", tmp_path / "n.wav", 1.2)
+        narrar(comprida, f"{idioma}-m2", tmp_path / "n.wav", 1.2)
     assert [p.extra["lang"] for _, p in pedidos] == list(IDIOMAS)
     assert {(p.sid, p.extra["seed"], round(p.speed, 3)) for _, p in pedidos} == {
         (6, str(voz.SEMENTE), round(1.2 * voz.RITMO, 3))}
+    narrar("Empieza hoy.", "es-m2", tmp_path / "n.wav")  # a curta sai mais devagar, para não engolir o fim
+    assert pedidos[-1][1].speed == pytest.approx(voz.RITMO * 0.75)
 
 
 def test_importar_o_modulo_nao_puxa_o_pacote_opcional():
