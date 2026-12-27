@@ -97,6 +97,7 @@ class Config:
     auto_imagens_ia: bool = False  # gerar imagem de IA sem aprovar cada prompt, dentro do teto
     auto_teto_ia_usd: float = 0.0  # gasto máximo com imagem de IA por episódio, em dólares
     auto_olhar: bool = True  # o agente vê cada corte pronto e tira a imagem que não combina com a fala
+    auto_recomecos: bool = False  # tirar sozinho o começo de frase que a pessoa repete ("eu acho que, eu acho que...")
     auto_quadro: str = "Episódio"  # nome do quadro quando o pedido não diz
     auto_motor: str = ""  # "claude", "codex", "sessao" ou "" (o que houver)
     auto_modelo: str = ""  # modelo do motor; "" = o padrão dele
@@ -138,7 +139,7 @@ SECOES.update({("transcricao", "idioma"): "transcricao_idioma", ("imagens", "lic
 SECOES.update({("imagens", "disposicao"): "imagens_disposicao", ("imagens", "busca"): "imagens_busca", ("imagens", "recorte"): "imagens_recorte"})
 SECOES.update({
     ("automatico", chave): f"auto_{chave}"
-    for chave in ("canais", "fotos_livres", "imagens_ia", "teto_ia_usd", "olhar", "quadro", "motor", "modelo")
+    for chave in ("canais", "fotos_livres", "imagens_ia", "teto_ia_usd", "olhar", "recomecos", "quadro", "motor", "modelo")
 })
 SECOES.update({("vigia", chave): f"vigia_{chave}" for chave in ("por_dia", "minimo_minutos")})
 SECOES.update({("aviso", chave): f"aviso_{chave}" for chave in ("ntfy", "servidor", "mostrar_nome")})

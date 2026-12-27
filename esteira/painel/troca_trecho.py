@@ -27,7 +27,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
-from esteira import autoria
+from esteira import autoria, nomes as nomes_certos, tiradas
 from esteira.aprovacao import EXTENSOES_VIDEO, da_esteira
 from esteira import config, fala
 from esteira.caminhos import EscritaProibida, garantir_escrita, gravar_atomico
@@ -393,9 +393,10 @@ def prever(
     except (OSError, ValueError, KeyError, TypeError):
         previsao.avisos.append("montagem.json ilegível: a música, a legenda e as imagens não puderam ser conferidas.")
         return previsao
-    faixas_novas, _ = planejar_limpeza(palavras, inicio, fim)  # as pausas com som só mudam os tempos, não o texto
+    # as pausas com som só mudam os tempos, não o texto
+    faixas_novas, _ = planejar_limpeza(palavras, inicio, fim, tiradas=tiradas.valendo(trabalho))
     _prever_musica(receita.musica, previsao)
-    _prever_legenda(palavras, corte, receita, faixas_novas, inicio, fim, nomes, previsao)
+    _prever_legenda(trabalho, palavras, corte, receita, faixas_novas, inicio, fim, nomes, previsao)
     _prever_momentos(trabalho, receita.faixas, faixas_novas, inicio, fim, previsao)
     enquadramento = aviso_de_enquadramento(trabalho, corte.numero, inicio, fim)
     if enquadramento:
@@ -419,16 +420,17 @@ def _prever_musica(musica, previsao: Previsao) -> None:
         )
 
 
-def _prever_legenda(palavras, corte, receita, faixas_novas, inicio, fim, nomes, previsao: Previsao) -> None:
+def _prever_legenda(trabalho, palavras, corte, receita, faixas_novas, inicio, fim, nomes, previsao: Previsao) -> None:
     if nomes is None:
         previsao.avisos.append("Glossário ilegível: as correções da legenda não puderam ser conferidas.")
         return
-    geradas = cues_da_receita(palavras, corte, receita, nomes)
+    geradas = nomes_certos.reaplicar(trabalho, cues_da_receita(palavras, corte, receita, nomes))
     correcoes = correcoes_da_legenda(receita.legenda, geradas)
     if not correcoes:
         previsao.resumo.append("A legenda é gerada de novo (não há telas corrigidas no painel).")
         return
-    _, perdidas = reaplicar_correcoes(cues_geradas(palavras, inicio, fim, faixas_novas, nomes, receita.visual), correcoes)
+    novas = nomes_certos.reaplicar(trabalho, cues_geradas(palavras, inicio, fim, faixas_novas, nomes, receita.visual))
+    _, perdidas = reaplicar_correcoes(novas, correcoes)
     mantidas = len(correcoes) - len(perdidas)
     if mantidas:
         verbo = "volta" if mantidas == 1 else "voltam"
@@ -793,7 +795,7 @@ class _Troca:
         aprovados = self.pasta / "aprovados.json"
         guarda.guardar(
             aprovados, trabalho / ALERTAS_PLANOS, trabalho / NOME_ARQUIVO, trabalho / "registro.json",
-            trabalho / "legenda.srt", trabalho / "edicoes.md",
+            trabalho / "legenda.srt", trabalho / "edicoes.md", trabalho / tiradas.ARQUIVO,
             self.pasta_corte / "post.md", trabalho / autoria.ARQUIVO, trabalho / CREDITOS_DO_POST,
         )
         guardou_uso = guarda.guardar_uso(self.pasta_musicas, f"{self.pasta.name}/{self.pasta_corte.name}")
@@ -801,9 +803,10 @@ class _Troca:
         if montado and not guarda.por_de_lado_o_video():
             raise _Falhou(VIDEO_ABERTO)
         progresso("Preparando o trecho novo…")
-        copiar_aprovados(self.pasta, conteudo, agora, self.base, guarda)
         novo = self.novo
-        gravar_atomico(aprovados, aprovados_com_trecho(conteudo, novo.numero, novo.inicio, novo.fim), newline="\n")
+        if novo != self.corte:  # tirar uma frase do meio não muda o aprovados.json
+            copiar_aprovados(self.pasta, conteudo, agora, self.base, guarda)
+            gravar_atomico(aprovados, aprovados_com_trecho(conteudo, novo.numero, novo.inicio, novo.fim), newline="\n")
         self._deslocar_alertas_dos_planos()
         resultado = preparar(self.pasta, novo.numero, self.nomes)
         if not str(resultado).startswith("ok"):
@@ -838,6 +841,7 @@ class _Troca:
         """Depois do preparar: música, legenda corrigida e momentos de imagem voltam. (avisos, música mantida)."""
         receita = ler_receita(self.trabalho)
         avisos, musica_mantida, musica_nova = self._musica(receita, guarda, guardou_uso)
+        nomes_certos.reaplicar_no_corte(self.trabalho, receita)
         receita.legenda, perdidas = reaplicar_correcoes(receita.legenda, self._correcoes())
         avisos += [f"Correção da legenda que saiu do corte: “{' / '.join(linhas)}”." for linhas in perdidas]
         gravar_receita(self.trabalho, receita)
@@ -871,7 +875,8 @@ class _Troca:
 
     def _correcoes(self) -> list[tuple[list[str], list[str]]]:
         antiga = self.receita_antiga
-        return correcoes_da_legenda(antiga.legenda, cues_da_receita(self.palavras, self.corte, antiga, self.nomes))
+        geradas = nomes_certos.reaplicar(self.trabalho, cues_da_receita(self.palavras, self.corte, antiga, self.nomes))
+        return correcoes_da_legenda(antiga.legenda, geradas)
 
     def _momentos(self, guarda: _Guarda, faixas_novas: list[tuple[float, float]]) -> list[str]:
         arquivo = self.trabalho / PEDIDOS
@@ -884,6 +889,9 @@ class _Troca:
             momentos, self.receita_antiga.faixas, faixas_novas, self.novo.inicio, self.novo.fim
         )
         avisos = [f"Momento de imagem fora do trecho novo, descartado: {rotulo}." for rotulo in saidos]
+        novos, na_frase = tiradas.acertar_momentos(momentos, novos, tiradas.ler(self.trabalho), chave_momento,
+                                                   lambda t: no_corte(t, faixas_novas))
+        avisos += [f"A imagem “{nome}” saiu junto com a frase em que aparecia." for nome in na_frase]
         imagens = self.pasta_corte / IMAGENS_SUGERIDAS
         existentes = {a.name for a in imagens.iterdir() if a.is_file()} if imagens.is_dir() else set()
         sugeridas = _ler_sugeridas(self.trabalho)

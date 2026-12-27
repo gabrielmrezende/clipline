@@ -470,7 +470,8 @@ def _fazer(args) -> int:
         return 2
     ajustes = config.atual()
     escolhido = motor.Motor(motor.escolher(args.motor or "", ajustes.auto_motor), args.modelo or ajustes.auto_modelo)
-    opcoes = fazer.Opcoes(args.quadro or "", args.numero, args.convidado or "", args.quantos, args.pessoas, args.fotos_livres)
+    opcoes = fazer.Opcoes(args.quadro or "", args.numero, args.convidado or "", args.quantos, args.pessoas, args.fotos_livres,
+                          sobre=args.sobre)
     avisar = (lambda texto: print(texto, file=sys.stderr, flush=True)) if args.json else (lambda texto: print(texto, flush=True))
     comecou = time.monotonic()
     resultado = fazer.fazer(args.alvo, escolhido, opcoes, avisar=avisar)
@@ -505,7 +506,8 @@ def _refazer(args) -> int:
             pedido = ajustes.ler_ajuste(
                 {"inicio": args.inicio, "fim": args.fim, "clima": args.clima, "volume_db": args.volume,
                  "sem_imagens": args.sem_imagens, "tirar_imagens": args.tirar_imagem, "trocar_fotos": fotos,
-                 "visual": {c: v for c, v in visual.items() if v is not None}},
+                 "visual": {c: v for c, v in visual.items() if v is not None},
+                 "tirar_frases": args.tirar, "devolver_frases": args.devolver},
                 {chave_momento(m) for m in momentos})
         except ajustes.ErroAjuste as erro:
             print(f"Erro: {erro}", file=sys.stderr)
@@ -878,6 +880,7 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--numero", type=_positivo, help="número do episódio (padrão: o próximo do quadro)")
     c.add_argument("--convidado", help="quem ou o que dá nome à pasta (padrão: o título do vídeo)")
     c.add_argument("--quantos", type=_positivo, help="quantos cortes (padrão: 8 a 10)")
+    c.add_argument("--sobre", metavar="ASSUNTO", help='só trechos sobre isto: "impostos e pão" ("" volta aos melhores trechos)')
     c.add_argument("--pessoas", type=_positivo, help="quantas falam no vídeo (sem isso, a esteira conta; com o "
                    "pyannote, 3)")
     c.add_argument("--motor", choices=["claude", "codex", "sessao"],
@@ -897,6 +900,9 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--fim", type=float)
     c.add_argument("--clima", help="outra música, deste clima")
     c.add_argument("--volume", type=float, help="volume da música em dB (-30 a -18)")
+    c.add_argument("--tirar", action="append", metavar="FRASE",
+                   help='tira do meio uma frase inteira, como foi dita (repita para mais de uma): "a frase"')
+    c.add_argument("--devolver", action="append", metavar="FRASE", help='traz de volta uma frase tirada, ou "tudo"')
     c.add_argument("--tirar-imagem", action="append", metavar="CHAVE", help="ex.: 0012-senado (ver imagens-sugeridas/)")
     c.add_argument("--sem-imagens", action="store_true")
     c.add_argument("--foto", action="append", metavar="CHAVE=BUSCA", help="procura outra foto para esse momento")

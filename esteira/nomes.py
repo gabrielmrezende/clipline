@@ -411,6 +411,27 @@ def ja_trocados(trabalho: Path) -> list[Par]:
     return [Par(t["ouvido"], t["certo"], t.get("completo") or t["certo"]) for t in _gravadas(trabalho)]
 
 
+def reaplicar(trabalho: Path, cues: list[Cue]) -> list[Cue]:
+    """Os nomes já confirmados neste corte, em telas geradas de novo da transcrição (que continua com o erro)."""
+    return _de_novo(trabalho, cues)[0]
+
+
+def _de_novo(trabalho: Path, cues: list[Cue]) -> tuple[list[Cue], list[dict]]:
+    trocas = []
+    for t in sorted(_gravadas(trabalho), key=lambda t: -len(t["ouvido"].split())):
+        feito = trocar_na_legenda(cues, Par(t["ouvido"], t["certo"], t.get("completo") or t["certo"]))
+        if feito is not None and feito[1]:
+            cues = feito[0]
+            trocas.append({**t, "tempos": feito[1]})
+    return cues, trocas
+
+
+def reaplicar_no_corte(trabalho: Path, receita: Receita) -> None:
+    """O mesmo, num corte preparado de novo. O nomes.json não muda: uma frase devolvida traz o nome de volta."""
+    receita.legenda, trocas = _de_novo(trabalho, receita.legenda)
+    _anotar_nas_edicoes(Path(trabalho) / EDICOES, trocas)
+
+
 def corrigir(trabalho: Path, receita: Receita, decisoes: list[Decisao], base: Path) -> list[Par]:
     """Troca na receita e no legenda.srt, e deixa escrito o que mudou, onde e por quê (nomes.json e edicoes.md)."""
     if not decisoes:

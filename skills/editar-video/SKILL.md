@@ -18,6 +18,8 @@ esteira fazer "<link, arquivo ou pasta do episódio>" --motor sessao
 
 - **Não pergunte nada antes.** Quadro, número e convidado saem do título ou da configuração. Se a pessoa disse, passe
   `--quadro`, `--numero`, `--convidado`, `--quantos`.
+- **Pediu cortes sobre um assunto?** `--sobre "impostos e pão"`, com as palavras dela. Se o comando disser que não achou o
+  assunto, diga isso a ela; não troque o assunto por conta própria.
 - Transcrever e montar levam minutos: rode em segundo plano, se puder, e conte o andamento em linguagem comum.
 
 | Código | O que fazer |
@@ -34,6 +36,10 @@ precisa ler mais nada.
 ```
 esteira refazer "<pasta do episódio>" --numero 3 "começa mais tarde e tira a foto do Senado"
 ```
+
+Para tirar uma frase do meio, use a frase como foi dita: `--tirar "deixa eu beber uma água"` (pode repetir). Só sai frase
+inteira ou começo repetido, e nunca negação nem ressalva. Leia a emenda que o comando mostra: se o sentido mudou, desfaça
+com `--devolver "a mesma frase"` e avise a pessoa.
 
 Passe o que a pessoa disse, com as palavras dela. O `refazer` também pode parar com o código 3 e uma pergunta em
 `<episódio>/agente/`: responda como na tabela acima e rode **o mesmo comando**, com o mesmo texto. Se o comando recusar porque o corte já foi mexido ou aprovado, diga que

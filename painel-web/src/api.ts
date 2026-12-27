@@ -663,6 +663,9 @@ export interface EpisodioDaTela {
   duracao: number;
   cortes: CorteDaFita[];
   aviso: string | null;
+  /** O assunto pedido, e o que dele não apareceu na conversa. */
+  sobre: string;
+  sem_assunto: string[];
   /** Fotos já escolhidas pelo agente que ainda não foram baixadas: falta o ok do dono. */
   fotos_esperando: number;
   /** Cortes aprovados que esperam uma data, e cortes que já têm algo na fila de publicação. */
@@ -687,6 +690,9 @@ export interface PedidoFazer {
   mensagem: string;
   episodio: string;
   fotos: boolean;
+  quantos: number | null;
+  /** O assunto pedido; vazio sem assunto. */
+  sobre: string | null;
 }
 
 export interface Inicio {
@@ -712,8 +718,8 @@ export interface Conferencia {
 
 export const lerInicio = () => pedir<Inicio>("/api/inicio");
 export const consultarVideo = (alvo: string) => enviarJson<VideoLido>("/api/fazer/consultar", "POST", { alvo });
-export const pedirCortes = (alvo: string, quantos: number | null, direito: boolean, fotos: boolean) =>
-  enviarJson<PedidoFazer>("/api/fazer", "POST", { alvo, quantos, direito, fotos });
+export const pedirCortes = (alvo: string, quantos: number | null, direito: boolean, fotos: boolean, sobre: string) =>
+  enviarJson<PedidoFazer>("/api/fazer", "POST", { alvo, quantos, direito, fotos, sobre });
 export const pararFazer = (id: string) =>
   enviarJson<PedidoFazer>(`/api/fazer/${encodeURIComponent(id)}/parar`, "POST", { confirmado: true });
 export const continuarEpisodio = (ep: string, fotos = false) =>
@@ -722,6 +728,24 @@ export const lerConferencia = (ep: string, n: number | string) =>
   pedir<Conferencia>(`${caminhoCorte(ep, n)}/conferencia`);
 export const refazerCorte = (ep: string, n: number | string, pedido: { botao: string } | { texto: string }) =>
   enviarJson<Pedido>(`${caminhoCorte(ep, n)}/refazer`, "POST", pedido);
+/** Uma frase do corte; os tempos são do episódio, menos `em`, que é do vídeo pronto. */
+export interface FraseDoCorte {
+  inicio: number;
+  fim: number;
+  texto: string;
+  /** Já foi tirada do corte e pode voltar. */
+  fora: boolean;
+  em: number | null;
+  /** Por que ela não pode sair; vazio quando pode. */
+  porque_fica: string;
+  /** O começo que a pessoa repetiu e que pode sair sozinho. */
+  recomeco: { inicio: number; fim: number; texto: string } | null;
+}
+export type PedidoFrases = { tirar: [number, number][] } | { devolver: [number, number][] };
+export const lerFrases = (ep: string, n: number | string) =>
+  pedir<{ frases: FraseDoCorte[] }>(`${caminhoCorte(ep, n)}/frases`).then((r) => r.frases);
+export const mudarFrases = (ep: string, n: number | string, corpo: PedidoFrases) =>
+  enviarJson<Pedido>(`${caminhoCorte(ep, n)}/frases`, "POST", { confirmado: true, ...corpo });
 export const urlDaCapa = (ep: string, n: number | string, versao: string) =>
   `${caminhoCorte(ep, n)}/capa?v=${encodeURIComponent(versao)}`;
 /** 1:32:10, ou 4:05 quando não chega a uma hora. */

@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from esteira import autoria, caminhos, config, fala, julgamento, mudar_visual, pedidos_visuais
+from esteira import autoria, caminhos, config, fala, julgamento, mudar_visual, pedidos_visuais, tiradas, tirar
 from esteira.aparencia import ALTURA_MAXIMA, ALTURA_MINIMA, ESTILOS, LEGENDAS, TAMANHO_MAXIMO, TAMANHO_MINIMO, resolver
 from esteira.agente import ErroAgente
 from esteira.cartao import GANCHO_MAXIMO
@@ -38,6 +38,9 @@ from esteira.transcrever import carregar_glossario, ler_palavras
 CAMPOS_DE_TEXTO = ("youtube_titulo", "youtube_descricao", "instagram", "tiktok")
 CONTEXTO_DO_PEDIDO = 45.0  # segundos antes e depois do corte que o motor lê para mudar o começo ou o fim
 TIRADA = "tirada a pedido"
+FRASES = """
+"tirar_frases": ["a frase inteira, copiada da fala"] corta do meio só frase inteira, ou o começo que a pessoa repetiu em
+seguida; negação e ressalva não saem. "devolver_frases": ["a frase"] traz de volta uma já tirada."""
 
 
 class ErroAjuste(ValueError):
@@ -55,6 +58,8 @@ class Ajuste:
     trocar_fotos: dict[str, str] = field(default_factory=dict)  # chave do momento -> nova busca
     textos: dict[str, str] = field(default_factory=dict)
     visual: dict = field(default_factory=dict)  # legenda, estilo e gancho na tela: os campos de aparencia.CAMPOS_DO_CORTE
+    tirar_frases: tuple[tirar.Alvo, ...] = ()  # a frase como foi dita, ou o começo e o fim dela no episódio
+    devolver_frases: tuple[tirar.Alvo, ...] = ()
 
     @property
     def muda_o_video(self) -> bool:
@@ -82,6 +87,13 @@ def _numero(dados: dict, campo: str) -> float | None:
     return float(valor)
 
 
+def _frases(dados: dict, campo: str) -> tuple[str, ...]:
+    lista = dados.get(campo) or []
+    if not isinstance(lista, list) or not all(isinstance(f, str) and f.strip() for f in lista):
+        raise ErroAjuste(f"{campo} precisa ser uma lista de frases")
+    return tuple(lista)
+
+
 def ler_ajuste(dados: dict, chaves: set[str]) -> Ajuste:
     """O ajuste a partir de JSON, conferido. `chaves`: os momentos de imagem que o corte tem."""
     if dados.get("nao_da"):
@@ -106,7 +118,8 @@ def ler_ajuste(dados: dict, chaves: set[str]) -> Ajuste:
     if problemas := mudar_visual.problemas(visual):
         raise ErroAjuste("; ".join(problemas))
     return Ajuste(_numero(dados, "inicio"), _numero(dados, "fim"), clima, volume, dados.get("sem_imagens") is True,
-                  tuple(map(str, tirar)), {k: " ".join(b.split()) for k, b in fotos.items()}, dict(textos), dict(visual))
+                  tuple(map(str, tirar)), {k: " ".join(b.split()) for k, b in fotos.items()}, dict(textos), dict(visual),
+                  _frases(dados, "tirar_frases"), _frases(dados, "devolver_frases"))
 
 
 # --- do texto livre para o ajuste -------------------------------------------------------------------------------
@@ -135,6 +148,7 @@ def _estado_do_corte(pasta: Path, corte: Corte) -> str:
         partes += [f"{campo}:\n{getattr(textos, campo)}" for campo in CAMPOS_DE_TEXTO]
     trecho = palavras_do_intervalo(ler_palavras(pasta), corte.inicio - CONTEXTO_DO_PEDIDO, corte.fim + CONTEXTO_DO_PEDIDO)
     fala = " ".join(p.texto if i % 8 else f"[{p.inicio:.1f}] {p.texto}" for i, (_, p) in enumerate(trecho))
+    partes += [f"Frase já tirada do meio: “{t.texto}”" for t in tiradas.valendo(destino / TRABALHO)]
     return "\n".join(partes) + f"\n\nFala, com os segundos do episódio entre colchetes:\n{fala}"
 
 
@@ -157,6 +171,7 @@ terminar em frase inteira e não mudar o sentido da fala. Se o pedido não coube
 Ponha só os campos que mudam. "inicio" e "fim" são segundos do episódio; "clima" troca a música por outra desse clima.
 "visual" é a aparência: "tamanho" da legenda em por cento ({TAMANHO_MINIMO} a {TAMANHO_MAXIMO}), "altura" em pixels do topo ({ALTURA_MINIMA} a
 {ALTURA_MAXIMA}; menor sobe) e "gancho" liga ou desliga a frase escrita nos primeiros segundos, que tem de ser fiel à fala."""
+    resposta += FRASES
     return Pergunta(f"{corte.numero:02d}-refazer", julgamento._pedido(tarefa, resposta, (), _estado_do_corte(pasta, corte), contexto))
 
 
@@ -362,16 +377,22 @@ def _aplicar(r: Rodada, corte: Corte, ajuste: Ajuste, pasta_musicas: Path, avisa
         avisar("Mudando a aparência")
         aparencia_de_antes = mudar_visual.mudar(r.pasta, corte, ajuste.visual, r.video, _nomes())
     muda_trecho = ajuste.inicio is not None or ajuste.fim is not None
+    muda_frase = bool(ajuste.tirar_frases or ajuste.devolver_frases)
     muda_musica = bool(ajuste.clima) or ajuste.volume_db is not None
     try:
         if muda_trecho:
             avisar("Mudando o começo e o fim")
             avisos += _trocar_o_trecho(r, corte, ajuste, pasta_musicas)
             aparencia_de_antes = {}  # a receita já é a do trecho novo: não há como voltar só a aparência
+        if muda_frase:
+            avisar("Mudando as frases")
+            avisos += tirar.mudar(r, _corte(r.pasta, corte.numero), ajuste.tirar_frases, ajuste.devolver_frases, _nomes(),
+                                  pasta_musicas)
+            aparencia_de_antes = {}
         if muda_musica:
             avisar("Trocando a música")
             avisos += _trocar_a_musica(r, corte, ajuste, pasta_musicas)
-        if ajuste.muda_o_video and not muda_musica and not muda_trecho:
+        if ajuste.muda_o_video and not (muda_musica or muda_trecho or muda_frase):
             avisar("Montando o corte de novo")
             resultado = r.deps.remontar(r.pasta, corte.numero)
             if resultado.startswith("erro"):

@@ -18,7 +18,10 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from esteira import autoria, caminhos, config, diagnostico, entrada, escolha, fala, julgamento, motor as motores, nomes, preparar
+from esteira import (
+    assunto, autoria, caminhos, config, diagnostico, entrada, escolha, escolha_dos_cortes, fala, julgamento, motor as motores, nomes,
+    preparar, recomecos,
+)
 from esteira.agente import ErroAgente
 from esteira.citacoes import ASPAS_DUPLAS
 from esteira.conferencia import Relatorio
@@ -40,7 +43,7 @@ from esteira.publicar.fila import trava
 from esteira.receita import NOME_ARQUIVO, Receita, duracao_principal, ler_receita
 from esteira.revisao import juntar_nomes_suspeitos
 from esteira.textos import conferir_post_do_corte
-from esteira.transcrever import ler_palavras
+from esteira.transcrever import carregar_glossario, ler_palavras
 
 ARQUIVO = "fazer.json"
 PEDIDO_DO_PAINEL = "CLIPLINE_PEDIDO"  # o painel marca o processo com o pedido dele, para achar o episódio que nasceu
@@ -81,6 +84,7 @@ class Opcoes:
     quantos: int | None = None
     pessoas: int | None = None  # None: a esteira conta
     fotos_livres: bool = False  # a pessoa autorizou, só nesta rodada, baixar as fotos escolhidas
+    sobre: str | None = None  # o assunto dos cortes; "" tira o de uma rodada anterior, None deixa como estava
 
 
 @dataclass
@@ -437,6 +441,21 @@ def _abrir_episodio(video: Path, opcoes: Opcoes, deps: Dependencias, andamento: 
     return deps.criar(video, quadro, opcoes.numero or max(usados, default=0) + 1, convidado)
 
 
+def _conferir_assunto(pasta: Path, opcoes: Opcoes) -> None:
+    """Com os cortes já escolhidos, só vale o assunto com que eles foram pedidos: é o mesmo comando, rodado de novo."""
+    if opcoes.sobre is None:
+        return
+    opcoes.sobre = assunto.limpar(opcoes.sobre)
+    if len(opcoes.sobre) > assunto.LIMITE:
+        raise Parado(f"O assunto precisa caber em {assunto.LIMITE} letras. Diga só do que você quer os cortes.")
+    if not (pasta / "aprovados.json").is_file():
+        return
+    if opcoes.sobre and opcoes.sobre != ((ler_andamento(pasta) or {}).get("opcoes") or {}).get("sobre"):
+        raise Parado("Este episódio já tem os cortes escolhidos, e eles ficam como estão. O assunto só vale antes dessa "
+                     "escolha.")
+    opcoes.sobre = None
+
+
 # --- os passos --------------------------------------------------------------------------------------------------
 
 
@@ -498,20 +517,28 @@ def _escolher_cortes(r: Rodada) -> None:
         raise Parado("A transcrição saiu vazia: não achei fala neste vídeo.")
     quantos = r.opcoes.quantos
     r.deps.resultados(r.pasta.parent, config.atual().auto_canais, r.deps.agora())
-    pergunta = julgamento.pergunta_cortes(r.pasta, minimo, maximo, quantos)
-    dados = r.motor.perguntar(
-        r.pasta, pergunta, lambda d: julgamento.conferir_cortes(d, palavras, minimo, maximo, quantos))
-    escolhidos, _ = julgamento.montar_cortes(dados, palavras, minimo, maximo, quantos)
+    sobre = r.opcoes.sobre or ""
+    pedido = escolha_dos_cortes.Pedido(minimo, maximo, quantos, sobre)
+    pergunta = julgamento.pergunta_cortes(r.pasta, minimo, maximo, quantos, sobre=sobre)
+    dados = r.motor.perguntar(r.pasta, pergunta, lambda d: escolha_dos_cortes.conferir(d, palavras, pedido))
+    if escolha_dos_cortes.nada_achado(dados, pedido):
+        raise Parado(f"{assunto.frase_do_que_faltou(assunto.faltaram(dados))} Nenhum corte foi feito. Peça outro assunto, ou "
+                     "peça sem assunto (no terminal, --sobre \"\") para receber os melhores trechos.")
+    escolhidos, _ = escolha_dos_cortes.montar(dados, palavras, pedido)
     for aviso in escolhidos.avisos:
         r.andamento.aviso(aviso)
     origem = {"modelo": r.motor.rotulo, "data": r.deps.agora().isoformat(timespec="minutes"),
               "regras": diagnostico.hash_das_regras(), "skill": "escolher-cortes",
-              "observacao": "escolhido sozinho pelo clipline fazer"}
+              "observacao": "escolhido sozinho pelo clipline fazer" + (f", sobre: {sobre}" if sobre else "")}
     candidatos = caminhos.garantir_escrita(r.pasta / "candidatos.md", base_extra=r.pasta)
     if not candidatos.exists():
-        caminhos.gravar_atomico(candidatos, julgamento.texto_dos_candidatos(escolhidos), newline="\n")
+        cabeca = assunto.cabeca_dos_candidatos(sobre, dados) if sobre else ""
+        caminhos.gravar_atomico(candidatos, cabeca + julgamento.texto_dos_candidatos(escolhidos), newline="\n")
     texto = json.dumps({"origem": origem, "cortes": escolhidos.cortes}, ensure_ascii=False, indent=2) + "\n"
     caminhos.gravar_atomico(caminhos.garantir_escrita(r.pasta / "aprovados.json", base_extra=r.pasta), texto, newline="\n")
+    if sobre and (faltou := assunto.faltaram(dados)):
+        r.andamento.dados["opcoes"]["sem_assunto"] = faltou  # a tela inicial mostra
+        r.andamento.aviso(assunto.frase_do_que_faltou(faltou))
 
 
 def _preparar_cortes(r: Rodada, cortes: list[Corte]) -> list[Corte]:
@@ -639,10 +666,12 @@ def _imagens_e_textos(r: Rodada, corte: Corte) -> None:
     receita = ler_receita(destino / TRABALHO)
     dados_do_corte = julgamento.DadosDoCorte(
         corte.numero, corte.titulo, (destino / TRABALHO / "legenda.srt").read_text("utf-8"), duracao_principal(receita),
-        receita.musica, r.pessoas(), _aceita_ia(r))
+        receita.musica, r.pessoas(), _aceita_ia(r), config.atual().auto_recomecos)
     conferente, antes = _conferente_dos_nomes(r, corte, receita), nomes.ja_trocados(destino / TRABALHO)
     dados = r.motor.perguntar(r.pasta, julgamento.pergunta_corte(dados_do_corte),
                               lambda d: julgamento.conferir_corte(d, dados_do_corte, antes + conferente.trocas(d)))
+    if dados_do_corte.recomecos:
+        recomecos.guardar(destino / TRABALHO, dados, r.pasta)  # com as palavras da transcrição, antes de acertar os nomes
     trocados = _corrigir_nomes(r, corte, receita, conferente.decidir(dados), dados)
     dados = julgamento.com_nomes_certos(dados, antes + trocados)
     if falta_pedidos:
@@ -657,6 +686,24 @@ def _imagens_e_textos(r: Rodada, corte: Corte) -> None:
         _, conferir = conferir_post_do_corte(destino, dados_do_corte.credito)
         if avisos or conferir:
             r.andamento.corte(corte, FAZENDO, avisos + [f"texto para conferir: {a}" for a in conferir])
+
+
+def _tirar_recomecos(r: Rodada, corte: Corte) -> None:
+    """Tira os recomeços que o agente apontou neste corte. Só antes de montar, e só no que ninguém tocou."""
+    from esteira import tirar
+
+    destino = r.destino(corte)
+    if not recomecos.guardados(destino / TRABALHO) or (destino / CORTE_MP4).is_file() or not autoria.e_nosso(destino, MONTAGEM):
+        return
+    nossos = [nome for nome in (MONTAGEM, MOMENTOS) if autoria.e_nosso(destino, nome)]
+    try:
+        glossario = caminhos.CONTEXTO / "glossario.md"
+        avisos = tirar.tirar_recomecos(r, corte, carregar_glossario(glossario) if glossario.is_file() else [], r.deps.pasta_musicas)
+    except ERROS_DE_UM_CORTE as erro:
+        avisos = [f"um recomeço de frase ficou no corte: {erro}"]
+    r.marcar(corte, *nossos)
+    if avisos:
+        r.andamento.corte(corte, FAZENDO, avisos)
 
 
 def _buscar_fotos(r: Rodada, corte: Corte) -> None:
@@ -825,6 +872,8 @@ def _imagens(r: Rodada, cortes: list[Corte]) -> None:
     _em_lote(r, [(c, lambda c=c: _imagens_e_textos(r, c)) for c in cortes], "ficou sem imagens e textos automáticos")
     juntar_nomes_suspeitos(r.pasta, {n: lista for n, lista in r.suspeitos.items() if lista})
     _nomes_nos_ganchos(r, cortes)
+    for c in cortes:
+        _tirar_recomecos(r, c)
     nossos = [c for c in cortes if autoria.e_nosso(r.destino(c), MOMENTOS)]  # os que a pessoa mudou ficam como estão
     conferida = config.atual().imagens_busca == "conferida"
     _achar_fotos(r, nossos)
@@ -976,14 +1025,18 @@ def fazer(
         pasta = pasta.resolve()
         video = Path(json.loads((pasta / "episodio.json").read_text("utf-8"))["video"])
         with trava(caminhos.garantir_escrita(pasta / TRAVA, base_extra=deps.pasta_cortes), IDADE_DA_TRAVA):
+            _conferir_assunto(pasta, opcoes)
             if opcoes.quantos:
                 andamento.dados["opcoes"]["quantos"] = opcoes.quantos
+            if opcoes.sobre is not None:
+                andamento.dados["opcoes"]["sobre"] = opcoes.sobre
             andamento.abrir(pasta)
             for motivo in json.loads((pasta / "episodio.json").read_text("utf-8")).get("ajustes_da_fonte") or []:
                 andamento.dizer(f"Usei uma cópia ajustada do arquivo: {motivo}")
             if sem_musicas := preparar.aviso_de_musicas(deps.pasta_musicas):
                 andamento.aviso(sem_musicas)
             opcoes.quantos = andamento.dados["opcoes"].get("quantos")  # rodar de novo sem a opção não muda a pergunta
+            opcoes.sobre = andamento.dados["opcoes"].get("sobre")
             rodada = Rodada(pasta, video, motor, deps, andamento, opcoes, pedidos)
             resultado = _concluir(rodada)
     except Exception as erro:  # fronteira do comando: a pessoa lê a frase, o fazer.json guarda o estado

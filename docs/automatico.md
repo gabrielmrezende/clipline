@@ -39,8 +39,27 @@ O alvo pode ser um link, um arquivo de vídeo ou a pasta de um episódio já com
   imagem, não muda texto nem trecho. É uma pergunta a mais por corte; para desligar, `olhar = false`.
 - Sem o extra `vozes-locais` (nem o pyannote), o enquadramento segue o rosto que aparece, sem separar as vozes.
 
-Opções: `--quantos 5`, `--quadro "Meu Podcast"`, `--numero 12`, `--convidado "Nome"`, `--pessoas 2`,
-`--motor claude|codex|sessao`, `--modelo`, `--json`.
+Opções: `--quantos 5`, `--sobre "impostos e pão"`, `--quadro "Meu Podcast"`, `--numero 12`, `--convidado "Nome"`,
+`--pessoas 2`, `--motor claude|codex|sessao`, `--modelo`, `--json`.
+
+## Cortes sobre um assunto
+
+```powershell
+.venv\Scripts\python.exe -m esteira fazer "<link>" --sobre "impostos e pão"
+```
+
+No painel é o campo **Sobre o quê?**, logo abaixo do link. Só entram trechos em que o assunto é de fato tratado; citar a
+palavra de passagem não conta. Com vários assuntos no pedido, cada corte trata de pelo menos um.
+
+- O agente copia, para cada corte, a frase que mostra o assunto, e a esteira confere que ela está no trecho. Sem essa
+  frase, o corte fica de fora e o motivo vai para o `candidatos.md`.
+- O que não apareceu na conversa vira aviso: "Não achei trecho sobre “reforma” neste episódio". Se nada apareceu, o
+  comando para com essa frase e **não faz corte nenhum**.
+- `--quantos` vira o máximo: a conta não é completada com outro assunto.
+- Mudou de ideia antes de os cortes serem escolhidos? Rode com outro `--sobre`, ou com `--sobre ""` para voltar aos
+  melhores trechos. Depois de escolhidos, eles ficam como estão.
+
+A esteira confere que a frase foi dita, não se ela responde ao que você queria: isso você vê ao assistir.
 
 ## Nomes que a transcrição errou
 
@@ -143,6 +162,27 @@ comando, com o mesmo texto.
 
 O `refazer` usa os mesmos códigos de saída. Com o motor `sessao`, ele também para com o código 3: responda e rode o mesmo
 comando, com o mesmo texto.
+
+### Tirar uma frase
+
+```powershell
+.venv\Scripts\python.exe -m esteira refazer "..\2 - Cortes\Meu Podcast 12 - Nome" --numero 3 --tirar "deixa eu beber uma água"
+```
+
+Escreva a frase como foi dita. Maiúscula, acento e pontuação não importam, e `--tirar` pode repetir. O vídeo é emendado no
+silêncio mais próximo, a legenda sai junto e a imagem que ficava em cima da frase também. O comando mostra como a fala
+ficou na emenda: leia antes de aprovar.
+
+- Só sai **frase inteira** ou **recomeço** (a pessoa começa, para e começa de novo a mesma frase).
+- Frase com negação ou ressalva ("não", "mas", "só", "se") fica. Pergunta e resposta saem juntas ou não saem. Essa
+  conferência olha as palavras, não o sentido: quem confere o sentido é você.
+- Se a frase aparece mais de uma vez, o comando pede qual: `--tirar "eu acho que #1"`.
+- Se ela não aparece, ele recusa e mostra as mais parecidas.
+- Para desfazer: `--devolver "deixa eu beber uma água"`, ou `--devolver tudo`.
+
+Com `recomecos = true` em `[automatico]`, o `fazer` tira os recomeços sozinho. O agente aponta, e o código só aceita quando
+as mesmas palavras voltam logo em seguida, ditas pela mesma pessoa. O que saiu aparece no aviso do corte e em
+`edicoes.md`, e volta do mesmo jeito.
 
 Pelo terminal, `refazer` só mexe no que o automático fez e ninguém tocou. No painel, o clique é seu, então vale para
 qualquer corte.

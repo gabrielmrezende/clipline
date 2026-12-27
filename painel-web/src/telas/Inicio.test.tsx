@@ -89,7 +89,7 @@ describe("Tela inicial", () => {
     fireEvent.change(screen.getByLabelText("Quantos cortes"), { target: { value: "5" } });
     await colar(` ${LINK} `);
     await waitFor(() => expect(chamadas).toHaveLength(2));
-    expect(chamadas[1]).toEqual({ url: "/api/fazer", corpo: { alvo: LINK, quantos: 5, direito: false, fotos: true } });
+    expect(chamadas[1]).toEqual({ url: "/api/fazer", corpo: { alvo: LINK, quantos: 5, direito: false, fotos: true, sobre: "" } });
     await waitFor(() => expect((screen.getByLabelText("Link do vídeo") as HTMLInputElement).value).toBe(""));
   });
 
@@ -103,7 +103,30 @@ describe("Tela inicial", () => {
     expect(pergunta.textContent).toContain('canais = ["UC1"]');
     expect(chamadas).toHaveLength(1);
     fireEvent.click(within(pergunta).getByRole("button", { name: "Sim, fazer os cortes" }));
-    await waitFor(() => expect(chamadas[1]?.corpo).toEqual({ alvo: LINK, quantos: null, direito: true, fotos: true }));
+    await waitFor(() => expect(chamadas[1]?.corpo).toEqual({ alvo: LINK, quantos: null, direito: true, fotos: true, sobre: "" }));
+  });
+
+  it("assunto: vai junto com o pedido e some do campo depois", async () => {
+    await abrir();
+    const campo = () => screen.getByLabelText(/Sobre o quê\?/) as HTMLInputElement;
+    fireEvent.change(campo(), { target: { value: "  impostos e pão " } });
+    await colar();
+    await waitFor(() => expect(chamadas[1]?.corpo).toMatchObject({ alvo: LINK, sobre: "impostos e pão" }));
+    await waitFor(() => expect(campo().value).toBe(""));
+  });
+
+  it("o que não apareceu na conversa fica escrito no episódio", async () => {
+    inicio = dados({ episodios: [episodio({ sobre: "impostos e pão", sem_assunto: ["pão"] })] });
+    await abrir();
+    expect(screen.getByText("Não achei trecho sobre: pão.")).toBeTruthy();
+  });
+
+  it("continuar um pedido que nem virou episódio mantém o assunto e a conta", async () => {
+    inicio = dados({ pedidos: [pedido({ estado: "erro", mensagem: "sem internet", quantos: 3, sobre: "impostos", fotos: false })] });
+    await abrir();
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    await waitFor(() =>
+      expect(chamadas[0]).toEqual({ url: "/api/fazer", corpo: { alvo: LINK, quantos: 3, direito: true, fotos: false, sobre: "impostos" } }));
   });
 
   it("cancelar volta ao link sem baixar", async () => {

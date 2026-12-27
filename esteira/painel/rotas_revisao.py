@@ -12,6 +12,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Request
 
+from esteira import tiradas
 from esteira.cortar import TRABALHO
 from esteira.limpeza import PAUSA_COM_SOM
 from esteira.modelos import Edicao
@@ -28,7 +29,7 @@ SEM_EDICOES = f"sem {EDICOES}: os motivos das remoções não aparecem"
 EDICOES_ILEGIVEL = f"{EDICOES} ilegível: os motivos das remoções não aparecem"
 
 # Do mais longo para o mais curto: "pausa com som mantida" antes de "pausa".
-_MOTIVOS = (PAUSA_COM_SOM, "hesitação", "repetição", "pausa")
+_MOTIVOS = (PAUSA_COM_SOM, *tiradas.MOTIVOS, "hesitação", "repetição", "pausa")
 _LINHA = re.compile(r"^- (\d+(?:\.\d+)?)s a (\d+(?:\.\d+)?)s: (.+?)\s*$")
 _SOBRA = 0.001  # sobreposição mínima (s) para uma edição contar como dentro de um corte
 

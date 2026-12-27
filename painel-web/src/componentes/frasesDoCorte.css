@@ -1,0 +1,80 @@
+/* A transcrição do corte: uma linha por frase, larga o bastante para o polegar. */
+.frases {
+  max-width: 42rem;
+  margin-top: 2.25rem;
+}
+.frases > summary {
+  min-height: 44px;
+  padding: 0.5rem 0;
+  font-size: 1.1875rem;
+  font-weight: 680;
+  cursor: pointer;
+}
+.frases > .ver-suave {
+  margin: 0 0 0.75rem;
+}
+.frases ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.frases li {
+  border-top: 1px solid var(--linha);
+}
+.frases li:last-child {
+  border-bottom: 1px solid var(--linha);
+}
+.frases .frase {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.7rem 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.0625rem;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+}
+.frases .frase:hover {
+  background: var(--nevoa);
+}
+.frase-tempo {
+  color: var(--grafite);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.frase-texto {
+  overflow-wrap: anywhere;
+}
+.frases li[data-tocada] .frase-texto {
+  font-weight: 620;
+}
+.frases li[data-fora] .frase-texto {
+  color: var(--grafite);
+  text-decoration: line-through;
+}
+.frase-opcoes {
+  padding: 0 0 1rem 3.25rem;
+}
+.frase-opcoes p {
+  margin: 0 0 0.75rem;
+  color: var(--grafite);
+}
+.frase-opcoes q {
+  color: var(--tinta);
+}
+.frase-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+@media (max-width: 480px) {
+  .frase-opcoes {
+    padding-left: 0;
+  }
+}

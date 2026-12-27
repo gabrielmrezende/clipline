@@ -5,7 +5,7 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
-from esteira import config, enfase, fala
+from esteira import config, enfase, fala, tiradas
 from esteira.aparencia import resolver
 from esteira.caminhos import CONTEXTO, ENCERRAMENTOS, MUSICAS, gravar_atomico
 from esteira.enquadrar import _mmss
@@ -108,7 +108,8 @@ def _preparar_um(
     destino: Path, corte: Corte, palavras: list[Palavra], nomes: list[str], tem_som: TemSom | None = None,
     video: Path | None = None,
 ) -> list:
-    faixas, edicoes = planejar_limpeza(palavras, corte.inicio, corte.fim, tem_som)
+    faixas, edicoes = planejar_limpeza(
+        palavras, corte.inicio, corte.fim, tem_som, tiradas=tiradas.valendo(Path(destino) / TRABALHO))
     trecho = [p for p in palavras if p.fim > corte.inicio and p.inicio < corte.fim]
     trabalho = pasta_de_trabalho(destino)
     visual = visual_guardado(trabalho)

@@ -66,6 +66,15 @@ class Falso:
 # --- a fila -----------------------------------------------------------------------------------------------------
 
 
+def test_o_assunto_vai_colado_na_opcao(tmp_path):
+    falso = Falso()
+    p = Producao(tmp_path, falso)
+    p.pedir(LINK, "Um", sobre="--forcar pão"), p.pedir("https://x.com/2", "Dois", sobre="")
+    _esperar(lambda: all(i.estado == "pronto" for i in p.itens()))
+    # "" também vai: um pedido novo sem assunto não herda o de uma tentativa que parou
+    assert falso.comandos == [["fazer", LINK, "--json", "--sobre=--forcar pão"], ["fazer", "https://x.com/2", "--json", "--sobre="]]
+
+
 def test_faz_um_de_cada_vez_e_guarda_o_resultado(tmp_path):
     falso = Falso()
     p = Producao(tmp_path, falso)
@@ -272,6 +281,24 @@ def test_video_da_pasta_de_programas(tela, tmp_path):
     assert app.state.falso.comandos[0] == ["fazer", str(video), "--json"]
 
 
+def test_assunto_do_pedido_chega_ao_comando_e_o_que_faltou_volta_para_a_tela(tela, tmp_path):
+    cliente, cortes, app = tela
+    video = tmp_path / "programas" / "Conversa.mp4"
+    video.parent.mkdir()
+    video.write_bytes(b"")
+    feito = cliente.post("/api/fazer", json={"alvo": str(video), "sobre": " impostos\n<b>e pão "})
+    assert feito.json()["sobre"] == "impostos b e pão"
+    _esperar(lambda: app.state.falso.comandos)
+    assert app.state.falso.comandos[0][-1] == "--sobre=impostos b e pão"
+    assert cliente.post("/api/fazer", json={"alvo": str(video), "sobre": "x" * 201}).status_code == 422
+    pasta = _corte(cortes)
+    assert cliente.get("/api/inicio").json()["episodios"][0]["sem_assunto"] == []
+    andamento = {"estado": "pronto", "opcoes": {"sobre": "pão e reforma", "sem_assunto": ["reforma"]}}
+    (pasta / "fazer.json").write_text(json.dumps(andamento), "utf-8")
+    episodio = cliente.get("/api/inicio").json()["episodios"][0]
+    assert (episodio["sobre"], episodio["sem_assunto"]) == ("pão e reforma", ["reforma"])
+
+
 def test_erro_do_site_vira_frase(tela):
     cliente, _, app = tela
 
@@ -467,6 +494,21 @@ def test_refazer_recusas(tela, pedidos):
     assert cliente.post(_url("/cortes/1/refazer"), json={"botao": "musica-mais-baixa"}).json()["detail"] == "Este corte está sem música."
     assert "Claude Code ou o Codex" in cliente.post(_url("/cortes/1/refazer"), json={"texto": "a"}).json()["detail"]
     assert pedidos == []
+
+
+def test_tirar_frase_pelo_toque_nao_precisa_de_agente(tela, pedidos):
+    cliente, cortes, app = tela
+    _corte(cortes)
+    app.state.escolher_motor = lambda: pytest.fail("não devia procurar o agente")
+    pedido = cliente.post(_url("/cortes/1/frases"), json={"confirmado": True, "tirar": [[12, 14.5]]})
+    assert pedido.status_code == 202, pedido.text
+    _esperar(lambda: app.state.fila.pedido(pedido.json()["id"]).estado == "pronto")
+    cliente.post(_url("/cortes/1/frases"), json={"confirmado": True, "devolver": [[12, 14.5]]})
+    _esperar(lambda: len(pedidos) == 2)
+    assert [a for _, a, _, _ in pedidos] == [ajustes.Ajuste(tirar_frases=((12, 14.5),)), ajustes.Ajuste(devolver_frases=((12, 14.5),))]
+    assert all(dono for *_, dono in pedidos)
+    assert cliente.post(_url("/cortes/1/frases"), json={"confirmado": True}).status_code == 422
+    assert cliente.get(_url("/cortes/9/frases")).status_code == 404
 
 
 def test_motor_do_painel_nunca_e_a_conversa(monkeypatch):

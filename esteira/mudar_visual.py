@@ -3,7 +3,7 @@ legenda de outro jeito, gera as telas de novo, com as correções que a pessoa j
 
 from pathlib import Path
 
-from esteira import caminhos, config
+from esteira import caminhos, config, nomes as nomes_certos
 from esteira.aparencia import Visual, conferir_do_corte, resolver
 from esteira.cartao import GANCHO_MAXIMO
 from esteira.cortar import TRABALHO, _com_enfase, ler_aprovados, pasta_do_corte
@@ -43,12 +43,14 @@ def problemas(dados) -> list[str]:
 def _telas_novas(pasta: Path, corte: Corte, receita: Receita, visual: dict, video: Path, nomes: list[str]) -> list[Cue] | None:
     """As telas no estilo novo. None: a pessoa mexeu na legenda de um jeito que não dá para repetir nas telas novas."""
     palavras = ler_palavras(pasta)
-    geradas = cues_da_receita(palavras, corte, receita, nomes)
+    trabalho = pasta_do_corte(pasta, corte) / TRABALHO
+    geradas = nomes_certos.reaplicar(trabalho, cues_da_receita(palavras, corte, receita, nomes))
     if any(c.destaque for c in receita.legenda) and not resolver(config.atual(), receita.visual).enfase:
         return None  # palavras marcadas à mão
     if len(geradas) != len(receita.legenda):
         return None
     novas = cues_geradas(palavras, corte.inicio, corte.fim, receita.faixas, nomes, visual)
+    novas = nomes_certos.reaplicar(trabalho, novas)
     novas, perdidas = reaplicar_correcoes(novas, correcoes_da_legenda(receita.legenda, geradas))
     trecho = [p for p in palavras if p.fim > corte.inicio and p.inicio < corte.fim]
     return None if perdidas else _com_enfase(novas, trecho, receita.faixas, video, visual)

@@ -203,6 +203,19 @@ def test_no_texto_so_o_nome_muda():
     assert trocar_no_texto(texto, pares) == "“Kjell Lindgren started laughing”\n\nKjell's joke, com Kjell Lindgren. #nasa"
 
 
+def test_corte_preparado_de_novo_continua_com_o_nome_certo(tmp_path):
+    receita = Receita([(FALA[0].inicio, FALA[-1].fim)], [], _legenda())
+    nomes.corrigir(tmp_path, receita, _decidir(KJELL), base=tmp_path)
+    (tmp_path / "edicoes.md").write_text("# Edições automáticas\n", "utf-8")  # o preparar escreve o arquivo do zero
+    refeita = Receita(receita.faixas, [], _legenda())
+    nomes.reaplicar_no_corte(tmp_path, refeita)
+    assert [c.linhas for c in refeita.legenda] == [c.linhas for c in receita.legenda] != [c.linhas for c in _legenda()]
+    assert (tmp_path / "edicoes.md").read_text("utf-8").count("virou") == 1
+    sem_o_nome = Receita(receita.faixas, [], [])
+    nomes.reaplicar_no_corte(tmp_path, sem_o_nome)
+    assert sem_o_nome.legenda == [] and nomes.ja_trocados(tmp_path)  # a frase que volta depois traz o nome certo
+
+
 def test_corrigir_grava_a_legenda_e_deixa_escrito_o_porque(tmp_path):
     (tmp_path / "edicoes.md").write_text("# Edições automáticas\n\n- 1.00s a 2.00s: pausa\n", "utf-8")
     recusado = _decidir({"ouvido": "started", "certo": "stared"})

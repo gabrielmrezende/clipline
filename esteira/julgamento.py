@@ -6,12 +6,12 @@ formato, o crédito da música e os limites de cada rede não dependem de ningu�
 """
 
 import json
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import asdict, dataclass, field
 from datetime import date
 from pathlib import Path
 
-from esteira import caminhos, config, escolha, fala, idiomas, nomes
+from esteira import assunto, caminhos, config, escolha, fala, idiomas, nomes, recomecos
 from esteira.agente import LIMITE_TRANSCRICAO, _contexto
 from esteira.citacoes import ASPAS_DUPLAS, achar, citacoes_falsas
 from esteira.contrato import LIMITE_DO_GANCHO, conferir_aprovados, conferir_pedidos
@@ -96,8 +96,9 @@ class Escolhidos:
 
 @fala.no_idioma_do_episodio
 def pergunta_cortes(
-    pasta: Path, minimo: float, maximo: float, quantos: int | None = None, contexto: Path | None = None,
+    pasta: Path, minimo: float, maximo: float, quantos: int | None = None, contexto: Path | None = None, sobre: str = "",
 ) -> Pergunta:
+    """`sobre`: o assunto que a pessoa pediu (ver `assunto.py`)."""
     from esteira import resultados
 
     transcricao = Path(pasta) / "transcricao"
@@ -107,6 +108,8 @@ def pergunta_cortes(
     episodio = json.loads((Path(pasta) / "episodio.json").read_text("utf-8"))
     ficha = {k: episodio.get(k) for k in ("quadro", "numero", "convidado", "duracao")}
     quantidade = f"Escolha {quantos} cortes" if quantos else "Escolha de 8 a 10 cortes, ou menos se o episódio não render"
+    if sobre:
+        quantidade = f"Escolha até {quantos or 10} cortes"
     tarefa = f"""{quantidade}. Cada um precisa se entender sozinho e durar de {minimo:g} a {maximo:g} segundos.
 Os tempos são em segundos do episódio. Comece e termine em fronteira de frase. Ordene do mais forte para o mais fraco.
 
@@ -128,6 +131,7 @@ foi dito no corte, com as mesmas palavras."""
 Em <resultados> está o que este público já assistiu, em relação à mediana do canal. Use como indício do tipo de abertura,
 de duração e de assunto que prende aqui. É pouca amostra: não troque um trecho forte por um fraco só porque parece com um
 que foi bem, e nada ali justifica mudar o sentido da fala."""
+    tarefa += assunto.TAREFA if sobre else ""
     resposta = f"""{{"cortes": [{{"titulo": "até {LIMITE_TITULO} caracteres", "inicio": 724.1, "fim": 801.4,
   "clima": "{'|'.join(CLIMAS_VALIDOS)}", "instagram": true,
   "notas": {{"gancho": 8, "autonomia": 9, "clareza": 7, "contexto": 9, "interesse": 8}},
@@ -136,6 +140,8 @@ que foi bem, e nada ali justifica mudar o sentido da fala."""
  "descartados": [{{"titulo": "...", "inicio": 0.0, "fim": 0.0, "motivo": "..."}}]}}"""
     dados = f"<episodio>{json.dumps(ficha, ensure_ascii=False)}</episodio>\n\n<transcricao>\n{texto[:LIMITE_TRANSCRICAO]}{aviso}\n</transcricao>"
     dados += f"\n\n<resultados>\n{rendeu}\n</resultados>" if rendeu else ""
+    if sobre:
+        resposta, dados = resposta + assunto.RESPOSTA, dados + assunto.bloco(sobre)
     return Pergunta("cortes", _pedido(tarefa, resposta, ("escolher-cortes", "gancho-e-ritmo/references/ganchos.md"), dados, contexto))
 
 
@@ -272,8 +278,12 @@ def _gancho_que_vale(texto: str, fala: str) -> tuple[str, str]:
 
 def montar_cortes(
     dados: dict, palavras: list[Palavra], minimo: float, maximo: float, quantos: int | None = None,
+    fora_do_pedido: Callable[[dict, float, float], str] | None = None,
 ) -> tuple[Escolhidos, list[str]]:
-    """Os cortes prontos para o aprovados.json e o que impediu cada um dos outros de entrar."""
+    """Os cortes prontos para o aprovados.json e o que impediu cada um dos outros de entrar.
+
+    `fora_do_pedido` diz por que um trecho não é o que a pessoa pediu ("" quando é). Com ele, o começo fraco também entra:
+    a pessoa quer aquele assunto, mesmo sem um gancho bom."""
     saida, problemas, cabem = Escolhidos(), [], []
     lista = dados.get("cortes")
     if not isinstance(lista, list) or not lista:
@@ -296,6 +306,8 @@ def montar_cortes(
             descartar(corte, motivo)
         elif corte["notas"]["contexto"] < NOTA_DE_CONTEXTO:
             descartar(corte, f"risco de contexto {corte['notas']['contexto']:g}: recortado assim, a fala pode mudar de sentido")
+        elif motivo := fora_do_pedido(corte, *trecho) if fora_do_pedido else "":
+            descartar(corte, motivo)
         else:
             cabem.append({**corte, "trecho": trecho, "avisos": avisos})
 
@@ -314,7 +326,8 @@ def montar_cortes(
         elif cheio:
             descartar(corte, f"passou dos {quantos} cortes pedidos")
         else:
-            _entrar(saida, corte, palavras, quantos)
+            _entrar(saida, corte, palavras, "porque trata do assunto pedido" if fora_do_pedido else
+                    f"para chegar aos {quantos} pedidos" if quantos else "porque o episódio não teve nenhum melhor")
     for item in dados.get("descartados") or []:
         if isinstance(item, dict) and _texto(item.get("titulo")) and _numero(item.get("inicio")) is not None \
                 and _numero(item.get("fim")) is not None:
@@ -322,14 +335,13 @@ def montar_cortes(
     return saida, problemas
 
 
-def _entrar(saida: Escolhidos, corte: dict, palavras: list[Palavra], quantos: int | None) -> None:
+def _entrar(saida: Escolhidos, corte: dict, palavras: list[Palavra], porque: str) -> None:
     titulo, (inicio, fim), avisos = _texto(corte["titulo"]), corte["trecho"], list(corte["avisos"])
     dito = " ".join(p.texto for p in palavras if p.fim > inicio and p.inicio < fim)
     if citacoes_falsas(titulo, dito, fala.idioma()):
         titulo = titulo.translate({ord(c): None for c in ASPAS_DUPLAS})
         avisos.append("o título citava entre aspas algo que não foi dito assim: as aspas saíram")
     if corte["notas"]["gancho"] < NOTA_DE_GANCHO:
-        porque = f"para chegar aos {quantos} pedidos" if quantos else "porque o episódio não teve nenhum melhor"
         avisos.append(f"começo fraco (gancho {corte['notas']['gancho']:g}, e o mínimo é {NOTA_DE_GANCHO}): entrou {porque}")
     gancho, aviso = _gancho_que_vale(_texto(corte.get("gancho")), dito)
     if aviso:
@@ -394,6 +406,7 @@ class DadosDoCorte:
     musica: Musica | None
     pessoas: list[str]
     aceita_ia: bool = False
+    recomecos: bool = False  # [automatico] recomecos: perguntar também onde a pessoa recomeça a mesma frase
 
     @property
     def credito(self) -> str:
@@ -433,6 +446,8 @@ A esteira confere palavra por palavra: o que estiver entre aspas precisa estar n
  "youtube_titulo": "...", "youtube_descricao": "...", "instagram": "...", "tiktok": "...",
  "nomes": [{"ouvido": "Chell", "certo": "Kjell", "completo": "Kjell Lindgren"}],
  "nomes_suspeitos": ["Massa: conferir 'Felipe Massa'"]}"""
+    if d.recomecos:
+        tarefa, resposta = tarefa + recomecos.TAREFA, resposta + recomecos.RESPOSTA
     dados = f"<legenda>\n{d.legenda.strip()}\n</legenda>"
     return Pergunta(f"{d.numero:02d}-corte", _pedido(tarefa, resposta, ("momentos-de-imagem", GUIA_DE_TEXTOS), dados, contexto))
 

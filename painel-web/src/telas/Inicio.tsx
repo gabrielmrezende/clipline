@@ -24,6 +24,7 @@ import { gravarFotos, lerFotos } from "../preferencias";
 import { textos } from "../textos";
 
 const ANDANDO = ["na fila", "fazendo", "parando"];
+const LIMITE_DO_ASSUNTO = 200; // letras, o mesmo do servidor
 export const ESPERA_ANDANDO_MS = 2000;
 export const ESPERA_PARADO_MS = 20000; // um corte feito pelo terminal também aparece
 
@@ -72,6 +73,7 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
   const id = useId();
   const [link, setLink] = useState("");
   const [quantos, setQuantos] = useState("");
+  const [sobre, setSobre] = useState("");
   const [fotos, setFotos] = useState(lerFotos);
   const [lido, setLido] = useState<(VideoLido & { alvo: string }) | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -95,9 +97,10 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
           return;
         }
       }
-      await pedirCortes(alvo, quantos ? Number(quantos) : null, direito, fotos);
+      await pedirCortes(alvo, quantos ? Number(quantos) : null, direito, fotos, sobre.trim());
       setLido(null);
       setLink("");
+      setSobre("");
       aoPedir();
     } catch (x) {
       setErro(frase(x));
@@ -172,6 +175,18 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
                 {ocupado ? t.olhando : t.fazer}
               </button>
             </div>
+            <label className="pedir-sobre">
+              {t.sobre}
+              <input
+                type="text"
+                autoComplete="off"
+                maxLength={LIMITE_DO_ASSUNTO}
+                placeholder={t.sobreExemplo}
+                value={sobre}
+                onChange={(e) => setSobre(e.target.value)}
+              />
+              <small>{t.sobreTexto}</small>
+            </label>
             <div className="pedir-opcoes">
               <label>
                 {t.quantos}
@@ -293,7 +308,7 @@ function Andando({ trabalho, passos, aoMudar }: { trabalho: Trabalho; passos: st
   const continuar = episodio
     ? () => continuarEpisodio(episodio.nome)
     : pedido
-      ? () => pedirCortes(pedido.alvo, null, true, pedido.fotos)
+      ? () => pedirCortes(pedido.alvo, pedido.quantos, true, pedido.fotos, pedido.sobre ?? "")
       : null;
 
   return (
@@ -368,6 +383,7 @@ function Episodio({ episodio, aoMudar }: { episodio: EpisodioDaTela; aoMudar: ()
         </h3>
         <p>{episodio.aviso ?? (resumo.join(", ") || t.semCortes)}</p>
       </div>
+      {episodio.sem_assunto?.length ? <p className="rolo-nota">{t.semAssunto(episodio.sem_assunto)}</p> : null}
       <FotosEsperando ep={episodio.nome} quantas={episodio.fotos_esperando} aoPedir={aoMudar} />
       <ChamarProgramar episodio={episodio} />
       {episodio.cortes.length > 0 ? (
