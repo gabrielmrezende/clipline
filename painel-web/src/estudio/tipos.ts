@@ -56,8 +56,23 @@ export interface Skill {
   combina_com: string[];
   /** "cortes": quem faz é o motor dos cortes de vídeo longo, na tela inicial. */
   porta?: string;
+  /** Só com porta "cortes": o estilo dos cortes que cada estilo pronto usa. */
+  estilos_dos_cortes?: Record<string, string>;
   miniatura: boolean;
   costume: Costume;
+}
+
+export interface Voz {
+  id: string;
+  nome: DoisIdiomas;
+  tom: DoisIdiomas;
+  idioma: string;
+}
+
+export interface Vozes {
+  vozes: Voz[];
+  /** O que a licença do modelo pede de quem usa. */
+  regras: DoisIdiomas;
 }
 
 export interface Trabalho {

@@ -38,6 +38,22 @@ export const FRASES: [RegExp, Troca][] = [
   [/^Este corte está sendo montado\. Espere terminar para baixar\.$/, "This clip is being put together. Wait for it to finish, then download."],
   [/^Este episódio (?:já )?está sendo feito(?: agora)?\.(?: Espere terminar\.)?$/, "This episode is being worked on. Wait for it to finish."],
   [/^Este vídeo já está sendo feito em outra janela\. Espere terminar\.$/, "Another window is already working on this video. Wait for it to finish."],
+  [/^Este episódio ainda não tem cortes\.$/, "This episode has no clips yet."],
+  [/^Traduzindo o corte (\d+) de (\d+)…$/, "Translating clip $1 of $2"],
+  [/^Corte (\d+): montando com a legenda em .+$/, "Clip $1: putting it together with the translated captions"],
+  [/^Para traduzir, instale .+$/, "To translate, install Claude Code or Codex on this computer and sign in."],
+  [/^Nenhum corte deste episódio tem vídeo para traduzir\.$/, "No clip from this episode has a video to translate."],
+  [/^Já há uma tradução em andamento\. Espere terminar\.$/, "A translation is already being made. Wait for it to finish."],
+  [/^Esta tradução está sendo feita\. .+$/, "This translation is being made. Wait for it to finish, then download."],
+  [/^O episódio já está neste idioma\.$/, "The episode is already in this language."],
+  [/^corte (\d+): ([\s\S]+)$/, ([n, resto]) => `clip ${n}: ${doServidor(resto)}`],
+  [/^não deu para traduzir \((.+)\)$/, ([porque]) => `it couldn't be translated (${doServidor(porque)})`],
+  [/^sem legenda, nada a traduzir$/, "no captions, nothing to translate"],
+  [/^ouça o trecho “(.+)”: a transcrição parece errada, e a tradução seguiu o sentido \(“(.+)”\)$/, "listen to “$1”: the transcript looks wrong, and the translation followed the meaning (“$2”)"],
+  [/^confira a frase “(.+)”: tem uma negação, e a tradução não \(“(.+)”\)$/, "check the sentence “$1”: it has a negative, and the translation doesn't (“$2”)"],
+  [/^Um corte deste episódio está sendo montado\. Espere terminar\.$/, "A clip from this episode is being put together. Wait for it to finish."],
+  [/^Foram pedidos (\d+) cortes a mais e entraram (\d+): .+$/, "You asked for $1 more clips and $2 came in: the other moments weren't good enough."],
+  [/^Não há mais trecho bom neste episódio: ([\s\S]+)$/, "There is no other good moment in this episode: $1"],
   [/^Este corte está sem música\.$/, "This clip has no music."],
   [/^A música já está no volume mais baixo\.$/, "The music is already at its lowest volume."],
   [/^Este corte ainda não tem um gancho\. .+$/, "This clip has no hook yet. Write: change the hook to \"your sentence\"."],
@@ -201,6 +217,18 @@ export const FRASES: [RegExp, Troca][] = [
   [/^Título: (.*)$/, "Title: $1"],
   [/^Playlist: (.+) \(o vídeo entra nela depois do envio\)$/, "Playlist: $1 (the video is added after it is sent)"],
   [/^Miniatura: (.+) \(aplicada depois que o YouTube processa o vídeo\)$/, "Thumbnail: $1 (set after YouTube processes the video)"],
+
+  // --- a voz do computador
+  [
+    /^Falta baixar a voz do computador \((.+), só uma vez\)\. Rode: (.+)$/,
+    ([tamanho, comando]) => `The computer voice needs to be downloaded (${tamanho.replace(",", ".")}, just once). Run: ${comando}`,
+  ],
+  [
+    /^Falta o programa que faz a narração\. Para continuar, instale o extra (.+): (.+)$/,
+    "The program that makes the narration is missing. To continue, install the $1 extra: $2",
+  ],
+  [/^O modelo da voz não abriu\. Apague a pasta (.+) e rode: (.+)$/, "The voice model did not open. Delete the folder $1 and run: $2"],
+  [/^Não consegui gerar a amostra desta voz: (.*)$/, "I couldn't make a sample of this voice: $1"],
 
   // --- de onde veio um nome corrigido
   [/^confirmado na Wikipédia: (.+)$/, "confirmed on Wikipedia: $1"],

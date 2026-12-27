@@ -1,0 +1,108 @@
+/* Quem narra: a gravação da pessoa em destaque, e as vozes do computador em linhas, cada uma com o seu play. */
+.vozes {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.projeto .vozes legend {
+  padding: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.voz-propria {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.6rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid var(--linha-forte);
+  border-radius: 12px;
+}
+.voz-propria[data-valendo] {
+  border-color: var(--azul);
+  background: var(--azul-claro);
+}
+.voz-propria > div {
+  flex: 1 1 13rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.voz-propria-nome {
+  margin: 0;
+}
+.voz-propria-nome span {
+  color: var(--azul-texto);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+.vozes-ou {
+  margin: 0.9rem 0 0.15rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.vozes ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vozes li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0 -0.6rem;
+  padding-left: 0.6rem;
+  border-radius: 10px;
+}
+.vozes li:has(input:checked:not(:disabled)) {
+  background: var(--azul-claro);
+}
+.vozes li label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  min-height: 44px;
+  font-weight: 400;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.projeto .vozes input[type="radio"] {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--azul);
+}
+.vozes li:has(input:disabled) label {
+  color: var(--grafite);
+  cursor: not-allowed;
+}
+.voz-ouvir[data-gerando] svg {
+  animation: voz-gerando 1s ease-in-out infinite alternate;
+}
+@keyframes voz-gerando {
+  to {
+    opacity: 0.35;
+  }
+}
+.vozes-erro {
+  margin: 0.4rem 0 0;
+  color: var(--erro);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.vozes-erro:empty {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .voz-ouvir[data-gerando] svg {
+    animation: none;
+    opacity: 0.6;
+  }
+}

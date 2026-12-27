@@ -3,6 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { frase } from "../frase";
 import * as api from "./api";
+import { Aprendido } from "./Aprendido";
 import { coresDosEstilos, letraSobre } from "./formulario";
 import { MeusVideos } from "./MeusVideos";
 import { no, textosDoEstudio } from "./textos";
@@ -154,6 +155,7 @@ function Ficha({ skill, aoEsquecer }: { skill: Skill; aoEsquecer: () => void }) 
   const navegar = useNavigate();
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const botao = useRef<HTMLButtonElement>(null);
   const vivo = useRef(true);
   useEffect(() => {
     vivo.current = true;
@@ -193,7 +195,9 @@ function Ficha({ skill, aoEsquecer }: { skill: Skill; aoEsquecer: () => void }) 
     try {
       await api.esquecerCostume(skill.id);
       aoEsquecer();
-      if (vivo.current) setAviso(t.biblioteca.esquecido);
+      if (!vivo.current) return;
+      setAviso(t.biblioteca.esquecido);
+      botao.current?.focus(); // o botão clicado some com a lista
     } catch (x) {
       if (vivo.current) setAviso(frase(x));
     }
@@ -221,18 +225,16 @@ function Ficha({ skill, aoEsquecer }: { skill: Skill; aoEsquecer: () => void }) 
           <dd>{skill.presets.map((p) => no(p.nome)).join(", ")}</dd>
         </dl>
         <div className="ficha-acoes">
-          <button type="button" className="amarelo" disabled={ocupado} onClick={() => void comecar()}>
+          <button ref={botao} type="button" className="amarelo" disabled={ocupado} onClick={() => void comecar()}>
             {ocupado ? t.biblioteca.criando : skill.porta === "cortes" ? t.biblioteca.cortes : t.biblioteca.comecar}
           </button>
         </div>
         {skill.porta === "cortes" ? <p className="ficha-nota">{t.biblioteca.cortesTexto}</p> : null}
         {temCostume ? (
-          <p className="ficha-nota">
-            {t.biblioteca.costume(estiloDeCostume ? no(estiloDeCostume.nome) : "")}{" "}
-            <button type="button" className="ligacao" onClick={() => void esquecer()}>
-              {t.biblioteca.esquecer}
-            </button>
-          </p>
+          <div className="aprendido">
+            <p className="ficha-nota">{t.biblioteca.costume(estiloDeCostume ? no(estiloDeCostume.nome) : "")}</p>
+            <Aprendido skill={skill} aoApagar={esquecer} />
+          </div>
         ) : null}
         <p role="status" className="ficha-nota">
           {aviso}

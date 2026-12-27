@@ -20,15 +20,16 @@ from pydantic import BaseModel, Field
 
 from esteira import ajustes, assunto, capa as capas, caminhos, conferencia, config, entrada, motor, mudar_visual, tirar
 from esteira.agente import ErroAgente
+from esteira.aparencia import ESTILOS
 from esteira.aprovacao import DO_DONO, esta_aprovado, estado_aprovacao
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.fazer import ARQUIVO as ANDAMENTO
-from esteira.fazer import FAZENDO, IDADE_DA_TRAVA, PASSOS, TRAVA, Dependencias, e_link, fotos_esperando, ler_andamento
+from esteira.fazer import FAZENDO, IDADE_DA_TRAVA, PASSOS, PRONTO, TRAVA, Dependencias, e_link, fotos_esperando, ler_andamento
 from esteira.midia import ErroMidia, executar_ffmpeg
 from esteira.modelos import Corte
 from esteira.painel.fila import PedidoAtivo
 from esteira.painel.leitura import NaoEncontrado, motivo_curto, resolver_episodio
-from esteira.painel.producao import INTERROMPIDO, JaPedido, Producao
+from esteira.painel.producao import ATIVOS, INTERROMPIDO, JaPedido, Producao
 from esteira.painel.rotas import _pasta_do_corte
 from esteira.painel.troca_musica import Resultado
 from esteira.pedidos_visuais import BOTOES
@@ -202,6 +203,7 @@ class PedidoFazer(Alvo):
     direito: bool = False  # "este vídeo é meu ou posso usar", marcado na tela
     fotos: bool = False  # "baixar as fotos livres que combinam", marcado na tela
     sobre: str | None = Field(None, max_length=assunto.LIMITE)  # só trechos sobre isto; vazio: os melhores
+    estilo: Literal["", *ESTILOS] = ""  # a aparência dos cortes deste episódio; vazio: a do canal
 
 
 def _exigir_pasta(requisicao: Request) -> None:
@@ -252,7 +254,7 @@ def fazer(corpo: PedidoFazer, requisicao: Request) -> dict:
             raise HTTPException(403, "Confirme que o vídeo é seu ou que você pode usá-lo.")
         titulo = dados["titulo"]
     return _pedir(requisicao.app.state.producao, alvo, titulo, corpo.quantos, e_link(alvo) and corpo.direito,
-                  fotos=corpo.fotos, sobre=None if corpo.sobre is None else assunto.limpar(corpo.sobre))
+                  fotos=corpo.fotos, sobre=None if corpo.sobre is None else assunto.limpar(corpo.sobre), estilo=corpo.estilo)
 
 
 def _pedir(producao: Producao, *pedido, **extra) -> dict:
@@ -287,9 +289,37 @@ def continuar(ep: str, corpo: Continuar, requisicao: Request) -> dict:
     if travada(pasta / TRAVA, IDADE_DA_TRAVA):
         raise HTTPException(409, "Este episódio já está sendo feito.")
     producao = requisicao.app.state.producao
+    antes = [i for i in producao.itens() if i.episodio == pasta.name]
     # Quem marcou as fotos no pedido que parou não precisa marcar de novo para continuar.
-    antes = any(i.fotos for i in producao.itens() if i.episodio == pasta.name)
-    return _pedir(producao, str(pasta), pasta.name, episodio=pasta.name, fotos=corpo.fotos or antes)
+    fotos = corpo.fotos or any(i.fotos for i in antes)
+    # Um pedido de mais cortes que parou continua sendo o mesmo pedido: o `fazer` sabe o que dele já entrou.
+    mais = next((i.mais for i in antes if i.mais and i.estado not in (PRONTO, *ATIVOS)), None)
+    estilo = next((i.estilo for i in antes if i.estilo), "")
+    return _pedir(producao, str(pasta), pasta.name, episodio=pasta.name, fotos=fotos, mais=mais, estilo=estilo)
+
+
+class MaisCortes(Clique):
+    quantos: int = Field(ge=1, le=10)
+    fotos: bool = False  # "baixar as fotos livres que combinam", marcado na tela
+
+
+@roteador.post("/episodios/{ep}/mais", status_code=202)
+def mais_cortes(ep: str, corpo: MaisCortes, requisicao: Request) -> dict:
+    """Mais cortes de um episódio que já tem os dele. Os que existem não mudam."""
+    _exigir_pasta(requisicao)
+    estado = requisicao.app.state
+    pasta = resolver_episodio(estado.cortes, ep)
+    if travada(pasta / TRAVA, IDADE_DA_TRAVA):
+        raise HTTPException(409, "Este episódio já está sendo feito.")
+    try:
+        cortes = ler_aprovados(pasta) if (pasta / "aprovados.json").is_file() else []
+    except (OSError, ValueError, KeyError, TypeError) as erro:
+        raise HTTPException(422, f"Não consegui ler o episódio: {erro}") from erro
+    if not cortes:
+        raise HTTPException(409, "Este episódio ainda não tem cortes.")
+    if any(estado.fila.montando_corte(pasta.name, c.numero) for c in cortes):
+        raise HTTPException(409, "Um corte deste episódio está sendo montado. Espere terminar.")
+    return _pedir(estado.producao, str(pasta), pasta.name, episodio=pasta.name, fotos=corpo.fotos, mais=corpo.quantos)
 
 
 # --- um corte ---------------------------------------------------------------------------------------------------

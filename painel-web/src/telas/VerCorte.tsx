@@ -35,6 +35,7 @@ import { FotosDoCorte } from "../componentes/FotosDoCorte";
 import { FotosEsperando } from "../componentes/FotosEsperando";
 import { FrasesDoCorte } from "../componentes/FrasesDoCorte";
 import { esperando } from "../componentes/ParaVer";
+import { TraduzirLegenda } from "../componentes/TraduzirLegenda";
 import { copiarTexto } from "../copiar";
 import { frase } from "../frase";
 import { abreFrase, doServidor } from "../servidor";
@@ -491,6 +492,8 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
             </p>
           </div>
         ) : null}
+
+        {temVideo && !refazendo ? <TraduzirLegenda ep={ep} n={n} sinal={sinal} ocupado={ocupado} /> : null}
 
         {abrirRefazer && !refazendo ? (
           <form id={`${id}-refazer`} className="ver-refazer" onSubmit={enviarTexto}>

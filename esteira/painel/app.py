@@ -43,6 +43,7 @@ from esteira.painel.rotas_quadro import tirar_quadro
 from esteira.painel.rotas_tarefas import avisar_ao_fechar, fechar_eventos
 from esteira.painel.rotas_vigia import roteador as roteador_vigia
 from esteira.painel.rotas_tarefas import roteador as roteador_tarefas
+from esteira.painel.rotas_traduzir import roteador as roteador_traduzir
 from esteira.painel.rotas_revisao import roteador as roteador_revisao
 from esteira.painel.troca_musica import recuperar_trocas_interrompidas, trocar_musica
 from esteira.painel.troca_trecho import recuperar_trechos_interrompidos
@@ -181,6 +182,7 @@ def criar_app(
     app.include_router(roteador_aparencia)
     app.include_router(roteador_quadro)
     app.include_router(roteador_pacote)
+    app.include_router(roteador_traduzir)
     app.include_router(roteador_vigia)
     app.include_router(roteador_estudio)
 
