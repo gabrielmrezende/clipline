@@ -38,7 +38,7 @@ from esteira.transcrever import ler_palavras
 
 ARQUIVO = "conferencia.json"
 FOLHA = "conferencia.jpg"
-VERSAO = 2
+VERSAO = 3
 OK, AVISO, FALHA, PULADO = "ok", "aviso", "falha", "pulado"
 
 LARGURA, ALTURA, FPS = 1080, 1920, 30

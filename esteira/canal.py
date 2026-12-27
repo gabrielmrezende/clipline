@@ -350,8 +350,7 @@ def proximos_passos(raiz: Path, nomes: dict[str, str], automacao: Path, toml_cri
                       f"(ou ponha em .claude/settings.local.json) por {pastas.contexto}, {pastas.cortes}, "
                       f"{pastas.programas} e {pastas.identidade}.")
     passos.append(f"Confira o ambiente: {clipline} doctor")
-    passos.append(f'Primeiro episódio: {clipline} transcrever "{pastas.programas / "<vídeo>.mp4"}" '
-                  '--quadro "<quadro>" --numero 1 --convidado "<convidado>"')
+    passos.append(f'Primeiros cortes: {clipline} fazer "<link ou arquivo do episódio>"')
     return passos
 
 

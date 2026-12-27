@@ -16,6 +16,7 @@ from functools import partial
 from pathlib import Path
 
 from esteira import config, quem_fala, rostos
+from esteira.aparencia import resolver
 from esteira.acompanhar import Amostra, acompanhar_planos, rosto_do_plano
 from esteira.cortar import TRABALHO, ler_aprovados, pasta_de_trabalho, pasta_do_corte
 from esteira.enquadrar import Cena, Rosto, TrechoVoz, _mmss, enquadrar_cena, falante_em
@@ -191,7 +192,7 @@ def enquadramento_dinamico(
     as duas metades da tela dividida). O quadro cheio usa os dois, do jeito dele."""
     if ajustes.enquadramento_quadro == "cheio":
         planos = dividir_planos(planos, cenas, vozes, ligacao)
-        return montar_quadros(planos, cenas, amostras, partial(olhar_cena, video, amostras), fonte, ajustes.legenda_altura)
+        return montar_quadros(planos, cenas, amostras, partial(olhar_cena, video, amostras), fonte, resolver(ajustes).altura)
     if ajustes.enquadramento_tela_dividida:
         planos = dividir_planos(planos, cenas, vozes, ligacao)
     if ajustes.enquadramento_suave:
