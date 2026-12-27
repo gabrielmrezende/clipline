@@ -10,7 +10,7 @@ import pytest
 RAIZ = Path(__file__).resolve().parents[1]
 PAGINAS = sorted([
     *RAIZ.glob("*.md"),
-    *(p for p in (RAIZ / "docs").rglob("*.md") if "superpowers" not in p.parts),
+    *(p for p in (RAIZ / "docs").rglob("*.md") if not {"especificacoes", "planos"} & set(p.parts)),
 ])
 COMENTARIO = re.compile(r"<!--.*?-->", re.S)
 CERCA = re.compile(r"^( *)(```|~~~).*?^\1\2[ \t]*$", re.S | re.M)

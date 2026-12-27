@@ -147,6 +147,17 @@ the version converted by sherpa-onnx. Used in `esteira/separar.py`.
 Downloaded on first use from Hugging Face (`onnx-community/siglip2-base-patch16-224-ONNX`, commit `dedd1e3`), never stored in this
 repository: **SigLIP 2** (Google, Apache License 2.0). Used in `esteira/parecidas.py`.
 
+## Sound event model / Modelo de sons
+
+Downloaded on first use from Hugging Face (`k2-fsa/sherpa-onnx-zipformer-small-audio-tagging-2024-04-15`, commit `c24f9d0`), never
+stored in this repository: **Zipformer audio tagging** (k2-fsa, Apache License 2.0). Used in `esteira/eventos.py`.
+
+## Studio thumbnails / Miniaturas do Estúdio
+
+The pictures in `estudio/skills/*/miniatura*.webp` are made by `scripts/miniaturas_do_estudio.py` from photos published on
+[StockSnap](https://stocksnap.io) under **CC0 1.0**. The script lists the code of each photo; the originals are not stored here. The people in
+them do not endorse this project, and the texts on screen are invented examples, not their words.
+
 ## Narration voice / Voz da narração
 
 Downloaded only when the owner asks for a narration, never stored in this repository: **Supertonic 3** (Copyright 2025

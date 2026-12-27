@@ -143,6 +143,13 @@ Um corte só pode ter outra aparência: peça em Refazer ("muda o estilo para im
 | `palavrao` | texto | sem a chave | `"legenda"`: o palavrão sai com asteriscos na legenda e no gancho (`p***a`). `"som"`: a voz também cala naquele instante. A transcrição e a receita continuam com a fala como ela é |
 | `emoji` | sim/não | `false` | `true`: um desenho pequeno acima da legenda quando a fala cita uma coisa concreta (café, avião, dinheiro). No máximo 12 por corte, com 4 segundos entre eles, e nenhum quando o assunto é morte, violência ou doença. Nunca carinha nem gesto: eles dariam opinião sobre a fala. Em português, inglês e espanhol |
 
+### `[transcricao]`
+
+| Chave | Tipo | Padrão | O que faz |
+|---|---|---|---|
+| `idioma` | texto | o do canal | `"auto"` descobre o idioma falado em cada vídeo. É o padrão de canal novo |
+| `sons` | sim/não | `false` | `true`: o `fazer` ouve risada, aplauso e grito, e conta onde estão a quem escolhe os cortes. Na primeira vez baixa um modelo de 27 MB; pede o extra `vozes-locais` |
+
 ### `[gancho]`
 
 | Chave | Tipo | Padrão | O que faz |

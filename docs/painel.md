@@ -50,6 +50,18 @@ Para postar à mão, `Baixar tudo para postar à mão` entrega um zip com o víd
 Aprovar guarda o corte como final. **Nada é publicado aqui**: publicar é outra decisão, em `Programar os 6 aprovados`
 (abaixo), no bloco Publicar da edição avançada ou no terminal.
 
+## Criar um vídeo com os seus arquivos
+
+A página Criar é o [Clipline Estúdio](estudio.md). Escolha o tipo de vídeo, solte os arquivos e veja a prévia.
+
+- **Arquivos e estilo**: o que você mandou, o estilo pronto, o formato, o pedido em texto livre e cada ajuste. No fim, dá para guardar
+  tudo como um estilo seu.
+- **Ajustar**: a linha do tempo. Clique num item para mudar o texto, a duração ou o lugar, e veja por que ele está ali. Cada trilha pode
+  ser calada, escondida ou trancada. Desfazer vale para tudo.
+- **Comparar**: até três estilos lado a lado.
+- **Exportar**: a qualidade, a cópia menor para mandar numa conversa e a conferência do arquivo pronto. O que ela acha vem com o segundo, e
+  o botão leva o vídeo até lá.
+
 ## Programar os aprovados de uma vez
 
 Na tela inicial, um episódio com cortes aprovados e ainda sem data mostra `Programar os 6 aprovados`. O mesmo caminho

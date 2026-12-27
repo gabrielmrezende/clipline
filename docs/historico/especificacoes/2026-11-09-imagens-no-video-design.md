@@ -2,7 +2,7 @@
 
 Data: 2026-11-09. Status: decisões tomadas pelo Claude com a autorização do dono do
 canal ("Te autorizo a tomar as melhores decisões por mim"), sem rodada de perguntas.
-Base: Fase A (`docs/superpowers/specs/2026-11-09-imagens-no-painel-design.md`), já no
+Base: Fase A (`docs/historico/especificacoes/2026-11-09-imagens-no-painel-design.md`), já no
 `master` (f354520).
 
 ## Objetivo

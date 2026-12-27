@@ -23,7 +23,11 @@ para um corte só, e o resultado sai por corte: `ok`, `ok com alertas: ...` ou `
 | `procurar "a frase"` | Em que episódio e segundo alguém disse isso, e se já virou corte. `"impost*"` vale para as variações |
 | `pacote <pasta>` | Uma pasta por corte, com o vídeo, a capa e o texto de cada rede, para postar à mão sem conta de desenvolvedor |
 | `separar <arquivo>` | A voz de um lado e a música do outro, de um vídeo ou som já misturado. Grava dois arquivos novos em `4 - Estudio/sons-separados` (ou em `--para`) |
-| `parecidas <imagem ou "palavras"> <pasta>` | As fotos e os vídeos da pasta mais parecidos com uma imagem, ou com o que você descrever. `--quantas` muda o número. Na primeira vez baixa um modelo de 410 MB |
+| `parecidas <imagem ou "palavras"> <pasta ou vídeo>` | As fotos e os vídeos da pasta mais parecidos com uma imagem, ou com o que você descrever. Com um vídeo no lugar da pasta, mostra os momentos dele. `--quantas` muda o número. Na primeira vez baixa um modelo de 410 MB |
+| `sons <arquivo>` | Onde há risada, aplauso, grito e música num vídeo ou som. Na primeira vez baixa um modelo de 27 MB |
+| `skills [<skill>]` | Os tipos de vídeo do Estúdio; com o nome de um, o que ele recebe, os presets e os ajustes |
+| `criar <skill> <arquivos>` | Um vídeo novo com os seus arquivos, no Clipline Estúdio |
+| `exemplo` | Um vídeo de verdade em cerca de um minuto, sem arquivo nenhum e sem agente: serve para ver se o computador está pronto |
 | `kit <pasta>` | Títulos, descrição, capítulos, frases para citar e carrossel do episódio inteiro, em `kit-do-episodio.md` |
 | `conferir-corte <pasta>` | Mede os cortes prontos e diz o que está errado, em que segundo e o conserto |
 | `estilos` | Mostra as aparências de legenda. Com `--amostra`, desenha cada uma num vídeo seu |
@@ -65,6 +69,31 @@ Códigos de saída: `0` pronto, `3` esperando respostas da sessão, `1` parado o
 | `--foto CHAVE=BUSCA` | Procura outra foto para esse momento |
 | `--motor`, `--modelo` | Os mesmos do `fazer`, para entender o pedido em texto |
 | `--json` | Resposta em JSON; o andamento vai para o stderr |
+
+**`criar`** ([`estudio.md`](estudio.md))
+
+| Opção | Para quê |
+|---|---|
+| `--papel PAPEL=ARQUIVO`, `--texto PAPEL=TEXTO` | Diz para que serve um arquivo, ou manda um texto digitado |
+| `--preset NOME`, `--ajuste NOME=VALOR` | O estilo pronto e a mudança de um ajuste dele |
+| `--formato 9:16`, `1:1`, `16:9` ou `4:5` | O formato da tela |
+| `--idioma IDIOMA`, `--nome NOME` | O idioma da fala e dos textos; o nome do vídeo |
+| `--pedido "..."` | O que você quer, nas suas palavras |
+| `--projeto NOME` | Continua um vídeo já começado |
+| `--em SKILL`, `--usar material` ou `video` | Com `--projeto`: outro vídeo a partir daquele, com os mesmos arquivos ou com o vídeo pronto |
+| `--mudar JSON`, `--desfazer N` | Uma mudança na linha do tempo; desfaz as últimas |
+| `--outra`, `--mesmo-plano` | Pede outra proposta; troca o estilo sem perguntar de novo ao agente |
+| `--so-proposta`, `--previa`, `--versoes 2` ou `3`, `--versao PRESET` | Para antes do vídeo final: só as decisões, a prévia leve ou prévias para comparar |
+| `--qualidade leve`, `normal` ou `maxima` | Quanto o vídeo final ocupa |
+| `--ate-mb 16` | Faz também uma cópia que cabe nesse tamanho: 16 para o WhatsApp, 10 para o Discord. O vídeo inteiro continua lá |
+| `--otio` | Grava a edição para outro editor e a legenda em `.srt` |
+| `--guardar-preset NOME` | Com `--projeto`: guarda o estilo e os ajustes dele para os próximos vídeos |
+| `--motor`, `--modelo`, `--json` | Os mesmos do `fazer`; `--motor nenhum` usa só as regras simples |
+
+**`skills`**: `--nova NOME --de SKILL` cria uma Skill sua a partir de outra; `skills <skill> --tirar-preset ESTILO` tira um estilo
+que você guardou; `--aprender sim`, `nao` ou `apagar` diz se o Estúdio aprende o seu gosto com o que você exporta; `--json`.
+
+**`exemplo`**: `--idioma pt` ou `en`; `--json`. **`separar`**, **`parecidas`**, **`sons`** e **`procurar`** também aceitam `--json`.
 
 **`kit`**: aceita `--motor`, `--modelo` e `--json`, os mesmos do `fazer`. Cada frase citada precisa existir na fala. Nada é publicado.
 
@@ -157,6 +186,7 @@ da placa e o modelo de texto na imagem), e `--faltas` só diz o que falta.
 | `init [<pasta>]` (ou `iniciar`) | Cria as pastas e o `clipline.toml` de um canal novo, sem sobrescrever nada | Ver abaixo |
 | `doctor` | Confere o computador e diz o que falta: placa, modelos, músicas, extras, chaves, tarefa agendada | `--json`; `--so-faltas` mostra só o que impede de fazer cortes |
 | `status [<pasta>]` | Em que etapa está cada corte e qual o próximo comando | `--json`; `--regras` mostra só a marca das regras de `Contexto/` |
+| `limpar` | Mostra quanto ocupam os arquivos que o Clipline refaz sozinho (pedaços já montados, versões para comparar) | `--confirmar` apaga, e só o dono roda; `--json` |
 | `trecho <pasta> --de S --ate S` | Palavras, tempos e quem fala de um intervalo do episódio | `--margem S` (padrão 5), `--json` |
 | `musica <pasta>` | Recalcula a música de um corte já preparado | `--numero N` |
 | `musicas propor` e `musicas baixar` | Sugere uma seleção por clima; baixa as faixas de `musicas/aprovadas.json` que faltam | `--forcar`, no `propor` |
@@ -188,5 +218,5 @@ Nada aqui acontece sem o dono. O passo a passo está em [`publicacao.md`](public
 
 ## O que só o dono roda
 
-`--confirmar`, `--forcar`, `--religar`, `publicar conectar` e `publicar marcar` publicam, gastam ou sobrescrevem. As travas
+`--confirmar`, `--forcar`, `--religar`, `publicar conectar` e `publicar marcar` publicam, gastam ou sobrescrevem. `limpar --confirmar` apaga. As travas
 recusam essas chamadas quando vêm do agente ([`seguranca-do-agente.md`](seguranca-do-agente.md)).

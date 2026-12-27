@@ -42,6 +42,27 @@ e tela dividida, "Tirar a música da gravação" deixa só a voz de um vídeo qu
 Em `cinematografico`, a câmera lenta só entra em vídeo gravado com 50 quadros por segundo ou mais. Em `antes-e-depois`, as
 fotos só são alinhadas quando o programa tem certeza de que mostram o mesmo ângulo; senão, ele avisa.
 
+Se a gravação já tem legenda, nome na tela ou slide, a legenda nova muda de altura para não cobrir. Dá para desligar em "Desviar do
+texto que já está na imagem".
+
+## Experimente sem arquivo nenhum
+
+`clipline exemplo` monta um vídeo de verdade com um texto nosso, em cerca de um minuto, sem agente e sem placa de vídeo. Ele aparece na
+página Criar como qualquer outro, e dá para mexer nele.
+
+## O que fica com a sua cara
+
+Tudo isto mora em `4 - Estudio/`, fora do repositório: o `git pull` não mexe em nada.
+
+- **Letra.** Ponha um arquivo `.ttf` ou `.otf` em `fontes/`. Ela aparece no ajuste "Letra" de todas as Skills. Use só letra que você tem
+  o direito de usar.
+- **Estilo.** Chegou no ponto? "Guardar como meu estilo", em Arquivos e estilo, ou `clipline criar --projeto "meu-video" --guardar-preset "Meu
+  canal"`. Ele vira mais um preset daquela Skill.
+- **Skill.** `clipline skills --nova "Minha aula" --de fala-com-legenda` cria `skills/minha-aula/skill.toml`. Você edita o texto do arquivo, e
+  ela aparece no painel, no terminal e no MCP. Um erro no arquivo é dito em uma frase e não atrapalha as outras.
+- **Gosto.** O Estúdio repara no que você escolhe várias vezes nos vídeos que exporta, e passa a sugerir. Dá para ver, apagar e desligar na
+  página Criar ou com `clipline skills --aprender nao`.
+
 ## Como funciona
 
 O caminho é sempre o mesmo:
@@ -62,6 +83,16 @@ As Skills se combinam. Com um vídeo já começado, `clipline criar --projeto "m
 noutra Skill, com os mesmos arquivos. Com `--usar video`, o arquivo de partida é o vídeo pronto. O primeiro não muda. Se o
 vídeo pronto já tem legenda, o novo começa sem outra por cima. No painel, é o botão "Usar em outro tipo de vídeo".
 
+## Trilhas
+
+Em Ajustar, cada trilha tem três botões: calar o som, esconder a imagem e trancar. O que está trancado não sai do lugar, nem quando a
+proposta é refeita. Calar e esconder valem para a prévia e para o vídeo final.
+
+## Uma cópia que cabe na conversa
+
+`--ate-mb 16` faz, ao lado do `video.mp4`, um `video-menor.mp4` dentro do tamanho pedido. No painel, é a escolha "Cópia menor", em
+Exportar. Se nem assim couber com imagem boa, o programa diz isso em vez de entregar um vídeo ruim.
+
 ## Continuar em outro editor
 
 `clipline criar --projeto "meu-video" --otio` grava `linha.otio` (OpenTimelineIO) e `legenda.srt` na pasta do projeto. Vão os
@@ -81,12 +112,14 @@ equivalente nesse formato e ficam só no `video.mp4`.
 | `proposta.json` | A linha do tempo proposta. O formato está em [`esquemas/linha.schema.json`](esquemas/linha.schema.json), gerado por `python scripts/esquema_da_linha.py` |
 | `mudancas.json` | As suas mudanças, que se aplicam sobre a proposta. É daqui que sai o desfazer |
 | `.pedacos/` | Os pedaços já desenhados. Pode apagar: o próximo vídeo só demora mais |
-| `previa.mp4`, `video.mp4` | A prévia e o vídeo final |
+| `previa.mp4`, `video.mp4`, `video-menor.mp4` | A prévia, o vídeo final e a cópia menor, quando você pede |
+| `video.json` | A conferência do vídeo final e quanto tempo cada etapa levou |
 
 ## Uma Skill nova
 
-A miniatura da biblioteca é `miniatura.webp`, 360×640, na pasta da Skill. As dez de hoje são desenhadas por
-`python scripts/miniaturas_do_estudio.py`. Sem ela, a tela mostra os presets com as cores deles.
+A miniatura da biblioteca são três momentos, `miniatura.webp`, `miniatura-2.webp` e `miniatura-3.webp`, de 540×960, na pasta da Skill, e os
+mesmos em inglês com `.en` antes de `.webp`. As dez de hoje usam fotos de domínio público e são montadas por
+`python scripts/miniaturas_do_estudio.py`. Sem elas, a tela mostra os presets com as cores deles.
 
 Uma Skill é uma pasta em `estudio/skills/` com um `skill.toml`. Ele diz o que a pessoa envia, o que ela pode ajustar, os
 quatro presets e qual montagem usar. A tela, o terminal e o MCP leem esse arquivo: uma Skill nova aparece nos três sem

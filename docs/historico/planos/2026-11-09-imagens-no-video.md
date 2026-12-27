@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, ffmpeg (`bin/ffmpeg.exe`), Pillow, FastAPI, pytest; React 18 + TypeScript, Vitest.
 
-**Spec:** `docs/superpowers/specs/2026-11-09-imagens-no-video-design.md`
+**Spec:** `docs/historico/especificacoes/2026-11-09-imagens-no-video-design.md`
 
 ## Global Constraints
 

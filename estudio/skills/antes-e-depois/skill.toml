@@ -64,7 +64,7 @@ nome = { pt = "Rótulo do depois", en = "After label" }
 
 [parametros.estilo_do_rotulo]
 tipo = "escolha"
-padrao = "liso"
+padrao = "faixa"
 grupo = "texto"
 nome = { pt = "Letra dos rótulos", en = "Label lettering" }
 opcoes = [
@@ -167,7 +167,7 @@ ajuda = { pt = "Zero tira esse final.", en = "Zero removes this ending." }
 [presets.linha]
 nome = { pt = "Linha que revela", en = "Sweeping line" }
 descricao = { pt = "Uma linha passa e revela o depois; volta uma vez, para comparar.", en = "A line sweeps across and reveals the after; it goes back once, to compare." }
-valores = { revelacao = "cortina", voltas = 1, cor_de_destaque = "#FFFFFF", estilo_do_rotulo = "liso", movimento = 0.04, musica = "leve" }
+valores = { revelacao = "cortina", voltas = 1, cor_de_destaque = "#FFFFFF", estilo_do_rotulo = "faixa", movimento = 0.04, musica = "leve" }
 
 [presets.impacto]
 nome = { pt = "Impacto", en = "Impact" }

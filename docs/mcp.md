@@ -100,7 +100,8 @@ variável `MCP_TOOL_TIMEOUT` (em milissegundos; veja o bloco de configuração a
 | `procurar` | Em que episódio e segundo alguém disse uma frase, e se já virou corte | não |
 | `pacote` | Uma pasta por corte, com o vídeo, a capa e os textos, para postar à mão | sim |
 | `separar` | A voz e a música de um som misturado, em dois arquivos novos | sim |
-| `parecidas` | As fotos e os vídeos de uma pasta mais parecidos com uma imagem ou uma descrição | não |
+| `parecidas` | As fotos e os vídeos de uma pasta mais parecidos com uma imagem ou uma descrição; num vídeo, os momentos dele | não |
+| `sons` | Onde há risada, aplauso, grito e música num vídeo ou som | não |
 | `traduzir` | A legenda dos cortes prontos em outro idioma, num `.srt` e, se pedir, num segundo vídeo. O corte de sempre não muda | sim |
 | `ver_corte` | Doze quadros do corte pronto, com a fala de cada um, e o que a conferência achou | não |
 | `tipos_de_video` | As Skills do Estúdio; com o nome de uma, o que recebe, os presets e os ajustes | não |

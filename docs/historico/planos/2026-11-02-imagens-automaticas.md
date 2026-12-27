@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, urllib (stdlib), Pillow (já instalado), pytest.
 
-**Spec:** `docs/superpowers/specs/2026-11-02-imagens-automaticas-design.md`
+**Spec:** `docs/historico/especificacoes/2026-11-02-imagens-automaticas-design.md`
 
 ## Global Constraints
 

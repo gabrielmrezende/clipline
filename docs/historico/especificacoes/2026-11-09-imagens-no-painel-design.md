@@ -2,8 +2,8 @@
 
 Data: 2026-11-09. Status: aprovado em conversa, aguardando revisão da spec.
 Base: painel de revisão e ajustes de música, já no `master`
-(`docs/superpowers/specs/2026-11-07-painel-de-revisao-design.md`,
-`docs/superpowers/specs/2026-11-09-ajustes-de-musica-design.md`).
+(`docs/historico/especificacoes/2026-11-07-painel-de-revisao-design.md`,
+`docs/historico/especificacoes/2026-11-09-ajustes-de-musica-design.md`).
 
 ## Objetivo
 

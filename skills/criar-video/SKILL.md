@@ -71,6 +71,8 @@ esteira criar --projeto "<nome>" --ajuste duracao_maxima=20 --previa        # mu
 esteira criar --projeto "<nome>" --pedido "deixa só a parte do preço" --previa --motor sessao
 esteira criar --projeto "<nome>" --desfazer 1 --previa
 esteira criar --projeto "<nome>" --versoes 3                                # três estilos, para comparar
+esteira criar --projeto "<nome>" --mudar '{"faz":"trilha","trilha":"<id>","campos":{"calada":true}}' --previa   # ou "escondida", "trancada"
+esteira criar --projeto "<nome>" --guardar-preset "Meu canal"               # o estilo dele, para os próximos vídeos
 esteira criar --projeto "<nome>" --em <outra skill> --previa                # outro vídeo, com os mesmos arquivos
 ```
 
@@ -85,6 +87,16 @@ esteira criar --projeto "<nome>"
 
 Monta em qualidade cheia e confere o arquivo pronto. Ele fica em `4 - Estudio/<nome>/video.mp4`, com `creditos.txt` quando há
 música ou imagem de terceiro.
+
+Vai mandar por WhatsApp ou Discord? Acrescente `--ate-mb 16` (ou `10`): sai também um `video-menor.mp4`.
+
+## Quando a pessoa tem material demais
+
+- `esteira parecidas "criança correndo na praia" "<pasta ou vídeo>"` acha a foto, o vídeo ou o momento pela descrição.
+- `esteira sons "<vídeo>"` diz onde há risada, aplauso e grito: costuma ser o ponto mais forte.
+- `esteira separar "<vídeo>"` tira a música de uma gravação que já veio com ela.
+
+Os três baixam um modelo na primeira vez. Diga o tamanho antes.
 
 ## Limites
 

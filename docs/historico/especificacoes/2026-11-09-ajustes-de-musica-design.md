@@ -2,7 +2,7 @@
 
 Data: 2026-11-09. Status: aprovado em conversa, aguardando revisão da spec.
 Base: o painel de revisão (Fase 1), já no `master`
-(`docs/superpowers/specs/2026-11-07-painel-de-revisao-design.md`).
+(`docs/historico/especificacoes/2026-11-07-painel-de-revisao-design.md`).
 
 ## Objetivo
 

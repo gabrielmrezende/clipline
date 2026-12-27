@@ -8,7 +8,7 @@
 
 **Tecnologias:** Python 3.12, pytest, ffmpeg (`bin/`), Pillow, pyannote.audio 3.x + torch CUDA, opencv-python (YuNet e SFace).
 
-**Spec:** `docs/superpowers/specs/2026-11-05-cortes-para-capcut-design.md`
+**Spec:** `docs/historico/especificacoes/2026-11-05-cortes-para-capcut-design.md`
 
 ## Restrições globais
 

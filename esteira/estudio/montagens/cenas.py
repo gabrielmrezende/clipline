@@ -6,13 +6,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from esteira.estudio.linha import Linha, Movimento, Texto, Transicao, Trilha, Visual, micros
+from esteira.estudio.linha import TELA, Caixa, Linha, Movimento, Texto, Transicao, Trilha, Visual, micros
 from esteira.estudio.montagens import Contexto, Visto, ficha as fichas, foto_de_produto as fotos, fotos_livres, locucao, pecas
 from esteira.estudio.montagens.locucao import NaLinha
 from esteira.quebra import chave
 
 TELAS = ("imagem", "cartao", "numero")
-CARTAO_MAXIMO, TITULO_MAXIMO = 60, 60
+CARTAO_MAXIMO, TITULO_MAXIMO, REVELACAO_MAXIMA = 60, 60, 70
 IMAGEM_MAXIMA_S = 5.5  # parada mais que isto, a imagem muda de enquadramento
 TITULO_S = 2.6
 PARTE = {"pt": "Parte {}", "en": "Part {}", "es": "Parte {}", "fr": "Partie {}", "it": "Parte {}", "de": "Teil {}"}
@@ -266,6 +266,29 @@ def _cartoes(c: Contexto, cenas: Sequence[Cena], postas: Sequence[NaLinha]) -> l
     return itens
 
 
+def _revelacao(c: Contexto, cenas: Sequence[Cena], postas: Sequence[NaLinha], virada: int) -> Texto | None:
+    """A frase da virada, grande e no meio da tela. Frase longa, ou que já tem cartão, continua na legenda."""
+    if not virada or len(postas[virada].dita.texto) > REVELACAO_MAXIMA or any(x.texto and virada in x.frases for x in cenas):
+        return None
+    posta = postas[virada]
+    return Texto("revelacao", posta.inicio, max(2, posta.ate - posta.inicio), texto=posta.dita.texto, estilo=str(c["estilo_do_cartao"]),
+                 caixa=pecas.lugar(c, "meio"), cor_de_destaque=str(c["cor_de_destaque"]), entrada=str(c["entrada_do_cartao"]), saida="fusao",
+                 movimento=Movimento("aproximar", 0.05), motivo="a revelação, com as palavras do roteiro")
+
+
+def _sombras(c: Contexto, cenas: Sequence[Cena], total: int, revelacao: Texto | None) -> Trilha | None:
+    """Um escuro suave atrás da legenda sem fundo próprio, para ela ser lida em céu claro e neve. Na revelação, a tela inteira."""
+    if str(c["legenda"]) not in ("limpo", "revista") or not any(x.imagem for x in cenas):
+        return None
+    de, ate = (revelacao.inicio, revelacao.fim) if revelacao else (total, total)
+    baixo = Caixa(0, 0.38, 1, 0.62) if c.orientacao == "em pé" else Caixa(0, 0.5, 1, 0.5)
+    itens = [Visual(f"sombra-{n}", a, b - a, cor_lisa=cor, caixa=caixa, motivo=motivo) for n, (a, b, cor, caixa, motivo) in enumerate((
+        (0, de, "#00000000,#000000B8", baixo, "deixa a legenda legível sobre imagem clara"),
+        (de, ate, "#0000008C", TELA, "escurece a imagem para a revelação"),
+        (ate, total, "#00000000,#000000B8", baixo, "deixa a legenda legível sobre imagem clara"))) if b - a >= 2]
+    return Trilha("sombras", "visual", "enfeite", tuple(itens))
+
+
 def _repetida(cena: Cena) -> bool:
     """O cartão já diz a frase quase inteira: a legenda igual, embaixo, só atrapalha."""
     return bool(cena.texto) and len(cena.texto) >= 0.7 * len(cena.trecho)
@@ -325,7 +348,10 @@ def montar(c: Contexto, plano: dict) -> Linha:
     cenas = _cenas(plano, postas)
     visuais = _visuais(c, cenas, postas, virada)
     cartoes = _cartoes(c, cenas, postas)
-    trilhas: list[Trilha | None] = [Trilha("cenas", "visual", "principal", tuple(visuais))]
+    revelacao = _revelacao(c, cenas, postas, virada)
+    trilhas: list[Trilha | None] = [Trilha("cenas", "visual", "principal", tuple(visuais)), _sombras(c, cenas, da_fala, revelacao)]
+    if revelacao:
+        cartoes = sorted([*cartoes, revelacao], key=lambda t: t.inicio)
     destaque = str(c["cor_de_destaque"])
     if continua:
         cor = fotos.misturar(str(c["cor_do_fundo"]), destaque, 0.1)
@@ -354,7 +380,7 @@ def montar(c: Contexto, plano: dict) -> Linha:
                               entrada="fusao", saida="fusao", motivo="a licença da voz pede que o vídeo diga que ela é de computador"))
         trilhas.append(Trilha("detalhes", "texto", "detalhe", tuple(detalhes)))
     if c["legenda"] != "nenhuma":
-        livres = [(x.inicio, x.fim) for x in cenas if _repetida(x)] + ([(da_fala - min(c.q(3.0), da_fala), da_fala)] if detalhes and c.orientacao != "em pé" else [])
+        livres = [(x.inicio, x.fim) for x in cenas if _repetida(x)] + ([(revelacao.inicio, revelacao.fim)] if revelacao else []) + ([(da_fala - min(c.q(3.0), da_fala), da_fala)] if detalhes and c.orientacao != "em pé" else [])
         trilhas.append(pecas.legenda(locucao.faladas(c, postas), c, str(c["legenda"]), int(c["palavras_por_tela"]), str(c["legenda_modo"]), destaque,
                                      ate=da_fala, livre=livres))
     if c["barra"]:

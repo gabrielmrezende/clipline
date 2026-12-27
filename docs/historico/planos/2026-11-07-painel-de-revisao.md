@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, FastAPI, Uvicorn, pytest; Node 24, React 18, TypeScript, Vite, react-router-dom 6, react-markdown 9, Vitest, Testing Library, Playwright.
 
-**Spec:** `docs/superpowers/specs/2026-11-07-painel-de-revisao-design.md`
+**Spec:** `docs/historico/especificacoes/2026-11-07-painel-de-revisao-design.md`
 
 Comandos rodam a partir de `Automacao/`. Python: `.venv\Scripts\python.exe`. Testes: `.venv\Scripts\python.exe -m pytest`.
 

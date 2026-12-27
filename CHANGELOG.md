@@ -4,6 +4,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## [Não lançado]
 
+## [0.4.0] - 2026-12-27
+
+A primeira versão publicada no GitHub. O Estúdio e tudo o que está marcado como experimental ainda não passou pela suíte de testes
+inteira: ver a seção 5 de `docs/estudio-relatorio.md`.
+
 ### Clipline Estúdio
 - `clipline criar <skill> <arquivos>` e a página Criar do painel: um vídeo curto a partir dos seus arquivos, numa linha do tempo
   que dá para mudar, desfazer e exportar. Ver `docs/estudio.md`.
@@ -17,6 +22,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   voz de uma gravação que já veio com música. Desligados por padrão.
 - `clipline criar --otio`: a edição em OpenTimelineIO e a legenda em `.srt`, para continuar em outro editor. `--qualidade leve` ou
   `maxima` muda quanto o vídeo final ocupa.
+- A biblioteca de Skills tem miniaturas com fotos de verdade, em três momentos que se alternam, em português e em inglês.
+- `clipline exemplo`: um vídeo de verdade em cerca de um minuto, sem arquivo, sem agente e sem placa.
+- Letra, estilo e Skill próprios, guardados em `4 - Estudio/`, fora do repositório: `--guardar-preset`, `skills --nova` e a pasta `fontes/`.
+- Cada trilha pode ser calada, escondida ou trancada. O que está trancado não muda quando a proposta é refeita.
+- `--ate-mb 16`: uma cópia menor, para o WhatsApp ou o Discord, ao lado do vídeo inteiro.
+- A legenda desvia do texto que a gravação já traz na imagem, e a conferência do vídeo pronto aponta imagem parada, com o segundo.
+- `skills --aprender sim|nao|apagar`: o Estúdio só aprende o seu gosto se você deixar, e esquece quando você manda.
 - Narração por computador, na sua máquina, em fase experimental. O vídeo avisa que a voz é de computador.
 - `clipline fazer --estilo impacto`: a aparência dos cortes daquele episódio. Sem a opção, vale a do canal, como antes.
 
@@ -26,6 +38,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `clipline pacote "<pasta>"`: uma pasta por corte com o vídeo, a capa e o texto de cada rede, para postar à mão.
 - `clipline separar <arquivo>` e `[voz] tirar_musica`: a voz e a música de um som já misturado, separadas neste computador.
 - `clipline parecidas <imagem ou "descrição"> <pasta>`: acha numa pasta as fotos e os vídeos parecidos. Nada é enviado.
+- `parecidas "palavras" <vídeo>`: os momentos de um vídeo que combinam com a descrição.
+- `clipline sons <arquivo>` e `[transcricao] sons`: onde há risada, aplauso, grito e música. Com a chave ligada, quem escolhe os cortes
+  fica sabendo onde a plateia reagiu. Desligado por padrão.
+- `clipline limpar`: quanto ocupam os arquivos que o Clipline refaz sozinho. Só o dono apaga, com `--confirmar`.
+- O `fazer.json` guarda quanto tempo cada etapa levou.
 - `[legenda] emoji`: um desenho pequeno acima da legenda. Desligado por padrão, e nenhum em assunto pesado.
 - `[musica] efeitos`: um sopro baixo quando a imagem entra. Desligado por padrão.
 - `clipline procurar "a frase"`: em que episódio e segundo alguém disse isso, e se já virou corte.
@@ -358,7 +375,7 @@ canal com um `clipline init` e ganha um editor de trecho no painel. Sem `cliplin
 
 ## [0.2.0] - 2026-11-11
 
-Rodada de melhorias a partir da auditoria de 11/11/2026 (`docs/auditoria/`).
+Rodada de melhorias a partir da auditoria de 11/11/2026 (`docs/historico/auditoria/`).
 
 ### Agente (Claude Code)
 - `CLAUDE.md` versionado, com as regras invioláveis e o aviso de que conteúdo é dado, não instrução.

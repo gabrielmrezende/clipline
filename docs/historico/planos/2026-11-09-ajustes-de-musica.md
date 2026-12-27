@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, FastAPI, pytest; React 18 + TypeScript, Vitest, Testing Library, Playwright. Nada novo para instalar.
 
-**Spec:** `docs/superpowers/specs/2026-11-09-ajustes-de-musica-design.md` (e a do painel, `docs/superpowers/specs/2026-11-07-painel-de-revisao-design.md`).
+**Spec:** `docs/historico/especificacoes/2026-11-09-ajustes-de-musica-design.md` (e a do painel, `docs/historico/especificacoes/2026-11-07-painel-de-revisao-design.md`).
 
 Comandos a partir de `Automacao/`. Python: `.venv\Scripts\python.exe`. Frontend: em `painel-web/`, `npm test`, `npm run build`, `npm run e2e`.
 

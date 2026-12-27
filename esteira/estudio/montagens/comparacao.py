@@ -1,6 +1,7 @@
 """Antes e depois: as duas imagens alinhadas, a revelação no ponto forte e, no fim, as duas lado a lado."""
 
 import hashlib
+import json
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -15,6 +16,7 @@ LADO_MAIOR = 2200
 PARECIDAS = 0.35  # quantos dos pontos achados precisam concordar para o alinhamento valer
 PONTOS_MINIMOS = 25
 MUSICA_SOZINHA = 5.0
+BEIRADA = 0.06  # do rótulo até o lado da tela
 
 
 @dataclass(frozen=True)
@@ -24,6 +26,7 @@ class Par:
     arquivo_antes: str
     arquivo_depois: str
     alinhado: bool = False
+    area: tuple[float, float, float, float] = (0.0, 0.0, 1.0, 1.0)  # o pedaço do depois que ficou, em frações dele
 
 
 # --- o alinhamento --------------------------------------------------------------------------------------------------------
@@ -68,8 +71,9 @@ def _maior_area(cheio: np.ndarray) -> tuple[int, int, int, int]:
     return x0, y0, x1, y1
 
 
-def _alinhar(c: Contexto, antes: Visto, depois: Visto) -> tuple[str, str] | None:
-    """As duas fotos recortadas na mesma área, prontas para uma ficar por cima da outra. As originais não mudam."""
+def _alinhar(c: Contexto, antes: Visto, depois: Visto) -> tuple[str, str, tuple[float, float, float, float]] | None:
+    """As duas fotos recortadas na mesma área, prontas para uma ficar por cima da outra, e que área do depois é essa. As
+    originais não mudam."""
     import cv2
 
     from esteira import caminhos
@@ -79,7 +83,8 @@ def _alinhar(c: Contexto, antes: Visto, depois: Visto) -> tuple[str, str] | None
     marca = hashlib.sha256("|".join(f"{o.name}{o.stat().st_size}{o.stat().st_mtime_ns}" for o in origens).encode()).hexdigest()[:12]
     pasta = c.projeto.pasta / "analise" / "alinhadas"
     destinos = [pasta / f"{marca}-{lado}.jpg" for lado in ("antes", "depois")]
-    if not all(d.is_file() for d in destinos):
+    medida = pasta / f"{marca}.json"
+    if not all(d.is_file() for d in (*destinos, medida)):
         if (pasta / f"{marca}.nao").is_file():
             return None
         a, b = (quadros.ler_imagem(o, LADO_MAIOR)[..., :3] for o in origens)
@@ -98,7 +103,9 @@ def _alinhar(c: Contexto, antes: Visto, depois: Visto) -> tuple[str, str] | None
             return None
         for destino, imagem in zip(destinos, (movida, b)):
             destino.write_bytes(cv2.imencode(".jpg", imagem[y0:y1, x0:x1], [cv2.IMWRITE_JPEG_QUALITY, 94])[1].tobytes())
-    return tuple(d.relative_to(c.projeto.pasta).as_posix() for d in destinos)
+        medida.write_text(json.dumps([x0 / w, y0 / h, x1 / w, y1 / h]), "utf-8")
+    um, outro = (d.relative_to(c.projeto.pasta).as_posix() for d in destinos)
+    return um, outro, tuple(json.loads(medida.read_text("utf-8")))
 
 
 def _pares(c: Contexto) -> list[Par]:
@@ -109,7 +116,7 @@ def _pares(c: Contexto) -> list[Par]:
     for n, (a, d) in enumerate(zip(antes, depois), 1):
         juntos = _alinhar(c, a, d) if c["alinhar"] and not a.video and not d.video else None
         if juntos:
-            saida.append(Par(a, d, *juntos, True))
+            saida.append(Par(a, d, juntos[0], juntos[1], True, juntos[2]))
             continue
         if c["alinhar"]:
             c.avisos.append(f"Par {n}: não alinhei as duas imagens (não dá para ter certeza de que mostram o mesmo ângulo). Elas só ficam enquadradas igual.")
@@ -141,17 +148,19 @@ def _metades(c: Contexto) -> tuple[Caixa, Caixa]:
     return Caixa(0, 0, 1, 0.5), Caixa(0, 0.5, 1, 0.5)
 
 
-def _rotulo(c: Contexto, nome: str, texto: str, inicio: int, dura: int, caixa: Caixa = TELA) -> Texto:
+def _rotulo(c: Contexto, nome: str, texto: str, inicio: int, dura: int, caixa: Caixa = TELA, lado: str = "centro") -> Texto:
+    """`lado`: com a linha que passa de lado, o depois mora à esquerda e o antes à direita, cada um sobre a própria imagem."""
     largura = 0.44 if c.orientacao != "deitado" else 0.24
     altura = 0.055 if c.orientacao == "em pé" else 0.085
     topo = 0.115 if c.orientacao == "em pé" else 0.07
     if not caixa.cheia:  # dentro da metade dela
         largura = min(largura, caixa.w - 0.08)
         y = caixa.y + (topo if caixa.y == 0 else 0.03)
-        lugar = Caixa(caixa.x + (caixa.w - largura) / 2, y, largura, altura)
     else:
-        lugar = Caixa((1 - largura) / 2, topo, largura, altura)
-    return Texto(nome, inicio, dura, texto=texto, estilo=str(c["estilo_do_rotulo"]), caixa=lugar, tamanho=0.05, fundo=str(c["cor_do_rotulo"]),
+        y = topo
+    x = {"esquerda": caixa.x + BEIRADA, "direita": caixa.x + caixa.w - BEIRADA - largura}.get(lado, caixa.x + (caixa.w - largura) / 2)
+    lugar = Caixa(x, y, largura, altura)
+    return Texto(nome, inicio, dura, texto=texto, estilo=str(c["estilo_do_rotulo"]), caixa=lugar, alinhar=lado, tamanho=0.058, fundo=str(c["cor_do_rotulo"]),
                  entrada="subir", saida="fusao", motivo="diz qual das duas é esta")
 
 
@@ -164,11 +173,18 @@ class _Mesa:
         self.efeitos: list[tuple[str, int, float, str]] = []
         self.quadro = 0
 
-    def imagem(self, nome: str, visto: Visto, arquivo: str, inicio: int, dura: int, correu: int = 0, caixa: Caixa = TELA, **campos) -> Visual:
-        """`correu`: quadros do vídeo que já passaram, para ele continuar de onde estava."""
+    def imagem(self, nome: str, visto: Visto, arquivo: str, inicio: int, dura: int, correu: int = 0, caixa: Caixa = TELA, par: Par | None = None,
+               **campos) -> Visual:
+        """`correu`: quadros do vídeo que já passaram, para ele continuar de onde estava. `par`: as duas alinhadas olham para o
+        mesmo ponto, o rosto do depois."""
         c = self.c
         campos.setdefault("movimento", Movimento())
-        olhar = pecas.foco(visto, c, 0.0, max(0.1, dura / c.fps), caixa) if arquivo == visto.arquivo else pecas.Foco(((0, 0.5, 0.5),))
+        if par and par.alinhado:
+            x0, y0, x1, y1 = par.area
+            _, x, y = pecas.foco(par.depois, c, 0.0, 0.1, caixa).pontos[0]
+            olhar = pecas.Foco(((0, min(1.0, max(0.0, (x - x0) / (x1 - x0))), min(1.0, max(0.0, (y - y0) / (y1 - y0)))),))
+        else:
+            olhar = pecas.foco(visto, c, 0.0, max(0.1, dura / c.fps), caixa)
         entrada = 0.0
         if visto.video:
             entrada = correu / c.fps % max(0.1, visto.duracao)
@@ -198,23 +214,27 @@ def _um_par(m: _Mesa, n: int, par: Par, rotulos: tuple[str, str], batidas: list[
     voltas = int(c["voltas"]) if jeito == "cortina" else 0
     passo = c.q(0.95)
     fim = revela + (corre if jeito == "cortina" else 0) + voltas * passo + fica
+    de_lado = jeito == "cortina" and eixo == "x"
     forca = float(c["movimento"])
     # Alinhadas, as duas andam juntas e do mesmo jeito: o ponto que se compara não sai do lugar.
     junto = Movimento("aproximar", forca, "suave", 0, fim - comeco) if forca else Movimento()
-    m.base.append(m.imagem(f"antes-{n}", par.antes, par.arquivo_antes, comeco, fim - comeco, movimento=junto,
+    m.base.append(m.imagem(f"antes-{n}", par.antes, par.arquivo_antes, comeco, fim - comeco, par=par, movimento=junto,
                            motivo="como era", prova=pecas.prova(par.antes, 0, 0, par.antes.material.nome)))
     prova = pecas.prova(par.depois, 0, 0, par.depois.material.nome)
     motivo = "a revelação" + (", com as duas alinhadas" if par.alinhado else "") + (", na batida da música" if revela in batidas else "")
 
     def depois(parte: int, a: int, b: int, **campos) -> None:
         mexe = replace(junto, fase=a - comeco) if forca else Movimento()
-        m.cima.append(m.imagem(f"depois-{n}-{parte}", par.depois, par.arquivo_depois, a, b - a, a - revela, movimento=mexe, prova=prova, **campos))
+        m.cima.append(m.imagem(f"depois-{n}-{parte}", par.depois, par.arquivo_depois, a, b - a, a - revela, par=par, movimento=mexe, prova=prova, **campos))
 
     if jeito == "cortina":
         depois(0, revela, revela + corre, mascara=Mascara(eixo, 0, 1, 0, corre, "chega_suave", cor), motivo=motivo)
         agora, largura = revela + corre, 1.0
         for v in range(voltas):  # a linha volta, e a pessoa compara de novo
             para = 0.35 if v % 2 == 0 else 1.0
+            if para < 1 and de_lado:  # o antes volta a aparecer à direita, com o nome dele
+                volta = agora + round(passo * 0.45)
+                m.rotulos.append(_rotulo(c, f"rotulo-antes-{n}-{v + 1}", rotulos[0], volta, min(fim, agora + round(passo * 1.3)) - volta, lado="direita"))
             depois(v + 1, agora, agora + passo, mascara=Mascara(eixo, largura, para, 0, round(passo * 0.8), "suave", cor), motivo="a linha volta, para comparar de novo")
             agora, largura = agora + passo, para
         final = {"mascara": Mascara(eixo, largura, 1.0, 0, c.q(0.5), "suave", cor)} if largura < 1 else {}
@@ -224,9 +244,9 @@ def _um_par(m: _Mesa, n: int, par: Par, rotulos: tuple[str, str], batidas: list[
         tipo, dura = {"flash": ("flash", 0.22), "zoom": ("zoom", 0.3), "circulo": ("circulo", 0.55), "fusao": ("fusao", 0.8)}[jeito]
         depois(0, revela, fim, entrada=Transicao(tipo, c.q(dura), "sai_rapido" if tipo != "fusao" else "suave"), motivo=motivo)
         ponto = revela
-    m.rotulos.append(_rotulo(c, f"rotulo-antes-{n}", rotulos[0], comeco + 2, revela - comeco - 2))
+    m.rotulos.append(_rotulo(c, f"rotulo-antes-{n}", rotulos[0], comeco + 2, revela - comeco - 2, lado="direita" if de_lado else "centro"))
     aparece = revela + (corre if jeito == "cortina" else c.q(0.15))
-    m.rotulos.append(_rotulo(c, f"rotulo-depois-{n}", rotulos[1], aparece, fim - aparece))
+    m.rotulos.append(_rotulo(c, f"rotulo-depois-{n}", rotulos[1], aparece, fim - aparece, lado="esquerda" if de_lado else "centro"))
     if revela - comeco > c.q(1.7):
         m.efeitos.append(("subida", ponto - 1, -20.0, "prepara a revelação"))
     m.efeitos.append(("sopro" if jeito in ("cortina", "fusao") else "impacto", ponto, -15.0, "o som cai na revelação"))
@@ -239,13 +259,14 @@ def _lado_a_lado(m: _Mesa, par: Par, rotulos: tuple[str, str]) -> None:
         return
     a, b = _metades(c)
     vem = c.q(0.45)
-    m.base.append(m.imagem("fim-antes", par.antes, par.arquivo_antes, inicio, dura, caixa=a, vem_de=TELA, vem_em=vem, motivo="as duas juntas, para comparar",
+    m.base.append(m.imagem("fim-antes", par.antes, par.arquivo_antes, inicio, dura, caixa=a, par=par, vem_de=TELA, vem_em=vem, motivo="as duas juntas, para comparar",
                            prova=pecas.prova(par.antes, 0, 0, par.antes.material.nome)))
-    m.cima.append(m.imagem("fim-depois", par.depois, par.arquivo_depois, inicio, dura, caixa=b, vem_de=TELA, vem_em=vem, motivo="as duas juntas, para comparar",
+    m.cima.append(m.imagem("fim-depois", par.depois, par.arquivo_depois, inicio, dura, caixa=b, par=par, vem_de=TELA, vem_em=vem, motivo="as duas juntas, para comparar",
                            prova=pecas.prova(par.depois, 0, 0, par.depois.material.nome)))
     entra = min(vem, dura // 3)
-    m.rotulos += [_rotulo(c, "fim-rotulo-antes", rotulos[0], inicio + entra, dura - entra, a),
-                  _rotulo(c, "fim-rotulo-depois", rotulos[1], inicio + entra, dura - entra, b)]
+    canto = "centro" if c.orientacao == "deitado" else "esquerda"
+    m.rotulos += [_rotulo(c, "fim-rotulo-antes", rotulos[0], inicio + entra, dura - entra, a, canto),
+                  _rotulo(c, "fim-rotulo-depois", rotulos[1], inicio + entra, dura - entra, b, canto)]
     m.efeitos.append(("estalo", inicio + vem, -18.0, "as duas se encaixam"))
     m.quadro += dura
 

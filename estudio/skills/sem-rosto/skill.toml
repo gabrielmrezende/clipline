@@ -54,7 +54,7 @@ valores = { troca_de_cena = "esquerda", movimento = 0.08, legenda = "caixa", pal
 [presets.documentario]
 nome = { pt = "Documentário", en = "Documentary" }
 descricao = { pt = "Calmo e bonito: imagens que se desfazem uma na outra, câmera lenta sobre as fotos e letra de revista.", en = "Calm and elegant: images dissolve into each other, a slow camera over photos and magazine lettering." }
-valores = { troca_de_cena = "fusao", movimento = 0.13, legenda = "limpo", legenda_modo = "fixo", palavras_por_tela = 7, estilo_do_cartao = "serifa", entrada_do_cartao = "desfoque", musica = "reflexivo", cor = "cinema", cor_do_fundo = "#15120F", cor_de_destaque = "#E8C9A0", velocidade_da_voz = 0.95, pausas = 1.4, efeitos = false }
+valores = { troca_de_cena = "fusao", movimento = 0.13, legenda = "revista", legenda_modo = "fixo", palavras_por_tela = 7, estilo_do_cartao = "serifa", entrada_do_cartao = "desfoque", musica = "reflexivo", cor = "cinema", cor_do_fundo = "#15120F", cor_de_destaque = "#E8C9A0", velocidade_da_voz = 0.95, pausas = 1.4, efeitos = false }
 
 [presets.curiosidade]
 nome = { pt = "Curiosidade", en = "Did you know" }

@@ -171,7 +171,7 @@ def _01(valor: float) -> float:
 # --- textos -----------------------------------------------------------------------------------------------------------------
 
 # Quantas letras cabem confortáveis numa linha de cada estilo, com a tela em pé.
-LETRAS_POR_LINHA = {"impacto": 15, "caixa": 20, "limpo": 26, "faixa": 24, "titulo": 16, "cartaz": 8, "etiqueta": 34}
+LETRAS_POR_LINHA = {"impacto": 15, "caixa": 20, "limpo": 24, "revista": 21, "faixa": 24, "titulo": 16, "cartaz": 8, "etiqueta": 34}
 
 
 def legenda(

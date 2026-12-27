@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, FastAPI, Pillow, pytest; React 18 + TypeScript, Vitest, Playwright. Nenhum pacote novo.
 
-**Spec:** `docs/superpowers/specs/2026-11-09-imagens-no-painel-design.md` (e as do painel e da música).
+**Spec:** `docs/historico/especificacoes/2026-11-09-imagens-no-painel-design.md` (e as do painel e da música).
 
 Comandos a partir de `Automacao/`. Python: `.venv\Scripts\python.exe`. Frontend: em `painel-web/`, `npm test`, `npm run build`, `npm run e2e`. A suíte Python completa leva cerca de 10 a 20 min: rodar só onde o plano manda.
 

@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, urllib (stdlib), ffmpeg/ffprobe em `Automacao/bin/`, pytest.
 
-**Spec:** `docs/superpowers/specs/2026-11-02-musica-automatica-design.md`
+**Spec:** `docs/historico/especificacoes/2026-11-02-musica-automatica-design.md`
 
 ## Global Constraints
 

@@ -12,7 +12,7 @@
 
 **Tecnologias:** Python 3.12, pytest, `urllib`, `keyring`, `schtasks`, ffprobe (`bin/`, via `esteira.midia.sondar`).
 
-**Spec:** `docs/superpowers/specs/2026-11-06-publicacao-design.md`
+**Spec:** `docs/historico/especificacoes/2026-11-06-publicacao-design.md`
 
 ## Restrições globais
 

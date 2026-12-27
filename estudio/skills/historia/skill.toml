@@ -78,7 +78,7 @@ ajuda = { pt = "Põe um cartão no fim chamando para a próxima parte. Ligue só
 [presets.suspense]
 nome = { pt = "Suspense", en = "Suspense" }
 descricao = { pt = "Escuro e lento, letra que entra em foco, silêncio longo e um golpe na revelação.", en = "Dark and slow, lettering that comes into focus, a long silence and a hit on the reveal." }
-valores = { silencio_da_virada = 1.3, troca_de_cena = "fusao", movimento = 0.14, cor = "noite", cor_do_fundo = "#0A0D14", cor_de_destaque = "#D8E1F0", legenda = "limpo", legenda_modo = "acumular", palavras_por_tela = 5, estilo_do_cartao = "serifa", entrada_do_cartao = "desfoque", musica = "tenso", pausas = 1.2, velocidade_da_voz = 0.95 }
+valores = { silencio_da_virada = 1.3, troca_de_cena = "fusao", movimento = 0.14, cor = "noite", cor_do_fundo = "#0A0D14", cor_de_destaque = "#D8E1F0", legenda = "revista", legenda_modo = "acumular", palavras_por_tela = 5, estilo_do_cartao = "serifa", entrada_do_cartao = "desfoque", musica = "tenso", pausas = 1.2, velocidade_da_voz = 0.95 }
 
 [presets.fofoca]
 nome = { pt = "História do dia a dia", en = "Everyday story" }

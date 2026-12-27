@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, faster-whisper, ffmpeg, Pillow, pytest.
 
-**Spec:** `docs/superpowers/specs/2026-11-01-esteira-de-cortes-design.md`
+**Spec:** `docs/historico/especificacoes/2026-11-01-esteira-de-cortes-design.md`
 
 ## Global Constraints
 

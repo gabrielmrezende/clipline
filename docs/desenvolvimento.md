@@ -86,7 +86,7 @@ clipline (`docs/marca/`) não fazem parte da licença do código.
 ```text
 Automacao/
 ├── AGENTS.md, CLAUDE.md  regras do agente
-├── skills/               as nove skills, fonte única
+├── skills/               as skills do agente, fonte única
 ├── .claude/, .agents/    cópias das skills, comandos e o hook das travas
 ├── .claude-plugin/, .codex-plugin/   o plugin para o Claude Code e para o Codex
 ├── travas/               fonte das travas do agente
@@ -129,14 +129,14 @@ Meu Canal/
 └── Automacao/        este repositório
 ```
 
-O mapa dos módulos e os arquivos que ligam as etapas estão em [`arquitetura.md`](arquitetura.md), escrito antes do painel.
+O mapa dos módulos e os arquivos que ligam as etapas estão em [`arquitetura.md`](arquitetura.md).
 
 ## O agente no repositório
 
 | Arquivo | Para quê |
 |---|---|
 | [`AGENTS.md`](../AGENTS.md) e [`CLAUDE.md`](../CLAUDE.md) | Regras invioláveis e como economizar contexto |
-| [`skills/`](../skills) | As nove skills. `.claude/skills/` e `.agents/skills/` são cópias feitas por `scripts/copiar_skills.py` |
+| [`skills/`](../skills) | As skills do agente. `.claude/skills/` e `.agents/skills/` são cópias feitas por `scripts/copiar_skills.py` |
 | [`.claude/hooks/travas.py`](../.claude/hooks/travas.py) | Hook `PreToolUse`: nega confirmar, sobrescrever, credenciais e pastas protegidas |
 | [`.claude/commands/`](../.claude/commands) | `/episodio`, `/corrigir-corte`, `/agendar` |
 | [`docs/esquemas/`](esquemas) | Formato dos arquivos que o agente grava |
@@ -186,7 +186,7 @@ Feito:
 - [x] Esteira completa: transcrição, vozes, enquadramento, limpeza, legenda, música e montagem
 - [x] Imagens: Wikimedia, cartões de notícia e IA com aprovação, já dentro do vídeo
 - [x] Do link ao corte pronto em um comando, com conferência de cada corte
-- [x] Nove skills de uma fonte só, para o Claude Code e o Codex, e servidor MCP para trabalhar sem shell
+- [x] Dez skills de uma fonte só, para o Claude Code e o Codex, e servidor MCP para trabalhar sem shell
 - [x] Painel: do link à aprovação, trecho pela transcrição, música, imagens, posts, calendário e publicação
 - [x] Publicação no YouTube, Instagram e TikTok com resumo e confirmação, agendada no Windows, no Linux e no macOS, com o
   nome do canal nas tarefas
@@ -203,8 +203,9 @@ Falta:
 - [ ] Imagem Docker com GPU (CUDA) e com o `vozes`
 - [ ] Edição avançada do painel em inglês e em outros idiomas
 
-O que falta, com prioridade e motivo, está em [`auditoria/`](auditoria). As especificações e os planos de cada
-funcionalidade estão em [`superpowers/specs/`](superpowers/specs) e [`superpowers/plans/`](superpowers/plans).
+
+As auditorias, as especificações e os planos de cada funcionalidade, como foram escritos na época, estão em
+[`historico/`](historico).
 
 ## Todos os documentos
 
@@ -224,8 +225,8 @@ funcionalidade estão em [`superpowers/specs/`](superpowers/specs) e [`superpowe
 | [`publicacao.md`](publicacao.md) | Tarefa agendada no Windows, Linux e macOS, registro, trava e extras do YouTube |
 | [`mcp.md`](mcp.md) | Servidor MCP, revisão visual e classificador de pessoa real |
 | [`seguranca-do-agente.md`](seguranca-do-agente.md) | Travas do agente, defesa do painel e limites |
-| [`arquitetura.md`](arquitetura.md) | Módulos, arquivos entre etapas e decisões (documento histórico, anterior ao painel) |
+| [`arquitetura.md`](arquitetura.md) | O mapa do código: cada módulo, os arquivos entre as etapas e as regras |
 | [`esquemas/`](esquemas) | JSON Schema dos arquivos que o agente grava |
-| [`auditoria/`](auditoria) | Auditorias do projeto, medições e o que falta fazer |
+| [`historico/`](historico) | Auditorias, especificações e planos antigos |
 | [`divulgacao/`](divulgacao) e [`midia/`](midia) | Material para divulgar o projeto e os vídeos do README |
 | [`CHANGELOG.md`](../CHANGELOG.md) | O que mudou em cada versão |

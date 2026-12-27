@@ -2,7 +2,7 @@
 
 **Data:** 11/11/2026
 **Base:** [`2026-11-11-auditoria-inicial.md`](2026-11-11-auditoria-inicial.md) (commit `3e4350c`)
-**Mudanças:** branch `melhorias-auditoria` (versão 0.2.0, ver [`CHANGELOG.md`](../../CHANGELOG.md))
+**Mudanças:** branch `melhorias-auditoria` (versão 0.2.0, ver [`CHANGELOG.md`](../../../CHANGELOG.md))
 
 ---
 

@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.12, ffmpeg/ffprobe em `Automacao/bin/`, Pillow, pytest.
 
-**Spec:** `docs/superpowers/specs/2026-11-02-montagem-automatica-design.md`
+**Spec:** `docs/historico/especificacoes/2026-11-02-montagem-automatica-design.md`
 
 ## Global Constraints
 

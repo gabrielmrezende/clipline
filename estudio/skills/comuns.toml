@@ -20,6 +20,7 @@ opcoes = [
   { id = "impacto", nome = { pt = "Impacto", en = "Impact" } },
   { id = "caixa", nome = { pt = "Caixa que segue a palavra", en = "Box that follows the word" } },
   { id = "limpo", nome = { pt = "Discreta", en = "Clean" } },
+  { id = "revista", nome = { pt = "Letra de revista", en = "Magazine serif" } },
   { id = "faixa", nome = { pt = "Faixa escura", en = "Dark strip" } },
   { id = "nenhuma", nome = { pt = "Sem legenda", en = "No captions" } },
 ]
