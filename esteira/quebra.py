@@ -18,6 +18,7 @@ FIM_DE_FRASE = re.compile(r"[.?!…][\"”’')\]]*$")
 FIM_DE_TRECHO = re.compile(r"[,;:][\"”’')\]]*$|[—–-]$")
 SEM_FIM_DE_FRASE = re.compile(r"^(?:[A-Z]\.)+$|^(?:sr|sra|dr|dra|prof|mr|mrs|ms|vs|etc|av|st|no|n)\.$", re.IGNORECASE)
 PAUSA_QUE_QUEBRA = 0.35
+PAUSA_DE_HESITACAO = 0.6
 ESTICAR = 0.5  # quanto a tela pode esperar no silêncio pela próxima, sem piscar
 TELA_MINIMA = 0.35  # menos que isto ninguém lê
 TELA_CURTA = 0.5
@@ -205,7 +206,9 @@ def _custo_da_tela(q: Quebra, i: int, j: int, medida: Medida) -> float:
         elif q.pausa(k) > PAUSA_QUE_QUEBRA:
             if medida.pausa_quebra:
                 return IMPOSSIVEL
-            custo += 1.0 + 3.0 * (q.pausa(k) - PAUSA_QUE_QUEBRA)
+            # Depois de "a", "de" ou "que" a pausa é hesitação: "A... minha ideia" segue na mesma tela.
+            pausa = min(q.pausa(k), PAUSA_DE_HESITACAO) if q.termina_mal(k) else q.pausa(k)
+            custo += 1.0 + 3.0 * (pausa - PAUSA_QUE_QUEBRA)
         elif medida.pausa_quebra and fecha_trecho(q.palavras[k].texto):
             custo += 2.5
     if dura < medida.minimo_bom:

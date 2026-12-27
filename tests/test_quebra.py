@@ -149,3 +149,13 @@ def test_equilibrada_guarda_a_caixa_da_frase_quando_o_estilo_pede():
     assert texto == "I was cold. Then Kayla called me, right after the parade."
     assert " ".join(" ".join(c.linhas) for c in sem).startswith("I was cold then Kayla called me")
     assert [c.originais for c in com] == [c.originais for c in sem]
+
+
+def test_artigo_antes_de_uma_pausa_longa_nao_fica_pendurado_na_frase_anterior():
+    """"Sempre me saio bem. A... minha ideia": o "A" é da frase que vem, mesmo com 5 segundos de pausa no meio."""
+    antes, depois = _fala("e sempre me saio bem. A"), _fala("minha ideia não era empreender.")
+    atraso = antes[-1].fim + 5.2 - depois[0].inicio
+    fala = antes + [quebra.Falada(p.texto, p.inicio + atraso, p.fim + atraso) for p in depois]
+    telas = _telas(fala, "pt")
+    assert not any(t.endswith(" A") or t == "A" for t in telas), telas
+    assert any(t.startswith("A minha") for t in telas), telas
