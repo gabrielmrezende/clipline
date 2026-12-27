@@ -65,6 +65,7 @@ legenda os cortes.) Ele lista só o que falta, com origem, tamanho e licença, p
 | Modelos de rosto | opencv_zoo, no GitHub | 39 MB | MIT e Apache 2.0 |
 | yt-dlp | PyPI | 3 MB | Unlicense |
 | Separação de vozes | PyPI e GitHub (`sherpa-onnx`) | 55 MB | Apache 2.0 e MIT |
+| Limpeza de barulho (opcional) | GitHub (`sherpa-onnx`) | 11 MB | Apache 2.0 |
 | Bibliotecas da placa NVIDIA (opcional) | PyPI (`nvidia-cublas-cu12`, `nvidia-cudnn-cu12`) | 1,3 GB | da NVIDIA |
 | Modelo de transcrição | Systran, no Hugging Face | 3,1 GB com placa, 1,5 GB sem | MIT |
 | 40 músicas (opcional) | incompetech.com | 320 MB | CC BY 4.0, com crédito |

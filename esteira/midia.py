@@ -74,6 +74,14 @@ def saida_ffmpeg(args: list[str]) -> str:
     return resultado.stderr
 
 
+def som_cru(args: list[str]) -> bytes:
+    """O que o ffmpeg escreve na saída padrão, para quem lê o som direto na memória."""
+    feito = subprocess.run([binario("ffmpeg"), "-v", "error", "-nostdin", *args], capture_output=True, check=False)
+    if feito.returncode != 0:
+        raise ErroMidia(f"não consegui ler o som: {feito.stderr.decode('utf-8', 'replace')[-300:]}")
+    return feito.stdout
+
+
 def pico_de_audio(video: Path, duracao: float | None = None) -> float:
     limite = ["-t", f"{duracao:.3f}"] if duracao is not None else []
     log = saida_ffmpeg(["-i", str(video), *limite, "-vn", "-af", "volumedetect", "-f", "null", "-"])

@@ -211,6 +211,6 @@ The code is [MIT](LICENSE). Use only videos that are yours or that you have the 
 
 Music by Kevin MacLeod ([incompetech.com](https://incompetech.com)), CC BY 4.0. Caption font Montserrat and panel font
 Schibsted Grotesk, both SIL OFL 1.1. Face models YuNet (MIT) and SFace (Apache 2.0), from OpenCV Zoo. Voice models pyannote segmentation 3.0 (MIT) and
-3D-Speaker (Apache 2.0), through sherpa-onnx. Photos keep the
+3D-Speaker (Apache 2.0), and noise model DPDFNet (Apache 2.0), through sherpa-onnx. Photos keep the
 licence of each author. Code adapted from other projects is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 The Clipline name and logo are not covered by the code licence.

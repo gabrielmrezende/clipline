@@ -179,6 +179,7 @@ maxima = {_numero(canal.duracao_maxima)}
 normalizar = true                  # a voz de todos os cortes sai no mesmo volume (-14 LUFS, o das redes)
 juntar_lados = true                # voz gravada num canal só sai dos dois lados; estéreo de verdade não muda
 por_pessoa = true                  # quem fala mais baixo sobe até o volume de quem fala mais alto (usa o vozes.json)
+limpar_ruido = true                # rua, ar-condicionado e chiado baixam, só quando atrapalham a fala; música fica
 
 [transcricao]
 idioma = {_texto(canal.idioma)}                      # o que se fala nos vídeos; os textos dos posts saem nele também
