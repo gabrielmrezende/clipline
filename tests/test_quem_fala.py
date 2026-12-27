@@ -1,0 +1,154 @@
+"""Quem fala: a boca nos quadros, a voz e a continuidade entre as câmeras."""
+
+import numpy as np
+import pytest
+
+from esteira import quem_fala, rostos
+from esteira.enquadrar import TrechoVoz
+from esteira.quem_fala import NAO_SEI, Fala, Movimento, como_vozes, decidir, escolher_ligacao, ligar_pela_boca, movimento_da_boca
+from esteira.rostos import Deteccao
+
+FALANDO, OUVINDO = 0.14, 0.04
+
+
+def mexer(pessoa, inicio, fim, valor):
+    return [Movimento(inicio + i / 15, pessoa, valor) for i in range(int((fim - inicio) * 15))]
+
+
+def pessoas_de(falas, inicio, fim):
+    """Quem fala em cada segundo."""
+    return [next(f.pessoa for f in falas if f.inicio <= t + 0.5 < f.fim) for t in np.arange(inicio, fim)]
+
+
+def test_no_plano_aberto_fala_quem_mexe_a_boca():
+    vistos = [*mexer("P1", 0, 10, FALANDO), *mexer("P2", 0, 10, OUVINDO), *mexer("P3", 0, 10, OUVINDO)]
+    falas = decidir(vistos, [], [], {}, 0, 10)
+    assert [f.pessoa for f in falas] == ["P1"] and falas[0].certeza > 0.9
+
+
+def test_troca_de_quem_fala_no_mesmo_plano():
+    vistos = [*mexer("P1", 0, 8, FALANDO), *mexer("P2", 0, 8, OUVINDO), *mexer("P1", 8, 16, OUVINDO), *mexer("P2", 8, 16, FALANDO)]
+    quem = pessoas_de(decidir(vistos, [], [], {}, 0, 16), 0, 16)
+    assert quem[:7] == ["P1"] * 7 and quem[9:] == ["P2"] * 7
+
+
+def test_quem_falava_no_plano_fechado_continua_no_aberto():
+    """No aberto, as bocas não decidem (rostos pequenos, de lado): vale a pessoa dos planos fechados vizinhos."""
+    duvida = quem_fala.MEIO
+    vistos = [*mexer("P1", 0, 8, FALANDO), *mexer("P1", 8, 13, duvida), *mexer("P2", 8, 13, duvida), *mexer("P1", 13, 20, FALANDO)]
+    assert set(pessoas_de(decidir(vistos, [], [], {}, 0, 20), 0, 20)) == {"P1"}
+
+
+def test_duas_bocas_iguais_e_nenhuma_pista_e_ninguem():
+    vistos = [*mexer("P1", 0, 10, FALANDO), *mexer("P2", 0, 10, FALANDO)]
+    assert set(pessoas_de(decidir(vistos, [], [], {}, 0, 10), 0, 10)) == {None}
+
+
+def test_narracao_em_off_nao_e_de_quem_aparece():
+    vistos = [*mexer("P1", 0, 12, 0.0), *mexer("P2", 0, 12, 0.0)]
+    assert set(pessoas_de(decidir(vistos, [], [], {}, 0, 12), 0, 12)) == {None}
+
+
+def test_silencio_nao_troca_quem_fala():
+    vistos = [*mexer("P1", 0, 6, FALANDO), *mexer("P2", 0, 6, OUVINDO), *mexer("P1", 6, 9, 0.0), *mexer("P2", 6, 9, FALANDO),
+              *mexer("P1", 9, 15, FALANDO), *mexer("P2", 9, 15, OUVINDO)]
+    assert set(pessoas_de(decidir(vistos, [(6.0, 9.0)], [], {}, 0, 15), 0, 15)) == {"P1"}
+
+
+def test_voz_ligada_decide_quando_a_boca_nao_aparece():
+    vozes = [TrechoVoz(0, 10, "V1"), TrechoVoz(10, 20, "V2")]
+    vistos = [*mexer("P1", 0, 20, quem_fala.MEIO), *mexer("P2", 0, 20, quem_fala.MEIO)]
+    quem = pessoas_de(decidir(vistos, [], vozes, {"V1": "P1", "V2": "P2"}, 0, 20), 0, 20)
+    assert quem[:9] == ["P1"] * 9 and quem[11:] == ["P2"] * 9
+
+
+def test_vozes_erradas_nao_se_ligam_a_ninguem():
+    """Rótulos que não acompanham as bocas não ganham pessoa, e a boca decide sozinha."""
+    vistos = [*mexer("P1", 0, 20, FALANDO), *mexer("P2", 0, 20, OUVINDO), *mexer("P1", 20, 40, OUVINDO), *mexer("P2", 20, 40, FALANDO)]
+    vozes = [TrechoVoz(i, i + 1, f"V{1 + i % 2}") for i in range(40)]
+    ligacao = escolher_ligacao(ligar_pela_boca(vistos, vozes, 0, 40), {})
+    assert ligacao == {}
+    quem = pessoas_de(decidir(vistos, [], vozes, ligacao, 0, 40), 0, 40)
+    assert quem[:19] == ["P1"] * 19 and quem[21:] == ["P2"] * 19
+
+
+def test_uma_voz_so_para_todos_nao_vira_quem_fala_mais():
+    """O separador juntou as duas pessoas na V1: ela não pode ser ligada a quem fala 75% do tempo."""
+    vistos = [*mexer("P1", 0, 30, FALANDO), *mexer("P2", 0, 30, OUVINDO), *mexer("P1", 30, 40, OUVINDO), *mexer("P2", 30, 40, FALANDO)]
+    assert escolher_ligacao(ligar_pela_boca(vistos, [TrechoVoz(0, 40, "V1")], 0, 40), {}) == {}
+    sozinha = mexer("P1", 0, 30, FALANDO)
+    assert escolher_ligacao(ligar_pela_boca(sozinha, [TrechoVoz(0, 30, "V1")], 0, 30), {}) == {"V1": "P1"}
+
+
+def test_ligacao_aprende_em_plano_com_varios_rostos():
+    vistos = [*mexer("P1", 0, 10, FALANDO), *mexer("P2", 0, 10, OUVINDO)]
+    somas = ligar_pela_boca(vistos, [TrechoVoz(0, 10, "V1")], 0, 10)
+    assert escolher_ligacao(somas, {}) == {"V1": "P1"}
+    assert escolher_ligacao(somas, {"V1": "P2"}) == {"V1": "P2"}  # a correção do dono manda
+
+
+def test_sem_certeza_vira_voz_sem_pessoa():
+    trechos, donos = como_vozes([Fala(0, 5, "P1", 0.9), Fala(5, 8, None, 0.4)])
+    assert [t.voz for t in trechos] == ["P1", NAO_SEI] and donos == {"P1": "P1"}
+
+
+def _rosto(abertura, dx=0, dy=0):
+    """Um rosto alinhado de brinquedo: textura fixa, olhos e uma boca que abre `abertura` pixels."""
+    rng = np.random.default_rng(3)
+    imagem = np.kron(rng.integers(120, 160, (32, 32)), np.ones((4, 4))).astype(np.uint8)
+    imagem[40:50, 36:52] = imagem[40:50, 76:92] = 40
+    imagem[93 - abertura:93 + abertura + 2, 50:78] = 30
+    return np.roll(imagem, (dy, dx), axis=(0, 1))
+
+
+def test_boca_que_abre_mede_mais_que_cabeca_que_anda():
+    falando = np.mean(movimento_da_boca([_rosto(a) for a in (0, 5, 1, 6, 2, 5)]))
+    andando = np.mean(movimento_da_boca([_rosto(2, dx=d, dy=d // 2) for d in (0, 1, 2, 3, 2, 1)]))
+    parado = np.mean(movimento_da_boca([_rosto(2)] * 6))
+    assert falando > quem_fala.MEIO and parado == pytest.approx(0, abs=1e-6) and andando < falando / 3
+
+
+# --- trilhas e identidade ---
+
+A, B, L = [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]
+
+
+def det(tempo, x, assinatura, y=0.3, altura=0.2):
+    return Deteccao(tempo, x, y, altura / 2, altura, assinatura)
+
+
+def test_um_quadro_ruim_nao_cria_outra_pessoa():
+    ruim = [0.1, 0.3, 0.95]
+    dets = [det(i * 0.5, 0.3, ruim if i == 4 else A) for i in range(10)]
+    assert set(rostos.agrupar(dets, {})[0]) == {"P1", "P2"}
+    caminhos = rostos.trilhas(dets, [0, 5])
+    assert len(caminhos) == 1 and set(rostos.agrupar_trilhas(dets, caminhos, {})[0]) == {"P1"}
+
+
+def test_mesma_pessoa_no_plano_fechado_e_no_aberto():
+    dets = [det(i * 0.5, 0.5, A, altura=0.3) for i in range(10)]
+    dets += [d for i in range(10, 20) for d in (det(i * 0.5, 0.2, A, altura=0.12), det(i * 0.5, 0.8, B, altura=0.12))]
+    pessoas, _ = rostos.agrupar_trilhas(dets, rostos.trilhas(dets, [0, 5, 10]), {})
+    assert pessoas[0] == pessoas[10] != pessoas[11]
+
+
+def test_quem_aparece_junto_nunca_e_a_mesma_pessoa():
+    parecido = [0.95, 0.3, 0.0]
+    dets = [d for i in range(6) for d in (det(i * 0.5, 0.2, A), det(i * 0.5, 0.8, parecido))]
+    pessoas, _ = rostos.agrupar_trilhas(dets, rostos.trilhas(dets, [0, 3]), {})
+    assert len(set(pessoas)) == 2
+
+
+def test_interprete_colada_na_tela_nao_conta():
+    """Fica no mesmo lugar enquanto as outras câmeras trocam; a mesa com câmera fixa e cortes de fala não é isso."""
+    dets, limites = [], [0, 5, 10, 15]
+    for i in range(30):
+        cena = i // 10
+        dets.append(det(i * 0.5, 0.3 + 0.2 * cena, [A, B, A][cena], altura=0.3))
+        dets.append(det(i * 0.5, 0.14, L, y=0.8, altura=0.07))
+    caminhos = rostos.trilhas(dets, limites)
+    colados = rostos.colados_na_tela(dets, caminhos, limites)
+    assert {dets[caminhos[n][0]].altura for n in colados} == {0.07} and len(colados) == 3
+
+    fixa = [d for i in range(30) for d in (det(i * 0.5, 0.3, A), det(i * 0.5, 0.7, B))]
+    assert rostos.colados_na_tela(fixa, rostos.trilhas(fixa, limites), limites) == set()

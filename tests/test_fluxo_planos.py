@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from esteira import fluxo_planos, planos
+from esteira import fluxo_planos, leitura, planos
 from esteira.fluxo_planos import planejar_episodio
 from esteira.pessoas import gravar_pessoas, ler_pessoas
 from esteira.midia import ErroMidia
@@ -310,7 +310,7 @@ def enquadramento(monkeypatch):
         sondados.append(video)
         return Midia(20.0, 1920, 1080, True)
 
-    monkeypatch.setattr(fluxo_planos, "sondar", sondar)
+    monkeypatch.setattr(leitura, "sondar", sondar)
     return ligar, sondados
 
 

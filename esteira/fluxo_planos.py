@@ -6,32 +6,40 @@ Os tempos dos alertas são relativos ao início do corte (linha do episódio, an
 limpeza de pausas); o `preparar` os passa para o tempo do `corte.mp4`.
 
 Com `[enquadramento]` no clipline.toml, os planos ganham tela dividida (`tela_dividida`) e
-acompanhamento suave do rosto (`suave`); ver docs/enquadramento.md.
+acompanhamento suave do rosto (`suave`); com `quadro = "cheio"`, a pessoa ocupa a tela inteira. Ver docs/enquadramento.md.
 """
 
 import json
 import re
-from dataclasses import asdict
+from dataclasses import asdict, replace
+from functools import partial
 from pathlib import Path
 
-from esteira import config, rostos
+from esteira import config, quem_fala, rostos
 from esteira.acompanhar import Amostra, acompanhar_planos, rosto_do_plano
 from esteira.cortar import TRABALHO, ler_aprovados, pasta_de_trabalho, pasta_do_corte
 from esteira.enquadrar import Cena, Rosto, TrechoVoz, _mmss, enquadrar_cena, falante_em
 from esteira.dividida import dividir_planos
-from esteira.midia import ErroMidia, sondar
+from esteira.leitura import ROSTOS, Leitura, achar_falas, gravar_falas, identificar, ler_corte, tamanho_do_video
+from esteira.midia import ErroMidia
 from esteira.modelos import Corte, Palavra
+from esteira.nitidez import olhar_cena
 from esteira.pessoas import folha_pessoas, gravar_pessoas, ler_pessoas, ligar
 from esteira.planos import Plano, gerar_folha, gravar_planos, ler_planos, limites_de_cena
+from esteira.quadro import (
+    DIVIDIDA, FAIXA, INTEIRO, UM_QUADRO, Fonte, caixa_na_folha, disposicao, montar_quadros, mostrar_todos,
+    plano_em_pe, seguir_na_faixa,
+)
+from esteira.quem_fala import NAO_SEI, Fala, como_vozes
 from esteira.transcrever import ler_palavras
 from esteira.vozes import ErroVozes, ler_vozes
 
 ALERTAS = "alertas-planos.json"
-ROSTOS = "rostos.json"
+TROCA_MINIMA = 1.5  # s; com quem fala achado pela boca, uma vez de falar mais curta que isso não troca o quadro
 MANTIDO = "mantido (já existe)"
 PALAVRAS_NO_ROTULO = 6
 ERROS = (ErroMidia, OSError, ValueError)
-PROPORCAO_PADRAO = 16 / 9
+UM_QUADRO_NA_FOLHA = (*UM_QUADRO, INTEIRO)
 
 
 def _tempo_de_fala(vozes: list[TrechoVoz], cortes: list[Corte]) -> dict[str, float]:
@@ -91,9 +99,14 @@ def _rotulo(
     voz = falante_em(vozes, plano.inicio, plano.fim)
     pessoa = ligacao.get(voz) if voz else None
     quem = nomes.get(pessoa) or pessoa or voz or "sem voz"
-    if plano.divisao:
+    quadro = disposicao(plano)
+    if plano.divisao and quadro not in UM_QUADRO:
         pessoas = [p.get("pessoa") if isinstance(p, dict) else None for p in plano.divisao]
         quem = " + ".join(nomes.get(p) or p or "?" for p in pessoas)
+    if quadro not in (FAIXA, DIVIDIDA):
+        quem = quadro.upper() if quadro == INTEIRO else f"{quadro.upper()} {quem}"
+        if plano.trajeto or any(p.get("trajeto") for p in plano.divisao):
+            quem += " (segue)"
     texto = [p.texto for p in palavras if plano.inicio <= p.inicio < plano.fim][:PALAVRAS_NO_ROTULO]
     return f"{numero} {quem} · {' '.join(texto)}".rstrip(" ·")
 
@@ -152,25 +165,37 @@ def _amostras_por_pessoa(deteccoes: list[rostos.Deteccao], pessoas: list[str]) -
     return por_pessoa
 
 
-def _proporcao(video: Path) -> float:
-    """Largura/altura do episódio; sem conseguir ler, 16:9."""
-    try:
-        midia = sondar(video)
-        return midia.largura / midia.altura
-    except (ErroMidia, OSError, ValueError, ZeroDivisionError):
-        return PROPORCAO_PADRAO
+def _para_a_folha(plano: Plano) -> Plano:
+    """A folha só sabe desenhar a faixa e as duas metades; o recorte das outras disposições vai em `caixas`."""
+    return replace(plano, trajeto=None, divisao=None) if disposicao(plano) in UM_QUADRO_NA_FOLHA else plano
+
+
+def _enquadrar_quem_fala(corte: Corte, cenas: list[Cena], falas: list[Fala]) -> tuple[list[Plano], list[str]]:
+    """Como `_enquadrar_corte`, com quem fala já decidido. Sem certeza, a cena mostra todos (e sai um alerta)."""
+    trechos, donos = como_vozes(falas)
+    planos = [plano for cena in cenas for plano in enquadrar_cena(cena, trechos, donos, None, TROCA_MINIMA, TROCA_MINIMA)[0]]
+    alertas = [f"{_mmss(c.inicio - corte.inicio)} sem rosto" for c in cenas if not c.rostos]
+    alertas += [
+        f"{_mmss(t.inicio - corte.inicio)} não dá para saber quem fala: a tela mostra todos"
+        for t in trechos if t.voz == NAO_SEI and t.fim - t.inicio >= TROCA_MINIMA
+        and any(len(c.rostos) > 1 and c.inicio < t.fim and t.inicio < c.fim for c in cenas)
+    ]
+    return planos, sorted(alertas)
 
 
 def enquadramento_dinamico(
     planos: list[Plano], cenas: list[Cena], vozes: list[TrechoVoz], ligacao: dict[str, str],
-    amostras: dict[str, list[Amostra]], proporcao: float, ajustes: config.Config,
+    amostras: dict[str, list[Amostra]], fonte: Fonte, ajustes: config.Config, video: Path,
 ) -> list[Plano]:
-    """Os recursos de `[enquadramento]`: primeiro a tela dividida, depois o acompanhamento suave
-    (que também vale para as duas metades da tela dividida)."""
+    """Os recursos de `[enquadramento]`: primeiro a tela dividida, depois o acompanhamento suave (que também vale para
+    as duas metades da tela dividida). O quadro cheio usa os dois, do jeito dele."""
+    if ajustes.enquadramento_quadro == "cheio":
+        planos = dividir_planos(planos, cenas, vozes, ligacao)
+        return montar_quadros(planos, cenas, amostras, partial(olhar_cena, video, amostras), fonte, ajustes.legenda_altura)
     if ajustes.enquadramento_tela_dividida:
         planos = dividir_planos(planos, cenas, vozes, ligacao)
     if ajustes.enquadramento_suave:
-        planos = acompanhar_planos(planos, cenas, amostras, proporcao)
+        planos = acompanhar_planos(planos, cenas, amostras, fonte.proporcao)
     return planos
 
 
@@ -207,7 +232,7 @@ def _gravar_rostos(destino: Path, corte: Corte, limites: list[float], deteccoes:
 
 def planejar_episodio(
     pasta: Path, numeros: set[int] | None, forcar: bool = False, detectar=rostos.detectar,
-    religar: bool = False, sem_vozes: bool = False,
+    religar: bool = False, sem_vozes: bool = False, observar=quem_fala.observar,
 ) -> dict[int, str]:
     """`sem_vozes`: segue sem vozes.json, enquadrando só pelo rosto (o `fazer` usa quando falta o token do pyannote).
 
@@ -222,12 +247,14 @@ def planejar_episodio(
         ajustes = config.atual()
     except config.ErroConfig as erro:
         return {0: f"erro: {erro}"}
-    dinamico = ajustes.enquadramento_suave or ajustes.enquadramento_tela_dividida
+    cheio = ajustes.enquadramento_quadro == "cheio"
+    pela_boca = ajustes.acha_quem_fala
+    dinamico = cheio or ajustes.enquadramento_suave or ajustes.enquadramento_tela_dividida
     video = Path(json.loads((pasta / "episodio.json").read_text("utf-8"))["video"])
     try:
         vozes = ler_vozes(pasta)
     except ErroVozes as erro:
-        if not sem_vozes:
+        if not sem_vozes and not pela_boca:
             return {0: f"erro: {erro}"}
         vozes = []
     try:
@@ -244,44 +271,59 @@ def planejar_episodio(
 
     resultados: dict[int, str] = {}
     globais: list[str] = []
-    lidos: list[tuple[Corte, list[float], list[rostos.Deteccao]]] = []
+    leituras: list[Leitura] = []
+    tamanho = tamanho_do_video(video) if dinamico or pela_boca else (1920, 1080)
     for corte in ler_aprovados(pasta):
         destino = pasta_do_corte(pasta, corte)
+        refazer = forcar and pedido(corte)
         try:
-            guardado = None if forcar and pedido(corte) else _ler_rostos(destino, corte)
+            if pela_boca:
+                achar = None if detectar is rostos.detectar else detectar
+                leituras.append(ler_corte(video, destino, corte, tamanho, refazer, achar, observar))
+                continue
+            guardado = None if refazer else _ler_rostos(destino, corte)
             if guardado is None:
                 limites = limites_de_cena(video, corte.inicio, corte.fim)
                 deteccoes = detectar(video, corte.inicio, corte.fim)
                 _gravar_rostos(destino, corte, limites, deteccoes)
                 guardado = (limites, deteccoes)
-            lidos.append((corte, *guardado))
+            leituras.append(Leitura(corte, *guardado))
         except Exception as erro:  # cv2.error, ImportError etc.: só este corte para
             if pedido(corte):
                 resultados[corte.numero] = f"erro: detecção: {erro}"
             else:
                 globais.append(f"corte {corte.numero:02d}: erro na detecção: {erro}")
 
-    todas = [d for _, _, deteccoes in lidos for d in deteccoes]
-    pessoas, assinaturas = rostos.agrupar(todas, existente[1] if existente else {})
+    conhecidas = existente[1] if existente else {}
+    if pela_boca:
+        donos, assinaturas = identificar(leituras, conhecidas)
+    else:
+        todas, assinaturas = rostos.agrupar([d for leitura in leituras for d in leitura.deteccoes], conhecidas)
+        donos = []
+        for leitura in leituras:
+            donos.append(todas[:len(leitura.deteccoes)])
+            todas = todas[len(leitura.deteccoes):]
+    vistas = [[(d, p) for d, p in zip(leitura.deteccoes, quem) if p] for leitura, quem in zip(leituras, donos)]
     cenas_por_corte: dict[int, list[Cena]] = {}
     amostras_por_corte: dict[int, dict[str, list[Amostra]]] = {}
-    inicio = 0
-    for corte, limites, deteccoes in lidos:
-        fim = inicio + len(deteccoes)
-        cenas_por_corte[corte.numero] = rostos.cenas_com_rostos(deteccoes, pessoas[inicio:fim], limites)
-        amostras_por_corte[corte.numero] = _amostras_por_pessoa(deteccoes, pessoas[inicio:fim])
-        inicio = fim
+    for leitura, pares in zip(leituras, vistas):
+        separadas = [d for d, _ in pares], [p for _, p in pares]
+        cenas_por_corte[leitura.corte.numero] = rostos.cenas_com_rostos(*separadas, leitura.limites)
+        amostras_por_corte[leitura.corte.numero] = _amostras_por_pessoa(*separadas)
 
-    cortes_lidos = [corte for corte, _, _ in lidos]
+    cortes_lidos = [leitura.corte for leitura in leituras]
     todas_as_cenas = [c for cenas in cenas_por_corte.values() for c in cenas]
     ligacao, assinaturas, nomes = _ligacao(
-        _vozes_nos_cortes(vozes, cortes_lidos), todas_as_cenas, existente, assinaturas, forcar, religar
+        [] if pela_boca else _vozes_nos_cortes(vozes, cortes_lidos), todas_as_cenas, existente, assinaturas, forcar, religar
     )
+    falas: dict[int, list[Fala]] = {}
+    if pela_boca:
+        ligacao, falas = achar_falas(leituras, donos, vozes, ligacao)
     try:
         gravar_pessoas(pasta, ligacao, assinaturas, nomes)
     except OSError as erro:
         return {**resultados, 0: f"erro: gravar pessoas.json: {erro}"}
-    amostras = _amostras(todas, pessoas)
+    amostras = _amostras([d for pares in vistas for d, _ in pares], [p for pares in vistas for _, p in pares])
     if amostras:
         tempo_de_fala = _tempo_de_fala(vozes, cortes_lidos)
         try:
@@ -291,10 +333,12 @@ def planejar_episodio(
     if globais:
         resultados[0] = f"ok com alertas: {'; '.join(globais)}"
 
-    proporcao = _proporcao(video) if dinamico else PROPORCAO_PADRAO
-    for corte in cortes_lidos:
+    fonte = Fonte(*tamanho)
+    for leitura, quem in zip(leituras, donos):
+        corte = leitura.corte
         if not pedido(corte):
             continue
+        trechos, pessoas = como_vozes(falas[corte.numero]) if pela_boca else (vozes, ligacao)
         cenas = cenas_por_corte[corte.numero]
         destino = pasta_do_corte(pasta, corte)
         try:
@@ -302,18 +346,28 @@ def planejar_episodio(
                 planos = ler_planos(destino / TRABALHO)
                 resultado = MANTIDO
             else:
-                planos, alertas = _enquadrar_corte(corte, cenas, vozes, ligacao)
+                if pela_boca:
+                    planos, alertas = _enquadrar_quem_fala(corte, cenas, falas[corte.numero])
+                else:
+                    planos, alertas = _enquadrar_corte(corte, cenas, vozes, ligacao)
                 if dinamico:
                     planos = enquadramento_dinamico(
-                        planos, cenas, vozes, ligacao, amostras_por_corte[corte.numero], proporcao, ajustes
+                        planos, cenas, trechos, pessoas, amostras_por_corte[corte.numero], fonte, ajustes, video
                     )
+                if pela_boca and fonte.em_pe:
+                    planos = [plano_em_pe(corte.inicio, corte.fim)]
+                elif pela_boca and not cheio:
+                    planos = mostrar_todos(planos, cenas, amostras_por_corte[corte.numero], fonte)
+                    planos = seguir_na_faixa(planos, cenas, amostras_por_corte[corte.numero], fonte)
                 trabalho = pasta_de_trabalho(destino)
                 gravar_planos(trabalho, planos)
+                if pela_boca:
+                    gravar_falas(destino, leitura, quem, falas[corte.numero])
                 (trabalho / ALERTAS).write_text(json.dumps(alertas, ensure_ascii=False, indent=1), "utf-8")
                 resultado = f"ok com alertas: {'; '.join(alertas)}" if alertas else "ok"
-            rotulos = [_rotulo(i + 1, p, vozes, ligacao, nomes, palavras) for i, p in enumerate(planos)]
-            caixas = [_caixa(p, cenas) for p in planos]
-            gerar_folha(video, planos, pasta_de_trabalho(destino) / "planos.jpg", rotulos, caixas)
+            rotulos = [_rotulo(i + 1, p, trechos, pessoas, nomes, palavras) for i, p in enumerate(planos)]
+            caixas = [caixa_na_folha(p, fonte) if disposicao(p) in UM_QUADRO_NA_FOLHA else _caixa(p, cenas) for p in planos]
+            gerar_folha(video, [_para_a_folha(p) for p in planos], pasta_de_trabalho(destino) / "planos.jpg", rotulos, caixas)
         except ERROS as erro:
             resultado = f"erro: {erro}"
         resultados[corte.numero] = resultado
