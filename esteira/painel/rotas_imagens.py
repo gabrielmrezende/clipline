@@ -26,7 +26,9 @@ from esteira.painel.troca_musica import remontar
 from esteira.painel.tarefas_imagens import (
     ERROS_DO_GLOSSARIO, GLOSSARIO_ILEGIVEL, avisos_dos_cortes, executar_fotos, executar_ia, executar_momento_ia,
 )
-from esteira.pedidos import ARQUIVO, MAXIMO_ESCOLHAS, Momento, _pessoa_citada, pedidos_dos_bytes, texto_dos_pedidos
+from esteira.pedidos import (
+    ARQUIVO, MAXIMO_ESCOLHAS, Momento, _pessoa_citada, nova_busca, pedidos_dos_bytes, texto_dos_pedidos,
+)
 from esteira.publicar.post import versao_dos_bytes
 from esteira.receita import duracao_principal, ler_receita
 from esteira.wikimedia import LARGURA_MINIATURA
@@ -109,7 +111,7 @@ def _miniatura(url: str) -> str:
 def _candidata(c) -> dict:
     if not isinstance(c, dict):  # entrada ruim no arquivo: mantém a posição, sem derrubar a tela
         c = {}
-    campos = ("titulo", "miniatura", "autor", "licenca", "pagina", "largura", "altura")
+    campos = ("titulo", "miniatura", "autor", "licenca", "pagina", "largura", "altura", "data", "descricao", "prova")
     saida = {campo: c.get(campo) for campo in campos}
     saida["miniatura"] = _miniatura(str(c.get("miniatura") or ""))
     return saida
@@ -136,7 +138,7 @@ def _json_do_momento(m: Momento, destino: Path, pessoas: list[str] | None, escol
         "inicio": m.inicio, "fim": m.fim, "fala": m.fala, "tipo": m.tipo, "nome": m.nome,
         "busca": m.busca, "titulo": m.titulo, "veiculo": m.veiculo, "data": m.data,
         "prompt": m.prompt, "aprovado": m.aprovado, "descartar": m.descartar, "motivo": m.motivo,
-        "pendente": m.pendente,
+        "pendente": m.pendente, "identidade": m.identidade, "aviso": m.aviso,
         "candidatas": [_candidata(c) for c in m.candidatas],
         "escolhas": list(m.escolhas),
         "fotos_prontas": fotos_prontas(m, chave_momento(m), imagens, sugeridas, ler_creditos(destino / TRABALHO)),
@@ -345,9 +347,8 @@ def buscar(ep: str, n: int, chave: str, corpo: PedidoBusca, requisicao: Request)
         if versao != corpo.versao:  # o Claude regravou durante a busca: as candidatas buscadas são descartadas
             return _conflito(versao)
         m = _achar(lista, chave)
-        m.busca = busca
+        nova_busca(m, busca)
         m.candidatas = [asdict(c) for c in candidatas]
-        m.escolhas, m.url, m.bytes, m.resumidas, m.motivo, m.pendente, m.no_video = [], [], [], [], "", "", ""
         nova = _gravar(requisicao, caminho, lista)
     return _resposta(requisicao, destino, lista, m, nova)
 

@@ -24,7 +24,7 @@ from esteira.motor import Motor, Pendente, Pergunta
 from esteira.musica import CLIMAS_VALIDOS, MUSICAS, Faixa, escolher_musica, ler_catalogo, ler_uso
 from esteira.painel.troca_musica import trocar_musica
 from esteira.painel.troca_trecho import trocar_trecho
-from esteira.pedidos import ARQUIVO as PEDIDOS, gravar_pedidos, ler_pedidos
+from esteira.pedidos import ARQUIVO as PEDIDOS, gravar_pedidos, ler_pedidos, nova_busca
 from esteira.publicar.fila import Ocupado, trava
 from esteira.publicar.post import conferir_textos, gravar_textos, ler_post, versao_dos_bytes
 from esteira.receita import VOLUME_MAXIMO, VOLUME_MINIMO, duracao_principal, ler_receita
@@ -254,9 +254,8 @@ def _mudar_as_imagens(r: Rodada, corte: Corte, ajuste: Ajuste) -> None:
         if ajuste.sem_imagens or chave in ajuste.tirar_imagens:
             m.descartar, m.motivo = True, TIRADA
         elif chave in ajuste.trocar_fotos and m.busca != ajuste.trocar_fotos[chave]:
-            m.tipo, m.busca, m.descartar, m.motivo, m.no_video = "foto", ajuste.trocar_fotos[chave], False, "", ""
-            m.pendente = ""
-            m.candidatas, m.escolhas, m.url, m.bytes, m.resumidas = [], [], [], [], []
+            m.tipo, m.descartar = "foto", False
+            nova_busca(m, ajuste.trocar_fotos[chave])
     gravar_pedidos(trabalho, momentos)
     r.marcar(corte, f"{TRABALHO}/{PEDIDOS}")
     if ajuste.trocar_fotos:

@@ -24,6 +24,7 @@ from pathlib import Path
 from esteira import caminhos, rede
 
 PRAZO_POR_CORTE = 60.0  # segundos, com as esperas e os pedidos
+PRAZO_CONFERIDA = 120.0  # a busca conferida pergunta mais: identidade, várias fontes e mais miniaturas
 PRAZO_DOS_DOWNLOADS = 180.0  # as fotos escolhidas de um corte, em tamanho grande
 LIMITE_DO_PEDIDO = 15.0
 LIMITE_DA_FOTO = 60.0
@@ -57,11 +58,17 @@ class Prazo:
 class Servico:
     nome: str  # como a pessoa lê: "o Wikimedia"
     url: str
-    intervalo: float = 1.0  # segundos entre dois pedidos; todos pedem um pedido de cada vez
+    intervalo: float = 0.5  # segundos entre dois pedidos; todos pedem um pedido de cada vez
 
 
 COMMONS = Servico("o Wikimedia", "https://commons.wikimedia.org/w/api.php")
 WIKIDATA = Servico("o Wikidata", "https://www.wikidata.org/w/api.php")
+WIKIPEDIAS = (
+    Servico("a Wikipédia", "https://pt.wikipedia.org/w/api.php"),
+    Servico("a Wikipédia", "https://en.wikipedia.org/w/api.php"),
+)
+ESPACO_DAS_CATEGORIAS = 14
+BUSCA_POR_DADOS = ("haswbstatement:", "incategory:", "deepcat:")
 NASA = Servico("o acervo da NASA", "https://images-api.nasa.gov/search")
 
 
@@ -225,8 +232,12 @@ class Servicos:
         return dados
 
     def commons(self, params: dict) -> dict:
-        """A busca em texto fica ocupada sozinha: as páginas, categorias e arquivos do Commons têm outra porta."""
-        porta = "busca" if "gsrsearch" in params or params.get("list") == "search" else ""
+        """A busca de fotos pelo texto fica ocupada sozinha: a busca por dados (P180), a de categorias, que é pequena,
+        e as páginas têm outras portas."""
+        busca = str(params.get("gsrsearch") or params.get("srsearch") or "")
+        porta = "" if not busca else "dados" if busca.startswith(BUSCA_POR_DADOS) else "busca"
+        if porta == "busca" and params.get("srnamespace") == ESPACO_DAS_CATEGORIAS:
+            porta = "categorias"
         return self.perguntar(COMMONS, {**params, "format": "json", "formatversion": 2}, porta)
 
     def baixar(self, url: str, destino: Path) -> None:

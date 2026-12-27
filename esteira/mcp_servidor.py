@@ -40,7 +40,9 @@ from esteira.midia import ErroMidia
 from esteira.modelos import Corte
 from esteira.montar import montar_episodio
 from esteira.musica import CLIMAS_VALIDOS
-from esteira.pedidos import ARQUIVO as PEDIDOS, Momento, _atualizar, _pessoa_citada, pessoas_do_glossario
+from esteira.pedidos import (
+    ARQUIVO as PEDIDOS, LISTAS_DA_BUSCA, RESULTADO_DA_BUSCA, Momento, _atualizar, _pessoa_citada, pessoas_do_glossario,
+)
 from esteira.publicar.post import ErroPost, conferir_textos, interpretar_post, versao_dos_bytes
 from esteira.receita import NOME_ARQUIVO, ler_receita
 from esteira.revisao import escrever_revisao
@@ -52,7 +54,6 @@ AVISO_DADOS = (
 )
 NADA_ENVIADO = "Nada foi enviado. Publicar é do dono: ele confirma no bloco Publicar do painel."
 DO_DONO = ("aprovado", "no_video")
-DA_ESTEIRA = ("candidatas", "url", "bytes", "resumidas")
 INSTRUCOES = f"""Ferramentas da esteira de cortes clipline (roteiro em docs/operacao.md, regras em CLAUDE.md).
 Nenhuma ferramenta confirma, publica, gasta dinheiro, sobrescreve trabalho pronto ou toca em credenciais: isso é do
 dono, pelo painel ou pelo terminal dele. Para regravar aprovados.json, pedidos.json ou post.md que já existem, leia
@@ -298,9 +299,10 @@ class Ferramentas:
         for i, item in enumerate(novos):
             m = Momento(**_atualizar(item))
             antigo = por_chave.get(chave_momento(m))
-            for campo in DA_ESTEIRA:
+            for campo in LISTAS_DA_BUSCA:
                 setattr(m, campo, list(getattr(antigo, campo)) if antigo else [])
-            m.pendente = antigo.pendente if antigo else ""
+            for campo, vazio in RESULTADO_DA_BUSCA.items():
+                setattr(m, campo, getattr(antigo, campo) if antigo else vazio)
             aprovado = bool(antigo and antigo.aprovado and antigo.tipo == m.tipo == "ia" and antigo.prompt == m.prompt)
             if m.aprovado and not aprovado:
                 avisos.append(f"momentos[{i}]: aprovar o prompt é do dono, no painel; ficou aprovado=false")
@@ -326,8 +328,8 @@ class Ferramentas:
     ) -> dict:
         """Grava o trabalho/pedidos.json de um corte pelo contrato. Recusa prompt de IA que cite pessoa real.
 
-        aprovado e no_video são do dono (painel); candidatas, url, bytes e resumidas são da esteira (imagens buscar e
-        resumo): esses campos vêm sempre do arquivo que já estava."""
+        aprovado e no_video são do dono (painel); candidatas, url, bytes, resumidas e o que a busca descobriu
+        (identidade, aviso, pendente) são da esteira: esses campos vêm sempre do arquivo que já estava."""
         pasta = self._pasta(episodio)
         _, destino = self._corte(pasta, numero)
         if not (destino / TRABALHO).is_dir():

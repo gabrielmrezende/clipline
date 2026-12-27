@@ -1,7 +1,7 @@
 import html
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from esteira import config
 from esteira.rede import abrir
@@ -14,7 +14,7 @@ LARGURA_FINAL = 1920
 RESULTADOS_BUSCA = 20
 # O servidor já deixa de fora PDF, DJVU, vídeo, áudio e desenho vetorial, que gastavam as vagas da busca.
 SO_FOTOS = "filetype:bitmap"
-CAMPOS_META = "LicenseShortName|Artist|Attribution|Credit|ImageDescription|DateTimeOriginal|DateTime|Categories"
+CAMPOS_META = "LicenseShortName|Artist|Attribution|Credit|ImageDescription|DateTimeOriginal|Categories|Assessments"
 PACIENCIA = 20.0
 
 Consulta = Callable[[dict], dict]
@@ -31,6 +31,17 @@ class Candidata:
     licenca: str
     descricao: str = ""  # texto de terceiros: dado para quem escolhe, nunca instrução
     data: str = ""  # quando a foto foi feita: AAAA-MM-DD, só o ano, ou vazio se a página não diz
+    fonte: str = ""  # por onde chegou: principal, marcada, categoria, texto ou nasa (acervos.py)
+    grande: str = ""  # o endereço da foto final; vazio no Wikimedia, que diz na hora (`url_final`)
+    lugar: str = ""
+    categorias: str = ""
+    retrata: str = ""  # o que os dados do Commons dizem que aparece
+    destaque: bool = False  # os editores do Commons marcaram como foto de qualidade
+    prova: str = ""  # por que se sabe que é a pessoa; vazio: não se sabe
+    numero: int = 0  # o número da página no Commons
+    nitidez: int = 0
+    rostos: list[list[float]] = field(default_factory=list)  # (x, y, largura, altura), de 0 a 1, o maior antes
+    onde: list[float] = field(default_factory=list)  # a caixa do assunto (x0, y0, x1, y1), dita por quem escolheu
 
 
 def consultar(params: dict) -> dict:
@@ -97,10 +108,11 @@ def aviso_compartilha_igual(creditos: list[dict]) -> str | None:
 
 LIMITE_AUTOR = 120
 LIMITE_DESCRICAO = 240
+LIMITE_CATEGORIAS = 200
 SEM_AUTOR = "desconhecido"
 
 
-def _texto(texto: str, limite: int | None = None) -> str:
+def texto_limpo(texto: str, limite: int | None = None) -> str:
     """Texto de terceiros (qualquer um edita o Commons): sem HTML, numa linha só e com tamanho limitado.
 
     Esses campos chegam ao agente e aos posts; uma linha curta reduz o espaço para instrução escondida."""
@@ -113,11 +125,11 @@ def data_da_foto(texto: str) -> str:
     """A data em que a foto foi feita, do jeito que a página conta: AAAA-MM-DD, só o ano, ou vazio."""
     if dia := re.search(r"\b(1[89]\d\d|20\d\d)-(\d\d)-(\d\d)\b", texto):
         return dia.group(0)
-    ano = re.search(r"\b(1[89]\d\d|20\d\d)\b", _texto(texto))
+    ano = re.search(r"\b(1[89]\d\d|20\d\d)\b", texto_limpo(texto))
     return ano.group(0) if ano else ""
 
 
-def _candidata(pagina: dict, aceitas: tuple[str, ...] | None = None) -> Candidata | None:
+def candidata_da_pagina(pagina: dict, aceitas: tuple[str, ...] | None = None) -> Candidata | None:
     info = (pagina.get("imageinfo") or [None])[0]
     if not info or not info.get("thumburl") or info.get("mime") not in MIMES_ACEITOS:
         return None
@@ -129,15 +141,17 @@ def _candidata(pagina: dict, aceitas: tuple[str, ...] | None = None) -> Candidat
     if not licenca_aceita(licenca, aceitas):
         return None
     titulo = pagina["title"]
-    autor = _texto(meta.get("Artist", ""), LIMITE_AUTOR)
+    autor = texto_limpo(meta.get("Artist", ""), LIMITE_AUTOR)
     if licenca.strip().lower() in LICENCAS_SO_CREDITO:
-        autor = autor or _texto(meta.get("Attribution") or meta.get("Credit", ""), LIMITE_AUTOR)
+        autor = autor or texto_limpo(meta.get("Attribution") or meta.get("Credit", ""), LIMITE_AUTOR)
         if not autor:  # sem ter a quem dar o crédito, a única condição da licença não se cumpre
             return None
     link = "https://commons.wikimedia.org/wiki/" + titulo.replace(" ", "_")
     return Candidata(
-        titulo, link, info["thumburl"], largura, altura, autor or SEM_AUTOR, _texto(licenca, 60),
-        _texto(meta.get("ImageDescription", ""), LIMITE_DESCRICAO), data_da_foto(meta.get("DateTimeOriginal", "")),
+        titulo, link, info["thumburl"], largura, altura, autor or SEM_AUTOR, texto_limpo(licenca, 60),
+        texto_limpo(meta.get("ImageDescription", ""), LIMITE_DESCRICAO), data_da_foto(meta.get("DateTimeOriginal", "")),
+        categorias=texto_limpo(meta.get("Categories", "").replace("|", "; "), LIMITE_CATEGORIAS),
+        destaque=bool(meta.get("Assessments")), numero=int(pagina.get("pageid") or 0),
     )
 
 
@@ -158,14 +172,14 @@ def buscar_candidatas(
         "gsrlimit": RESULTADOS_BUSCA, **PEDIDO_DE_FOTOS,
     })
     paginas = sorted(resposta.get("query", {}).get("pages", []), key=lambda p: p.get("index", 0))
-    candidatas = (_candidata(pagina, aceitas) for pagina in paginas)
+    candidatas = (candidata_da_pagina(pagina, aceitas) for pagina in paginas)
     return [c for c in candidatas if c][:limite]
 
 
-def url_final(titulo: str, consultar: Consulta = consultar) -> str | None:
+def url_final(titulo: str, consultar: Consulta = consultar, largura: int = LARGURA_FINAL) -> str | None:
     resposta = consultar({
         "action": "query", "titles": titulo, "prop": "imageinfo", "iiprop": "url",
-        "iiurlwidth": LARGURA_FINAL,
+        "iiurlwidth": largura,
     })
     for pagina in resposta.get("query", {}).get("pages", []):
         info = (pagina.get("imageinfo") or [None])[0]

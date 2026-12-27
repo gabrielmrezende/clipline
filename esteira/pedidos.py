@@ -44,8 +44,36 @@ class Momento:
     bytes: list[int | None] = field(default_factory=list)  # paralela a escolhas
     resumidas: list[int] = field(default_factory=list)  # escolhas do último resumo
     aprovado: bool = False  # IA: o dono aprovou o prompt no painel
+    # Busca conferida ([imagens] busca = "conferida"): quem ou o que a foto precisa mostrar.
+    quem: str = ""  # a pessoa, pelo nome; a foto só entra se uma fonte confirmar que é ela
+    o_que: str = ""  # a coisa com nome próprio: lugar, instituição, objeto, acontecimento
+    contexto: str = ""  # cargo, profissão ou lugar, em poucas palavras: separa os xarás
+    buscas: list[str] = field(default_factory=list)  # até 3, da mais exata para a mais ampla
+    identidade: str = ""  # quem o Wikidata confirmou, com a descrição dele
+    aviso: str = ""  # o que o dono precisa conferir (nome corrigido pela identidade)
+    vejo: str = ""  # o que quem escolheu viu na foto
+    rodada: int = 0  # quantas vezes já se procurou com termos novos
+    olhada: bool = False  # o quadro pronto já passou pelo último olhar
+    faltou: str = ""  # a fonte que não respondeu, embora outras tenham trazido candidatas
     pendente: str = ""  # por que a busca ficou para depois (serviço ocupado); o próximo `fazer` procura de novo
     no_video: str = ""  # arquivo pronto que entra no corte.mp4; vazio = o padrão (imagens_no_video)
+
+
+# O que a busca e a escolha das fotos escrevem no momento: vem da esteira, e some quando a busca muda.
+LISTAS_DA_BUSCA = ("candidatas", "url", "bytes", "resumidas")
+RESULTADO_DA_BUSCA = {
+    "identidade": "", "aviso": "", "vejo": "", "rodada": 0, "olhada": False, "faltou": "", "pendente": "",
+}
+
+
+def nova_busca(m: Momento, busca: str) -> None:
+    """A pessoa trocou o que procurar: o termo dela vale sozinho, e nada da busca anterior sobra."""
+    m.busca, m.quem, m.o_que, m.contexto, m.buscas = busca, "", "", "", []
+    m.escolhas, m.motivo, m.no_video = [], "", ""
+    for campo in LISTAS_DA_BUSCA:
+        setattr(m, campo, [])
+    for campo, vazio in RESULTADO_DA_BUSCA.items():
+        setattr(m, campo, vazio)
 
 
 def ler_pedidos(pasta: Path) -> list[Momento]:
