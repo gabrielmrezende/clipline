@@ -1,0 +1,215 @@
+id = "anuncio-de-criador"
+versao = 1
+categoria = "venda"
+montagem = "anuncio"
+formatos = ["9:16", "4:5", "1:1", "16:9"]
+combina_com = ["vitrine-de-produto", "fala-com-legenda"]
+precisa = ["transcricao"]
+nome = { pt = "Anúncio de criador", en = "Creator ad" }
+descricao = { pt = "Gancho, problema, solução, prova e chamada, só com frases que a pessoa disse. As imagens de apoio cobrem a frase que fala delas.", en = "Hook, problem, solution, proof and call to action, using only sentences the person said. Supporting images cover the sentence that talks about them." }
+resultado = { pt = "Um anúncio de 15 a 60 segundos, com cara de vídeo de criador.", en = "A 15 to 60 second ad that feels like a creator video." }
+regras = "Um anúncio feito do depoimento de alguém. Vale o que a pessoa disse, no sentido em que disse: nenhuma promessa, nenhum número e nenhum elogio a mais."
+comuns = ["duracao_maxima", "legenda", "legenda_modo", "palavras_por_tela", "cor_de_destaque", "cor", "musica", "volume_da_musica", "efeitos", "barra"]
+
+[[entradas]]
+papel = "principal"
+tipos = ["video"]
+minimo = 1
+maximo = 4
+medir = ["fala", "silencios", "rostos", "volume"]
+nome = { pt = "Vídeos com a fala", en = "Videos with speech" }
+ajuda = { pt = "De 1 a 4 gravações de alguém falando do produto ou da ideia. Pode ter erro e pausa: só entram as melhores frases.", en = "From 1 to 4 recordings of someone talking about the product or idea. Mistakes and pauses are fine: only the best sentences are used." }
+
+[[entradas]]
+papel = "apoio"
+tipos = ["video", "imagem"]
+minimo = 0
+maximo = 10
+medir = ["cenas"]
+nome = { pt = "Imagens de apoio", en = "Supporting images" }
+ajuda = { pt = "Opcional, até 10. O produto, a mão usando, a tela do aplicativo. O nome do arquivo ajuda a achar a frase certa.", en = "Optional, up to 10. The product, a hand using it, the app screen. The file name helps find the right sentence." }
+
+[[entradas]]
+papel = "dados"
+tipos = ["texto"]
+minimo = 0
+nome = { pt = "Dados do produto", en = "Product details" }
+ajuda = { pt = "Opcional. Uma linha para cada coisa: Nome, Preço, Benefícios (separados por ponto e vírgula) e Chamada. Só aparece o que você escrever.", en = "Optional. One line for each thing: Name, Price, Benefits (separated by semicolons) and Call to action. Only what you write is shown." }
+
+[[entradas]]
+papel = "musica"
+tipos = ["audio"]
+minimo = 0
+medir = ["ritmo", "volume"]
+nome = { pt = "Música", en = "Music" }
+ajuda = { pt = "Opcional. Toca baixo e abaixa mais quando alguém fala. Use só música que você pode usar.", en = "Optional. Plays low and ducks under speech. Only use music you have the rights to." }
+
+[parametros.duracao_maxima]
+minimo = 8
+maximo = 90
+padrao = 40
+passo = 1
+ajuda = { pt = "Só da fala, que acaba antes, no fim de uma frase. A tela da chamada soma 3 segundos.", en = "Speech only, ending earlier at the end of a sentence. The call to action screen adds 3 seconds." }
+
+[parametros.quadro]
+tipo = "escolha"
+padrao = "cheio"
+grupo = "estilo"
+nome = { pt = "Quadro", en = "Frame" }
+opcoes = [
+  { id = "cheio", nome = { pt = "Vídeo na tela toda", en = "Full-screen video" } },
+  { id = "moldura", nome = { pt = "Vídeo numa janela, com título em cima", en = "Video in a window, title on top" } },
+]
+
+[parametros.apoio_modo]
+tipo = "escolha"
+padrao = "cheia"
+grupo = "estilo"
+nome = { pt = "Imagem de apoio", en = "Supporting image" }
+ajuda = { pt = "Na moldura, a imagem de apoio toma a janela do vídeo.", en = "In the window frame, the supporting image takes the video window." }
+opcoes = [
+  { id = "cheia", nome = { pt = "Cobre a tela", en = "Covers the screen" } },
+  { id = "janela", nome = { pt = "Cobre a tela, com a pessoa num canto", en = "Covers the screen, person in a corner" } },
+  { id = "dividida", nome = { pt = "Divide a tela com a pessoa", en = "Splits the screen with the person" } },
+]
+
+[parametros.emenda]
+tipo = "escolha"
+padrao = "corte"
+grupo = "ritmo"
+nome = { pt = "Passagem entre as partes", en = "Change between parts" }
+opcoes = [
+  { id = "corte", nome = { pt = "Corte seco", en = "Hard cut" } },
+  { id = "flash", nome = { pt = "Flash", en = "Flash" } },
+]
+
+[parametros.corta_pausas]
+tipo = "sim_nao"
+padrao = true
+grupo = "ritmo"
+nome = { pt = "Cortar pausas e hesitações", en = "Cut pauses and fillers" }
+
+[parametros.zoom]
+tipo = "numero"
+minimo = 0
+maximo = 0.4
+passo = 0.02
+padrao = 0.16
+grupo = "imagem"
+nome = { pt = "Aproximação nas palavras fortes", en = "Zoom on strong words" }
+
+[parametros.camera_viva]
+tipo = "sim_nao"
+padrao = true
+grupo = "imagem"
+nome = { pt = "Câmera sempre em leve movimento", en = "Camera always drifting slightly" }
+
+[parametros.movimento_do_apoio]
+tipo = "numero"
+minimo = 0
+maximo = 0.2
+passo = 0.01
+padrao = 0.08
+grupo = "imagem"
+nome = { pt = "Movimento das fotos de apoio", en = "Movement of supporting photos" }
+
+[parametros.mostra_gancho]
+tipo = "sim_nao"
+padrao = true
+grupo = "texto"
+nome = { pt = "Título no começo", en = "Title at the start" }
+
+[parametros.gancho]
+tipo = "texto"
+padrao = ""
+grupo = "texto"
+nome = { pt = "Texto do título", en = "Title text" }
+ajuda = { pt = "Vazio: a proposta escreve um, tirado da fala.", en = "Empty: the proposal writes one from the speech." }
+
+[parametros.estilo_do_gancho]
+tipo = "escolha"
+padrao = "titulo"
+grupo = "texto"
+nome = { pt = "Estilo do título", en = "Title style" }
+ajuda = { pt = "Na moldura, o título é sempre liso, sobre o fundo.", en = "In the window frame, the title is always plain, over the backdrop." }
+opcoes = [
+  { id = "titulo", nome = { pt = "Título grande", en = "Big title" } },
+  { id = "impacto", nome = { pt = "Impacto", en = "Impact" } },
+  { id = "faixa", nome = { pt = "Faixa escura", en = "Dark strip" } },
+]
+
+[parametros.cartoes_na_tela]
+tipo = "sim_nao"
+padrao = true
+grupo = "texto"
+nome = { pt = "Cartões com os benefícios", en = "Benefit cards" }
+
+[parametros.nome]
+tipo = "texto"
+padrao = ""
+grupo = "texto"
+nome = { pt = "Nome do produto", en = "Product name" }
+
+[parametros.beneficios]
+tipo = "lista"
+padrao = []
+grupo = "texto"
+nome = { pt = "Benefícios", en = "Benefits" }
+ajuda = { pt = "Um por linha, com até 44 letras. Aparecem como você escrever.", en = "One per line, up to 44 letters. Shown as you type them." }
+
+[parametros.chamada]
+tipo = "texto"
+padrao = ""
+grupo = "texto"
+nome = { pt = "Chamada final", en = "Call to action" }
+ajuda = { pt = "Por exemplo: Conheça pelo link da bio.", en = "For example: See more at the link in bio." }
+
+[parametros.chamada_final]
+tipo = "escolha"
+padrao = "cartela"
+grupo = "estilo"
+nome = { pt = "Onde a chamada aparece", en = "Where the call to action shows" }
+opcoes = [
+  { id = "cartela", nome = { pt = "Numa tela no fim", en = "On a screen at the end" } },
+  { id = "por_cima", nome = { pt = "Por cima da última frase", en = "Over the last sentence" } },
+  { id = "nenhuma", nome = { pt = "Não aparece", en = "Not shown" } },
+]
+
+[parametros.estilo_da_cartela]
+tipo = "escolha"
+padrao = "palco"
+grupo = "estilo"
+nome = { pt = "Estilo da tela do fim", en = "End screen style" }
+opcoes = [
+  { id = "palco", nome = { pt = "Estúdio claro", en = "Bright studio" } },
+  { id = "cartaz", nome = { pt = "Cartaz de letra gigante", en = "Poster with giant type" } },
+  { id = "noturno", nome = { pt = "Produto saindo do escuro", en = "Product out of the dark" } },
+  { id = "revista", nome = { pt = "Página de revista", en = "Magazine page" } },
+]
+
+[parametros.cor_da_marca]
+tipo = "cor"
+padrao = ""
+grupo = "estilo"
+nome = { pt = "Cor da marca", en = "Brand color" }
+ajuda = { pt = "Vazia: as cores saem das suas imagens.", en = "Empty: the colors come from your images." }
+
+[presets.criador]
+nome = { pt = "Criador", en = "Creator" }
+descricao = { pt = "A pessoa na tela toda, legenda forte e a chamada por cima da última frase. Parece um vídeo da própria pessoa.", en = "The person full screen, strong captions and the call to action over the last sentence. Feels like their own video." }
+valores = { legenda = "impacto", palavras_por_tela = 3, zoom = 0.16, chamada_final = "por_cima", cor = "natural", efeitos = true }
+
+[presets.acelerado]
+nome = { pt = "Acelerado", en = "Fast" }
+descricao = { pt = "Uma palavra por vez, flash entre as partes e a pessoa num canto enquanto a imagem ocupa a tela.", en = "One word at a time, a flash between parts and the person in a corner while the image fills the screen." }
+valores = { legenda = "impacto", legenda_modo = "uma_a_uma", palavras_por_tela = 1, zoom = 0.26, emenda = "flash", apoio_modo = "janela", estilo_do_gancho = "impacto", cor = "vibrante", musica = "leve", barra = true, movimento_do_apoio = 0.14, estilo_da_cartela = "cartaz", duracao_maxima = 30, cor_de_destaque = "#39FF6A" }
+
+[presets.demonstracao]
+nome = { pt = "Demonstração", en = "Demo" }
+descricao = { pt = "A tela se divide: a imagem de um lado, quem fala do outro. Para mostrar e explicar ao mesmo tempo.", en = "The screen splits: the image on one side, the speaker on the other. To show and explain at once." }
+valores = { legenda = "caixa", palavras_por_tela = 4, zoom = 0.08, apoio_modo = "dividida", estilo_do_gancho = "faixa", cor = "claro", movimento_do_apoio = 0.05, estilo_da_cartela = "palco", duracao_maxima = 45, cor_de_destaque = "#1F6BFF" }
+
+[presets.marca]
+nome = { pt = "Marca", en = "Brand" }
+descricao = { pt = "O vídeo numa janela, com título fixo em cima e legenda discreta embaixo. Calmo, com cara de campanha.", en = "The video in a window, with a fixed title on top and clean captions below. Calm, like a campaign." }
+valores = { quadro = "moldura", legenda = "limpo", legenda_modo = "fixo", palavras_por_tela = 7, zoom = 0.04, camera_viva = false, musica = "inspirador", efeitos = false, cor = "cinema", movimento_do_apoio = 0.04, estilo_da_cartela = "noturno", duracao_maxima = 45, cor_de_destaque = "#F2C14E" }

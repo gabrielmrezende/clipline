@@ -1,0 +1,156 @@
+id = "vitrine-de-produto"
+versao = 1
+categoria = "venda"
+montagem = "vitrine"
+formatos = ["9:16", "4:5", "1:1", "16:9"]
+combina_com = ["anuncio-de-criador"]
+nome = { pt = "Vitrine de produto", en = "Product showcase" }
+descricao = { pt = "O produto grande, os detalhes de perto, um destaque por vez e o preço no fim. O fundo sai da própria foto.", en = "The product big, close-ups of the details, one highlight at a time and the price at the end. The backdrop comes from the photo itself." }
+resultado = { pt = "Uma peça de 8 a 30 segundos, sem locução, pronta para anunciar.", en = "An 8 to 30 second piece, with no voice-over, ready to advertise." }
+regras = "Uma vitrine de produto. O produto é a estrela: uma ideia por tela, e nada escrito que a pessoa não tenha informado."
+comuns = ["duracao_maxima", "cor", "musica", "volume_da_musica", "efeitos"]
+
+[[entradas]]
+papel = "produto"
+tipos = ["imagem", "video"]
+minimo = 1
+maximo = 12
+medir = ["cenas"]
+nome = { pt = "Fotos e vídeos do produto", en = "Product photos and videos" }
+ajuda = { pt = "De 1 a 12. A primeira abre a peça: escolha a que mostra o produto inteiro. Fundo liso, PNG transparente ou foto de ambiente, tudo serve.", en = "From 1 to 12. The first one opens the piece: pick one that shows the whole product. Plain background, transparent PNG or a photo in a real place all work." }
+
+[[entradas]]
+papel = "dados"
+tipos = ["texto"]
+minimo = 0
+nome = { pt = "Dados do produto", en = "Product details" }
+ajuda = { pt = "Opcional. Uma linha para cada coisa: Nome, Preço, Destaques (separados por ponto e vírgula) e Chamada. Só aparece o que você escrever.", en = "Optional. One line for each thing: Name, Price, Highlights (separated by semicolons) and Call to action. Only what you write is shown." }
+
+[[entradas]]
+papel = "logo"
+tipos = ["imagem"]
+minimo = 0
+nome = { pt = "Logo", en = "Logo" }
+ajuda = { pt = "Opcional. Aparece no fim. PNG transparente fica melhor.", en = "Optional. Shown at the end. A transparent PNG looks best." }
+
+[[entradas]]
+papel = "musica"
+tipos = ["audio"]
+minimo = 0
+medir = ["ritmo", "volume"]
+nome = { pt = "Música", en = "Music" }
+ajuda = { pt = "Opcional. Os cortes caem na batida dela. Use só música que você pode usar.", en = "Optional. The cuts land on its beat. Only use music you have the rights to." }
+
+[parametros.duracao_maxima]
+minimo = 6
+maximo = 60
+padrao = 15
+passo = 1
+ajuda = { pt = "Com poucas fotos e poucos destaques, a peça termina antes.", en = "With few photos and highlights, the piece ends sooner." }
+
+[parametros.segundos_por_cena]
+tipo = "numero"
+minimo = 0.9
+maximo = 5
+passo = 0.1
+padrao = 2.2
+unidade = "s"
+grupo = "ritmo"
+nome = { pt = "Tempo de cada imagem", en = "Time per image" }
+ajuda = { pt = "Com música, o corte vai para a batida mais próxima. Um destaque comprido ganha tempo para ser lido.", en = "With music, the cut moves to the nearest beat. A long highlight gets extra time to be read." }
+
+[parametros.transicao]
+tipo = "escolha"
+padrao = "fusao"
+grupo = "ritmo"
+nome = { pt = "Troca de imagem", en = "Image change" }
+opcoes = [
+  { id = "fusao", nome = { pt = "Uma se desfaz na outra", en = "Crossfade" } },
+  { id = "corte", nome = { pt = "Corte seco", en = "Hard cut" } },
+  { id = "esquerda", nome = { pt = "Desliza para o lado", en = "Slides sideways" } },
+  { id = "subir", nome = { pt = "Sobe", en = "Slides up" } },
+  { id = "chicote", nome = { pt = "Chicote", en = "Whip" } },
+  { id = "zoom", nome = { pt = "Aproxima", en = "Zooms in" } },
+]
+
+[parametros.arranjo]
+tipo = "escolha"
+padrao = "palco"
+grupo = "estilo"
+nome = { pt = "Arranjo da tela", en = "Screen layout" }
+opcoes = [
+  { id = "palco", nome = { pt = "Estúdio claro", en = "Bright studio" } },
+  { id = "cartaz", nome = { pt = "Cartaz de letra gigante", en = "Poster with giant type" } },
+  { id = "noturno", nome = { pt = "Produto saindo do escuro", en = "Product out of the dark" } },
+  { id = "revista", nome = { pt = "Página de revista", en = "Magazine page" } },
+]
+
+[parametros.movimento]
+tipo = "numero"
+minimo = 0
+maximo = 0.2
+passo = 0.01
+padrao = 0.07
+grupo = "imagem"
+nome = { pt = "Movimento da câmera", en = "Camera movement" }
+ajuda = { pt = "Zero deixa as imagens paradas.", en = "Zero keeps the images still." }
+
+[parametros.pulsa]
+tipo = "sim_nao"
+padrao = false
+grupo = "ritmo"
+nome = { pt = "O produto pulsa na batida", en = "Product pulses on the beat" }
+
+[parametros.cor_da_marca]
+tipo = "cor"
+padrao = ""
+grupo = "estilo"
+nome = { pt = "Cor da marca", en = "Brand color" }
+ajuda = { pt = "Vazia: as cores saem da foto do produto.", en = "Empty: the colors come from the product photo." }
+
+[parametros.nome]
+tipo = "texto"
+padrao = ""
+grupo = "texto"
+nome = { pt = "Nome do produto", en = "Product name" }
+
+[parametros.preco]
+tipo = "texto"
+padrao = ""
+grupo = "texto"
+nome = { pt = "Preço", en = "Price" }
+ajuda = { pt = "Aparece exatamente como você escrever. Vazio: a peça não mostra preço.", en = "Shown exactly as you type it. Empty: no price is shown." }
+
+[parametros.destaques]
+tipo = "lista"
+padrao = []
+grupo = "texto"
+nome = { pt = "Destaques", en = "Highlights" }
+ajuda = { pt = "Um por linha, com até 44 letras.", en = "One per line, up to 44 letters." }
+
+[parametros.chamada]
+tipo = "texto"
+padrao = ""
+grupo = "texto"
+nome = { pt = "Chamada final", en = "Call to action" }
+ajuda = { pt = "Por exemplo: Peça pelo link da bio.", en = "For example: Order from the link in bio." }
+
+[presets.estudio]
+nome = { pt = "Estúdio", en = "Studio" }
+descricao = { pt = "Fundo claro, muito espaço e trocas suaves. Serve para quase tudo.", en = "Bright backdrop, plenty of space and soft changes. Works for almost anything." }
+valores = { arranjo = "palco", transicao = "fusao", segundos_por_cena = 2.4, movimento = 0.06, cor = "natural", musica = "inspirador" }
+
+[presets.impacto]
+nome = { pt = "Impacto", en = "Impact" }
+descricao = { pt = "Cor chapada, letra gigante e corte seco na batida. Para oferta e lançamento.", en = "Flat color, giant type and hard cuts on the beat. For offers and launches." }
+valores = { arranjo = "cartaz", transicao = "corte", segundos_por_cena = 1.4, movimento = 0.12, cor = "vibrante", musica = "leve", pulsa = true, duracao_maxima = 12 }
+
+[presets.noite]
+nome = { pt = "Noite", en = "Night" }
+descricao = { pt = "O produto sai do escuro, devagar, com letra pequena e espaçada. Para joia, bebida e couro.", en = "The product comes out of the dark, slowly, with small spaced type. For jewelry, drinks and leather." }
+valores = { arranjo = "noturno", transicao = "fusao", segundos_por_cena = 3, movimento = 0.09, cor = "natural", musica = "reflexivo", duracao_maxima = 18 }
+
+[presets.revista]
+nome = { pt = "Revista", en = "Magazine" }
+descricao = { pt = "Papel, foto que encosta na margem e texto alinhado à esquerda. Para moda, casa e feito à mão.", en = "Paper, photos that bleed off the margin and left-aligned text. For fashion, home and handmade." }
+valores = { arranjo = "revista", transicao = "esquerda", segundos_por_cena = 2.6, movimento = 0.05, cor = "claro", musica = "leve", duracao_maxima = 16 }
