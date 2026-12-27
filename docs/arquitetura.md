@@ -344,10 +344,10 @@ python -m esteira transcrever "<video>" --quadro "Meu Podcast" --numero 3 --conv
    `sem_etiquetas`, o nome de quem fala que o modelo às vezes escreve na frente da frase ("MARTIN SPLITT-").
 3. **Segunda escuta do que saiu suspeito (`ouvir_de_novo.py`).** `voz_no_som.medir` marca onde há voz no episódio inteiro.
    Pausa com voz e sem palavra, e emenda de dois pedaços sem silêncio no meio, são ouvidas de novo com 4 segundos de fala
-   conhecida de cada lado. O que aparece só entra se essa fala voltou igual e se uma terceira escuta, em outra janela,
-   ouviu as mesmas palavras. Bloco com menos de um ponto a cada 40 palavras é ouvido com um exemplo pontuado, e dele só
-   se copiam os pontos e as maiúsculas das palavras iguais: com o exemplo, o modelo pula fala. Na CPU só se ouve de novo
-   a pausa com mais de 1,5 segundo de voz.
+   conhecida de cada lado. O que aparece só entra se essa fala voltou igual e se outra escuta, em uma de duas janelas
+   diferentes, ouviu as mesmas palavras com no máximo 15% delas na dúvida. Bloco com menos de um ponto a cada 40
+   palavras é ouvido com um exemplo pontuado, e dele só se copiam os pontos e as maiúsculas das palavras iguais: com o
+   exemplo, o modelo pula fala. Na CPU só se ouve de novo a pausa com mais de 1,5 segundo de voz.
 4. **Tempos conferidos na voz (`tempos_da_voz.acertar`).** Ao lado de uma pausa, o modelo dá a palavra por acabada até
    meio segundo antes da hora, põe a primeira da frase no silêncio ou estica uma palavra por cima da pausa inteira. O
    começo e o fim dessas palavras vão para a voz. O `preparar` faz a mesma conta nas transcrições antigas.
