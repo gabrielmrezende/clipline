@@ -15,11 +15,19 @@ folha com 8 quadros, `trabalho/conferencia.jpg`, com os pontos ruins marcados em
 | Imagem | tela preta de 0,4 s ou mais, parada por 10 s | parada por 3 s |
 | Rosto | sai pela borda em mais de 20% dos quadros com rosto | aparece em menos da metade do vídeo |
 | Legenda | encosta na borda da tela ou cobre mais de 3% do rosto | fica atrás do nome e do texto que os aplicativos mostram |
+| Contraste | uma tela com contraste abaixo de 3 entre a letra e o que está em volta | abaixo de 4,5 |
+| Fala sem legenda | qualquer trecho de 0,25 s ou mais | só a foto esconde a legenda e o canal não pediu `sobre_imagens` |
+| Hora da legenda | 3 ou mais palavras a mais de 0,35 s da fala | 1 ou 2 |
+| Leitura | | tela com menos de 0,35 s, na quebra equilibrada |
+| Gancho na tela | o cartão passa por cima de um rosto | há frase de gancho e o cartão não apareceu |
 | Pontas | começa ou termina no meio de uma frase, ou parte uma palavra | |
 | Palavras | três ou mais palavras seguidas da legenda não se ouvem; mais de 15% diferente | mais de 8% diferente |
 | Começo | | fala depois de 0,6 s, menos de 5 palavras em 3 s, abre com muleta ("então", "bom") |
 | Ritmo | pausa acima de 2,5 s | pausa acima de 1,5 s, mais de 25 s sem trocar de plano nem mostrar imagem |
 | Créditos | foto sem origem ou licença, post sem o crédito da música | |
+
+"Contraste" procura cada tela de legenda nos quadros do vídeo pronto e compara a cor da letra com a dos pixels em volta
+dela, então acusa também a legenda que não foi desenhada. Interjeição que a legenda pula ("hum") não conta como fala.
 
 "Palavras" transcreve o corte pronto de novo e compara com a legenda; `--sem-ouvir` pula essa parte. O que não pôde ser
 medido (falta o Whisper ou os modelos de rosto) sai como **não conferido**, nunca como aprovado.
@@ -46,5 +54,8 @@ mudou, para não alterar o visual de um canal que já publica. Para subir a lege
 
 ```toml
 [legenda]
-altura = 1250
+altura = 1240
 ```
+
+Os estilos `podcast`, `impacto` e `sobrio` de `[visual]` já ficam nessa altura. Para um corte só, peça "legenda mais para
+cima" em Refazer.

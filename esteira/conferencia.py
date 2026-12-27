@@ -1,7 +1,8 @@
 """Conferência do corte pronto: o que dá para medir no corte.mp4 antes de a pessoa abrir.
 
 Formato, som, tela preta ou parada, rosto, legenda, pontas da fala, palavras perdidas, começo, ritmo e créditos. Cada
-item sai com o que foi medido, o que fazer e, quando a esteira sabe consertar, a ação (ver `consertos.py`).
+item sai com o que foi medido, o que fazer e, quando a esteira sabe consertar, a ação (ver `consertos.py`). O contraste,
+a hora e a falta de legenda e o cartão do gancho são medidos em `conferencia_visual.py`.
 
 Os limites de som, tela preta, legenda sobre o rosto e fala ouvida de volta partem do quality-check do contentskills
 (MIT, Copyright (c) Blotato; ver THIRD_PARTY_NOTICES.md), ajustados ao formato daqui: faixa do vídeo no meio, legenda
@@ -21,10 +22,11 @@ from functools import lru_cache
 from pathlib import Path
 
 from esteira import caminhos, config, idiomas
+from esteira.aparencia import resolver
 from esteira.caminhos import FONTES
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.dividida import intervalos_na_saida
-from esteira.legenda import _chave, ocultar_durante
+from esteira.legenda import _chave
 from esteira.midia import ErroMidia, executar_ffmpeg, saida_ffmpeg, sondar
 from esteira.modelos import Corte, Cue, Palavra
 from esteira.planos import dividir_em_segmentos
@@ -33,7 +35,7 @@ from esteira.transcrever import ler_palavras
 
 ARQUIVO = "conferencia.json"
 FOLHA = "conferencia.jpg"
-VERSAO = 1
+VERSAO = 2
 OK, AVISO, FALHA, PULADO = "ok", "aviso", "falha", "pulado"
 
 LARGURA, ALTURA, FPS = 1080, 1920, 30
@@ -267,15 +269,16 @@ def _cobertura(rosto: Caixa, outra: Caixa) -> float:
 
 def julgar_legenda(
     cues: list[Cue], divididos: list[tuple[float, float]], rostos: dict[float, list[Caixa]], topo: int,
+    caixas: list[Caixa] | None = None,
 ) -> list[Item]:
-    """`cues`: as telas que aparecem (sem as que uma imagem esconde)."""
+    """`cues`: as telas que aparecem (sem as que uma imagem esconde). `caixas`: onde cada uma está, quando já se sabe."""
     if not cues:
         return [Item("legenda", FALHA, "o corte está sem legenda", "prepare o corte de novo")]
     itens = []
     largas = []
     por_cima: list[float] = []
-    for cue in cues:
-        caixa = caixa_da_legenda(cue, _dentro((cue.inicio + cue.fim) / 2, divididos), topo)
+    for k, cue in enumerate(cues):
+        caixa = caixas[k] if caixas else caixa_da_legenda(cue, _dentro((cue.inicio + cue.fim) / 2, divididos), topo)
         if caixa[0] < MARGEM_LATERAL:
             largas.append(cue)
         for t, faces in rostos.items():
@@ -490,6 +493,8 @@ def conferir_corte(
     folha: bool = True,
 ) -> Relatorio:
     """Confere o corte.mp4 e grava trabalho/conferencia.json (e a folha de quadros). `rostos` ou `ouvir` None: pula."""
+    from esteira import conferencia_visual as na_tela
+
     pasta = Path(pasta)
     corte = next((c for c in ler_aprovados(pasta) if c.numero == numero), None)
     if corte is None:
@@ -504,7 +509,14 @@ def conferir_corte(
     imagens = _registro(destino)
     cobertos = [(float(i["inicio"]), float(i["fim"])) for i in imagens if "inicio" in i and "fim" in i]
     divididos = intervalos_na_saida(dividir_em_segmentos(receita.faixas, receita.planos))
-    visiveis = ocultar_durante(receita.legenda, cobertos)
+    visual, idioma = resolver(ajustes, receita.visual), ajustes.transcricao_idioma
+    try:
+        palavras = ler_palavras(pasta)
+    except (OSError, ValueError, KeyError, TypeError):
+        palavras = []
+    com_a_fala = na_tela.com_a_fala(receita, palavras, visual)
+    vistas = na_tela.vistas(com_a_fala, visual, idioma, cobertos, divididos)
+    telas = [v.cue for v in vistas]
     relatorio = Relatorio(numero, video=marca_do_video(video), data=agora().isoformat(timespec="seconds"))
     itens, caixas = relatorio.itens, {}
 
@@ -526,6 +538,18 @@ def conferir_corte(
         com_folga = receita.musica is not None and receita.musica.volume_db > VOLUME_MINIMO
         return julgar_palavras(receita.legenda, ouvidas, com_folga)
 
+    def da_legenda() -> list[Item]:
+        if vistas and visual.nova:
+            return na_tela.julgar_lugar(vistas, caixas)
+        return julgar_legenda(telas, divididos, caixas, visual.altura, [v.caixa for v in vistas])
+
+    def da_fala_escrita() -> list[Item]:
+        if not palavras:
+            raise ValueError("a transcrição do episódio não está na pasta")
+        ditas = na_tela.faladas_do_corte(palavras, receita, idioma)
+        todas = na_tela.vistas(com_a_fala, visual, idioma, [], [])
+        return na_tela.julgar_cobertura(ditas, telas, cobertos, visual) + na_tela.julgar_hora(ditas, [v.cue for v in todas])
+
     def dos_creditos() -> list[Item]:
         post = destino / "post.md"
         return julgar_creditos(imagens, post.read_text("utf-8") if post.is_file() else "", receita.musica.credito if receita.musica else "")
@@ -534,7 +558,13 @@ def conferir_corte(
     _isolado(itens, "som", do_som)
     _isolado(itens, "imagem", lambda: julgar_imagem(medir_imagem(video, duracao)))
     _isolado(itens, "rosto", dos_rostos)
-    _isolado(itens, "legenda", lambda: julgar_legenda(visiveis, divididos, caixas, ajustes.legenda_altura))
+    _isolado(itens, "legenda", da_legenda)
+    _isolado(itens, "contraste", lambda: na_tela.julgar_contraste(na_tela.medir_contraste(video, vistas)))
+    if telas:
+        _isolado(itens, "sem-legenda", da_fala_escrita)
+    if visual.quebra == "equilibrada":
+        _isolado(itens, "leitura", lambda: na_tela.julgar_leitura(telas))
+    _isolado(itens, "gancho-na-tela", lambda: na_tela.julgar_cartao(video, receita, visual, idioma, caixas, duracao))
     _isolado(itens, "pontas", lambda: julgar_pontas(ler_palavras(pasta), corte))
     _isolado(itens, "palavras", das_palavras)
     _isolado(itens, "gancho", lambda: julgar_gancho(receita.legenda, ajustes.transcricao_idioma))

@@ -2,19 +2,24 @@
 
 import dataclasses
 import json
+import shutil
 from datetime import datetime
 
 import pytest
 
 from esteira import conferencia, config
+from esteira.caminhos import FONTES
 from esteira.conferencia import AVISO, FALHA, OK, PULADO
+from esteira.legenda import escrever_ass, lembrar_originais
 from esteira.midia import executar_ffmpeg, sondar
 from esteira.modelos import Corte, Cue, Palavra
 from esteira.planos import Plano
 from esteira.receita import Musica, Receita, gravar_receita, ler_receita
 from esteira.rostos import Deteccao
+from esteira.transcrever import ler_palavras
 
 DURACAO = 10
+ALTURA_DA_LEGENDA = 1250
 FRASE = "o governo gastou mais do que podia neste ano inteiro".split()
 
 
@@ -27,11 +32,33 @@ def _video(saida, som="volume=7dB", tamanho="1080x1920", extra="null", segundos=
     return saida
 
 
+def _telas():
+    """As quatro telas da legenda: a frase, duas vezes, cinco palavras por vez."""
+    cues = []
+    for frase in range(2):
+        for a, b in ((0, 5), (5, 10)):
+            tempos = [[frase * 5 + k * 0.48, frase * 5 + k * 0.48 + 0.4] for k in range(a, b)]
+            cues.append(Cue(tempos[0][0], tempos[-1][1], [" ".join(FRASE[a:b])], palavras=tempos))
+    return cues
+
+
+def _com_legenda(video, saida, cues, altura=ALTURA_DA_LEGENDA):
+    """O vídeo com a legenda desenhada como o render desenha."""
+    pasta = saida.parent / "fontes"
+    pasta.mkdir(exist_ok=True)
+    shutil.copy(FONTES / "Montserrat-Bold.ttf", pasta)
+    escrever_ass(cues, pasta / "l.ass", altura=altura)
+    executar_ffmpeg(["-y", "-i", str(video), "-vf", "ass=fontes/l.ass:fontsdir=fontes", "-c:v", "libx264", "-preset", "ultrafast",
+                     "-pix_fmt", "yuv420p", "-c:a", "copy", str(saida)], cwd=saida.parent)
+    return saida
+
+
 @pytest.fixture(scope="module")
 def filmes(tmp_path_factory):
     pasta = tmp_path_factory.mktemp("filmes")
     return {
-        "bom": _video(pasta / "bom.mp4"),
+        "bom": _com_legenda(_video(pasta / "limpo.mp4"), pasta / "bom.mp4", _telas()),
+        "sem legenda": pasta / "limpo.mp4",
         "ruim": _video(pasta / "ruim.mp4", som="volume=-20dB", tamanho="720x1280",
                        extra="drawbox=c=black:t=fill:enable='between(t,4,6)'"),
     }
@@ -40,7 +67,8 @@ def filmes(tmp_path_factory):
 @pytest.fixture
 def corte(tmp_path, monkeypatch, filmes):
     """Um corte de 10 s com duas frases, uma foto com crédito e uma música creditada no post."""
-    monkeypatch.setattr(config, "atual", lambda: dataclasses.replace(config.Config(), legenda_altura=1250))
+    ajustes = dataclasses.replace(config.Config(), legenda_altura=ALTURA_DA_LEGENDA, legenda_sobre_imagens=True)
+    monkeypatch.setattr(config, "atual", lambda: ajustes)
     pasta = tmp_path / "ep"
     destino = pasta / "01-o-gasto"
     (destino / "trabalho").mkdir(parents=True)
@@ -54,11 +82,7 @@ def corte(tmp_path, monkeypatch, filmes):
     (pasta / "transcricao" / "palavras.json").write_text(json.dumps([dataclasses.asdict(p) for p in palavras]), "utf-8")
     (pasta / "aprovados.json").write_text(json.dumps({"cortes": [
         {"numero": 1, "titulo": "O gasto", "inicio": 100.0, "fim": 110.0, "clima": "leve"}]}), "utf-8")
-    cues = []
-    for frase in range(2):
-        for a, b in ((0, 5), (5, 10)):
-            tempos = [[frase * 5 + k * 0.48, frase * 5 + k * 0.48 + 0.4] for k in range(a, b)]
-            cues.append(Cue(tempos[0][0], tempos[-1][1], [" ".join(FRASE[a:b])], palavras=tempos))
+    cues = _telas()
     planos = [Plano(100.0, 105.0, 0.4, 0.4, 1.0), Plano(105.0, 110.0, 0.6, 0.4, 1.0)]
     gravar_receita(destino / "trabalho", Receita([(100.0, 110.0)], planos, cues, Musica("m.mp3", -26.0, "M", "Música: M")))
     (destino / "trabalho" / "registro.json").write_text(json.dumps({"imagens": [
@@ -84,7 +108,8 @@ def corte(tmp_path, monkeypatch, filmes):
 def test_corte_bom_passa_em_tudo(corte):
     r = corte.conferir()
     assert r.aprovado and {i.estado for i in r.itens} == {OK}, [i for i in r.itens if i.estado != OK]
-    assert {i.chave for i in r.itens} == {"formato", "som", "imagem", "rosto", "legenda", "pontas", "palavras", "gancho", "ritmo", "creditos"}
+    assert {i.chave for i in r.itens} == {"formato", "som", "imagem", "rosto", "legenda", "contraste", "sem-legenda", "hora", "pontas",
+                                          "palavras", "gancho", "ritmo", "creditos"}
     assert r.avisos == []
     gravado = json.loads((corte.destino / "trabalho" / "conferencia.json").read_text("utf-8"))
     assert gravado["aprovado"] and gravado["data"] == "2026-12-26T10:00:00"
@@ -236,3 +261,80 @@ def test_pela_linha_de_comando(corte, monkeypatch, capsys):
     assert cli.principal(["conferir-corte", str(corte.pasta), "--numero", "1"]) == 1
     assert "FALHA" in capsys.readouterr().out
     assert cli.principal(["conferir-corte", str(corte.pasta), "--numero", "9"]) == 1
+
+
+# --- o que se lê na tela ------------------------------------------------------------------------------------------
+
+
+def _mudar_config(monkeypatch, **campos):
+    ajustes = dataclasses.replace(config.atual(), **campos)
+    monkeypatch.setattr(config, "atual", lambda: ajustes)
+
+
+def _guardar(corte, **campos):
+    trabalho = corte.destino / "trabalho"
+    gravar_receita(trabalho, dataclasses.replace(ler_receita(trabalho), **campos))
+
+
+def test_legenda_que_nao_esta_no_video(corte):
+    """A receita diz que há legenda, mas nos quadros ela não aparece ou some no fundo."""
+    (corte.destino / "corte.mp4").write_bytes(corte.filmes["sem legenda"].read_bytes())
+    item = corte.item("contraste")
+    assert item.estado == FALHA and "4 de 4 telas" in item.mensagem and "4.5" in item.mensagem
+
+
+def test_foto_que_esconde_a_legenda(corte, monkeypatch):
+    """Zero segundo de fala sem legenda. No canal antigo, que não pediu a legenda sobre as fotos, é aviso com o conserto."""
+    _mudar_config(monkeypatch, legenda_sobre_imagens=False)
+    item = corte.item("sem-legenda")
+    assert item.estado == AVISO and "s de fala sem legenda" in item.mensagem and "sobre_imagens = true" in item.conserto
+    _mudar_config(monkeypatch, legenda_sobre_imagens=True)
+    assert corte.item("sem-legenda").estado == OK
+
+
+def test_fala_sem_legenda_reprova(corte):
+    _guardar(corte, legenda=_telas()[:3])
+    item = corte.item("sem-legenda")
+    assert item.estado == FALHA and item.em == pytest.approx(7.35, abs=0.1) and "2.4 s" in item.mensagem
+
+
+def test_legenda_fora_da_hora_da_fala(corte):
+    atrasadas = [dataclasses.replace(c, inicio=c.inicio + 1.5, fim=c.fim + 1.5) for c in _telas()]
+    _guardar(corte, legenda=atrasadas)
+    item = corte.item("hora")
+    assert item.estado == FALHA and "fora da hora" in item.mensagem
+    adiantadas = [dataclasses.replace(c, inicio=max(0, c.inicio - 0.2)) for c in _telas()]
+    _guardar(corte, legenda=adiantadas)
+    assert corte.item("hora").estado == OK
+
+
+@pytest.mark.parametrize("nome", ["impacto", "caixa", "limpa"])
+def test_estilos_novos_na_area_livre_e_fora_do_rosto(corte, monkeypatch, nome):
+    _mudar_config(monkeypatch, legenda_estilo=nome, legenda_altura=1240)
+    assert corte.item("legenda").estado == OK
+    corte.rosto = (0.5, 0.67, 0.3, 0.2)
+    assert corte.item("legenda").estado == FALHA and "rosto" in corte.item("legenda").mensagem
+    corte.rosto = (0.5, 0.3, 0.3, 0.2)
+    _mudar_config(monkeypatch, legenda_altura=1500)
+    assert corte.item("legenda-apps").estado == AVISO and "TikTok" in corte.item("legenda-apps").mensagem
+
+
+def test_o_cartao_do_gancho_no_video_e_o_rosto(corte, monkeypatch, tmp_path):
+    from esteira import render
+
+    _mudar_config(monkeypatch, visual_estilo="podcast", cor="#22D3EE")
+    telas = lembrar_originais(_telas()[:2], ler_palavras(corte.pasta), [(100.0, 105.0)])  # como o montar entrega
+    receita = Receita([(0.0, 5.0)], [], telas, encerramento=False, gancho="O gasto que ninguém viu")
+    monkeypatch.setattr(render.gancho, "rostos_do_comeco", lambda *a, **k: [])
+    pronto = tmp_path / "gancho" / "corte.mp4"
+    pronto.parent.mkdir()
+    render.renderizar_final(receita, corte.filmes["sem legenda"], None, pronto.parent, pronto)
+    (corte.destino / "corte.mp4").write_bytes(pronto.read_bytes())
+    _guardar(corte, faixas=[(100.0, 105.0)], legenda=receita.legenda, gancho=receita.gancho, musica=None)
+    assert corte.item("gancho-na-tela").estado == OK and corte.item("contraste").estado == OK
+    corte.rosto = (0.5, 0.2, 0.3, 0.2)  # um rosto onde o cartão está
+    assert corte.item("gancho-na-tela").estado == FALHA
+    _guardar(corte, gancho="Outra frase que não está no vídeo")
+    assert corte.item("gancho-na-tela").estado == AVISO
+    _guardar(corte, visual={"gancho": False})
+    assert "gancho-na-tela" not in {i.chave for i in corte.conferir(folha=False).itens}
