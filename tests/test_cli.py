@@ -1,4 +1,8 @@
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -234,3 +238,10 @@ def test_cli_montar_sem_imagens_repassa(tmp_path, monkeypatch, capsys):
     assert cli.principal(["montar", str(tmp_path), "--numero", "1", "--forcar", "--sem-imagens"]) == 0
     assert cli.principal(["montar", str(tmp_path)]) == 0
     assert chamadas == [({1}, True, True), (None, False, False)]
+
+
+def test_erro_sai_com_acento_certo_quando_nao_ha_terminal(tmp_path):
+    ambiente = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
+    r = subprocess.run([sys.executable, "-m", "esteira", "montar", str(tmp_path / "não é daqui")], capture_output=True,
+                       env=ambiente, cwd=Path(cli.__file__).parents[1])
+    assert r.returncode == 1 and "não é daqui" in r.stderr.decode("utf-8")

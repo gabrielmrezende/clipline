@@ -781,7 +781,8 @@ def criar_parser() -> argparse.ArgumentParser:
 
 
 def principal(argv: list[str] | None = None) -> int:
-    sys.stdout.reconfigure(encoding="utf-8")
+    for saida in (sys.stdout, sys.stderr):  # os erros também: quem lê é um agente, o painel ou o instalador
+        saida.reconfigure(encoding="utf-8")
     args = criar_parser().parse_args(argv)
     do_computador = args.funcao in (_doctor, canal.executar) or (args.funcao is _preparar and args.pasta is None)
     erro_config = None if do_computador else _erro_de_configuracao()
