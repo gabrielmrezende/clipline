@@ -85,8 +85,13 @@ corte de cerca de um minuto, com o computador ocupado. O resultado fica em `trab
 Com `disposicao = "dividida"`, a imagem ocupa a parte de cima (de 0 a 884 px) e quem fala fica embaixo, seguido do mesmo
 jeito. A legenda vai para a emenda e continua aparecendo.
 
-- Foto que perde até 35% no corte cobre a parte de cima, com os rostos dela sempre inteiros.
-- Foto larga demais ou em pé demais entra inteira, sobre ela mesma desfocada.
+- A foto cobre a parte de cima, cortada em volta do que precisa aparecer: a caixa que o agente marcou ao olhar a foto (o
+  rosto, o objeto, a placa com o texto todo), com os rostos perto dela.
+- Quando isso não cabe no corte, entra o menor pedaço da foto que tem o assunto inteiro, sobre ele mesmo desfocado.
+- Sem a caixa, valem os rostos. Sem rosto, a foto que perderia mais de 35% entra inteira.
+- O corte é feito na foto como foi baixada, guardada em `trabalho/fotos/`. Se você trocar o arquivo em
+  `imagens-sugeridas/`, vale o seu.
+- No último olhar, o agente vê a foto nessa mesma tela, com o lugar da legenda e de quem fala.
 - Cartão de notícia mostra a manchete e a fonte inteiras.
 - A imagem aproxima ou afasta 6%, devagar, do começo ao fim.
 

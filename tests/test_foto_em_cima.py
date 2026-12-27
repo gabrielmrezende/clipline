@@ -2,6 +2,7 @@
 
 import dataclasses
 import json
+import os
 
 import numpy as np
 import pytest
@@ -91,6 +92,78 @@ def test_rosto_na_ponta_da_foto_nao_e_cortado(tmp_path):
     dois = Image.open(compor(foto_de(1600, 900, tmp_path, [((0.05, 0.4, 40), VERDE), ((0.95, 0.4, 40), ROXO)]), "foto",
                              tmp_path / "d.png", lambda f: [(0.02, 0.3, 0.08, 0.5), (0.92, 0.3, 0.98, 0.5)]))
     assert tem_cor(dois, VERDE) and tem_cor(dois, ROXO)
+
+
+def _foto_baixada(largura, altura, tmp_path, marcas):
+    foto_de(largura, altura, tmp_path, marcas)
+    return tmp_path / "baixada.png"
+
+
+def _cobre_tudo(quadro):
+    bordas = np.asarray(quadro.convert("L")).astype(int)
+    return min(np.abs(np.diff(b, axis=0)).mean() for b in (bordas[:, :100], bordas[:, -100:])) > 0.8
+
+
+@pytest.mark.parametrize("largura, altura, x, y", [
+    (1000, 1500, 0.2, 0.88), (900, 1600, 0.5, 0.1), (1920, 1080, 0.95, 0.5), (2400, 1000, 0.1, 0.3),
+])
+def test_o_corte_segue_o_que_importa_na_foto(tmp_path, largura, altura, x, y):
+    """Uma foto em pé virava uma tira no meio do desfoque: sabendo onde está o assunto, ela cobre a parte de cima."""
+    foto = _foto_baixada(largura, altura, tmp_path, [((x, y, 30), VERDE)])
+    onde = [max(0, x - 0.08), max(0, y - 0.08), min(1, x + 0.08), min(1, y + 0.08)]
+    quadro = Image.open(compor(foto, "foto", tmp_path / "s.png", lambda f: [], onde=onde))
+    assert _cobre_tudo(quadro) and tem_cor(quadro, VERDE)
+
+
+def test_o_texto_que_nao_cabe_no_corte_mostra_a_foto_inteira(tmp_path):
+    """Caso de verdade: uma placa larga ficava com as letras das pontas de fora."""
+    foto = _foto_baixada(1600, 900, tmp_path, [((0.05, 0.5, 40), VERDE), ((0.95, 0.5, 40), ROXO)])
+    quadro = Image.open(compor(foto, "foto", tmp_path / "s.png", lambda f: [], onde=[0.02, 0.4, 0.98, 0.6]))
+    assert tem_cor(quadro, VERDE) and tem_cor(quadro, ROXO)
+
+
+@pytest.mark.parametrize("largura, altura, onde, dentro, fora", [
+    (900, 1600, [0.2, 0.1, 0.8, 0.7], (0.5, 0.15), (0.5, 0.97)), (2400, 1000, [0.1, 0.2, 0.75, 0.8], (0.15, 0.5), (0.97, 0.5)),
+])
+def test_o_assunto_que_nao_cobre_a_tela_entra_o_maior_possivel(tmp_path, largura, altura, onde, dentro, fora):
+    """Caso de verdade: a torre inteira, mas pequena, no meio de uma foto em pé com chão e céu sobrando."""
+    vermelho = (255, 0, 0)  # não existe na textura da foto
+    foto = _foto_baixada(largura, altura, tmp_path, [((*dentro, 30), VERDE), ((*fora, 20), vermelho)])
+    quadro = Image.open(compor(foto, "foto", tmp_path / "s.png", lambda f: [], onde=onde))
+    assert tem_cor(quadro, VERDE) and not tem_cor(quadro, vermelho)
+
+
+def test_o_rosto_perto_do_assunto_entra_junto_se_couber(tmp_path):
+    foto = _foto_baixada(1600, 900, tmp_path, [((0.6, 0.5, 40), VERDE), ((0.2, 0.3, 40), ROXO)])
+    rosto = [(0.17, 0.2, 0.23, 0.4)]
+    quadro = Image.open(compor(foto, "foto", tmp_path / "s.png", lambda f: rosto, onde=[0.5, 0.4, 0.7, 0.6]))
+    assert tem_cor(quadro, VERDE) and tem_cor(quadro, ROXO)
+    longe = Image.open(compor(foto, "foto", tmp_path / "l.png", lambda f: rosto, onde=[0.5, 0.4, 0.98, 0.6]))
+    assert tem_cor(longe, VERDE) and _cobre_tudo(longe)  # os dois não cabem: vale o que quem escolheu marcou
+
+
+def test_a_foto_do_corte_vem_do_arquivo_baixado_enquanto_ele_e_o_mesmo(tmp_path):
+    sugeridas, baixadas = tmp_path / "imagens-sugeridas", tmp_path / "trabalho" / "fotos"
+    sugeridas.mkdir()
+    baixadas.mkdir(parents=True)
+    Image.new("RGB", (1080, 1920), ROXO).save(sugeridas / "foto.jpg")
+    Image.new("RGB", (1500, 1000), VERDE).save(baixadas / "a.jpg")
+    agora = (sugeridas / "foto.jpg").stat().st_mtime_ns
+    os.utime(baixadas / "a.jpg", ns=(agora, agora))
+    imagem = _imagem(1, 3, original="trabalho/fotos/a.jpg", modificado_ns=agora)
+    assert tem_cor(Image.open(foto_em_cima.da_imagem(tmp_path, imagem, tmp_path / "s.png")), VERDE)
+    trocada = dataclasses.replace(imagem, modificado_ns=agora + 1)  # o dono pôs outra foto no lugar, com o mesmo nome
+    assert tem_cor(Image.open(foto_em_cima.da_imagem(tmp_path, trocada, tmp_path / "t.png")), ROXO)
+    antiga = dataclasses.replace(imagem, original="")  # corte de antes de a foto baixada ser guardada
+    assert tem_cor(Image.open(foto_em_cima.da_imagem(tmp_path, antiga, tmp_path / "u.png")), ROXO)
+
+
+def test_a_previa_mostra_a_tela_do_corte_e_nao_a_foto_em_tela_cheia(tmp_path):
+    foto = _foto_baixada(1500, 1000, tmp_path, [((0.5, 0.5, 60), VERDE)])
+    tela = Image.open(foto_em_cima.previa(foto, tmp_path / "p.jpg"))
+    assert tela.size == (1080, 1920)
+    assert tem_cor(tela.crop((0, 0, 1080, ALTURA_DE_CIMA)), VERDE)
+    assert not tem_cor(tela.crop((0, ALTURA_DE_CIMA, 1080, 1920)), VERDE)
 
 
 def test_cartao_de_noticia_mostra_a_manchete_inteira(tmp_path):

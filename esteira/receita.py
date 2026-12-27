@@ -27,6 +27,8 @@ class ImagemNoVideo:
     modificado_ns: int = 0  # st_mtime_ns do arquivo na hora da escolha
     credito: dict | None = None  # foto: autor, licença, página e título da foto que entrou no vídeo
     disposicao: str = ""  # "": a imagem cobre a tela; "dividida": fica em cima, com quem fala embaixo
+    original: str = ""  # a foto como foi baixada, relativa à pasta do corte: a parte de cima é cortada dela
+    onde: list[float] | None = None  # a caixa do que precisa aparecer na foto (x0, y0, x1, y1), de 0 a 1
 
 
 @dataclass

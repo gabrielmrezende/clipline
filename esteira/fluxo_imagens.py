@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 import os
 import shutil
@@ -7,7 +8,9 @@ from collections.abc import Callable
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from esteira import caminhos, config, fala, rede, servicos as modulo_servicos, wikimedia
+from PIL import Image, ImageOps
+
+from esteira import caminhos, config, fala, foto_em_cima, rede, servicos as modulo_servicos, wikimedia
 from esteira.cartao import gerar_cartao, linha_fonte
 from esteira.cortar import IMAGENS_SUGERIDAS, TRABALHO, ler_aprovados, pasta_de_trabalho, pasta_do_corte
 from esteira.episodio import slug
@@ -26,6 +29,7 @@ from esteira.wikimedia import Consulta
 
 SUGERIDAS = "sugeridas.json"
 CREDITOS = "creditos.json"
+FOTOS_BAIXADAS = "fotos"  # em trabalho/: as fotos como vieram, para a parte de cima da tela dividida
 CAMPOS_CREDITO = ("autor", "licenca", "pagina", "titulo")
 GUIA = "guia.md"
 IA = "ia.json"
@@ -191,8 +195,9 @@ def montar_ultimo_olhar(destino: Path, numero: int, momentos: dict[int, Momento]
             quadros = []
             for escolha in m.escolhas:
                 mini = candidatas / MINIATURAS / f"{numero:02d}-{p}-{escolha}.jpg"
-                recorte = recorte_da_foto(m, m.candidatas[escolha - 1])
-                quadros.append(preparar_foto(mini, Path(temporaria) / f"{p}-{escolha}.jpg", recorte))
+                quadro, candidata = Path(temporaria) / f"{p}-{escolha}.jpg", m.candidatas[escolha - 1]
+                quadros.append(foto_em_cima.previa(mini, quadro, candidata.get("onde")) if _dividida()
+                               else preparar_foto(mini, quadro, recorte_da_foto(m, candidata)))
             folhas[p] = candidatas / f"{numero:02d}-{p}-quadros.jpg"
             montar_quadros(f"Corte {numero:02d} · momento {p} · {m.nome}", quadros, folhas[p])
     return folhas
@@ -422,7 +427,31 @@ def _gravar_creditos(trabalho: Path, creditos: dict[str, dict]) -> None:
 def _credito(m: Momento, k: int) -> dict:
     """A procedência da opção k: a candidata escolhida na hora do download."""
     c = m.candidatas[m.escolhas[k - 1] - 1]
-    return {campo: c.get(campo, "") for campo in CAMPOS_CREDITO}
+    credito = {campo: c.get(campo, "") for campo in CAMPOS_CREDITO}
+    return {**credito, "original": _nome_da_baixada(c), "onde": c.get("onde") or []} if _dividida() else credito
+
+
+def _dividida() -> bool:
+    return config.atual().imagens_disposicao == foto_em_cima.DIVIDIDA
+
+
+def _nome_da_baixada(candidata: dict) -> str:
+    """Um nome da própria foto: o arquivo sugerido muda de nome quando o trecho do corte muda."""
+    return hashlib.sha1(str(candidata.get("pagina") or candidata.get("titulo")).encode("utf-8")).hexdigest()[:16] + ".jpg"
+
+
+def _guardar_baixada(baixada: Path, trabalho: Path, candidata: dict) -> None:
+    guardada = trabalho / FOTOS_BAIXADAS / _nome_da_baixada(candidata)
+    guardada.parent.mkdir(exist_ok=True)
+    with Image.open(baixada) as aberta:
+        ImageOps.exif_transpose(aberta).convert("RGB").save(guardada, "JPEG", quality=92)
+
+
+def _limpar_baixadas(trabalho: Path, creditos: dict[str, dict]) -> None:
+    usadas = {c.get("original") for c in creditos.values()}
+    for foto in (trabalho / FOTOS_BAIXADAS).glob("*.jpg"):
+        if foto.name not in usadas:
+            foto.unlink(missing_ok=True)
 
 
 def _produzir(caminho: Path, produzir: Callable[[Path], object], falha: str) -> str:
@@ -487,10 +516,12 @@ def _sugerir_um(
 
                     def produzir(
                         c: Path, url: str = m.url[k - 1], baixada: Path = Path(temporaria) / f"{posicao}-{k}",
-                        recorte: Caixa | None = recorte,
+                        recorte: Caixa | None = recorte, candidata: dict = m.candidatas[m.escolhas[k - 1] - 1],
                     ) -> None:
                         baixar(url, baixada)
                         preparar_foto(baixada, c, recorte)
+                        if _dividida():  # depois da sugerida: mais nova que ela, enquanto ninguém a troca
+                            _guardar_baixada(baixada, trabalho, candidata)
                     motivo = _produzir(pasta / nome, produzir, "download falhou")
                 if motivo and (reserva / nome).is_file() and not (pasta / nome).exists():
                     os.replace(reserva / nome, pasta / nome)
@@ -516,6 +547,7 @@ def _sugerir_um(
                 m.motivo = "; ".join(f"opção {k}: {motivo}" for k, motivo in falhas)
             alertas.append(f"{rotulos[posicao - 1]}: {m.motivo}")
     shutil.rmtree(reserva, ignore_errors=True)
+    _limpar_baixadas(trabalho, creditos)
     escrever_guia(destino, originais, momentos)
     return _resultado(alertas)
 

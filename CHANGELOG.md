@@ -11,6 +11,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   erro não para os outros. Nada é publicado. Ver `docs/automatico.md`.
 - `clipline refazer`: muda um corte pronto pelo começo, fim, música, imagens ou textos, em opções ou em texto livre
   ("mais curto e sem a foto do Senado"). Só mexe no que o automático fez e a pessoa não tocou.
+- O modelo de `Contexto/` que ninguém preencheu não vai mais ao agente como se fosse regra do canal.
 - Seção `[automatico]` no `clipline.toml`: o que o dono libera de uma vez (canais pelo ID, fotos livres, imagem de IA
   com teto por episódio). Sem ela, nada muda para um canal já configurado.
 - `fazer --sobre "impostos e pão"`: só trechos sobre esse assunto. Quando o episódio não fala dele, a esteira diz isso em
@@ -64,6 +65,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - A procura vai pelos títulos do Wikimedia. A busca por texto livre quase sempre respondia "ocupado", e sobravam fotos de
   assunto vizinho. Foto que não cita a coisa pedida no título, na descrição, nas categorias nem nos dados fica de fora. Em
   40 momentos de 11 vídeos, os que têm uma foto certa para escolher foram de 21 para 38.
+- Na imagem dividida, a foto é cortada em volta do que precisa aparecer (o rosto, o objeto, a placa com o texto todo), e o
+  que não cabe entra inteiro. O último olhar mostra a foto nessa mesma tela, e não mais em tela cheia. A folha diz certo
+  se a foto é vertical, quadrada ou horizontal.
 - O `fazer` diz na primeira linha o que vai acontecer com as fotos e como liberar. O instalador e o `init` perguntam uma
   vez, para canal novo, se as de licença livre podem entrar sozinhas; o Enter vale não. Sem a permissão, a proposta sai numa
   procura só, e o último olhar vem depois do ok.

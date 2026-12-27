@@ -4,7 +4,6 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from esteira.cartao import ARQUIVO_FONTE
-from esteira.imagens import PROPORCAO_TELA_CHEIA
 from esteira.wikimedia import Candidata
 
 COLUNAS = 3
@@ -23,6 +22,7 @@ FUNDO = (24, 24, 24)
 CINZA = (90, 90, 90)
 BRANCO = (255, 255, 255)
 DESTAQUE = (230, 40, 40)
+QUASE_QUADRADA = 0.08  # diferença entre os lados
 
 
 def _fonte(tamanho: int) -> ImageFont.FreeTypeFont:
@@ -60,8 +60,9 @@ def _abrir_miniatura(caminho: Path | None) -> Image.Image | None:
 
 
 def _orientacao(candidata: Candidata) -> str:
-    vertical = candidata.largura > 0 and candidata.altura / candidata.largura >= PROPORCAO_TELA_CHEIA
-    return "vertical" if vertical else "horizontal"
+    if abs(candidata.altura - candidata.largura) <= QUASE_QUADRADA * max(candidata.altura, candidata.largura):
+        return "quadrada"
+    return "vertical" if candidata.altura > candidata.largura else "horizontal"
 
 
 def _descricao(desenho: ImageDraw.ImageDraw, texto: str, fonte: ImageFont.FreeTypeFont, largura: int) -> list[str]:

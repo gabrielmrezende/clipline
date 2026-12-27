@@ -15,6 +15,7 @@ from esteira import assunto, caminhos, certeza, config, escolha, fala, idiomas, 
 from esteira.agente import LIMITE_TRANSCRICAO, _contexto
 from esteira.citacoes import ASPAS_DUPLAS, achar, citacoes_falsas
 from esteira.contrato import LIMITE_DO_GANCHO, conferir_aprovados, conferir_pedidos
+from esteira.foto_em_cima import DIVIDIDA
 from esteira.modelos import Palavra
 from esteira.motor import Pergunta
 from esteira.musica import CLIMAS_VALIDOS
@@ -592,13 +593,17 @@ def _ativos(momentos: list[Momento]) -> dict[int, Momento]:
     return {p: momentos[p - 1] for p in fotos_por_escolher(momentos)}
 
 
+def _dividida() -> bool:
+    return config.atual().imagens_disposicao == DIVIDIDA
+
+
 def _pergunta_conferida(
     numero: int, titulo: str, momentos: list[Momento], folhas: dict[int, Path], contexto: Path | None, segunda: bool,
 ) -> Pergunta:
     ativos = _ativos(momentos)
     ultima = any(m.rodada for m in ativos.values())
     tarefa, resposta, dados = escolha.texto_das_fotos(
-        numero, titulo, ativos, folhas, f"{date.today():%m/%Y}", segunda and not ultima)
+        numero, titulo, ativos, folhas, f"{date.today():%m/%Y}", segunda and not ultima, _dividida())
     rodada = "-2" if ultima else ""
     imagens = tuple(folhas[p] for p in ativos if folhas[p].is_file())
     return Pergunta(f"{numero:02d}-fotos{rodada}", _pedido(tarefa, resposta, (), dados, contexto), imagens)
@@ -608,7 +613,7 @@ def pergunta_quadros(
     numero: int, titulo: str, momentos: list[Momento], folhas: dict[int, Path], contexto: Path | None = None,
 ) -> Pergunta:
     ativos = escolha.por_olhar(momentos)
-    tarefa, resposta, dados = escolha.texto_dos_quadros(numero, titulo, ativos, folhas)
+    tarefa, resposta, dados = escolha.texto_dos_quadros(numero, titulo, ativos, folhas, _dividida())
     imagens = tuple(folhas[p] for p in ativos)
     return Pergunta(f"{numero:02d}-quadros", _pedido(tarefa, resposta, (), dados, contexto), imagens)
 
