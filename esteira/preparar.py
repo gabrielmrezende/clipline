@@ -57,12 +57,14 @@ class Tarefa:
 
 
 def comando(*argumentos: str) -> str:
-    """A linha que a pessoa copia e cola, com o Python certo. No PowerShell, caminho com espaço pede o &."""
+    """A linha que a pessoa copia e cola, com o Python certo. No PowerShell, caminho com espaço pede o &; no Git Bash,
+    o & é erro e a barra invertida some sem as aspas."""
     partes = [sys.executable, "-m", "esteira", *argumentos]
-    if " " not in sys.executable:
+    git_bash = os.name == "nt" and "MSYSTEM" in os.environ
+    if " " not in sys.executable and not git_bash:
         return " ".join(partes)
     partes[0] = f'"{partes[0]}"'
-    return ("& " if os.name == "nt" else "") + " ".join(partes)
+    return ("& " if os.name == "nt" and not git_bash else "") + " ".join(partes)
 
 
 def num_terminal() -> bool:
