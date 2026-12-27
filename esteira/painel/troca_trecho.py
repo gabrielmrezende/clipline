@@ -364,6 +364,7 @@ def aviso_de_aprovacao(destino: Path) -> tuple[str | None, str | None]:
     return None, None
 
 
+@fala.no_idioma_do_episodio
 def prever(
     pasta_episodio: Path,
     corte: Corte,
@@ -677,6 +678,7 @@ def _ler_contexto(pasta: Path, numero: int) -> tuple[bytes, Corte, list[Palavra]
     return conteudo, corte, ler_palavras(pasta), duracao
 
 
+@fala.no_idioma_do_episodio
 def trocar_trecho(
     pasta_episodio: Path,
     numero: int,

@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 
-from esteira import caminhos, rede, wikimedia
+from esteira import caminhos, fala, rede, wikimedia
 from esteira.cartao import gerar_cartao, linha_fonte
 from esteira.cortar import IMAGENS_SUGERIDAS, TRABALHO, ler_aprovados, pasta_de_trabalho, pasta_do_corte
 from esteira.episodio import slug
@@ -77,6 +77,7 @@ def _resultado(alertas: list[str]) -> str:
     return f"ok com alertas: {'; '.join(alertas)}" if alertas else "ok"
 
 
+@fala.no_idioma_do_episodio
 def buscar_episodio(
     pasta: Path,
     numeros: set[int] | None,
@@ -153,6 +154,7 @@ def _fotos_ativas(momentos: list[Momento]) -> list[tuple[int, Momento]]:
     return [(i, m) for i, m in enumerate(momentos, 1) if m.tipo == "foto" and not m.descartar]
 
 
+@fala.no_idioma_do_episodio
 def resumir_episodio(
     pasta: Path,
     numeros: set[int] | None,
@@ -434,6 +436,7 @@ def _resumido(m: Momento) -> bool:
     return m.resumidas == m.escolhas and len(m.url) == len(m.bytes) == len(m.escolhas)
 
 
+@fala.no_idioma_do_episodio
 def sugerir_episodio(
     pasta: Path,
     numeros: set[int] | None,

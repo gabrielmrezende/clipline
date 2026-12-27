@@ -7,7 +7,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from esteira import caminhos, config
+from esteira import caminhos, config, fala
 from esteira.aparencia import DESCRICOES, ESTILOS, chaves_no_caminho, resolver
 from esteira.cartao import GANCHO_MAXIMO
 from esteira.cortar import TRABALHO, _com_enfase, ler_aprovados, pasta_do_corte
@@ -98,6 +98,7 @@ def _ate(cue: Cue, duracao: float) -> Cue:
     return cue if cue.fim <= duracao else replace(cue, fim=duracao)
 
 
+@fala.no_idioma_do_episodio
 def gerar(
     pasta: Path, numero: int | None = None, estilos: Sequence[str] = tuple(ESTILOS), avisar: Callable[[str], None] = lambda _: None,
 ) -> Amostra:

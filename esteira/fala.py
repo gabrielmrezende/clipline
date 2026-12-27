@@ -8,6 +8,7 @@ painel, que cuida de vários ao mesmo tempo, não mistura um com o outro.
 """
 
 import functools
+import inspect
 import json
 import tempfile
 import wave
@@ -61,10 +62,12 @@ def no_episodio(pasta: Path) -> Iterator[None]:
 def no_idioma_do_episodio(funcao: Callable) -> Callable:
     """Para funções cujo primeiro argumento é a pasta do episódio ou do corte."""
 
+    primeiro = next(iter(inspect.signature(funcao).parameters))
+
     @functools.wraps(funcao)
-    def com_idioma(pasta, *args, **kwargs):
-        with no_episodio(pasta):
-            return funcao(pasta, *args, **kwargs)
+    def com_idioma(*args, **kwargs):
+        with no_episodio(args[0] if args else kwargs[primeiro]):
+            return funcao(*args, **kwargs)
 
     return com_idioma
 

@@ -293,6 +293,7 @@ def _mudar_os_textos(r: Rodada, corte: Corte, ajuste: Ajuste) -> None:
     gravar_textos(arquivo, textos, base=r.pasta.parent)
 
 
+@fala.no_idioma_do_episodio
 def aplicar(
     pasta: Path, numero: int, ajuste: Ajuste | str, motor: Motor, deps: Dependencias | None = None, dono: bool = False,
     pasta_musicas: Path = MUSICAS, avisar: Callable[[str], None] = lambda _: None,
