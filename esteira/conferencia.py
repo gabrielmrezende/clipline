@@ -377,7 +377,8 @@ def julgar_gancho(cues: list[Cue], idioma: str) -> list[Item]:
     return itens or [Item("gancho", OK, f"{len(no_comeco)} palavras nos {JANELA_DO_GANCHO:g} primeiros segundos")]
 
 
-def julgar_ritmo(receita: Receita, imagens: list[tuple[float, float]]) -> list[Item]:
+def julgar_ritmo(receita: Receita, imagens: list[tuple[float, float]], sem_mudanca: float = SEM_MUDANCA) -> list[Item]:
+    """`sem_mudanca`: o maior plano que o canal costuma publicar, quando o estilo dele foi medido."""
     duracao = duracao_principal(receita)
     itens = []
     tempos = sorted((p[0], p[1]) for cue in receita.legenda for p in cue.palavras or [[cue.inicio, cue.fim]])
@@ -394,7 +395,7 @@ def julgar_ritmo(receita: Receita, imagens: list[tuple[float, float]]) -> list[I
     mudancas |= {t for intervalo in imagens for t in intervalo}
     pontos = sorted(mudancas)
     parado, desde = max((b - a, a) for a, b in zip(pontos, pontos[1:]))
-    if parado > SEM_MUDANCA:
+    if parado > sem_mudanca:
         itens.append(Item("ritmo", AVISO, f"{parado:.0f} s sem trocar de plano nem mostrar imagem, a partir de {_tempo(desde)}",
                           "ponha uma imagem nesse trecho", desde))
     return itens or [Item("ritmo", OK, f"no máximo {parado:.0f} s sem mudança na tela")]
@@ -437,8 +438,9 @@ def _whisper(modo):
     return criar_whisper(modo)
 
 
-def _ouvir(video: Path, duracao: float) -> list[str] | None:
-    """O que se ouve no corte pronto, pelo mesmo Whisper da esteira. None: ele não está instalado."""
+def _ouvir(video: Path, duracao: float, com_tempos: bool = False) -> list | None:
+    """O que se ouve no vídeo, pelo mesmo Whisper da esteira: os textos ou, `com_tempos`, as palavras inteiras.
+    None: ele não está instalado."""
     from importlib.util import find_spec
 
     from esteira.transcrever import carregar_glossario, escolher_modos, transcrever
@@ -452,7 +454,7 @@ def _ouvir(video: Path, duracao: float) -> list[str] | None:
         nomes = carregar_glossario(glossario) if glossario.is_file() else []
         palavras = transcrever(audio, Path(pasta), nomes, _whisper, modos=escolher_modos("auto"),
                                idioma=config.atual().transcricao_idioma)
-    return [p.texto for p in palavras]
+    return palavras if com_tempos else [p.texto for p in palavras]
 
 
 # --- a conferência ----------------------------------------------------------------------------------------------
@@ -464,6 +466,13 @@ def _isolado(itens: list[Item], chave: str, medir: Callable[[], list[Item]]) -> 
         itens += medir()
     except (ErroMidia, OSError, ValueError, KeyError, TypeError, RuntimeError, ImportError) as erro:
         itens.append(Item(chave, PULADO, f"não deu para medir ({' '.join(str(erro).split())[:160] or type(erro).__name__})"))
+
+
+def _maior_plano_do_canal() -> float:
+    from esteira.estilo import ler_faixas
+
+    medido = ler_faixas().get("maior_plano") or {}
+    return max(10.0, float(medido["p90"])) if "p90" in medido else SEM_MUDANCA
 
 
 def _registro(destino: Path) -> list[dict]:
@@ -529,7 +538,7 @@ def conferir_corte(
     _isolado(itens, "pontas", lambda: julgar_pontas(ler_palavras(pasta), corte))
     _isolado(itens, "palavras", das_palavras)
     _isolado(itens, "gancho", lambda: julgar_gancho(receita.legenda, ajustes.transcricao_idioma))
-    _isolado(itens, "ritmo", lambda: julgar_ritmo(receita, cobertos))
+    _isolado(itens, "ritmo", lambda: julgar_ritmo(receita, cobertos, _maior_plano_do_canal()))
     _isolado(itens, "creditos", dos_creditos)
     trabalho = caminhos.garantir_escrita(destino / TRABALHO, base_extra=pasta)
     if folha:

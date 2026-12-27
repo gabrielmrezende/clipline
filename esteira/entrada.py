@@ -48,6 +48,7 @@ class Origem:
     duracao: float | None = None
     baixado_em: str = ""
     canal_id: str = ""  # o ID do canal no site; "" num .origem.json antigo ou se o site não informa
+    visualizacoes: int | None = None  # no dia em que baixou
 
 
 def _texto(valor: object, limite: int = LIMITE_TEXTO) -> str:
@@ -75,6 +76,7 @@ def origem_de(info: dict, url: str) -> Origem:
         id=_texto(info.get("id"), 60),
         duracao=float(duracao) if isinstance(duracao, (int, float)) and not isinstance(duracao, bool) else None,
         canal_id=_texto(info.get("channel_id"), 60),
+        visualizacoes=vistos if isinstance(vistos := info.get("view_count"), int) and not isinstance(vistos, bool) else None,
     )
 
 

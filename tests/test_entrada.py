@@ -80,7 +80,7 @@ def test_baixar_grava_video_e_origem_ao_lado(tmp_path):
     assert registro == {
         "url": INFO["webpage_url"], "titulo": INFO["title"], "canal": "Canal de Exemplo", "data": "2026-11-01",
         "licenca": INFO["license"], "site": "Youtube", "id": "abc123", "duracao": 3725.0,
-        "baixado_em": "2026-11-15T10:30:00", "canal_id": "",
+        "baixado_em": "2026-11-15T10:30:00", "canal_id": "", "visualizacoes": None,
     }
     opcoes = chamadas[-1].opcoes
     assert chamadas[-1].download is True and chamadas[-1].url == INFO["webpage_url"]

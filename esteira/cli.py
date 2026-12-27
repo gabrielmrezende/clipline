@@ -492,6 +492,30 @@ def _conferir_corte(args) -> int:
     return 0 if relatorios and not erros and all(r.aprovado for _, r in relatorios) else 1
 
 
+def _aprender_estilo(args) -> int:
+    """Mede os vídeos publicados do canal e grava Contexto/estilo-medido.md, com a proposta de clipline.toml."""
+    from esteira import estilo
+    from esteira.cortar import CORTE_MP4, TRABALHO, pasta_do_corte
+    from esteira.receita import duracao_principal, ler_receita
+
+    cortes = []
+    for pasta in args.cortes or []:
+        for c in ler_aprovados(Path(pasta)):
+            destino = pasta_do_corte(Path(pasta), c)
+            if (destino / CORTE_MP4).is_file():
+                cortes.append((destino / CORTE_MP4, duracao_principal(ler_receita(destino / TRABALHO))))
+    try:
+        medido, arquivo = estilo.aprender(args.alvo, cortes, args.quantos or 0)
+    except entrada.ErroEntrada as erro:
+        print(f"Erro: {erro}", file=sys.stderr)
+        return 1
+    print(f"\n{len(medido.medidas)} vídeos medidos. Resultado: {arquivo}")
+    for secao, chave, valor, porque in estilo.proposta(medido, config.atual()):
+        print(f"  proposta: [{secao}] {chave} = {valor}  ({porque})")
+    print("O clipline.toml é seu: as mudanças só valem quando você as escrever lá.")
+    return 0
+
+
 def _mostrar_resultado(resultado) -> None:
     print()
     for numero, corte in sorted(resultado.cortes.items()):
@@ -722,6 +746,12 @@ def principal(argv: list[str] | None = None) -> int:
     c.add_argument("--sem-ouvir", action="store_true", help="não transcreve o corte de novo (mais rápido)")
     c.add_argument("--json", action="store_true")
     c.set_defaults(funcao=_conferir_corte)
+
+    c = comandos.add_parser("aprender-estilo", help="mede os Shorts publicados do canal e compara com os cortes da esteira")
+    c.add_argument("alvo", help="link do canal (ou da aba Shorts), ou uma pasta com os vídeos")
+    c.add_argument("--quantos", type=int, help="só os N mais recentes")
+    c.add_argument("--cortes", action="append", metavar="EPISODIO", help="pasta de um episódio com cortes prontos, para comparar; pode repetir")
+    c.set_defaults(funcao=_aprender_estilo)
 
     publicar.registrar(comandos)
     canal.registrar(comandos)

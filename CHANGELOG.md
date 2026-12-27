@@ -22,6 +22,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `[legenda] altura` no `clipline.toml`: sobe ou desce a legenda. O padrão continua 1530.
 - `THIRD_PARTY_NOTICES.md` com o que foi adaptado de outros projetos.
 
+### Estilo do canal
+- `clipline aprender-estilo`: mede os Shorts publicados (duração, trocas de plano, volume, legenda, rosto, começo), compara
+  com os cortes da esteira e propõe o `clipline.toml`, com o motivo de cada linha. Só baixa de canal liberado. Ver
+  `docs/estilo.md`.
+
 ### Segurança
 - `travas/travas.py`: a versão nova das travas nega também a escrita pelo terminal no `clipline.toml`, nas próprias
   travas, na fila e na aprovação, e entende o `apply_patch` do Codex. A cópia do Claude Code só o dono atualiza:
