@@ -6,6 +6,37 @@ em cada sistema, como conferir, como remover e onde fica o registro.
 
 O fluxo de agendar (resumo, `--confirmar`, painel) está em [`operacao.md`](operacao.md).
 
+## Programar vários cortes de uma vez
+
+```bash
+.venv\Scripts\python.exe -m esteira publicar programar "<pasta do episódio>"
+```
+
+Mostra uma data para cada corte aprovado que ainda não está na fila, as redes, o que falta e o resumo de cada um. É a
+mesma proposta da tela `Programar os cortes` do painel. **Sem `--confirmar`, nada é enviado nem gravado**, e só o dono
+digita `--confirmar`.
+
+- `--inicio AAAA-MM-DD`, `--hora HH:MM` e `--intervalo N` mudam o ritmo. O padrão é amanhã, 18:00 e um corte por dia.
+- `--numeros 1,3` escolhe os cortes, e `--redes youtube,tiktok`, as redes. Sem `--redes`, valem as do corte que têm conta.
+- A data do próprio corte (`data`, no `aprovados.json`) vale se for no futuro; `--sem-calendario` ignora todas.
+- Dia em que qualquer episódio já tem algo na fila é pulado. Um item cancelado ou com erro não ocupa o dia.
+- Um corte com problema fica fora e o motivo aparece. Com `--confirmar`, uma falha não para os outros, e o comando
+  termina com erro dizendo qual não foi.
+
+## Fuso horário
+
+As datas de publicação valem no fuso do canal: `[canal] fuso`, no `clipline.toml` (ver
+[`configuracao.md`](configuracao.md)). Sem a chave, é o de Brasília. O resumo, o painel e a fila dizem a cidade.
+
+Onde há horário de verão, duas horas do ano são especiais:
+
+- **A hora que não existe** (o relógio pula de 2:00 para 3:00): o agendamento recusa e diz a hora que vale no lugar.
+- **A hora que acontece duas vezes** (o relógio volta de 2:00 para 1:00): vale a primeira, e o resumo diz "antes de o
+  relógio atrasar".
+
+Cada item da fila guarda o momento exato, com o deslocamento do dia (`2026-11-08T18:00:00-03:00`). Trocar o fuso do canal
+não muda quando ele sai, só o relógio em que ele aparece.
+
 ## Instalar e remover
 
 Sem `--confirmar`, os dois comandos só mostram o que vão fazer: arquivos, conteúdo e comandos.
@@ -124,7 +155,7 @@ nova, sem o redirecionamento.
 
 ## Trava
 
-Uma rodada por vez: `publicar rodar`, `publicar agendar --confirmar`, `cancelar`, `marcar` e o painel usam a trava
+Uma rodada por vez: `publicar rodar`, `publicar agendar --confirmar`, `publicar programar --confirmar`, `cancelar`, `marcar` e o painel usam a trava
 `Automacao/publicar.trava`. Ela guarda o PID do processo e a hora de início:
 
 ```json

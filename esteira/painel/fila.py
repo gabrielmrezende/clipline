@@ -13,6 +13,7 @@ from esteira.musica import Faixa
 from esteira.painel.troca_musica import Resultado, resumir_erro
 
 ATIVOS = ("na fila", "montando")
+AGENDAMENTO = ("publicar", "programar")  # um corte não entra nos dois ao mesmo tempo
 MONTAGEM = ("musica", "montar", "trecho", "refazer")  # todos refazem o corte.mp4: um de cada vez por corte
 LIMITE_LISTA = 50
 FECHADO_ANTES = "o painel foi fechado antes de montar este pedido"
@@ -24,7 +25,7 @@ ARQUIVO = "painel-fila.json"  # na pasta de cortes: cada --cortes tem o seu hist
 FORMATO = 1
 TENTATIVAS_GRAVAR = 10
 ESPERA_GRAVAR = 0.05  # 10 x 0,05 s: o bastante para um antivírus soltar o arquivo
-PARA_NO_MEIO = ("ia",)  # param no próximo `progresso`, antes da próxima imagem paga, sem estragar nada
+PARA_NO_MEIO = ("ia", "programar")  # param no próximo `progresso`: antes da próxima imagem paga ou do próximo corte
 CANCELADO_ANTES = "cancelado antes de começar"
 CANCELADO_NO_MEIO = "cancelado no meio: o que já ficou pronto foi mantido"
 DESCARTADO = "interrompido e descartado: não vai rodar de novo"
@@ -139,7 +140,8 @@ class Fila:
             for n in cortes:
                 if tipo in MONTAGEM and self._achar_montagem(pasta_episodio.name, n) is not None:
                     raise PedidoAtivo(f"o corte {n} já está sendo montado")
-                if self._achar_ativo(pasta_episodio.name, n, tipo) is not None:
+                iguais = AGENDAMENTO if tipo in AGENDAMENTO else (tipo,)
+                if any(self._achar_ativo(pasta_episodio.name, n, t) is not None for t in iguais):
                     raise PedidoAtivo(f"o corte {n} já tem um pedido de {tipo} em andamento")
             pedido = Pedido(
                 id=self._novo_id(),

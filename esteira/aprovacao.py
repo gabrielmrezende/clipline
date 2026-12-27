@@ -83,6 +83,13 @@ def estado_aprovacao(destino: Path, montando: bool = False) -> Aprovacao:
     return Aprovacao("aprovado" if em_dia else "aprovar de novo")
 
 
+def esta_aprovado(destino: Path) -> bool:
+    """O dono já aprovou: pelo painel, ou pondo o vídeo dele em video-final/."""
+    atual = estado_aprovacao(destino)
+    return atual.estado == "aprovado" or (
+        atual.estado == "bloqueado" and (atual.motivo or "").startswith(DO_DONO.split("{")[0]))
+
+
 def _imagens_do_registro(destino: Path) -> list[dict] | None:
     """As imagens da última montagem que deu certo; None num registro de antes da Fase B."""
     registro = _ler_json(Path(destino) / TRABALHO / "registro.json")

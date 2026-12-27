@@ -1567,3 +1567,14 @@ details[open]::details-content {
   max-height: 28rem;
   overflow: auto;
 }
+
+/* O convite para programar, na tela inicial e depois da última aprovação. */
+.chamar-programar {
+  margin: 0 0 0.5rem;
+}
+.chamar-programar a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 560;
+}

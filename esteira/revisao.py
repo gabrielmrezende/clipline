@@ -37,6 +37,10 @@ class BlocoRevisao:
     video_final_desatualizado: bool = False
 
 
+def redes_do_corte(corte: Corte) -> list[str]:
+    return ["youtube", "tiktok", "instagram"] if corte.instagram else ["youtube", "tiktok"]
+
+
 def contexto_do_trecho(palavras: list[Palavra], inicio: float, fim: float, n: int = 15) -> tuple[str, str]:
     antes = [p.texto for p in palavras if p.fim <= inicio]
     depois = [p.texto for p in palavras if p.inicio >= fim]
@@ -102,7 +106,7 @@ def _bloco(pasta: Path, corte: Corte, palavras: list[Palavra], nomes: dict[int, 
         pasta=destino.name,
         clima=corte.clima,
         instagram=corte.instagram,
-        redes=["youtube", "tiktok", "instagram"] if corte.instagram else ["youtube", "tiktok"],
+        redes=redes_do_corte(corte),
         data=corte.data or "",
     )
     arquivo = destino / TRABALHO / "registro.json"

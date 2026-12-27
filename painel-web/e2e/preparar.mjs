@@ -1,5 +1,6 @@
-// Cria o episódio falso usado pelo teste de fumaça em e2e/.cortes/.
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// Cria os episódios falsos dos testes em e2e/.cortes/.
+import { execFileSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -96,4 +97,34 @@ for (const corte of cortes) {
   });
   copyFileSync(post, join(pasta, "post.md"));
   if (corte.numero === 3) gravar(join(pasta, "trabalho", "pedidos.json"), pedidosDoCorte3);
+}
+
+// Outro episódio, só do programar.spec.ts: o vídeo é de verdade (1 s, tela lisa), porque aprovar e programar o conferem.
+const doProjeto = join(aqui, "..", "..", "bin", "ffmpeg.exe");
+const ffmpeg = existsSync(doProjeto) ? doProjeto : "ffmpeg";
+const paraProgramar = join(raiz, "Meu Podcast 98 - Programar (teste)");
+mkdirSync(join(paraProgramar, "transcricao"), { recursive: true });
+gravar(join(paraProgramar, "transcricao", "palavras.json"), palavras);
+gravar(join(paraProgramar, "episodio.json"), {
+  video: join(raiz, "outro-falso.mp4"), quadro: "Meu Podcast", numero: 98, convidado: "Programar (teste)",
+  duracao: 40, tamanho: 0, modificado: 0,
+});
+const prontos = [
+  { numero: 1, titulo: "Primeiro pronto", inicio: 2, fim: 10, clima: "tenso", instagram: false, data: "" },
+  { numero: 2, titulo: "Segundo pronto", inicio: 12, fim: 20, clima: "tenso", instagram: false, data: "" },
+];
+gravar(join(paraProgramar, "aprovados.json"), { cortes: prontos });
+for (const corte of prontos) {
+  const pasta = join(paraProgramar, `0${corte.numero}-${corte.titulo.toLowerCase().replace(" ", "-")}`);
+  mkdirSync(join(pasta, "trabalho"), { recursive: true });
+  execFileSync(ffmpeg, [
+    "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0x0a1f44:s=1080x1920:r=30:d=1", "-f", "lavfi", "-i", "anullsrc=r=48000:d=1",
+    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", join(pasta, "corte.mp4"),
+  ]);
+  gravar(join(pasta, "trabalho", "registro.json"), { resultado: "ok", alertas: [] });
+  gravar(join(pasta, "trabalho", "montagem.json"), {
+    faixas: [[corte.inicio, corte.fim]], planos: [], legenda: [], encerramento: false, versao: 1,
+    musica: { arquivo: join(musicas, ICE_FLOW), volume_db: -26.0, titulo: "Ice Flow", credito },
+  });
+  copyFileSync(post, join(pasta, "post.md"));
 }

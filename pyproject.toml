@@ -17,6 +17,7 @@ dependencies = [
     "pillow",
     "opencv-python",
     "keyring",
+    "tzdata; platform_system == 'Windows'",  # a lista de fusos do mundo; o Linux e o macOS já têm a deles
 ]
 
 [project.scripts]

@@ -37,6 +37,22 @@ def ler(rede: str, campo: str) -> str | None:
     return _keyring().get_password(servico(), f"{rede}:{campo}")
 
 
+# O que cada rede precisa ter guardado para enviar um vídeo (gravado pelo `publicar conectar`).
+DA_CONTA = {
+    "youtube": ("client_id", "client_secret", "refresh_token"),
+    "instagram": ("token", "user_id"),
+    "tiktok": ("client_key", "client_secret", "refresh_token"),
+}
+
+
+def conectadas() -> list[str]:
+    """As redes com conta guardada neste computador. Não testa o login. Sem Gerenciador de Credenciais, nenhuma."""
+    try:
+        return [rede for rede, campos in DA_CONTA.items() if all(ler(rede, campo) for campo in campos)]
+    except Exception:  # sem o pacote keyring, ou sem um cofre neste sistema: cada um falha de um jeito
+        return []
+
+
 def gravar(rede: str, campo: str, valor: str) -> None:
     _keyring().set_password(servico(), f"{rede}:{campo}", valor)
 

@@ -10,15 +10,17 @@ function resposta(corpo: unknown, status = 200) {
 
 let posts: { url: string; corpo: Record<string, unknown> }[];
 let resumoStatus: number;
+let fuso: string;
 
 beforeEach(() => {
   posts = [];
   resumoStatus = 200;
+  fuso = "Brasília";
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string, init?: RequestInit) => {
       if (url === `${BASE}/publicacao` && !init?.method) {
-        return resposta({ itens: [], redes: ["youtube", "tiktok"], data: "2026-11-08 18:00", modos: {} });
+        return resposta({ itens: [], redes: ["youtube", "tiktok"], data: "2026-11-08 18:00", modos: {}, fuso });
       }
       const corpo = init?.body ? JSON.parse(String(init.body)) : {};
       posts.push({ url, corpo });
@@ -79,6 +81,13 @@ describe("BlocoPublicacao", () => {
     await esperar();
     expect(screen.getByRole("list", { name: "O que falta para agendar" }).textContent).toContain("video-final/ sem vídeo");
     expect(screen.queryByRole("button", { name: "Confirmar o agendamento" })).toBeNull();
+  });
+
+  it("diz de que cidade é o horário", async () => {
+    fuso = "Nova York";
+    render(<BlocoPublicacao ep="Ep 1" n={2} />);
+    await esperar();
+    expect(screen.getByLabelText("Data e hora (Nova York)")).toBeTruthy();
   });
 
   it("mudar a rede esconde o resumo antigo", async () => {

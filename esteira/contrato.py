@@ -114,7 +114,7 @@ def conferir_aprovados(dados: object, nome: str = APROVADOS, climas: tuple[str, 
             problemas.append(Problema(nome, f"{base}.titulo", "não pode ser vazio"))
         data = corte.get("data")
         if isinstance(data, str) and data and not _data_valida(data):
-            problemas.append(Problema(nome, f"{base}.data", f"use {FORMATO_DATA} (horário de Brasília)"))
+            problemas.append(Problema(nome, f"{base}.data", f"use {FORMATO_DATA} (no horário do canal)"))
     return problemas
 
 

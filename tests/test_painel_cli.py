@@ -275,3 +275,20 @@ def test_painel_sem_variavel_usa_os_provedores_reais(estatico, tmp_path, monkeyp
         assert app.state.provedores is None
     finally:
         app.state.fila.parar(2)
+
+
+def test_painel_dos_testes_nunca_fala_com_rede_de_verdade(estatico, tmp_path, monkeypatch):
+    monkeypatch.setenv("ESTEIRA_PAINEL_MONTAGEM_FALSA", "1")
+    servidor = Servidor()
+    assert cli._painel(_args(tmp_path=tmp_path), servidor, CofreFalso()) == 0
+    estado = servidor.chamadas[0][0].state
+    assert {type(r).__name__ for r in estado.redes_publicar().values()} == {"RedeFalsa"}
+    assert estado.contas_publicar() == ["youtube", "instagram", "tiktok"]
+    assert estado.trava_publicar.parent == tmp_path  # nunca a trava de publicação do canal
+
+
+def test_painel_do_dono_usa_as_redes_dele(estatico, tmp_path, monkeypatch):
+    monkeypatch.delenv("ESTEIRA_PAINEL_MONTAGEM_FALSA", raising=False)
+    servidor = Servidor()
+    assert cli._painel(_args(tmp_path=tmp_path), servidor, CofreFalso()) == 0
+    assert not hasattr(servidor.chamadas[0][0].state, "redes_publicar")

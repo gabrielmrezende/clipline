@@ -363,11 +363,15 @@ confirma ali. Pelo terminal:
    ```
 
    `--redes youtube,instagram` limita as redes (padrão: as três). A hora é
-   de Brasília.
+   a do fuso do canal (`[canal] fuso`; sem a chave, Brasília), e o resumo diz a cidade.
 2. Mostrar o resumo inteiro ao dono do canal e esperar um sim claro.
 3. Com o sim, rodar o mesmo comando com `--confirmar`. O YouTube sobe na
    hora. Instagram e TikTok entram na fila, e a tarefa do Windows publica
    no horário, ou assim que o PC ligar, se ele estava desligado.
+
+Para um episódio inteiro, o dono usa `Programar os aprovados` na tela inicial do painel. Pelo terminal,
+`publicar programar "<pasta do episódio>"` mostra as datas e o resumo de todos (ver [`publicacao.md`](publicacao.md)).
+Mostre o resultado e deixe a confirmação com o dono.
 
 Regras:
 - O sim vale para aquele corte, aquelas redes e aquela data. Outro pedido
@@ -380,7 +384,7 @@ O `agendar` recusa, e diz o motivo, quando:
 - o vídeo não é 1080x1920, ou passa de 3:00 no YouTube;
 - falta o `post.md`, ou falta a seção de alguma rede;
 - falta o crédito da música em algum texto;
-- a data já passou;
+- a data já passou, ou é uma hora que não existe (o relógio adianta nesse dia, no horário de verão);
 - o corte já está agendado naquela rede.
 - o vídeo em `video-final/` é mais antigo que o `corte.mp4` (o corte foi montado de novo, por exemplo ao trocar a música ou as imagens no painel): aprovar de novo no painel, ou refazer no CapCut e salvar o vídeo novo em `video-final/`.
 - o vídeo foi aprovado pelo painel, tem imagem de IA e falta o aviso de IA em algum texto das redes pedidas.

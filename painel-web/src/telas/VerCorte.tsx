@@ -18,6 +18,7 @@ import {
   urlDaCapa,
 } from "../api";
 import { gravarAvancado, lerAvancado } from "../avancado";
+import { ChamarProgramar } from "../componentes/ChamarProgramar";
 import { EditorPost } from "../componentes/EditorPost";
 import { EsqueletoLinhas } from "../componentes/Esqueleto";
 import { Fita } from "../componentes/Fita";
@@ -440,7 +441,9 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
               t.acabou
             )}
           </p>
-        ) : !aprovado ? (
+        ) : null}
+        {acabouDeAprovar && aprovado && !proximo && episodio ? <ChamarProgramar episodio={episodio} /> : null}
+        {!aprovado ? (
           <p className="ver-suave">
             {dados.montagem_desatualizada ? t.imagens : aprovacao?.estado === "aprovar de novo" ? t.mudou : t.naoPublica}
           </p>

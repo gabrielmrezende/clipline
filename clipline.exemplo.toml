@@ -8,6 +8,8 @@ arroba = ""                        # "@meucanal": aparece nos cartões de notíc
 perfil_tiktok = ""                 # vazio: tirado da arroba
 cor = "#1E50DC"                    # a cor da marca, no "SIGA" do encerramento; escrita aqui, colore também a legenda e o
                                    # cartão do gancho dos estilos de [visual]
+# fuso = "America/Sao_Paulo"       # horário das datas de publicação: "Europe/Lisbon", "America/New_York"...
+#   Sem a chave, o de Brasília. O clipline init escreve o do seu computador num canal novo.
 
 [duracao]
 minima = 60                        # segundos; o validar recusa cortes fora da faixa

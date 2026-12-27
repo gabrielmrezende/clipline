@@ -13,10 +13,12 @@ continuam lá com o nome antigo até alguém conectar de novo.
 import re
 import tomllib
 from dataclasses import dataclass, field, fields
+from datetime import datetime, tzinfo
 from functools import lru_cache
 from pathlib import Path
 
 from esteira import aparencia
+from esteira import fuso as fusos
 from esteira.caminhos import AUTOMACAO, ErroPastas, resolver
 
 ARQUIVO = AUTOMACAO / "clipline.toml"
@@ -37,6 +39,7 @@ class Config:
     arroba: str = ""
     perfil_tiktok: str = ""  # "": tirado da arroba
     cor: str = "#1E50DC"  # a cor da marca, no "SIGA" por cima do encerramento
+    fuso: str = fusos.PADRAO  # nome da base IANA; as datas de publicação valem neste horário
     # Cortes
     duracao_minima: float = 60.0
     duracao_maxima: float = 120.0
@@ -98,7 +101,7 @@ _TIPOS = {f.name: f.type for f in fields(Config) if f.name not in ("extras", "es
 # [seção] chave do clipline.toml -> campo da Config. No topo do arquivo, vale o próprio nome do campo.
 SECOES = {
     ("canal", "nome"): "canal", ("canal", "arroba"): "arroba", ("canal", "perfil_tiktok"): "perfil_tiktok",
-    ("canal", "cor"): "cor",
+    ("canal", "cor"): "cor", ("canal", "fuso"): "fuso",
     ("duracao", "minima"): "duracao_minima", ("duracao", "maxima"): "duracao_maxima",
     ("legenda", "estilo"): "legenda_estilo", ("legenda", "cor_destaque"): "legenda_cor_destaque",
     ("legenda", "altura"): "legenda_altura", ("legenda", "tamanho"): "legenda_tamanho",
@@ -167,6 +170,8 @@ def ler(caminho: Path = ARQUIVO) -> Config:
                     escritas=frozenset(conhecidos))
     if not re.fullmatch(r"#[0-9A-Fa-f]{6}", config.cor):
         raise ErroConfig('clipline.toml: [canal] cor precisa ser uma cor como "#1E50DC"')
+    if problema := fusos.conferir(config.fuso):
+        raise ErroConfig(f"clipline.toml: [canal] fuso: {problema}")
     if config.legenda_estilo not in ESTILOS_LEGENDA:
         raise ErroConfig(f"clipline.toml: legenda_estilo deve ser um destes: {', '.join(ESTILOS_LEGENDA)}")
     if config.enquadramento_quadro not in QUADROS:
@@ -232,6 +237,20 @@ def _validar_automatico(config: Config) -> None:
 def atual() -> Config:
     """A configuração do canal, lida uma vez por processo."""
     return ler()
+
+
+def zona_do_canal() -> tzinfo:
+    """O fuso das datas de publicação. ErroFuso se faltar a base de fusos (no Windows, o pacote tzdata)."""
+    return fusos.zona(atual().fuso)
+
+
+def agora_do_canal() -> datetime:
+    return datetime.now(zona_do_canal())
+
+
+def cidade_do_canal() -> str:
+    """O fuso com nome de gente, para resumos e rótulos: "Brasília", "Nova York"."""
+    return fusos.cidade(atual().fuso)
 
 
 def servico_de_credenciais(sufixo: str = "") -> str:

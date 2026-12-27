@@ -404,16 +404,16 @@ class Ferramentas(Producao):
         self,
         episodio: Episodio,
         numero: Numero,
-        data: Annotated[str, Field(description="AAAA-MM-DD HH:MM, horário de Brasília.")],
+        data: Annotated[str, Field(description="AAAA-MM-DD HH:MM, no fuso do canal ([canal] fuso; o resumo diz a cidade).")],
         redes: Annotated[list[str] | None, Field(description="youtube, instagram, tiktok; vazio = as três.")] = None,
     ) -> dict:
         """Confere um agendamento e devolve o resumo exato que o dono vai confirmar no painel. Não agenda nada."""
-        from esteira.publicar.agendar import FUSO, REDES, ErroAgendar, preparar_pedido, resumo
+        from esteira.publicar.agendar import REDES, ErroAgendar, preparar_pedido, resumo
         from esteira.publicar.config import ler_modos
 
         pasta = self._pasta(episodio)
         try:
-            pedido = preparar_pedido(pasta, numero, data, list(redes or REDES), self.agora().astimezone(FUSO))
+            pedido = preparar_pedido(pasta, numero, data, list(redes or REDES), self.agora().astimezone())
         except ErroAgendar as erro:
             return {"pode_agendar": False, "problemas": str(erro).splitlines(), "aviso": NADA_ENVIADO}
         return _dados(resumo(pedido, ler_modos()), pode_agendar=True, nada_foi_enviado=NADA_ENVIADO)

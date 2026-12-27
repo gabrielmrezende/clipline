@@ -8,6 +8,7 @@ import { textos } from "./textos";
 
 // Cada tela vem num pedaço próprio, baixado na primeira visita: a lista de episódios não carrega o corte.
 const Configuracoes = lazy(() => import("./telas/Configuracoes").then((m) => ({ default: m.Configuracoes })));
+const Programar = lazy(() => import("./telas/Programar").then((m) => ({ default: m.Programar })));
 const VerCorte = lazy(() => import("./telas/VerCorte").then((m) => ({ default: m.VerCorte })));
 const Entrada = lazy(() => import("./telas/Entrada").then((m) => ({ default: m.Entrada })));
 const Episodio = lazy(() => import("./telas/Episodio").then((m) => ({ default: m.Episodio })));
@@ -52,6 +53,7 @@ function Rotas() {
       <Route path="/" element={<Inicio />} />
       <Route path="/configuracoes" element={<Configuracoes />} />
       <Route path="/episodios/:ep" element={<Episodio />} />
+      <Route path="/episodios/:ep/programar" element={<Programar />} />
       <Route path="/episodios/:ep/cortes/:n" element={<VerCorte />} />
       <Route
         path="*"

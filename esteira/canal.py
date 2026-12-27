@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from esteira import caminhos
+from esteira import caminhos, fuso
 from esteira.aparencia import ALTURA_LIVRE, ESTILO_DE_CANAL_NOVO
 
 AUTOMACAO = caminhos.AUTOMACAO
@@ -48,6 +48,7 @@ class Canal:
     prefixo: str = ""  # credenciais; vazio: tirado do nome
     pastas: dict[str, str] = field(default_factory=lambda: dict(caminhos.PASTAS_PADRAO))
     idioma: str = "auto"  # o que se fala nos vídeos
+    fuso: str = ""  # nome da base IANA; vazio: a chave fica comentada e vale o de Brasília
 
 
 @dataclass
@@ -94,6 +95,8 @@ def conferir(canal: Canal) -> list[str]:
         problemas.append(f"arroba inválida: {canal.arroba!r} (use algo como @meucanal)")
     if not re.fullmatch(r"auto|[a-z]{2,3}", canal.idioma):
         problemas.append(f"idioma inválido: {canal.idioma!r} (use auto ou o código, como pt, en ou es)")
+    if canal.fuso and (problema := fuso.conferir(canal.fuso)):
+        problemas.append(problema)
     if not 0 < canal.duracao_minima < canal.duracao_maxima:
         problemas.append("a duração mínima precisa ser positiva e menor que a máxima")
     for chave, nome in canal.pastas.items():
@@ -137,6 +140,7 @@ def texto_do_toml(canal: Canal, raiz: str | None, encerramentos: list[str], logo
     prefixo = canal.prefixo or slug(canal.nome)
     linha_raiz = (f"raiz = {_texto(raiz)}" if raiz is not None
                   else '# raiz = "D:/Canais/Meu Canal"     # sem a chave: a pasta acima do repositório')
+    linha_fuso = (f"fuso = {_texto(canal.fuso)}" if canal.fuso else f'# fuso = "{fuso.PADRAO}"')
     pastas = "\n".join(f"{chave} = {_texto(canal.pastas[chave])}" for chave in caminhos.PASTAS_PADRAO)
     lista = ", ".join(_texto(e) for e in encerramentos)
     return f"""# Configuração do canal, criada pelo clipline init. Todas as chaves: docs/configuracao.md.
@@ -146,6 +150,7 @@ def texto_do_toml(canal: Canal, raiz: str | None, encerramentos: list[str], logo
 nome = {_texto(canal.nome)}
 arroba = {_texto(canal.arroba)}             # vai no cartão de notícia e na sobreposição do encerramento
 perfil_tiktok = {_texto(canal.perfil_tiktok)}
+{linha_fuso}         # as datas de publicação valem neste horário; sem a chave, o de Brasília
 # cor = "#1E50DC"                  # a cor da marca: acende a legenda e pinta o cartão do gancho (sem a chave: amarelo)
 
 [visual]
@@ -316,6 +321,7 @@ def montar_canal(args, raiz: Path, perguntar: Perguntar | None) -> Canal:
                  duracao_minima=DURACAO_MINIMA if minima is None else float(minima),
                  duracao_maxima=DURACAO_MAXIMA if maxima is None else float(maxima),
                  prefixo=(args.prefixo_credenciais or "").strip(), pastas=nomes_das_pastas(args),
+                 fuso=(args.fuso or fuso.do_computador() or "").strip(),
                  idioma=(args.idioma or (perguntar("Idioma dos vídeos (auto descobre sozinho; ou pt, en, es...)", "auto") if perguntar else "auto")).lower())
 
 
@@ -416,6 +422,7 @@ def registrar(comandos) -> None:
     c.add_argument("--arroba", help="arroba nas redes, como @meucanal")
     c.add_argument("--perfil-tiktok", help="endereço do perfil no TikTok")
     c.add_argument("--idioma", help="idioma falado nos vídeos: pt, en, es... (padrão auto: descobre em cada episódio)")
+    c.add_argument("--fuso", help="fuso das datas de publicação, como Europe/Lisbon (padrão: o deste computador)")
     c.add_argument("--duracao-minima", type=float, help="segundos (padrão 60)")
     c.add_argument("--duracao-maxima", type=float, help="segundos (padrão 120)")
     for chave, nome in caminhos.PASTAS_PADRAO.items():

@@ -143,7 +143,7 @@ export function BlocoPublicacao({ ep, n }: Props) {
         </ul>
       ) : null}
       <div className="campos-publicar">
-        <label htmlFor={`data-${n}`}>Data e hora (Brasília)</label>
+        <label htmlFor={`data-${n}`}>Data e hora ({dados?.fuso ?? "Brasília"})</label>
         <input
           id={`data-${n}`}
           type="datetime-local"

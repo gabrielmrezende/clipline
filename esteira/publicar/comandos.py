@@ -1,17 +1,27 @@
 """Ações do subcomando `esteira publicar`."""
+import argparse
 import json
 import subprocess
 import sys
-from datetime import datetime
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from esteira import config
 from esteira.caminhos import AUTOMACAO, CORTES
-from esteira.publicar import agendador, registro
+from esteira.publicar import agendador, credenciais, lote, programar, registro
 from esteira.publicar.agendador import ErroTarefa
-from esteira.publicar.agendar import FUSO, REDES, ErroAgendar, confirmar, preparar_pedido, resumo
+from esteira.publicar.agendar import (
+    NOMES,
+    REDES,
+    ErroAgendar,
+    confirmar,
+    data_por_extenso,
+    no_horario_do_canal,
+    preparar_pedido,
+    resumo,
+)
 from esteira.publicar.config import ler_modos
-from esteira.publicar.fila import Ocupado, achar, gravar_fila, ler_fila, trava
+from esteira.publicar.fila import Ocupado, achar, gravar_fila, ler_fila, renovar, trava
 from esteira.publicar.rodar import TRAVA, _redes_reais, _relato, rodar_tudo
 
 ENVIADOS = ("publicado", "privado", "rascunho")
@@ -59,7 +69,7 @@ def conectar(args) -> int:
 
 
 def agendar(args) -> int:
-    pedido = preparar_pedido(Path(args.pasta), args.numero, args.data, _redes(args.redes), datetime.now(FUSO))
+    pedido = preparar_pedido(Path(args.pasta), args.numero, args.data, _redes(args.redes), config.agora_do_canal())
     modos = ler_modos()
     if not args.confirmar:
         print(resumo(pedido, modos))
@@ -73,6 +83,62 @@ def agendar(args) -> int:
     return 1 if falhou else 0
 
 
+def programar_episodio(args) -> int:
+    """A data, as redes e o resumo de cada corte aprovado que ainda não está na fila. Só agenda com --confirmar."""
+    pasta, zona, agora = Path(args.pasta), config.zona_do_canal(), config.agora_do_canal()
+    contas = [r for r in credenciais.conectadas() if r in _redes(args.redes)]
+    if not contas:
+        raise ErroAgendar("nenhuma destas redes tem conta conectada neste computador (publicar conectar)")
+    ritmo = lote.Ritmo(args.inicio or agora.date() + timedelta(days=1), args.hora, args.intervalo, not args.sem_calendario)
+    if problema := lote.conferir_ritmo(ritmo, agora, zona):
+        raise ErroAgendar(problema)
+    fora = {c.numero for c, _ in programar.por_programar(pasta) if args.numeros and c.numero not in args.numeros}
+    linhas = [l for l in programar.propor(pasta, pasta.resolve().parent, contas, ritmo, agora, zona, fora)
+              if l.numero not in fora]
+    if not linhas:
+        print("Nenhum corte aprovado esperando uma data.")
+        return 0
+    modos = ler_modos()
+    conferidos = [programar.conferir(pasta, programar.Escolha(l.numero, programar.para_escrever(l.data), tuple(l.redes)),
+                                     contas, modos, agora) for l in linhas]
+    prontos = [c for c in conferidos if c.pedido is not None]
+    for c in conferidos:
+        print(f"{c.escolha.numero:02d}  {c.titulo}")
+        if c.pedido is None:
+            print("    fica de fora: " + "; ".join(c.problemas))
+        else:
+            print(f"    {data_por_extenso(c.pedido.data)}, {', '.join(NOMES[r] for r in c.pedido.redes)}")
+    if not args.confirmar:
+        for c in prontos:
+            print(f"\n{'-' * 60}\n{c.texto}")
+        if prontos:
+            print(f"\nNada foi enviado. Para programar {_quantos_cortes(prontos)}, rode de novo com "
+                  f"--inicio {ritmo.inicio} --confirmar.")
+        return 0
+    if not prontos:
+        return 1
+    return _confirmar_o_lote(pasta, prontos, contas, modos)
+
+
+def _quantos_cortes(lista: list) -> str:
+    return "1 corte" if len(lista) == 1 else f"{len(lista)} cortes"
+
+
+def _confirmar_o_lote(pasta: Path, prontos: list, contas: list[str], modos: dict) -> int:
+    def avancar(posicao: int, total: int, titulo: str) -> None:
+        print(f"Programando {posicao} de {total}: {titulo}")
+        renovar(TRAVA)
+
+    with trava(TRAVA):
+        feitos = programar.confirmar_lote(pasta, prontos, contas, modos, _redes_reais(), config.agora_do_canal, avancar)
+    for feito in feitos:
+        for item in feito.itens:
+            print(_relato(item))
+        if feito.erro and not feito.itens:
+            print(f"{feito.numero:02d}: não programado: {feito.erro}")
+    return 1 if any(f.erro or any(i.erro and i.estado == "agendado" for i in f.itens) for f in feitos) else 0
+
+
 def mostrar_fila(args) -> int:
     pastas = [Path(args.pasta)] if args.pasta else sorted(p.parent for p in Path(CORTES).glob("*/postagens.json"))
     for pasta in pastas:
@@ -80,8 +146,8 @@ def mostrar_fila(args) -> int:
         if not itens:
             continue
         print(pasta.name)
-        for i in sorted(itens, key=lambda i: (i.data, i.numero, i.rede)):
-            quando = datetime.fromisoformat(i.data).strftime("%d/%m %H:%M")
+        for i in sorted(itens, key=lambda i: (datetime.fromisoformat(i.data), i.numero, i.rede)):
+            quando = no_horario_do_canal(i.data).strftime("%d/%m %H:%M")
             partes = [f"  {i.numero:02d} {i.rede:<9}", quando, i.estado]
             partes += [x for x in (i.link, i.erro) if x]
             print("  ".join(partes))
@@ -186,9 +252,37 @@ def desinstalar_tarefa(args) -> int:
     return 0
 
 
+class _SemAbreviar(argparse.ArgumentParser):
+    """O argparse aceita "--conf" no lugar de "--confirmar", e a trava do agente só conhece a palavra inteira."""
+
+    def __init__(self, *args, **opcoes) -> None:
+        super().__init__(*args, **{**opcoes, "allow_abbrev": False})
+
+
+def _dia(texto: str) -> date:
+    try:
+        return date.fromisoformat(texto)
+    except ValueError:
+        raise argparse.ArgumentTypeError("use AAAA-MM-DD") from None
+
+
+def _hora(texto: str) -> time:
+    try:
+        return datetime.strptime(texto, "%H:%M").time()
+    except ValueError:
+        raise argparse.ArgumentTypeError("use HH:MM") from None
+
+
+def _lista_de_numeros(texto: str) -> set[int]:
+    try:
+        return {int(n) for n in texto.split(",")}
+    except ValueError:
+        raise argparse.ArgumentTypeError("use números separados por vírgula, como 1,3,4") from None
+
+
 def registrar(comandos_cli) -> None:
     p = comandos_cli.add_parser("publicar")
-    acoes = p.add_subparsers(required=True)
+    acoes = p.add_subparsers(required=True, parser_class=_SemAbreviar)
 
     c = acoes.add_parser("conectar")
     c.add_argument("rede", choices=REDES)
@@ -199,10 +293,21 @@ def registrar(comandos_cli) -> None:
     c = acoes.add_parser("agendar")
     c.add_argument("pasta")
     c.add_argument("--numero", type=int, required=True)
-    c.add_argument("--data", required=True, help="AAAA-MM-DD HH:MM, horário de Brasília")
+    c.add_argument("--data", required=True, help="AAAA-MM-DD HH:MM, no fuso do canal ([canal] fuso; sem ele, Brasília)")
     c.add_argument("--redes", help="ex.: youtube,instagram (padrão: as três)")
     c.add_argument("--confirmar", action="store_true")
     c.set_defaults(funcao=_seguro(agendar))
+
+    c = acoes.add_parser("programar", help="propõe uma data para cada corte aprovado do episódio")
+    c.add_argument("pasta")
+    c.add_argument("--inicio", type=_dia, help="AAAA-MM-DD do primeiro corte (padrão: amanhã)")
+    c.add_argument("--hora", type=_hora, default=lote.HORA_PADRAO, help="HH:MM, no fuso do canal (padrão: 18:00)")
+    c.add_argument("--intervalo", type=int, default=1, help="dias entre um corte e o seguinte (padrão: 1)")
+    c.add_argument("--numeros", type=_lista_de_numeros, help="só estes cortes, ex.: 1,3,4 (padrão: todos os aprovados)")
+    c.add_argument("--redes", help="ex.: youtube,tiktok (padrão: as do corte que têm conta conectada)")
+    c.add_argument("--sem-calendario", action="store_true", help="ignora as datas que os cortes já têm")
+    c.add_argument("--confirmar", action="store_true")
+    c.set_defaults(funcao=_seguro(programar_episodio))
 
     c = acoes.add_parser("fila")
     c.add_argument("pasta", nargs="?")

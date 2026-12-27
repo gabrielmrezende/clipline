@@ -1,14 +1,15 @@
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 
-from esteira import config
+from esteira import config, fuso
 from esteira.aprovacao import imagens_aprovadas
 from esteira.cortar import TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.fluxo_imagens import ler_creditos, ler_ia
-from esteira.midia import ErroMidia, sondar
+from esteira.midia import ErroMidia, Midia, sondar
 from esteira.publicar.envio import assinatura, enviar
-from esteira.publicar.fila import Item, gravar_fila, ler_fila
+from esteira.publicar.fila import INATIVOS, Item, gravar_fila, ler_fila
 from esteira.publicar.post import (
     ErroPost,
     ExtrasYouTube,
@@ -23,9 +24,7 @@ from esteira.receita import ler_receita
 from esteira.revisao import video_final_desatualizado
 from esteira.wikimedia import aviso_compartilha_igual
 
-FUSO = timezone(timedelta(hours=-3))
 REDES = ("youtube", "instagram", "tiktok")
-INATIVOS = ("cancelado", "erro")
 LIMITE_SHORTS = 180
 VIDEO_FINAL_DESATUALIZADO = "vídeo final mais antigo que o corte.mp4: aprove de novo no painel ou refaça no CapCut"
 DIAS = ("segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo")
@@ -99,11 +98,17 @@ def faltando_credito_das_fotos(pasta_corte: Path, imagens: list[dict], textos: T
 
 
 def ler_data(texto: str, agora: datetime) -> datetime:
+    """A data escrita, no fuso do canal."""
     try:
-        data = datetime.strptime(texto.strip(), "%Y-%m-%d %H:%M").replace(tzinfo=FUSO)
+        escrita = datetime.strptime(texto.strip(), "%Y-%m-%d %H:%M")
     except ValueError:
         raise ErroAgendar("data inválida: use AAAA-MM-DD HH:MM") from None
-    if data <= agora:
+    try:
+        data = fuso.no_fuso(escrita, config.zona_do_canal())
+    except fuso.ErroFuso as erro:
+        raise ErroAgendar(f"data: {erro}") from None
+    # Em UTC: no mesmo fuso o Python compara só o relógio, que passa duas vezes pela mesma hora quando atrasa.
+    if data.astimezone(timezone.utc) <= agora.astimezone(timezone.utc):
         raise ErroAgendar("data no passado")
     return data
 
@@ -141,6 +146,12 @@ def _creditos_das_fotos(pasta_corte: Path, imagens: list[dict]) -> list[str]:
     return linhas
 
 
+@lru_cache(maxsize=256)
+def _medidas(video: Path, modificado: int, tamanho: int) -> Midia:
+    """O ffprobe de cada vídeo, uma vez por versão do arquivo: a proposta do lote é refeita a cada mudança de data."""
+    return sondar(video)
+
+
 def preparar_pedido(pasta_episodio: Path, numero: int, data: str, redes: list[str], agora: datetime) -> Pedido:
     pasta_episodio = Path(pasta_episodio)
     for rede in redes:
@@ -164,7 +175,8 @@ def preparar_pedido(pasta_episodio: Path, numero: int, data: str, redes: list[st
     else:
         video = videos[0]
         try:
-            midia = sondar(video)
+            versao = video.stat()
+            midia = _medidas(video, versao.st_mtime_ns, versao.st_size)
         except ErroMidia as erro:
             problemas.append(f"vídeo ilegível: {erro}")
         else:
@@ -212,15 +224,24 @@ def preparar_pedido(pasta_episodio: Path, numero: int, data: str, redes: list[st
     )
 
 
-def _data_por_extenso(data: datetime) -> str:
-    return f"{DIAS[data.weekday()]}, {data:%d/%m/%Y} às {data:%H:%M} (Brasília)"
+def no_horario_do_canal(data: str) -> datetime:
+    """A data gravada na fila (com o deslocamento de quando foi agendada), no relógio do canal. O momento é o mesmo."""
+    return datetime.fromisoformat(data).astimezone(config.zona_do_canal())
+
+
+def data_por_extenso(data: datetime) -> str:
+    """Com o nome da cidade do fuso do canal: "domingo, 08/11/2026 às 18:00 (Brasília)"."""
+    onde = config.cidade_do_canal()
+    if fuso.acontece_duas_vezes(data):
+        onde += ", antes de o relógio atrasar"
+    return f"{DIAS[data.weekday()]}, {data:%d/%m/%Y} às {data:%H:%M} ({onde})"
 
 
 def resumo(pedido: Pedido, modos: dict) -> str:
     linhas = [
         f"Corte {pedido.numero}: {pedido.titulo}",
         f"Vídeo: {pedido.video.name} ({_minutos(pedido.duracao)}, 1080x1920)",
-        f"Data: {_data_por_extenso(pedido.data)}",
+        f"Data: {data_por_extenso(pedido.data)}",
     ]
     if pedido.imagens_no_video is not None:
         ia = sum(1 for i in pedido.imagens_no_video if i.get("tipo") == "ia")

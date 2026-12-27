@@ -342,6 +342,19 @@ def _credenciais(ler=None) -> list[Item]:
     return itens
 
 
+def _fuso(ajustes) -> list[Item]:
+    """O horário em que as publicações são marcadas."""
+    from esteira import fuso
+
+    if ajustes is None:  # clipline.toml quebrado: o item dele já diz o que corrigir
+        return []
+    try:
+        fuso.zona(ajustes.fuso)
+    except fuso.ErroFuso as erro:
+        return [Item("fuso do canal", "falta", str(erro))]
+    return [Item("fuso do canal", "ok", f"{fuso.cidade(ajustes.fuso)} ({ajustes.fuso})")]
+
+
 def _tarefa_publicacao(executar=None) -> list[Item]:
     """A tarefa agendada de publicação: instalada? É a antiga, que grava o log pelo cmd? Só consulta."""
     from esteira import config
@@ -361,7 +374,7 @@ def doctor(ler_credencial=None, executar_tarefa=None) -> list[Item]:
     itens = [Item("Python", "ok" if testado else "aviso", f"{versao} (o projeto é testado no 3.12 e no 3.13)")]
     configuracao, ajustes = _configuracao()
     return (itens + _ffmpeg() + _gpu() + configuracao + _travas() + _pastas() + _identidade(ajustes) + _arquivos()
-            + _credenciais(ler_credencial) + _tarefa_publicacao(executar_tarefa))
+            + _credenciais(ler_credencial) + _fuso(ajustes) + _tarefa_publicacao(executar_tarefa))
 
 
 def hash_das_regras(contexto: Path | None = None) -> str:

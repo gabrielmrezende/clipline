@@ -22,6 +22,7 @@ const EPISODIO = {
 };
 
 let fotosEsperando = 0;
+let noEpisodio: object = {};
 let detalhe: Record<string, unknown>;
 let conferencia: object;
 let tarefas: object[];
@@ -36,6 +37,7 @@ beforeEach(() => {
   conferencia = { feita: true, itens: [] };
   tarefas = [];
   tarefa = pedido({ estado: "pronto" });
+  noEpisodio = {};
   refazer = { status: 202, corpo: pedido() };
   vi.stubGlobal(
     "fetch",
@@ -49,7 +51,7 @@ beforeEach(() => {
       if (url === `${BASE}/conferencia`) return json(conferencia);
       if (url === `${BASE}/post`) return json({ campos, somente_leitura: {}, credito: null, redes: ["youtube", "tiktok"], versao: "v", avisos: [], erro: null });
       if (url === BASE) return json(detalhe);
-      if (url === "/api/inicio") return json({ passos: [], pedidos: [], pode_fazer: true, videos: [], episodios: [{ ...EPISODIO, fotos_esperando: fotosEsperando }] });
+      if (url === "/api/inicio") return json({ passos: [], pedidos: [], pode_fazer: true, videos: [], episodios: [{ ...EPISODIO, fotos_esperando: fotosEsperando, ...noEpisodio }] });
       if (url === "/api/tarefas") return json(tarefas);
       if (url === "/api/tarefas/t1") return json(tarefa);
       return json({ detail: `sem resposta para ${url}` }, 404);
@@ -93,6 +95,16 @@ describe("Tela do corte", () => {
     expect((await screen.findByRole("link", { name: "Ver o próximo Quatro" })).getAttribute("href")).toBe("/episodios/Ep%201/cortes/4");
     expect(chamadas).toEqual([{ url: `${BASE}/aprovar`, corpo: { confirmado: true } }]);
     expect(screen.queryByRole("button", { name: "Aprovar" })).toBeNull();
+  });
+
+  it("aprovado o último, o passo seguinte é programar os aprovados", async () => {
+    noEpisodio = { cortes: [naFita(1, "Um", "aprovado"), naFita(2, "Por que ela mudou", "para ver")], para_programar: 1, programados: 0 };
+    await abrir();
+    expect(screen.queryByRole("link", { name: /^Programar/ })).toBeNull(); // antes de aprovar, um caminho só
+    noEpisodio = { ...noEpisodio, para_programar: 2 };
+    fireEvent.click(screen.getByRole("button", { name: "Aprovar" }));
+    const programar = await screen.findByRole("link", { name: "Programar os 2 aprovados" });
+    expect(programar.getAttribute("href")).toBe("/episodios/Ep%201/programar");
   });
 
   it("baixar o vídeo, com um nome que se reconhece no celular", async () => {

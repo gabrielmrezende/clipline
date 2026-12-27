@@ -41,6 +41,7 @@ O que não vier por flag é perguntado no terminal, com o padrão entre colchete
 | `--arroba` | Arroba nas redes (o `@` é acrescentado se faltar) | Tirada do nome |
 | `--perfil-tiktok` | Endereço do perfil no TikTok | `https://www.tiktok.com/<arroba>` |
 | `--idioma` | O que se fala nos vídeos: `auto` descobre em cada episódio; ou `pt`, `en`, `es`... Os textos dos posts saem nele também | `auto` |
+| `--fuso` | Horário das datas de publicação, como `Europe/Lisbon` | O do computador, se der para descobrir |
 | `--duracao-minima`, `--duracao-maxima` | Faixa de duração dos cortes, em segundos | 30 e 120 |
 | `--contexto`, `--programas`, `--cortes`, `--identidade` | Nome de cada pasta, relativo à pasta do canal | Os de sempre |
 | `--prefixo-credenciais` | Prefixo no Gerenciador de Credenciais | Tirado do nome (`Meu Canal` vira `meu-canal`) |
@@ -73,6 +74,13 @@ encerramentos, em ordem de nome, e a logo de `Logos/` entra em `logo`.
 | `arroba` | texto | `""` | Vai nos cartões de notícia e no "SIGA @arroba" da sobreposição. Vazia: só a logo |
 | `perfil_tiktok` | texto | `""` | Endereço que a fila mostra depois de publicar no TikTok. Vazio: tirado da arroba |
 | `cor` | texto | `"#1E50DC"` | Cor da marca, no "SIGA" da sobreposição. Escrita no arquivo, colore também a legenda e o cartão do gancho dos estilos de `[visual]` |
+| `fuso` | texto | `"America/Sao_Paulo"` | Horário das datas de publicação, pelo nome da base IANA: `"Europe/Lisbon"`, `"America/New_York"` ([lista](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)) |
+
+Sem `fuso`, as datas continuam no horário de Brasília, como sempre. O `clipline init` escreve o fuso do computador num
+canal novo, quando consegue descobrir (`--fuso` escolhe outro). Trocar a chave não mexe no que já está na fila: cada item
+guarda o momento exato, e a fila passa a mostrar esse momento no relógio novo. No Windows, a lista de fusos vem do pacote
+`tzdata`, instalado junto com a esteira. Quem atualizou só com `git pull` e quer sair do horário de Brasília precisa
+instalar as dependências de novo; o `esteira doctor` diz se falta.
 
 ### `[duracao]`
 
