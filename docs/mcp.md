@@ -112,7 +112,7 @@ Confira com `/permissions` e `/mcp` na sessão. Sem o terminal, o agente ainda e
 
 | Etapa | Quem roda sem shell |
 |---|---|
-| `transcrever`, `vozes` | o dono (GPU e token do Hugging Face) |
+| `transcrever`, `vozes` | o dono (levam minutos e ocupam a GPU ou a CPU) |
 | `imagens buscar`, `resumo`, `sugerir`, `gerar` | o dono, pelo painel ou pelo terminal (rede, downloads, gasto) |
 | `musica`, `cartao`, `sugerir-cortes` | o dono |
 | `montar --forcar`, `planos --religar`, `preparar --forcar` | o dono (refazem trabalho pronto) |

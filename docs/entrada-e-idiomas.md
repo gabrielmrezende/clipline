@@ -24,6 +24,9 @@ longo pode levar horas.
 .venv\Scripts\python.exe -m esteira vozes "<video>" "<pasta do episódio>" --dispositivo cpu
 ```
 
+Isso vale para o `vozes` com o pyannote. Sem o `HF_TOKEN`, o `vozes` usa o caminho local (extra `vozes-locais`), que
+roda sempre na CPU, em qualquer computador, e não pede conta. `--dispositivo cuda` pede o pyannote.
+
 O `doctor` já mostra a GPU como aviso, não como falta.
 
 ## Idioma do canal

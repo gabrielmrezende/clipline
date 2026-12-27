@@ -66,20 +66,20 @@ Use a versão publicada do episódio. Se houver dúvida, pergunte.
 
 ## 2. Vozes
 
-Rodar uma vez por episódio, depois de `transcrever`. Separa quem fala por voz
-(pyannote, na GPU). `--pessoas` é o número de pessoas à mesa (padrão: 3).
+Rodar uma vez por episódio, depois de `transcrever`. Separa quem fala por voz, na CPU e sem conta nenhuma (extra
+`vozes-locais`). A esteira conta as pessoas sozinha. Se ela achar gente demais, diga quantas são com `--pessoas`.
 
 ```bash
-.venv\Scripts\python.exe -m esteira vozes "<video>" "<pasta do episódio>" --pessoas 3
+.venv\Scripts\python.exe -m esteira vozes "<video>" "<pasta do episódio>"
 ```
 
 Grava `transcricao/vozes.json` e `transcricao/texto-falantes.md` (a transcrição com quem fala e as pausas
 longas). Use `--forcar` para refazer.
 
-O token do Hugging Face vem só da variável de ambiente `HF_TOKEN`. Nunca
-gravar o token em arquivo, log ou mensagem. A conta e o aceite dos termos do
-modelo são do dono do canal. Sem `HF_TOKEN` ou com falha do modelo, o comando
-para com mensagem clara. Nesse caso, avisar o dono do canal e esperar.
+Quem já usa o pyannote (extra `vozes` e a variável `HF_TOKEN`) continua nele, na GPU. Com ele, `--pessoas` é o número
+exato (padrão: 3). Nunca gravar o token em arquivo, log ou mensagem. A conta e o aceite dos termos são do dono do canal.
+
+Sem nenhum dos dois, o comando para e diz o que instalar.
 
 ## 3. Escolher os cortes
 

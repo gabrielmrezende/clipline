@@ -85,7 +85,8 @@ Hexágonos = decisão do Claude. Retângulos = comandos da CLI.
 | Python 3.12 (`.venv` próprio) | Linguagem da esteira | `pyproject.toml` |
 | **ffmpeg / ffprobe** próprios | Corte, filtros, render, medição de áudio, detecção de cena | `Automacao/bin/` |
 | **faster-whisper** `large-v3` (CUDA) | Transcrição com tempo por palavra | `transcrever.py` |
-| **pyannote** `speaker-diarization-3.1` (CUDA) | Quem fala e quando (diarização) | `vozes.py` (extra `vozes`) |
+| **sherpa-onnx** (CPU, sem conta) | Quem fala e quando (diarização) | `vozes_locais.py` (extra `vozes-locais`) |
+| **pyannote** `speaker-diarization-3.1` (CUDA, com `HF_TOKEN`) | O mesmo, para quem já o usa | `vozes.py` (extra `vozes`) |
 | **OpenCV YuNet** | Detecção de rostos | `rostos.py`, `modelos/*.onnx` |
 | **OpenCV SFace** | Assinatura de rosto (mesma pessoa entre cenas) | `rostos.py` |
 | **Pillow** | Folhas de contato, cartões de notícia, preparo de fotos, sobreposição do encerramento | `planos.py`, `pessoas.py`, `folhas.py`, `cartao.py`, `imagens.py` |
@@ -197,7 +198,8 @@ flowchart TB
 | `rede.py` | HTTP com User-Agent próprio e nova tentativa em 429 (respeita `Retry-After`). |
 | `episodio.py` | Cria a pasta do episódio e o `episodio.json`; recusa vídeo vertical ou sem áudio, e pasta que já pertence a outro vídeo. |
 | `transcrever.py` | Whisper na GPU, com recuo em falta de memória. Lê nomes do glossário. |
-| `vozes.py` | Diarização com pyannote. |
+| `vozes.py` | O comando `vozes`: escolhe o caminho (pyannote ou local) e grava `vozes.json`. |
+| `vozes_locais.py` | Diarização na CPU, sem conta: turnos, assinatura de voz e agrupamento. Baixa e confere os modelos. |
 | `validar.py` | Confere os cortes de `aprovados.json`. |
 | `rostos.py` | Detecta rostos e agrupa em pessoas. |
 | `pessoas.py` | Liga voz a pessoa e gera `pessoas.jpg`. |
@@ -275,15 +277,26 @@ em tempo de execução (`_registrar_dlls_nvidia`).
 ### 7.2 `vozes`
 
 ```
-python -m esteira vozes "<video>" "<pasta do episódio>" --pessoas 3
+python -m esteira vozes "<video>" "<pasta do episódio>"
 ```
 
-Extrai o áudio em WAV mono 16 kHz, roda o pyannote com `num_speakers` fixo e
-renomeia os rótulos do modelo para `V1, V2, V3` na ordem em que aparecem.
-Grava `vozes.json`. Sem `HF_TOKEN`, sem o extra `vozes` instalado ou com falha
-do modelo, para com mensagem clara (o token nunca aparece).
+Extrai o áudio em WAV mono 16 kHz, separa as vozes e renomeia os rótulos para
+`V1, V2, V3` na ordem em que aparecem. Grava `vozes.json`, igual nos dois caminhos:
 
-No teste real: 127 s para 45 min de episódio, 3 vozes, 492 trechos.
+- **Local** (extra `vozes-locais`): na CPU, sem conta nem token. É o padrão quando falta o `HF_TOKEN` ou o
+  pyannote. Conta as pessoas sozinho; `--pessoas N` é o máximo. Baixa 35 MB de modelos no primeiro uso, com
+  o SHA-256 conferido.
+- **pyannote** (extra `vozes` e `HF_TOKEN`): continua sendo o usado por quem já tem os dois. Separa sempre no
+  número de `--pessoas` (3 quando ninguém diz).
+
+Sem nenhum dos dois, ou com falha do modelo, para com mensagem clara (o token nunca aparece).
+
+Medido com o pyannote na GPU: 127 s para 45 min de episódio, 3 vozes, 492 trechos.
+Medido com o local num podcast da NASA de 58 min, contra a transcrição oficial com nomes: 98% do tempo de fala na
+pessoa certa, as quatro vozes achadas sem dizer quantas eram, e todos os 144 turnos de 3 s ou mais certos.
+Interjeição de menos de 0,5 s ("yeah") quase sempre fica com quem falava em volta (7 de 40 certas): não troca o
+enquadramento, mas aparece no nome errado em `texto-falantes.md`. Levou 2 min 30 s em 4 núcleos de um computador
+de 16.
 
 ### 7.3 Escolha dos cortes (Claude)
 
