@@ -1,6 +1,7 @@
 """A página Criar pelo servidor: Skills, envio de arquivos, proposta, mudanças, trabalhos e lixeira."""
 
 import json
+import os
 import threading
 import time
 from dataclasses import replace
@@ -221,3 +222,34 @@ def test_a_lista_diz_ate_onde_cada_video_foi_e_as_opcoes_vem_do_programa(painel,
     opcoes = cliente.get("/api/estudio/opcoes").json()
     assert opcoes["agente"] == "codex" and {"impacto", "cartaz"} <= {e["id"] for e in opcoes["estilos"]}
     assert "karaoke" in opcoes["modos"] and len(opcoes["areas_livres"]["em pé"]) == 4
+
+
+def test_a_capa_sai_da_previa_e_muda_com_ela(painel, video):
+    cliente = painel()
+    id = _com_video(cliente, video)
+    assert cliente.get("/api/estudio/projetos").json()[0]["amostra"] is None
+    assert cliente.get(f"/api/estudio/projetos/{id}/amostra.jpg").status_code == 404
+    previa = projetos.achar(id).pasta / projetos.PREVIA
+    previa.write_bytes(video)
+    endereco = cliente.get("/api/estudio/projetos").json()[0]["amostra"]
+    imagem = cliente.get(endereco)
+    assert imagem.status_code == 200 and imagem.content[:2] == b"\xff\xd8"
+    guardada = previa.with_name(".amostra.jpg")
+    os.utime(guardada, (1, 1))
+    assert cliente.get(endereco).status_code == 200 and guardada.stat().st_mtime > 1
+
+
+def test_um_video_de_uma_skill_que_saiu_do_programa_ainda_abre(painel, video, monkeypatch):
+    cliente = painel()
+    id = _com_video(cliente, video)
+    proposta.propor(projetos.achar(id))
+
+    def sumiu(skill):
+        raise registro.ErroSkill(f"a Skill {skill} não existe")
+
+    monkeypatch.setattr(registro, "achar", sumiu)
+    aberto = cliente.get(f"/api/estudio/projetos/{id}")
+    assert aberto.status_code == 200 and aberto.json()["linha"] and aberto.json()["em_dia"]
+    recusado = cliente.post(f"/api/estudio/projetos/{id}/fazer/agora", json={"faz": "previa"})
+    assert recusado.status_code == 422 and "não existe" in recusado.json()["detail"]
+    assert cliente.delete(f"/api/estudio/projetos/{id}").status_code == 200

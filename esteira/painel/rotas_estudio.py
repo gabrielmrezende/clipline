@@ -21,7 +21,7 @@ from esteira.estudio import conferir_linha, cor, entrega, letreiro, linha as mod
 from esteira.estudio import projeto as projetos, proposta, registro, renderizar
 from esteira.estudio.linha import ErroLinha, como_dict
 from esteira.estudio_comandos import como_dict as skill_em_dict
-from esteira.midia import ErroMidia
+from esteira.midia import ErroMidia, executar_ffmpeg
 from esteira.painel.estudio import ATIVOS, Ocupado, Trabalhos
 
 roteador = APIRouter(prefix="/api/estudio")
@@ -31,6 +31,7 @@ RECEBENDO = ".recebendo"
 FOLGA_NO_DISCO = 2 * 1024**3
 SERVIDOS = re.compile(r"midias/[^/\\]+|versoes/[a-z0-9_-]+\.mp4|previa\.mp4|video\.mp4|capa\.jpg|creditos\.txt")
 MAIOR_QUADRO = 1080
+AMOSTRA = ".amostra.jpg"
 _TRAVAS: dict[str, threading.Lock] = {}
 _TRAVA_DAS_TRAVAS = threading.Lock()
 
@@ -54,7 +55,9 @@ def _projeto(identificador: str) -> projetos.Projeto:
 
 def _recusar(erro: Exception) -> HTTPException:
     frase = str(erro)
-    return HTTPException(422, frase[:1].upper() + frase[1:] + ("" if frase.endswith((".", "!", "?", ")")) else "."))
+    if "." not in frase.split(" ", 1)[0]:  # o nome de um arquivo fica como é
+        frase = frase[:1].upper() + frase[1:]
+    return HTTPException(422, frase + ("" if frase.endswith((".", "!", "?", ")")) else "."))
 
 
 def _parado(requisicao: Request, projeto: projetos.Projeto) -> None:
@@ -167,7 +170,8 @@ def _resumo(requisicao: Request, p: projetos.Projeto) -> dict:
     trabalho = _trabalhos(requisicao).ver(p.id)
     return {
         "id": p.id, "nome": p.nome, "skill": p.skill, "preset": p.preset, "formato": p.formato, "criado": p.criado,
-        "capa": _marca(p, entrega.CAPA), "video": _marca(p, projetos.FINAL), "amostra": _marca(p, projetos.PREVIA),
+        "capa": _marca(p, entrega.CAPA), "video": _marca(p, projetos.FINAL),
+        "amostra": (_marca(p, projetos.PREVIA) or "").replace(f"arquivo/{projetos.PREVIA}", "amostra.jpg") or None,
         "etapa": _etapa(p), "trabalho": _trabalho(trabalho)}
 
 
@@ -190,11 +194,15 @@ def _trabalho(trabalho) -> dict | None:
 
 def _inteiro(requisicao: Request, p: projetos.Projeto) -> dict:
     plano = proposta.ler_plano(p)
+    try:
+        faltas, em_dia = projetos.faltas(p), proposta.em_dia(p)
+    except registro.ErroSkill:  # a Skill saiu do programa: o vídeo ainda abre, para ver, baixar e apagar
+        faltas, em_dia = [], True
     saida = _resumo(requisicao, p) | {
-        "idioma": p.idioma, "pedido": p.pedido, "ajustes": dict(p.ajustes), "faltas": projetos.faltas(p),
+        "idioma": p.idioma, "pedido": p.pedido, "ajustes": dict(p.ajustes), "faltas": faltas,
         "materiais": [{"papel": m.papel, "arquivo": m.arquivo, "nome": m.nome, "tipo": m.tipo, "url": _marca(p, m.arquivo),
                        "texto": _texto(p, m) if m.tipo == "texto" else None} for m in p.materiais],
-        "em_dia": proposta.em_dia(p), "origem": plano.get("origem", ""), "avisos": plano.get("avisos", []), "creditos": plano.get("creditos", []),
+        "em_dia": em_dia, "origem": plano.get("origem", ""), "avisos": plano.get("avisos", []), "creditos": plano.get("creditos", []),
         "linha": None, "decisoes": [], "problemas": [], "perdidas": [], "pode_desfazer": False, "pode_refazer": False,
         "previa": None, "pronto": None, "versoes": [
             {"preset": f.stem, "url": _marca(p, f"{entrega.VERSOES}/{f.name}")} for f in sorted((p.pasta / entrega.VERSOES).glob("*.mp4"))]}
@@ -389,6 +397,24 @@ def arquivo(id: str, nome: str, baixar: bool = False) -> FileResponse:
     return FileResponse(caminho, headers={"Cache-Control": "no-cache"}, **extra)
 
 
+@roteador.get("/projetos/{id}/amostra.jpg")
+def amostra(id: str) -> FileResponse:
+    """A capa de um vídeo que ainda não foi exportado: um quadro da prévia, guardado até ela mudar. O celular não mostra
+    quadro nenhum de um vídeo que ninguém tocou."""
+    p = _projeto(id)
+    previa, guardada = p.pasta / projetos.PREVIA, caminhos.garantir_escrita(p.pasta / AMOSTRA, base_extra=p.pasta)
+    if not previa.is_file():
+        raise HTTPException(404, "Este vídeo ainda não tem prévia.")
+    with _trava(f"{id}/{AMOSTRA}"):
+        if not guardada.is_file() or guardada.stat().st_mtime < previa.stat().st_mtime:
+            try:
+                # Um instante depois do começo: o primeiro quadro costuma ser o mais vazio.
+                executar_ffmpeg(["-y", "-ss", "0.6", "-i", str(previa), "-frames:v", "1", "-vf", "scale=360:-2", "-q:v", "4", str(guardada)])
+            except ErroMidia as erro:
+                raise _recusar(erro) from None
+    return FileResponse(guardada, media_type="image/jpeg", headers={"Cache-Control": "max-age=3600"})
+
+
 # --- a edição -------------------------------------------------------------------------------------------------------------
 
 
@@ -450,7 +476,10 @@ def _pedir(requisicao: Request, p: projetos.Projeto, faz: str, opcoes: tuple[str
 @roteador.post("/projetos/{id}/fazer/agora", status_code=202)
 def fazer(requisicao: Request, id: str, pedido: Pedido) -> dict:
     p = _projeto(id)
-    skill = registro.achar(p.skill)
+    try:
+        skill = registro.achar(p.skill)
+    except registro.ErroSkill as erro:
+        raise _recusar(erro) from None
     if estranhos := [x for x in pedido.presets if x not in {q.id for q in skill.presets}]:
         raise HTTPException(422, f"O preset {estranhos[0]} não existe nesta Skill.")
     opcoes = tuple(parte for x in pedido.presets for parte in ("--versao", x)) if pedido.faz == "versoes" else ()

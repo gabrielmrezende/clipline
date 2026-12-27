@@ -85,7 +85,7 @@ def tipo_do_arquivo(arquivo: Path) -> tuple[str, Medidas | None]:
     try:
         medidas = medir(arquivo)
     except ErroMidia as erro:
-        raise ErroProjeto(f"{arquivo.name} não abre: está incompleto ou não é vídeo, foto nem som. ({str(erro)[-160:]})") from None
+        raise ErroProjeto(f"{arquivo.name} não abre: está incompleto ou não é vídeo, foto nem som.") from erro
     if medidas.parada:
         return "imagem", medidas
     if medidas.largura and medidas.altura:
