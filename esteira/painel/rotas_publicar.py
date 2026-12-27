@@ -8,7 +8,7 @@ Legenda: troca o texto das telas no montagem.json; o dono monta o corte de novo 
 """
 
 import hashlib
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 
@@ -16,13 +16,14 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from esteira import config
 from esteira.caminhos import garantir_escrita
 from esteira.cortar import TRABALHO
 from esteira.legenda import escrever_srt
 from esteira.painel.fila import PedidoAtivo
 from esteira.painel.rotas import _TRAVA_GRAVACAO, _pasta_do_corte
 from esteira.painel.troca_musica import Resultado
-from esteira.publicar.agendar import FUSO, REDES, ErroAgendar, confirmar, preparar_pedido, resumo
+from esteira.publicar.agendar import REDES, ErroAgendar, confirmar, no_horario_do_canal, preparar_pedido, resumo
 from esteira.publicar.config import ler_modos
 from esteira.publicar.fila import Ocupado, achar, gravar_fila, ler_fila, trava
 from esteira.publicar.rodar import TRAVA
@@ -57,7 +58,7 @@ def _marca(texto: str) -> str:
 
 def _agora(requisicao: Request) -> datetime:
     agora = getattr(requisicao.app.state, "agora_publicar", None)
-    return agora() if agora else datetime.now(FUSO)
+    return agora() if agora else datetime.now(timezone.utc)
 
 
 def _modos(requisicao: Request) -> dict:
@@ -86,14 +87,16 @@ def _itens(pasta: Path, n: int) -> list[dict]:
         itens = ler_fila(pasta)
     except (OSError, ValueError, KeyError, TypeError):
         return []
-    campos = ("rede", "data", "estado", "link", "erro", "tentativas")
-    return [{c: getattr(i, c) for c in campos} for i in itens if i.numero == n and i.estado != "cancelado"]
+    campos = ("rede", "estado", "link", "erro", "tentativas")
+    return [{**{c: getattr(i, c) for c in campos}, "data": no_horario_do_canal(i.data).isoformat()}
+            for i in itens if i.numero == n and i.estado != "cancelado"]
 
 
 @roteador.get("/episodios/{ep}/cortes/{n}/publicacao")
 def publicacao(ep: str, n: int, requisicao: Request) -> dict:
     pasta, bloco = _pasta_do_corte(requisicao, ep, n)
-    return {"itens": _itens(pasta, n), "redes": bloco.redes, "data": bloco.data, "modos": _modos(requisicao)}
+    return {"itens": _itens(pasta, n), "redes": bloco.redes, "data": bloco.data, "modos": _modos(requisicao),
+            "fuso": config.cidade_do_canal()}
 
 
 @roteador.post("/episodios/{ep}/cortes/{n}/publicacao/resumo")

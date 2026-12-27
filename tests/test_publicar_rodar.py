@@ -4,12 +4,12 @@ from datetime import datetime, timedelta
 import pytest
 
 from esteira.publicar import fila, rodar
-from esteira.publicar.agendar import FUSO
 from esteira.publicar.credenciais import ErroConexao
 from esteira.publicar.fila import Item, gravar_fila, ler_fila, trava
 from esteira.publicar.envio import assinatura
 from esteira.publicar.http import ErroIncerto, ErroRede, Resultado
 from esteira.publicar.rodar import rodar_episodio, rodar_tudo
+from tests.auxiliares_publicar import FUSO
 from tests.test_publicar_agendar import RedeFalsa
 from tests.test_publicar_post import POST_CORTE_1
 

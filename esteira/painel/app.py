@@ -12,9 +12,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from esteira import render, wikimedia
+from esteira import config, render, wikimedia
 from esteira import rede as modulo_rede
 from esteira.caminhos import CONTEXTO, MUSICAS, EscritaProibida
+from esteira.fuso import ErroFuso
 from esteira.imagens_ia import chaves
 from esteira.imagens_ia import config as config_imagens
 from esteira.imagens_ia.provedor import Provedor
@@ -40,6 +41,14 @@ from esteira.painel.troca_trecho import recuperar_trechos_interrompidos
 ESPERA_AO_DESLIGAR = 120  # segundos esperando a montagem atual quando o painel fecha
 
 
+def _relogio_do_canal() -> datetime:
+    """A hora no fuso do canal, sem o fuso: as datas do aprovados.json são escritas assim."""
+    try:
+        return config.agora_do_canal().replace(tzinfo=None)
+    except ErroFuso:  # falta o tzdata; quem publica recebe a mensagem, a lista de episódios continua abrindo
+        return datetime.now()
+
+
 def _montar_real(pasta: Path, numero: int) -> str:
     return montar_episodio(pasta, numeros={numero}, forcar=True).get(numero, f"erro: corte {numero} não montado")
 
@@ -55,7 +64,7 @@ def criar_app(
     rede: bool = False,
     cofre: Cofre | None = None,
     relogio: Callable[[], float] = time.time,
-    agora: Callable[[], datetime] = datetime.now,
+    agora: Callable[[], datetime] = _relogio_do_canal,
     estatico: Path | None = None,
     hosts: list[str] | None = None,
     fila: Fila | None = None,
@@ -140,6 +149,10 @@ def criar_app(
     @app.exception_handler(EscritaProibida)
     async def _escrita_proibida(_requisicao, erro: EscritaProibida) -> JSONResponse:
         return JSONResponse({"detail": f"Escrita não permitida: {erro}"}, status_code=403)
+
+    @app.exception_handler(ErroFuso)
+    async def _fuso(_requisicao, erro: ErroFuso) -> JSONResponse:
+        return JSONResponse({"detail": f"Fuso do canal: {erro}."}, status_code=422)
 
     app.include_router(roteador)
     app.include_router(roteador_musica)

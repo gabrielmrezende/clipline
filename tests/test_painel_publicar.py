@@ -7,11 +7,11 @@ from fastapi.testclient import TestClient
 
 from esteira.modelos import Corte, Cue
 from esteira.painel.app import criar_app
-from esteira.publicar.agendar import FUSO
 from esteira.publicar.http import Resultado
 from esteira.receita import Musica, Receita, gravar_receita, ler_receita
 from tests.auxiliares import gerar_video_teste
 from tests.auxiliares_painel import criar_episodio
+from tests.auxiliares_publicar import FUSO
 
 CREDITO = "Música: Ice Flow — Kevin MacLeod (incompetech.com), licença CC BY 4.0"
 AGORA = datetime(2026, 11, 1, 10, 0, tzinfo=FUSO)

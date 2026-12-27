@@ -6,6 +6,20 @@ em cada sistema, como conferir, como remover e onde fica o registro.
 
 O fluxo de agendar (resumo, `--confirmar`, painel) está em [`operacao.md`](operacao.md).
 
+## Fuso horário
+
+As datas de publicação valem no fuso do canal: `[canal] fuso`, no `clipline.toml` (ver
+[`configuracao.md`](configuracao.md)). Sem a chave, é o de Brasília. O resumo, o painel e a fila dizem a cidade.
+
+Onde há horário de verão, duas horas do ano são especiais:
+
+- **A hora que não existe** (o relógio pula de 2:00 para 3:00): o agendamento recusa e diz a hora que vale no lugar.
+- **A hora que acontece duas vezes** (o relógio volta de 2:00 para 1:00): vale a primeira, e o resumo diz "antes de o
+  relógio atrasar".
+
+Cada item da fila guarda o momento exato, com o deslocamento do dia (`2026-11-08T18:00:00-03:00`). Trocar o fuso do canal
+não muda quando ele sai, só o relógio em que ele aparece.
+
 ## Instalar e remover
 
 Sem `--confirmar`, os dois comandos só mostram o que vão fazer: arquivos, conteúdo e comandos.

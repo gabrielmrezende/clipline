@@ -11,6 +11,7 @@ pillow==13.0.0
 pytest==9.2.0
 pytest-xdist==3.8.0
 ruff==0.17.6
+tzdata==2026.6; platform_system == "Windows"
 uvicorn==0.54.0
 # Extras opcionais (entrada, mcp e ia): sem eles, os testes que os usam são pulados.
 anthropic==2.14.0

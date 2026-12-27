@@ -407,6 +407,7 @@ export interface Publicacao {
   redes: string[];
   data: string;
   modos: Record<string, string>;
+  fuso: string; // a cidade do fuso do canal: "Brasília", "Nova York"
 }
 
 export interface ResumoPublicacao {

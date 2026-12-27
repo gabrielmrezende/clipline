@@ -9,7 +9,7 @@ from esteira import config
 from esteira.caminhos import AUTOMACAO, CORTES
 from esteira.publicar import agendador, registro
 from esteira.publicar.agendador import ErroTarefa
-from esteira.publicar.agendar import FUSO, REDES, ErroAgendar, confirmar, preparar_pedido, resumo
+from esteira.publicar.agendar import REDES, ErroAgendar, confirmar, no_horario_do_canal, preparar_pedido, resumo
 from esteira.publicar.config import ler_modos
 from esteira.publicar.fila import Ocupado, achar, gravar_fila, ler_fila, trava
 from esteira.publicar.rodar import TRAVA, _redes_reais, _relato, rodar_tudo
@@ -59,7 +59,7 @@ def conectar(args) -> int:
 
 
 def agendar(args) -> int:
-    pedido = preparar_pedido(Path(args.pasta), args.numero, args.data, _redes(args.redes), datetime.now(FUSO))
+    pedido = preparar_pedido(Path(args.pasta), args.numero, args.data, _redes(args.redes), config.agora_do_canal())
     modos = ler_modos()
     if not args.confirmar:
         print(resumo(pedido, modos))
@@ -80,8 +80,8 @@ def mostrar_fila(args) -> int:
         if not itens:
             continue
         print(pasta.name)
-        for i in sorted(itens, key=lambda i: (i.data, i.numero, i.rede)):
-            quando = datetime.fromisoformat(i.data).strftime("%d/%m %H:%M")
+        for i in sorted(itens, key=lambda i: (datetime.fromisoformat(i.data), i.numero, i.rede)):
+            quando = no_horario_do_canal(i.data).strftime("%d/%m %H:%M")
             partes = [f"  {i.numero:02d} {i.rede:<9}", quando, i.estado]
             partes += [x for x in (i.link, i.erro) if x]
             print("  ".join(partes))
@@ -199,7 +199,7 @@ def registrar(comandos_cli) -> None:
     c = acoes.add_parser("agendar")
     c.add_argument("pasta")
     c.add_argument("--numero", type=int, required=True)
-    c.add_argument("--data", required=True, help="AAAA-MM-DD HH:MM, horário de Brasília")
+    c.add_argument("--data", required=True, help="AAAA-MM-DD HH:MM, no fuso do canal ([canal] fuso; sem ele, Brasília)")
     c.add_argument("--redes", help="ex.: youtube,instagram (padrão: as três)")
     c.add_argument("--confirmar", action="store_true")
     c.set_defaults(funcao=_seguro(agendar))

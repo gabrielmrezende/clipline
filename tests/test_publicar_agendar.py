@@ -6,12 +6,12 @@ import pytest
 
 from esteira.midia import Midia
 from esteira.publicar import agendar, fila
-from esteira.publicar.agendar import FUSO, ErroAgendar, confirmar, ler_data, preparar_pedido, resumo
+from esteira.publicar.agendar import ErroAgendar, confirmar, ler_data, preparar_pedido, resumo
 from esteira.publicar.config import ler_modos
 from esteira.publicar.credenciais import ErroConexao
 from esteira.publicar.fila import Item, gravar_fila, ler_fila
 from esteira.publicar.http import ErroRede, Resultado
-from tests.auxiliares_publicar import CREDITO
+from tests.auxiliares_publicar import CREDITO, FUSO
 from tests.test_publicar_post import POST_CORTE_1
 
 AGORA = datetime(2026, 11, 6, 12, 0, tzinfo=FUSO)

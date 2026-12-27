@@ -218,7 +218,7 @@ recarregar.
 
 O bloco **Publicar** faz o mesmo que `publicar agendar`, sem terminal:
 
-1. Escolha a data (horário de Brasília) e as redes.
+1. Escolha a data e as redes. A hora é a do fuso do canal, e o rótulo do campo diz a cidade.
 2. Clique em `Ver o resumo`. Se faltar algo (vídeo final, crédito, aviso de IA), o painel lista o que corrigir.
 3. Confira o resumo e clique em `Confirmar o agendamento`. O painel só aceita o resumo exato que você viu: se o vídeo,
    o texto ou a data mudaram, ele pede para ver de novo.

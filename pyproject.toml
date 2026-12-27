@@ -19,6 +19,7 @@ dependencies = [
     "nvidia-cublas-cu12; platform_system != 'Darwin'",
     "nvidia-cudnn-cu12; platform_system != 'Darwin'",
     "keyring",
+    "tzdata; platform_system == 'Windows'",  # a lista de fusos do mundo; o Linux e o macOS já têm a deles
 ]
 
 [project.scripts]

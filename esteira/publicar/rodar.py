@@ -1,9 +1,8 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from esteira.caminhos import AUTOMACAO, CORTES
 from esteira.cortar import ler_aprovados, pasta_do_corte
-from esteira.publicar.agendar import FUSO
 from esteira.publicar.config import ler_modos
 from esteira.publicar.envio import MAX_TENTATIVAS, assinatura, enviar
 from esteira.publicar.fila import ARQUIVO, Item, Ocupado, gravar_fila, ler_fila, trava
@@ -82,7 +81,7 @@ def _redes_reais() -> dict:
 
 def rodar_tudo(base: Path = CORTES, agora: datetime | None = None, redes_api: dict | None = None,
                caminho_trava: Path = TRAVA, modos: dict | None = None) -> list[str]:
-    agora = agora or datetime.now(FUSO)
+    agora = agora or datetime.now(timezone.utc)
     try:
         with trava(caminho_trava):
             modos = modos or ler_modos()

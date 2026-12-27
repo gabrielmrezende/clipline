@@ -10,15 +10,17 @@ function resposta(corpo: unknown, status = 200) {
 
 let posts: { url: string; corpo: Record<string, unknown> }[];
 let resumoStatus: number;
+let fuso: string;
 
 beforeEach(() => {
   posts = [];
   resumoStatus = 200;
+  fuso = "Brasília";
   vi.stubGlobal(
     "fetch",
     vi.fn((url: string, init?: RequestInit) => {
       if (url === `${BASE}/publicacao` && !init?.method) {
-        return resposta({ itens: [], redes: ["youtube", "tiktok"], data: "2026-11-08 18:00", modos: {} });
+        return resposta({ itens: [], redes: ["youtube", "tiktok"], data: "2026-11-08 18:00", modos: {}, fuso });
       }
       const corpo = init?.body ? JSON.parse(String(init.body)) : {};
       posts.push({ url, corpo });
