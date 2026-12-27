@@ -16,6 +16,7 @@ LOG = caminhos.AUTOMACAO / "logs" / "vigiar.log"
 EXECUTAR = agendador.executar_no_sistema
 CASA: Path | None = None
 DEPENDENCIAS = vigia.Dependencias
+NOMES_DOS_MOTORES = {"claude": "Claude Code", "codex": "Codex"}
 SEM_YTDLP = "Falta o yt-dlp, que lê a lista do canal. Instale: {python} -m pip install -e \".[entrada]\""
 
 
@@ -50,7 +51,7 @@ def _explicacao() -> list[str]:
     canais = "\n".join(f"    {c}" for c in ajustes.auto_canais)
     motor = vigia.escolher_motor().nome
     quem = ("  Não achei o Claude Code nem o Codex: a vigia vai baixar e transcrever, e deixar a escolha para você."
-            if motor == "sessao" else f"  Quem escolhe os trechos é o {motor}, com a sua conta: cada episódio gasta do limite dela.")
+            if motor == "sessao" else f"  Quem escolhe os trechos é o {NOMES_DOS_MOTORES[motor]}, com a sua conta: cada episódio gasta do limite dela.")
     dias = "1 episódio" if ajustes.vigia_por_dia == 1 else f"{ajustes.vigia_por_dia} episódios"
     return ["Com a vigia ligada, de hora em hora este computador olha estes canais:", canais,
             f"  Só entra vídeo publicado depois de ligar, com {ajustes.vigia_minimo_minutos} minutos ou mais. Até {dias} por dia.",
