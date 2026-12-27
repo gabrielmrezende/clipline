@@ -654,6 +654,8 @@ export interface CorteDaFita {
   /** De 0 a 10, a média das notas que o agente deu ao escolher o trecho; null num corte escolhido à mão. */
   nota: number | null;
   porque: string;
+  /** Por que o corte precisa de revisão, numa frase; vazio se passou ou se você já aprovou. */
+  revisao?: string;
 }
 
 export type EstadoDoFazer = "na fila" | "fazendo" | "parando" | "esperando" | "pronto" | "parado" | "erro" | "interrompido";

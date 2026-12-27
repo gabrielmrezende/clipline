@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from esteira.caminhos import garantir_escrita, gravar_atomico
+from esteira.conferencia import ler_relatorio
 from esteira.cortar import (
     CORTE_MP4,
     IMAGENS_SUGERIDAS,
@@ -36,6 +37,7 @@ class BlocoRevisao:
     tem_guia: bool = False
     erro: str | None = None
     video_final_desatualizado: bool = False
+    revisao: str = ""  # por que o corte precisa de revisão, numa frase; vazio se passou ou ainda não foi conferido
 
 
 def redes_do_corte(corte: Corte) -> list[str]:
@@ -146,6 +148,8 @@ def _bloco(pasta: Path, corte: Corte, palavras: list[Palavra], nomes: dict[int, 
         return bloco
     musica = receita.musica if receita else None
     bloco.musica = (musica.titulo or Path(musica.arquivo).name) if musica else None
+    relatorio = ler_relatorio(destino)
+    bloco.revisao = relatorio.revisao if relatorio else ""
     bloco.alertas = alertas + ([alerta_geral] if alerta_geral else []) + nomes.get(corte.numero, [])
     bloco.video_final = video_final
     bloco.video_final_desatualizado = desatualizado
@@ -164,6 +168,8 @@ def _linhas_do_bloco(bloco: BlocoRevisao) -> list[str]:
     linhas = [f"## {bloco.numero}. {bloco.titulo}"]
     if bloco.erro:
         return linhas + [f"Erro: {bloco.erro}", ""]
+    if bloco.revisao:
+        linhas.append(f"**Precisa de revisão:** {bloco.revisao}")
     redes = "YouTube, TikTok e Instagram" if "instagram" in bloco.redes else "YouTube e TikTok"
     if bloco.tem_guia:
         linha_guia = f"Guia de imagens: [guia.md]({bloco.pasta}/{IMAGENS_SUGERIDAS}/guia.md)"

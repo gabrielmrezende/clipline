@@ -19,7 +19,9 @@ from esteira.cartao import GANCHO_MAXIMO
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.creditos import atualizar as atualizar_creditos
 from esteira.falantes import palavras_do_intervalo
-from esteira.fazer import ENQUADRAMENTO, IDADE_DA_TRAVA, TRAVA, Andamento, Dependencias, Opcoes, Rodada, completar_imagens, separar_capas
+from esteira.fazer import (
+    ENQUADRAMENTO, IDADE_DA_TRAVA, TRAVA, Andamento, Dependencias, Opcoes, Rodada, anotar_conferencia, completar_imagens, separar_capas,
+)
 from esteira.fluxo_imagens import chave_momento
 from esteira.imagens_no_video import no_corte
 from esteira.midia import ErroMidia
@@ -362,7 +364,9 @@ def aplicar(
 def _conferir_de_novo(r: Rodada, numero: int) -> list[str]:
     """Só avisa: consertar sozinho aqui poderia desfazer o que a pessoa acabou de pedir."""
     try:
-        return r.deps.conferir(r.pasta, numero).avisos
+        relatorio = r.deps.conferir(r.pasta, numero)
+        anotar_conferencia(r.pasta, relatorio)
+        return relatorio.avisos
     except (ErroMidia, OSError, ValueError, KeyError, TypeError, RuntimeError) as erro:
         return [f"não deu para conferir: {erro}"]
 

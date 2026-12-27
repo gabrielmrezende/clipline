@@ -6,7 +6,13 @@ import pytest
 
 from esteira import autoria, consertos
 from esteira.conferencia import AVISO, FALHA, OK, PULADO, ARQUIVO, Item, Relatorio, como_dict, marca_do_video
-from esteira.receita import ler_receita
+from esteira.conferir_quadro import donos_do_plano
+from esteira.leitura import QuemOnde
+from esteira.modelos import Corte, Palavra
+from esteira.planos import Plano
+from esteira.quadro import INTEIRO, Fonte, disposicao
+from esteira.quem_fala import Fala
+from esteira.receita import Receita, ler_receita
 from tests.test_fazer import mundo, videos  # noqa: F401
 
 
@@ -158,6 +164,48 @@ def test_mudar_so_a_imagem_nao_e_julgado_pelo_som():
     """O Whisper ouve um pouco diferente a cada vez: isso não pode derrubar um conserto que só mexeu no enquadramento."""
     ouvido = Item("palavras", FALHA, "não se ouve \"its all part of\"")
     assert consertos.comparar(_rel(LEGENDA_NO_ROSTO), _rel(ouvido), consertos.SOM)[0] is True
+
+
+# --- o que o agente viu ao olhar o corte pronto -----------------------------------------------------------------------
+
+
+def _mesa(*falas):
+    lugares = {"P1": (0.25, 0.4, 0.08, 0.16), "P2": (0.75, 0.4, 0.08, 0.16)}
+    return QuemOnde([Fala(a, b, p, 0.9) for a, b, p in falas], {p: [[t * 0.5, *lugar] for t in range(20)] for p, lugar in lugares.items()})
+
+
+def _no(pessoa, x):
+    return Plano(0.0, 10.0, x, 0.4, 1.0, None, [{"quadro": "cheio", "pessoa": pessoa, "rosto": [x, 0.4, 0.08, 0.16]}])
+
+
+def test_pessoa_errada_leva_o_plano_para_quem_fala_ou_abre_a_imagem():
+    fonte = Fonte(1920, 1080)
+    quem = _mesa((0.0, 9.0, "P1"), (9.0, 10.0, "P2"))
+    errado = consertos.plano_para_quem_olhou(_no("P2", 0.75), quem, fonte, 1240)
+    assert donos_do_plano(quem, errado, fonte, 1240) in ({"P1"}, None)
+    # pela medida, a pessoa já era a certa: alguém está enganado, e a imagem inteira serve aos dois
+    aberto = consertos.plano_para_quem_olhou(_no("P1", 0.25), quem, fonte, 1240)
+    assert disposicao(aberto) == INTEIRO and (aberto.inicio, aberto.fim) == (0.0, 10.0)
+    assert consertos.plano_para_quem_olhou(aberto, quem, fonte, 1240) == aberto  # já mostra todos: não há o que fazer
+    assert consertos.plano_para_quem_olhou(_no("P1", 0.25), quem, Fonte(1080, 1920), 1240) == _no("P1", 0.25)
+
+
+def test_a_reclamacao_so_mexe_no_plano_daquele_segundo(tmp_path):
+    planos = [Plano(100.0, 105.0, 0.2, 0.5, 1.0), Plano(105.0, 110.0, 0.8, 0.5, 1.0)]
+    receita = Receita(faixas=[(100.0, 103.0), (104.0, 110.0)], planos=planos, legenda=[], musica=None)
+    assert consertos.planos_nos_instantes(tmp_path, receita, [], [1.0]) == {100.0}
+    assert consertos.planos_nos_instantes(tmp_path, receita, [], [4.5]) == {105.0}  # um segundo saiu do meio
+    assert consertos.planos_nos_instantes(tmp_path, receita, [], [3.5, 8.0]) == {100.0, 105.0}
+
+
+def test_frase_pela_metade_vai_ate_o_proximo_ponto():
+    palavras = [Palavra(t, i, i + 0.4) for i, t in enumerate("Um dois três. Quatro cinco. Seis sete oito nove. Dez.".split())]
+    corte = Corte(1, "x", 3.0, 4.4, "leve", "", [])
+    assert consertos.frase_inteira(palavras, corte, True, 1.0, 20.0) == (3.0, 8.4)
+    assert consertos.frase_inteira(palavras, corte, False, 1.0, 20.0) == (0.0, 4.4)
+    assert consertos.frase_inteira(palavras, corte, True, 1.0, 5.0) is None  # não cabe
+    no_meio = Corte(1, "x", 3.4, 7.4, "leve", "", [])
+    assert consertos.frase_inteira(palavras, no_meio, True, 1.0, 20.0) == (3.0, 8.4)  # primeiro, as fronteiras que já se sabem
 
 
 # --- voltar atrás ---------------------------------------------------------------------------------------------------

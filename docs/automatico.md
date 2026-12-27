@@ -23,7 +23,7 @@ O alvo pode ser um link, um arquivo de vídeo ou a pasta de um episódio já com
 | Conferir limites das redes, crédito da música, formato | esteira |
 | Montar e pôr o crédito das fotos do vídeo no fim dos três textos | esteira |
 | [Conferir cada corte](conferencia.md) e consertar o que der, no máximo duas vezes | esteira |
-| Olhar cada corte pronto e tirar a imagem que não combina com a fala | Claude ou Codex |
+| Olhar cada corte pronto, tirar a imagem que não combina com a fala e apontar o que está errado | Claude ou Codex |
 | Separar três quadros de cada corte para você escolher a [capa](publicacao.md#capa) | esteira |
 
 - **Rodar de novo continua de onde parou.** Cada passo olha o que já está pronto.
@@ -35,8 +35,9 @@ O alvo pode ser um link, um arquivo de vídeo ou a pasta de um episódio já com
 - **O que você mudou fica como está.** Se você editou a legenda, trocou uma foto, aprovou ou agendou, a esteira não
   mexe mais naquele corte.
 - **Alguém olha antes de você.** O agente recebe doze quadros do vídeo pronto, com a fala de cada um. A imagem que ele
-  reprova sai e o corte é montado de novo; o resto do que ele estranhou vira aviso com o minuto. Ele só tira: não põe
-  imagem, não muda texto nem trecho. É uma pergunta a mais por corte; para desligar, `olhar = false`.
+  reprova sai e o corte é montado de novo. Um [problema grave](conferencia.md#o-que-o-agente-vê) a esteira tenta consertar
+  uma vez, e o agente olha de novo; se continua, o corte aparece como **precisa de revisão**, com o motivo. O resto vira
+  aviso com o minuto. É uma pergunta a mais por corte (duas, se houve conserto); para desligar, `olhar = false`.
 - Sem o extra `vozes-locais` (nem o pyannote), o enquadramento segue o rosto que aparece, sem separar as vozes.
 
 Opções: `--quantos 5`, `--sobre "impostos e pão"`, `--quadro "Meu Podcast"`, `--numero 12`, `--convidado "Nome"`,
@@ -124,7 +125,8 @@ O comando para com código 3 e lista perguntas em `<episódio>/agente/`. Para ca
 grava **só o JSON pedido** em `<nome>.resposta.json` e roda o `fazer` de novo. São quatro paradas: os cortes, as imagens
 e textos de cada corte, as fotos (olhando as folhas de miniaturas) e o olhar final (a folha do corte pronto). Com
 `[imagens] busca = "conferida"` há mais uma, o último olhar nas fotos já montadas (`NN-quadros`), e outra quando nenhuma
-foto serviu na primeira procura (`NN-fotos-2`). Resposta que não passa na conferência volta com o motivo no fim do pedido.
+foto serviu na primeira procura (`NN-fotos-2`). O corte com problema grave que a esteira consertou volta para um segundo
+olhar (`NN-olhar-de-novo`). Resposta que não passa na conferência volta com o motivo no fim do pedido.
 
 Códigos de saída: `0` pronto, `3` esperando respostas, `1` parado ou com erro (a mensagem diz o que fazer).
 

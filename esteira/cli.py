@@ -649,7 +649,8 @@ def _aprender_estilo(args) -> int:
 def _mostrar_resultado(resultado) -> None:
     print()
     for numero, corte in sorted(resultado.cortes.items()):
-        print(f"{numero:02d} {corte['titulo']}: {corte['estado']}")
+        estado = "precisa de revisão" if corte.get("revisao") and corte["estado"] == "pronto" else corte["estado"]
+        print(f"{numero:02d} {corte['titulo']}: {estado}")
         for aviso in corte["avisos"]:
             print(f"     {aviso}")
     if resultado.estado not in CODIGOS_DO_FAZER:

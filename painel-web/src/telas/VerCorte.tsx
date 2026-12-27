@@ -376,11 +376,11 @@ function CorteSimples({ ep, n, aoAvancar }: { ep: string; n: string; aoAvancar: 
 
         {conferencia && conferencia.itens.length > 0 && !aprovado && !refazendo ? (
           <section className="ver-olhar" aria-labelledby={`${id}-olhar`}>
-            <h2 id={`${id}-olhar`}>{t.olhar}</h2>
+            <h2 id={`${id}-olhar`}>{conferencia.itens.some((i) => i.grave) ? t.revisar : t.olhar}</h2>
             <ul>
               {conferencia.itens.map((i, k) => (
                 <li key={k} data-grave={i.grave || undefined}>
-                  {i.mensagem}
+                  {i.grave && i.conserto ? `${i.mensagem}. ${t.oQueFazer(i.conserto)}` : i.mensagem}
                   {i.em !== null ? (
                     <button type="button" className="discreto" aria-label={t.irPara(relogio(i.em))} onClick={() => irPara(i.em!)}>
                       {relogio(i.em)}

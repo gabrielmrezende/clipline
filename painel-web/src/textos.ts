@@ -82,7 +82,7 @@ const pt = {
     erros: (n: number) => `${n} com erro`,
     semCortes: "Sem cortes ainda",
   },
-  estados: { "para ver": "Para ver", aprovado: "Aprovado", fazendo: "Fazendo", erro: "Não saiu" } as Record<string, string>,
+  estados: { "para ver": "Para ver", aprovado: "Aprovado", fazendo: "Fazendo", erro: "Não saiu", revisao: "Precisa de revisão" } as Record<string, string>,
   programar: {
     /** `resto`: outros cortes do episódio já estão programados. */
     chamar: (n: number, resto: boolean) =>
@@ -227,6 +227,8 @@ const pt = {
       nenhuma: "Não achei fala neste corte.",
     },
     olhar: "Vale olhar antes de aprovar",
+    revisar: "Precisa de revisão",
+    oQueFazer: (conserto: string) => `O que fazer: ${conserto}.`,
     irPara: (t: string) => `Ir para ${t}`,
     porque: "Por que este trecho",
     nota: (n: string) => `Nota ${n} de 10, dada pelo agente que escolheu`,
@@ -349,7 +351,7 @@ const en: Textos = {
     erros: (n) => `${n} failed`,
     semCortes: "No clips yet",
   },
-  estados: { "para ver": "To watch", aprovado: "Approved", fazendo: "In progress", erro: "Failed" },
+  estados: { "para ver": "To watch", aprovado: "Approved", fazendo: "In progress", erro: "Failed", revisao: "Needs review" },
   programar: {
     chamar: (n, resto) =>
       resto ? (n === 1 ? "Schedule the remaining clip" : `Schedule the ${n} remaining clips`) : n === 1 ? "Schedule the approved clip" : `Schedule the ${n} approved clips`,
@@ -492,6 +494,8 @@ const en: Textos = {
       nenhuma: "I found no speech in this clip.",
     },
     olhar: "Worth a look before you approve",
+    revisar: "Needs review",
+    oQueFazer: (conserto) => `What to do: ${conserto}.`,
     irPara: (t) => `Go to ${t}`,
     porque: "Why this moment",
     nota: (n) => `Scored ${n} out of 10 by the agent that picked it`,

@@ -67,6 +67,22 @@ arquivo nem aviso. Se a luz cai no meio, o corte volta ao que era na próxima ve
 
 O que sobrar aparece nos avisos do corte, com o que você pode pedir em Refazer. Aviso não gera montagem nova.
 
+## O que o agente vê
+
+A medida não sabe quem é a pessoa na tela nem se a legenda diz o que foi dito. Por isso, no fim, o agente olha doze quadros
+do corte pronto (`[automatico] olhar`) e escolhe um tipo para cada problema. Estes são graves:
+
+| Tipo | O que a esteira tenta, uma vez |
+|---|---|
+| Pessoa errada na tela, ou tela vazia | naquele plano, vai para quem mais fala; se a medida já dizia que era essa pessoa, mostra a imagem inteira |
+| Legenda que não se lê | põe um fundo atrás da letra (legenda `caixa`) |
+| Fala cortada | leva o começo ou o fim até a frase inteira |
+| Legenda errada | nada: a esteira não escreve fala. Você corrige na aba da legenda |
+
+Vale a mesma regra: se a versão nova estraga outra coisa, a de antes volta. Se ficou a nova, o agente olha de novo. O que
+continua grave vira **precisa de revisão**, com o motivo em uma frase: no terminal, no `revisao.md`, no `fazer.json`
+(`revisao`), no `trabalho/conferencia.json` e no painel. O corte continua lá para você ver, mudar ou aprovar assim mesmo.
+
 ## A legenda e a área dos aplicativos
 
 O padrão da esteira põe a legenda em 1530 px do topo, embaixo do vídeo. O nome da conta e o texto do post cobrem a tela a

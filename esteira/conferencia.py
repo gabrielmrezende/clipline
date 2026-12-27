@@ -43,6 +43,8 @@ ARQUIVO = "conferencia.json"
 FOLHA = "conferencia.jpg"
 VERSAO = 4
 OK, AVISO, FALHA, PULADO = "ok", "aviso", "falha", "pulado"
+OLHAR = "olhar"  # a chave do que o agente viu; as outras são medidas
+ROTULOS = {OLHAR: "precisa de revisão", FALHA: "não passou na conferência", AVISO: "vale olhar", PULADO: "não conferido"}
 
 LARGURA, ALTURA, FPS = 1080, 1920, 30
 ALVO_LUFS = -14.0
@@ -107,8 +109,15 @@ class Relatorio:
     @property
     def avisos(self) -> list[str]:
         """Para a lista de avisos do corte: as falhas primeiro. O que não foi medido também aparece."""
-        partes = {FALHA: "não passou na conferência", AVISO: "vale olhar", PULADO: "não conferido"}
-        return [f"{rotulo}: {i.mensagem}" for estado, rotulo in partes.items() for i in self.de(estado)]
+        return [f"{ROTULOS[OLHAR if i.chave == OLHAR else estado]}: {i.mensagem}"
+                for estado in (FALHA, AVISO, PULADO) for i in self.de(estado)]
+
+    @property
+    def revisao(self) -> str:
+        """Por que a pessoa precisa rever este corte, numa frase; "" se ele passou. O que o agente viu na tela diz mais do
+        que uma medida, e vem na frente."""
+        falhas = sorted(self.de(FALHA), key=lambda i: i.chave != OLHAR)
+        return falhas[0].mensagem if falhas else ""
 
 
 def como_dict(relatorio: Relatorio) -> dict:
@@ -131,6 +140,31 @@ def ler_relatorio(destino: Path) -> Relatorio | None:
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
     return relatorio if (relatorio.versao, relatorio.video) == (VERSAO, atual) else None
+
+
+def _do_olhar(destino: Path) -> list[Item]:
+    """O que o agente achou grave ao olhar este mesmo corte.mp4 (`olhar.py`)."""
+    try:
+        dados = json.loads((Path(destino) / TRABALHO / "olhar.json").read_text("utf-8"))
+        if dados["video"] != marca_do_video(Path(destino) / CORTE_MP4):
+            return []
+        return [Item(OLHAR, FALHA, g["mensagem"], g["conserto"], g["em"]) for g in dados.get("graves") or []]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
+def juntar_o_olhar(destino: Path) -> Relatorio | None:
+    """A conferência deste vídeo com o que o agente achou, gravada de novo. None: ele ainda não foi conferido."""
+    relatorio = ler_relatorio(destino)
+    if relatorio is not None:
+        relatorio.itens = [i for i in relatorio.itens if i.chave != OLHAR] + _do_olhar(destino)
+        _gravar(destino, relatorio)
+    return relatorio
+
+
+def _gravar(destino: Path, relatorio: Relatorio) -> None:
+    caminhos.gravar_atomico(Path(destino) / TRABALHO / ARQUIVO, json.dumps(como_dict(relatorio), ensure_ascii=False, indent=2) + "\n",
+                            newline="\n")
 
 
 def _tempo(segundos: float) -> str:
@@ -807,13 +841,14 @@ def conferir_corte(
     _isolado(itens, "gancho", lambda: julgar_gancho(receita.legenda, idioma))
     _isolado(itens, "ritmo", lambda: julgar_ritmo(receita, das_imagens, _maior_plano_do_canal()))
     _isolado(itens, "creditos", dos_creditos)
+    itens.extend(_do_olhar(destino))
     trabalho = caminhos.garantir_escrita(destino / TRABALHO, base_extra=pasta)
     if folha:
         try:
             _folha(video, duracao, itens, caixas, trabalho / FOLHA)
         except (ErroMidia, OSError, ValueError):
             pass  # a folha é só para olhar; o relatório vale sem ela
-    caminhos.gravar_atomico(trabalho / ARQUIVO, json.dumps(como_dict(relatorio), ensure_ascii=False, indent=2) + "\n", newline="\n")
+    _gravar(destino, relatorio)
     return relatorio
 
 

@@ -444,6 +444,8 @@ def test_conferencia_em_frases(tela, monkeypatch):
     assert cliente.get(_url("/cortes/1/conferencia")).json() == {"feita": True, "itens": [
         {"grave": True, "mensagem": "mudo", "conserto": "", "em": None},
         {"grave": False, "mensagem": "30 s sem mudar", "conserto": "ponha uma imagem", "em": 12.0}]}
+    na_fita, *_ = cliente.get("/api/inicio").json()["episodios"][0]["cortes"]
+    assert na_fita["revisao"] == "mudo"
 
 
 @pytest.fixture

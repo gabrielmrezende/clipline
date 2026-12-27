@@ -6,6 +6,9 @@
     trecho    encaixa o começo e o fim na frase inteira
     quadro    nos planos em que quem fala ficou fora da tela, um rosto saiu cortado, borrado ou debaixo da legenda, ou o
               recorte correu demais, volta à faixa, em cima da pessoa certa
+    legenda   põe um fundo atrás da legenda (só quando o agente diz que não dá para ler)
+
+O que o agente aponta de grave ao olhar o corte pronto (`olhar.py`) passa por `consertar_o_que_foi_visto`, uma vez.
 
 Todo conserto é uma tentativa: o corte de antes fica guardado inteiro (`versao_anterior.py`), os dois relatórios são
 comparados (`comparar`) e o melhor fica. No empate, fica o de antes. O que sobra aparece nos avisos do corte, com o que a
@@ -18,22 +21,25 @@ from pathlib import Path
 
 from esteira import autoria, conferir_quadro, config, fala, versao_anterior
 from esteira.conferencia import (
-    AVISO, CALADO_MAXIMO, FALHA, PASSO_DE_QUEM_FALA, PULADO, QUEM_FALA_NA_TELA, Relatorio, _fonte_do_episodio, ler_relatorio,
-    marca_do_video,
+    AVISO, CALADO_MAXIMO, FALHA, OLHAR, PASSO_DE_QUEM_FALA, PULADO, QUEM_FALA_NA_TELA, Item, Relatorio, _fonte_do_episodio,
+    _registro, _segmentos, ler_relatorio, marca_do_video,
 )
-from esteira.conferir_quadro import de_volta_a_faixa
+from esteira.conferir_quadro import de_volta_a_faixa, donos_do_plano
 from esteira.aparencia import resolver
 from esteira.cortar import CORTE_MP4, TRABALHO
 from esteira.leitura import QuemOnde, ler_falas
 from esteira.midia import ErroMidia
 from esteira.modelos import Corte
 from esteira.planos import Plano, gravar_planos, ler_planos
-from esteira.quadro import Fonte, rostos_do_plano
-from esteira.receita import VOLUME_MINIMO, gravar_receita, ler_receita
+from esteira.quadro import INTEIRO, Fonte, disposicao, plano_inteiro, rostos_do_plano
+from esteira.receita import VOLUME_MINIMO, Receita, duracao_principal, gravar_receita, ler_receita
+from esteira.transcrever import ler_palavras
 
 RODADAS = 2
 PASSO_DO_VOLUME = 4.0
 PISCADA = 0.5  # s; quem fala fora da tela por menos que isso não vale um plano novo
+UMA_FRASE = 8.0  # s; até onde um corte cresce para terminar a frase que o agente ouviu pela metade
+LEGIVEL = "caixa"  # a legenda com fundo: lê-se em cima de qualquer imagem, e de outro texto
 
 
 def proxima_acao(relatorio: Relatorio, feitas: list[str]) -> str:
@@ -96,7 +102,7 @@ class NadaAMudar(ValueError):
 
 
 # O que estraga o corte: não há como publicar assim. As outras falhas (legenda no rosto, crédito, gancho) pesam menos.
-ESTRAGAM = {"formato", "imagem", "som", "pontas", "quem-fala", "rosto", "sem-legenda", "olhar"}
+ESTRAGAM = {"formato", "imagem", "som", "pontas", "quem-fala", "rosto", "sem-legenda", OLHAR}
 SOM = frozenset({"som", "palavras", "duvidas"})  # o que um conserto só de imagem não muda (e o Whisper ouve diferente)
 UM_SEGUNDO = 1.0
 MESMO_TAMANHO = 0.05  # rosto até 5% maior ou menor é o mesmo
@@ -181,7 +187,8 @@ def tentar(r, corte: Corte, antes: Relatorio, mudar: Callable[[], list[str]], se
 # --- os consertos -------------------------------------------------------------------------------------------------
 
 
-def _refazer_quadros(r, corte: Corte, relatorio: Relatorio) -> None:
+def _trocar_planos(r, corte: Corte, mudar: Callable[[list[Plano], Receita, QuemOnde, Fonte, int], list[Plano]]) -> None:
+    """Grava os planos que `mudar(planos, receita, quem, fonte, topo da legenda)` devolve."""
     destino = r.destino(corte)
     trabalho = destino / TRABALHO
     quem = ler_falas(destino, corte)
@@ -190,12 +197,108 @@ def _refazer_quadros(r, corte: Corte, relatorio: Relatorio) -> None:
     if not autoria.e_nosso(destino, f"{TRABALHO}/enquadramento.json"):
         raise ValueError("o enquadramento foi mudado por você, e a esteira não mexe nele")
     planos, receita = ler_planos(trabalho), ler_receita(trabalho)
-    novos = consertar_quadros(planos, planos_ruins(planos, relatorio.medidas, quem), quem, _fonte_do_episodio(r.pasta),
-                              resolver(config.atual(), receita.visual).altura)
+    novos = mudar(planos, receita, quem, _fonte_do_episodio(r.pasta), resolver(config.atual(), receita.visual).altura)
     if novos == planos:
         raise NadaAMudar("quem mais fala em cada plano já está na tela")
     gravar_planos(trabalho, novos)
     gravar_receita(trabalho, replace(receita, planos=novos))
+
+
+def _refazer_quadros(r, corte: Corte, relatorio: Relatorio) -> None:
+    _trocar_planos(r, corte, lambda planos, _, quem, fonte, topo: consertar_quadros(
+        planos, planos_ruins(planos, relatorio.medidas, quem), quem, fonte, topo))
+
+
+def planos_nos_instantes(pasta: Path, receita: Receita, imagens: list[dict], instantes: Collection[float]) -> set[float]:
+    """O começo de cada plano que estava na tela nestes segundos do corte."""
+    achados, comeco = set(), 0.0
+    for de, ate, plano in _segmentos(pasta, receita, imagens):
+        if any(comeco <= t < comeco + ate - de for t in instantes):
+            achados.add(plano.inicio)
+        comeco += ate - de
+    return achados
+
+
+def plano_para_quem_olhou(plano: Plano, quem: QuemOnde, fonte: Fonte, topo: int) -> Plano:
+    """O agente não viu ali quem fala. Se o plano é mesmo de outra pessoa, ele vai para quem mais fala. Se já era dela, a
+    medida e o agente discordam, e a imagem inteira do episódio serve aos dois."""
+    donos = donos_do_plano(quem, plano, fonte, topo)
+    if donos is None or fonte.em_pe:
+        return plano
+    pessoa = _pessoa_do_plano(plano, quem)
+    novo = de_volta_a_faixa(plano, pessoa, quem, fonte, topo) if pessoa and pessoa not in donos else plano
+    return plano_inteiro(plano.inicio, plano.fim, None) if novo == plano else novo
+
+
+def _mostrar_quem_fala(r, corte: Corte, instantes: Collection[float]) -> list[str]:
+    from esteira.fazer import _alertas, _exigir_montagem
+
+    if not config.atual().acha_quem_fala:
+        raise NadaAMudar("este canal não pediu para achar quem fala")
+
+    def mudar(planos: list[Plano], receita: Receita, quem: QuemOnde, fonte: Fonte, topo: int) -> list[Plano]:
+        vistos = planos_nos_instantes(r.pasta, receita, [i for i in _registro(r.destino(corte)) if "inicio" in i and "fim" in i], instantes)
+        return [plano_para_quem_olhou(p, quem, fonte, topo) if p.inicio in vistos else p for p in planos]
+
+    _trocar_planos(r, corte, mudar)
+    resultado = r.deps.remontar(r.pasta, corte.numero)
+    _exigir_montagem(resultado)
+    return _alertas(resultado)
+
+
+def _legenda_com_fundo(r, corte: Corte, _instantes: Collection[float]) -> list[str]:
+    from esteira.ajustes import Ajuste, _aplicar
+
+    if resolver(config.atual(), ler_receita(r.destino(corte) / TRABALHO).visual).legenda == LEGIVEL:
+        raise NadaAMudar("a legenda já tem fundo")
+    return _aplicar(r, corte, Ajuste(visual={"legenda": LEGIVEL}), r.deps.pasta_musicas, lambda _: None)
+
+
+def frase_inteira(palavras: list, corte: Corte, no_fim: bool, minimo: float, maximo: float) -> tuple[float, float] | None:
+    """O trecho com a frase que o agente ouviu pela metade. Se as pontas já caem onde a transcrição vê uma frase, ela errou
+    o ponto final: o corte vai até o próximo (ou começa no anterior)."""
+    from esteira.julgamento import encaixar
+    from esteira.painel.troca_trecho import pode_iniciar, pode_terminar
+
+    trecho = encaixar(palavras, corte.inicio, corte.fim, minimo, maximo)
+    if trecho is not None and trecho != (corte.inicio, corte.fim):
+        return trecho
+    if no_fim:
+        fim = next((p.fim for i, p in enumerate(palavras) if corte.fim + 0.05 < p.fim <= corte.fim + UMA_FRASE and pode_terminar(palavras, i)), None)
+        novo = None if fim is None else (corte.inicio, round(fim, 3))
+    else:
+        inicio = next((p.inicio for i, p in reversed(list(enumerate(palavras)))
+                       if corte.inicio - UMA_FRASE <= p.inicio < corte.inicio - 0.05 and pode_iniciar(palavras, i)), None)
+        novo = None if inicio is None else (round(inicio, 3), corte.fim)
+    return novo if novo and novo[1] - novo[0] <= maximo else None
+
+
+def _terminar_a_frase(r, corte: Corte, instantes: Collection[float]) -> list[str]:
+    from esteira.ajustes import Ajuste, _aplicar
+
+    no_fim = max(instantes) > duracao_principal(ler_receita(r.destino(corte) / TRABALHO)) / 2
+    trecho = frase_inteira(ler_palavras(r.pasta), corte, no_fim, config.atual().duracao_minima, config.atual().duracao_maxima)
+    if trecho is None:
+        raise NadaAMudar("não há uma frase inteira perto que caiba no corte")
+    return _aplicar(r, corte, Ajuste(inicio=trecho[0], fim=trecho[1]), r.deps.pasta_musicas, lambda _: None)
+
+
+DO_OLHAR = {"quadro": _mostrar_quem_fala, "legenda": _legenda_com_fundo, "trecho": _terminar_a_frase}
+
+
+@fala.no_idioma_do_episodio
+def _consertar_o_visto(pasta: Path, r, corte: Corte, acao: str, instantes: Collection[float]) -> list[str]:
+    return DO_OLHAR[acao](r, corte, instantes)
+
+
+def consertar_o_que_foi_visto(r, corte: Corte, acao: str, mensagem: str, instantes: Collection[float]) -> bool:
+    """Uma tentativa para o que o agente achou grave nestes segundos do corte. Devolve se o vídeo mudou: só ele, olhando de
+    novo, diz se resolveu."""
+    antes = ler_relatorio(r.destino(corte)) or r.deps.conferir(r.pasta, corte.numero)
+    visto = Item(OLHAR, FALHA, mensagem, em=min(instantes))
+    antes = replace(antes, itens=[*(i for i in antes.itens if i.chave != OLHAR), visto])
+    _, mudou = tentar(r, corte, antes, lambda: _consertar_o_visto(r.pasta, r, corte, acao, instantes), () if acao == "trecho" else SOM)
+    return mudou
 
 
 @fala.no_idioma_do_episodio

@@ -184,7 +184,7 @@ O que o `clipline fazer` pode fazer sem perguntar. Tudo desligado sem a seção;
 | `fotos_livres` | sim/não | `false` | `true`: baixa sem pausa as fotos do Wikimedia (e da NASA, na busca conferida) com licença aceita |
 | `imagens_ia` | sim/não | `false` | `true`: gera imagem de IA sem aprovar cada prompt. Exige `teto_ia_usd` e `[ia] classificador = true` |
 | `teto_ia_usd` | número | `0` | Máximo por episódio, em dólares, contando as imagens que ele já tem |
-| `olhar` | sim/não | `true` | O agente olha cada corte pronto e tira a imagem que não combina com a fala. `false`: ninguém olha antes de você |
+| `olhar` | sim/não | `true` | O agente olha cada corte pronto, tira a imagem que não combina com a fala e aponta o que está errado. `false`: ninguém olha antes de você |
 | `recomecos` | sim/não | `false` | `true`: o `fazer` tira o começo de frase que a pessoa repete ("eu acho que, eu acho que..."). O agente aponta e o código confere. O `init` liga em canal novo ([como funciona](automatico.md#tirar-uma-frase)) |
 | `quadro` | texto | `"Episódio"` | Nome do quadro quando o comando não diz |
 | `motor` | texto | `""` | `"claude"`, `"codex"`, `"sessao"` ou vazio (o que houver) |

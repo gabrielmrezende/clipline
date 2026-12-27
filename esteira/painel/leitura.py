@@ -77,7 +77,7 @@ def selo(bloco: BlocoRevisao, avisos: list[str]) -> str:
         return "erro"
     if bloco.video_final_desatualizado:
         return "vídeo final desatualizado"
-    if bloco.alertas or avisos:
+    if bloco.revisao or bloco.alertas or avisos:
         return "com alerta"
     if not bloco.video_final:
         return "sem vídeo final"

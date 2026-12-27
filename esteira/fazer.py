@@ -24,7 +24,7 @@ from esteira import (
 )
 from esteira.agente import ErroAgente
 from esteira.citacoes import ASPAS_DUPLAS
-from esteira.conferencia import Relatorio
+from esteira.conferencia import ROTULOS, Relatorio
 from esteira.consertos import conferir_e_consertar
 from esteira.contrato import LIMITE_DO_GANCHO
 from esteira.cortar import CORTE_MP4, IMAGENS_SUGERIDAS, TRABALHO, ler_aprovados, pasta_do_corte
@@ -349,9 +349,12 @@ class Andamento:
                 atual["avisos"] = [a for a in atual["avisos"] if a not in velhos or a in novos]
         self.corte(corte, FAZENDO, novos)
 
-    def conferencia(self, corte: Corte, passou: bool) -> None:
-        self.dados["cortes"][str(corte.numero)]["conferencia"] = "passou" if passou else "não passou"
-        self.gravar()
+    def conferencia(self, corte: Corte, relatorio: Relatorio) -> None:
+        """`revisao`: por que a pessoa precisa rever o corte, numa frase; vazio se ele passou."""
+        with self._vez:
+            self.dados["cortes"][str(corte.numero)].update(
+                conferencia="passou" if relatorio.aprovado else "não passou", revisao=relatorio.revisao)
+            self.gravar()
 
     def fotos_para_depois(self, corte: Corte, quantas: int) -> None:
         """Fotos que faltam porque um serviço estava ocupado, e não porque não existe foto boa."""
@@ -381,6 +384,22 @@ def ler_andamento(pasta: Path) -> dict | None:
     except (OSError, ValueError):
         return None
     return dados if isinstance(dados, dict) else None
+
+
+def anotar_conferencia(pasta: Path, relatorio: Relatorio) -> None:
+    """O corte mudou fora daqui (Refazer): o que o fazer.json dizia da conferência dele não vale mais."""
+    dados = ler_andamento(pasta) or {}
+    corte = (dados.get("cortes") or {}).get(str(relatorio.numero))
+    if corte is None:
+        return
+    da_conferencia = tuple(f"{p}: " for p in ROTULOS.values())
+    corte["avisos"] = [a for a in corte.get("avisos") or [] if not a.startswith(da_conferencia)] + relatorio.avisos
+    corte.update(conferencia="passou" if relatorio.aprovado else "não passou", revisao=relatorio.revisao)
+    destino = caminhos.garantir_escrita(Path(pasta) / ARQUIVO, base_extra=pasta)
+    try:
+        caminhos.gravar_atomico(destino, json.dumps(dados, ensure_ascii=False, indent=2) + "\n", newline="\n")
+    except PermissionError:
+        pass  # aberto noutro programa: é só o andamento
 
 
 # --- achar o vídeo e o episódio ---------------------------------------------------------------------------------
@@ -943,7 +962,7 @@ def _montar_cortes(r: Rodada, cortes: list[Corte]) -> None:
             try:
                 relatorio = conferir_e_consertar(r, c)
                 r.andamento.corte(c, FAZENDO, relatorio.avisos)
-                r.andamento.conferencia(c, relatorio.aprovado)
+                r.andamento.conferencia(c, relatorio)
             except ERROS_DE_UM_CORTE as erro:
                 r.andamento.corte(c, FAZENDO, [f"não deu para conferir: {erro}"])
         separar_capas(r, c)
@@ -951,17 +970,26 @@ def _montar_cortes(r: Rodada, cortes: list[Corte]) -> None:
 
 
 def _olhar_cortes(r: Rodada, cortes: list[Corte]) -> None:
-    """O agente vê cada corte pronto e tira a imagem que não combina com a fala (ver `olhar.py`). As perguntas vão
-    juntas; montar de novo, um corte por vez."""
+    """O agente vê cada corte pronto, tira a imagem que não combina com a fala e aponta o que está errado (ver `olhar.py`).
+    O corte que mudou por causa disso é visto mais uma vez."""
     from esteira import olhar
 
     if not olhar.ligado(r):
         return
-    vivos = [c for c in cortes if (r.destino(c) / CORTE_MP4).is_file() and montagem_desatualizada(r.destino(c)) is False
-             and autoria.por_que_nao_refazer(r.destino(c), c.numero) is None]
-    novos = [c for c in vivos if olhar.ler(r.destino(c)) is None]
+    mudaram = _ver_e_consertar(r, {c.numero for c in cortes})
+    if mudaram:
+        _ver_e_consertar(r, mudaram)
+
+
+def _ver_e_consertar(r: Rodada, numeros: set[int]) -> set[int]:
+    """As perguntas vão juntas; montar de novo, um corte por vez. Devolve os que o agente precisa ver de novo."""
+    from esteira import olhar
+
+    vivos = [c for c in r.cortes_aprovados() if c.numero in numeros and (r.destino(c) / CORTE_MP4).is_file()
+             and montagem_desatualizada(r.destino(c)) is False and autoria.por_que_nao_refazer(r.destino(c), c.numero) is None]
+    novos = [c for c in vivos if olhar.falta_olhar(r.destino(c))]
     if not novos:
-        return
+        return set()
     r.andamento.passo("olhar")
     vistos: dict[int, olhar.Olhada] = {}
 
@@ -980,7 +1008,8 @@ def _olhar_cortes(r: Rodada, cortes: list[Corte]) -> None:
         try:
             r.andamento.corte(c, PRONTO, olhar.aplicar(r, c, vistos[c.numero]))
         except ERROS_DE_UM_CORTE as erro:
-            r.andamento.corte(c, PRONTO, [f"não deu para tirar uma imagem reprovada: {erro}"])
+            r.andamento.corte(c, PRONTO, [f"não deu para terminar o último olhar: {erro}"])
+    return {c.numero for c in novos if c.numero in vistos and olhar.falta_olhar(r.destino(c))}
 
 
 def _rodar(r: Rodada) -> Resultado:
@@ -1006,15 +1035,16 @@ def _rodar(r: Rodada) -> Resultado:
     except ERROS_DE_UM_CORTE as erro:
         r.andamento.aviso(f"revisao.md não foi escrito: {erro}")
     estados = [c["estado"] for c in r.andamento.dados["cortes"].values()]
-    prontos, erros = estados.count(PRONTO), estados.count(ERRO)
+    rever = [c["revisao"] for c in r.andamento.dados["cortes"].values() if c["estado"] == PRONTO and c.get("revisao")]
+    prontos, erros = estados.count(PRONTO) - len(rever), estados.count(ERRO)
     mensagem = f"{prontos} {'corte pronto' if prontos == 1 else 'cortes prontos'} para você ver no painel"
-    olhar_antes = sum(1 for c in r.andamento.dados["cortes"].values() if c.get("conferencia") == "não passou")
-    if olhar_antes:
-        mensagem += f"; {olhar_antes} não {'passou' if olhar_antes == 1 else 'passaram'} na conferência (o motivo está em cada um)"
+    if rever:
+        mensagem = f"{mensagem}; {len(rever)}" if prontos else f"{len(rever)} {'corte' if len(rever) == 1 else 'cortes'}"
+        mensagem += f" precisa de revisão: {rever[0]}" if len(rever) == 1 else " precisam de revisão (o motivo está em cada um)"
     mensagem += f"; {erros} com erro" if erros else ""
     depois = sum(c.get("fotos_para_depois", 0) for c in r.andamento.dados["cortes"].values())
     mensagem += f"; {depois} {'foto ficou' if depois == 1 else 'fotos ficaram'} para depois, rode de novo para completar" if depois else ""
-    return Resultado(PRONTO if prontos else ERRO, mensagem, r.pasta)
+    return Resultado(PRONTO if prontos or rever else ERRO, mensagem, r.pasta)
 
 
 def fazer(

@@ -61,7 +61,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `[imagens] disposicao = "dividida"`: a foto em cima e quem fala embaixo. `recorte = "assunto"`: o recorte procura o rosto
   ou o assunto da foto.
 - Quando o serviço de fotos está ocupado, a esteira espera, tenta de novo e marca o momento como pendente.
-- `[automatico] olhar`: o agente olha doze quadros do corte pronto e tira a imagem que não combina com a fala.
+- `[automatico] olhar`: o agente olha doze quadros do corte pronto e tira a imagem que não combina com a fala. O que ele acha
+  grave (pessoa errada na tela, tela vazia, legenda errada ou que não se lê, fala cortada) não passa mais por pronto: a
+  esteira tenta um conserto, o agente olha de novo e, se continua, o corte aparece como **precisa de revisão**, com o motivo,
+  no terminal, no `revisao.md`, no `fazer.json` e no painel.
 
 ### Som
 - O corte nivelado sai no volume pedido: a montagem mede o som pronto, com a música, e acerta o que falta, com o pico abaixo

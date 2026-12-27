@@ -229,6 +229,13 @@ describe("Tela inicial", () => {
     expect(document.querySelectorAll(".fita-corte[data-aceso]")).toHaveLength(1);
   });
 
+  it("o corte que precisa de revisão diz isso na capa, com o motivo", async () => {
+    inicio = dados({ episodios: [episodio({ cortes: [corte(1, "para ver", { revisao: "a tela está vazia em 0:12" }), corte(2, "para ver")] })] });
+    abrir();
+    expect((await screen.findByText("Precisa de revisão")).title).toBe("a tela está vazia em 0:12");
+    expect(screen.getAllByText("Para ver")).toHaveLength(1);
+  });
+
   it("o próximo corte para ver fica no topo, com a conta dos que esperam", async () => {
     inicio = dados({ episodios: [episodio({ cortes: [corte(1, "aprovado"), corte(2, "para ver"), corte(3, "para ver"), corte(4, "para ver", { video: null })] })] });
     await abrir();
