@@ -315,6 +315,8 @@ flowchart TB
 | `trabalho/registro.json` | `preparar` / `montar` | `revisao` | Resultado, alertas, versão do ffmpeg, data. |
 | `trabalho/pedidos.json` | Claude, depois `imagens` | `imagens` | Momentos, candidatas, escolhas, URLs, tamanhos. |
 | `trabalho/sugeridas.json` | `imagens sugerir` | `imagens sugerir` | Arquivos que a própria esteira gravou (só esses podem ser apagados). |
+| `trabalho/creditos.json` | `imagens sugerir` | `montar`, `imagens` | Autor, licença e página de cada foto; na tela dividida, também a foto baixada e a caixa do que precisa aparecer. |
+| `trabalho/fotos/` | `imagens sugerir` | `montar` | Com `disposicao = "dividida"`, as fotos como foram baixadas: a parte de cima é cortada delas. |
 | `musicas/catalogo.json` | `musicas baixar` | `preparar`, `musica` | Faixas aprovadas, clima, duração, crédito. |
 | `musicas/uso.json` | `preparar`, `musica` | idem | Última faixa usada por corte, para não repetir. |
 

@@ -351,7 +351,7 @@ def renderizar_final(
     rotulo_video = "vprin"
     for ordem, imagem in enumerate(divididas):  # antes da legenda, que fica por cima da emenda
         temporaria.mkdir(exist_ok=True)
-        foto = foto_em_cima.compor(Path(pasta) / imagem.arquivo, imagem.tipo, temporaria / f"foto{ordem}.png")
+        foto = foto_em_cima.da_imagem(Path(pasta), imagem, temporaria / f"foto{ordem}.png")
         entradas.append(["-loop", "1", "-framerate", "30", "-t", f"{imagem.fim - imagem.inicio + 0.1:.3f}", "-i", str(foto)])
         partes.append(foto_em_cima.filtro_da_foto(len(entradas) - 1, f"foto{ordem}", ordem, imagem))
         partes.append(foto_em_cima.colar(rotulo_video, f"foto{ordem}", f"vf{ordem}", imagem))

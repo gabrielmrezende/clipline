@@ -68,6 +68,10 @@ FAZENDO, ESPERANDO, PRONTO, PARADO, ERRO = "fazendo", "esperando", "pronto", "pa
 ERROS_DE_UM_CORTE = (ErroMidia, ErroAgente, ErroBusca, OSError, ValueError, KeyError, TypeError)
 OUTRA_JANELA = "Este vídeo já está sendo feito em outra janela. Espere terminar."
 FALTA_PREPARAR = "Falta preparar o computador"
+FOTOS_LIBERADAS = ("Fotos: entram no vídeo sozinhas quando combinam com a fala, só de licença livre e com o crédito do autor "
+                   "no texto do post.")
+FOTOS_ESPERAM = ("Fotos: vou escolher as que combinam, e elas esperam o seu ok: o botão “Colocar nos cortes”, no painel. "
+                 "Para entrarem sempre sozinhas, escreva fotos_livres = true em [automatico], no clipline.toml.")
 FOTO_PARA_DEPOIS = "a foto nova ficou para depois: o serviço de fotos não respondeu agora. Peça a troca de novo daqui a pouco"
 SEM_VOZES = "Sem separar quem fala: o enquadramento segue o rosto que aparece"
 
@@ -491,6 +495,10 @@ class Rodada:
     def destino(self, corte: Corte) -> Path:
         return pasta_do_corte(self.pasta, corte)
 
+    def fotos_liberadas(self) -> bool:
+        """A pessoa autorizou baixar as fotos: para sempre, no clipline.toml, ou só nesta rodada."""
+        return config.atual().auto_fotos_livres or self.opcoes.fotos_livres
+
     def pessoas(self) -> list[str]:
         """Sem glossário, a trava de pessoa real não tem lista: aí nenhuma imagem de IA é aceita (ver `_aceita_ia`)."""
         glossario = caminhos.CONTEXTO / "glossario.md"
@@ -771,9 +779,10 @@ def _escolher_fotos(r: Rodada, corte: Corte) -> None:
     if not posicoes:
         return
     folhas = {p: trabalho / "candidatas" / f"{corte.numero:02d}-{p}.jpg" for p in posicoes}
-    pergunta = julgamento.pergunta_fotos(corte.numero, corte.titulo, momentos, folhas)
+    segunda = r.fotos_liberadas()  # sem o ok da pessoa é só uma proposta, e outra procura pode ser trabalho jogado fora
+    pergunta = julgamento.pergunta_fotos(corte.numero, corte.titulo, momentos, folhas, segunda=segunda)
     dados = r.motor.perguntar(r.pasta, pergunta, lambda d: julgamento.conferir_fotos(d, momentos))
-    gravar_pedidos(trabalho, julgamento.aplicar_fotos(dados, momentos))
+    gravar_pedidos(trabalho, julgamento.aplicar_fotos(dados, momentos, segunda))
     r.marcar(corte, MOMENTOS)
 
 
@@ -815,7 +824,7 @@ def _trazer_fotos(r: Rodada, corte: Corte) -> None:
     faltam = fotos_por_baixar(r.destino(corte))
     if not faltam:
         return
-    if not (config.atual().auto_fotos_livres or r.opcoes.fotos_livres):
+    if not r.fotos_liberadas():
         plural = "foto escolhida espera" if len(faltam) == 1 else "fotos escolhidas esperam"
         r.andamento.corte(corte, FAZENDO, [f"{len(faltam)} {plural} o seu ok para baixar (um botão no painel)"])
         return
@@ -922,9 +931,10 @@ def _imagens(r: Rodada, cortes: list[Corte]) -> None:
     if conferida:
         # O que não serviu é procurado mais uma vez, com termos novos.
         _achar_fotos(r, [c for c in nossos if _tem_busca_nova(r, c)])
-        _em_lote(r, [(c, lambda c=c: _olhar_quadros(r, c)) for c in nossos], "as fotos não passaram pelo último olhar")
-        # Sem o último olhar, a foto não é baixada.
-        nossos = [c for c in nossos if not escolha.por_olhar(ler_pedidos(r.destino(c) / TRABALHO))]
+        if r.fotos_liberadas():  # sem o ok, o último olhar espera por ele: a pessoa pode não querer as fotos
+            _em_lote(r, [(c, lambda c=c: _olhar_quadros(r, c)) for c in nossos], "as fotos não passaram pelo último olhar")
+            # Sem o último olhar, a foto não é baixada.
+            nossos = [c for c in nossos if not escolha.por_olhar(ler_pedidos(r.destino(c) / TRABALHO))]
         for c in nossos:
             _avisar_do_que_saiu(r, c)
     for c in nossos:
@@ -1038,6 +1048,8 @@ def _rodar(r: Rodada) -> Resultado:
     mensagem += f"; {erros} com erro" if erros else ""
     depois = sum(c.get("fotos_para_depois", 0) for c in r.andamento.dados["cortes"].values())
     mensagem += f"; {depois} {'foto ficou' if depois == 1 else 'fotos ficaram'} para depois, rode de novo para completar" if depois else ""
+    if not r.fotos_liberadas() and (esperam := fotos_esperando(r.pasta)):
+        mensagem += f"; {'1 foto espera' if esperam == 1 else f'{esperam} fotos esperam'} o seu ok: “Colocar nos cortes”, no painel"
     return Resultado(PRONTO if prontos else ERRO, mensagem, r.pasta)
 
 
@@ -1055,6 +1067,7 @@ def fazer(
             resolver = "preparar" if any(diagnostico.COM_O_PREPARAR in f for f in faltas) else "doctor"
             raise Parado(f"{FALTA_PREPARAR}:\n- " + "\n- ".join(faltas) + "\nPara resolver, rode: " + preparar.comando(resolver))
         _exigir_espaco(alvo, deps)
+        andamento.dizer(FOTOS_LIBERADAS if config.atual().auto_fotos_livres or opcoes.fotos_livres else FOTOS_ESPERAM)
         pasta = Path(alvo)
         if e_link(alvo) or not pasta.is_dir():
             andamento.passo("video")

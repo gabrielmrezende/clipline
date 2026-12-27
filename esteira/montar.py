@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from esteira import autoria, caminhos, config, fala
+from esteira import autoria, caminhos, config, fala, foto_em_cima, legenda_animada
 from esteira.aparencia import resolver
 from esteira.cartao import gerar_sobreposicao
 from esteira.cortar import (
@@ -24,7 +24,16 @@ from esteira.midia import ErroMidia
 from esteira.modelos import Corte, Cue
 from esteira.planos import Plano, ler_planos
 from esteira.publicar.post import ErroPost, tirar_credito
-from esteira.receita import NOME_ARQUIVO, ImagemNoVideo, Musica, Receita, gravar_receita, ler_receita, validar_receita
+from esteira.receita import (
+    NOME_ARQUIVO,
+    ImagemNoVideo,
+    Musica,
+    Receita,
+    duracao_principal,
+    gravar_receita,
+    ler_receita,
+    validar_receita,
+)
 from esteira.render import renderizar_final
 from esteira.transcrever import ler_palavras
 from esteira.vozes import ErroVozes, ler_vozes
@@ -185,6 +194,8 @@ def montar_episodio(
                 receita.musica = None
             receita.legenda = _legenda_com_a_fala(pasta, receita)
             escolhidas, das_imagens = ([], []) if sem_imagens else imagens_do_corte(destino)
+            telas = legenda_animada.telas(receita.legenda, resolver(config.atual(), receita.visual), fala.idioma())
+            escolhidas = foto_em_cima.com_a_legenda(escolhidas, telas, duracao_principal(receita))
             do_render = _renderizar(receita, destino, video, corte.numero, cartao, escolhidas, vozes)
             if perdida:
                 do_render = _assumir_sem_musica(destino, perdida) + [a for a in do_render if a != "sem música"]

@@ -66,7 +66,7 @@ def test_ocupada_duas_vezes_e_depois_responde(tmp_path):
 
 def test_lenta_vira_pendente_e_os_outros_momentos_seguem(tmp_path):
     def regra(params, vez):
-        return ("espera", 5.0, {}) if params["gsrsearch"].startswith("lenta") else _achou(s, "Rapida")
+        return ("espera", 5.0, {}) if "lenta" in params["gsrsearch"] else _achou(s, "Rapida")
 
     ep, corte = _episodio(tmp_path, [_foto(5.0, "rápida"), _foto(12.0, "lenta")])
     with servidor_de_fotos(regra) as s:
@@ -88,7 +88,7 @@ def test_resposta_aos_pingos_tambem_tem_limite():
 
 def test_um_momento_ocupado_nao_tira_as_fotos_do_corte(tmp_path):
     def regra(params, vez):
-        return OCUPADA if params["gsrsearch"].startswith("azarada") else _achou(s, "Boa")
+        return OCUPADA if "azarada" in params["gsrsearch"] else _achou(s, "Boa")
 
     ep, corte = _episodio(tmp_path, [_foto(5.0, "boa"), _foto(12.0, "azarada")])
     with servidor_de_fotos(regra) as s:
@@ -195,7 +195,7 @@ def test_so_o_que_falta_e_procurado_e_as_escolhas_ficam(tmp_path):
     ep, corte = _episodio(tmp_path, [pronta, _foto(12.0, "nova", pendente="o Wikimedia estava ocupado")])
     with servidor_de_fotos(lambda p, vez: _achou(s, "Nova")) as s:
         assert buscar_episodio(ep, None, [], so_faltam=True, servicos=s.servicos()) == {1: "ok"}
-        assert [p["gsrsearch"] for p in s.pedidos] == ["nova filetype:bitmap"]
+        assert [p["gsrsearch"] for p in s.pedidos] == ["intitle:nova filetype:bitmap"]
     antiga, nova = ler_pedidos(corte / "trabalho")
     assert antiga.escolhas == [1] and antiga.url == ["u"]
     assert nova.candidatas and nova.pendente == ""
