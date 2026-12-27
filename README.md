@@ -11,6 +11,14 @@ Clipline is a free video editor that you run through Claude Code or Codex. Your 
 your agent picks the moments, and each one becomes a 1080x1920 video with the speaker in frame, captions, music, photos
 and post texts. Every clip is checked before you see it, and nothing is published without your yes.
 
+No recording? Send photos, a script or a phrase, and [Clipline Studio](#clipline-studio) edits a short video from them:
+
+<p>
+  <img src="docs/midia/estudio.en.webp" width="830" alt="Four vertical videos playing side by side: a narrated story about a road, a before and after of a coast, large animated type, and a cinematic montage of a lake.">
+</p>
+
+These four came out of the Studio as you see them, from still photos and text.
+
 <!-- pendente: midia -->
 <!--
 <p>
@@ -103,6 +111,7 @@ download it, copy its texts, or write what to change: "start later and remove th
 
 Posting by hand? `pacote "<folder>"` makes one folder per clip, with the video, the cover and the text for each network. `kit "<folder>"`
 writes titles, a description, chapters and quotes for the full episode, and `procurar "the words"` finds who said them, and when.
+`sons "<file>"` marks laughter, applause and music, and `parecidas "a sunset" "<folder>"` finds the photos and videos that match.
 
 Only one subject? `fazer "<link>" --sobre "taxes"`. Three more clips? `fazer "<folder>" --mais 3`. Want the clips of a new episode to make themselves?
 [`vigiar`](docs/vigiar.md) watches the channels you allowed and tells your phone when they are ready.
@@ -110,7 +119,14 @@ Only one subject? `fazer "<link>" --sobre "taxes"`. Three more clips? `fazer "<f
 ## Clipline Studio
 
 The Studio makes a short video from your own files, not only from a long recording. Pick a Skill, send the files, and get a finished edit on
-a timeline you can change. It is new and experimental: cinematic, before and after, faceless and story have not been tried on real footage yet.
+a timeline you can change.
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/midia/painel-criar.en.escuro.webp">
+    <img src="docs/midia/painel-criar.en.webp" width="830" alt="The Create page of the panel, with the Skills to choose from and a real frame of each one.">
+  </picture>
+</p>
 
 | Skill | What you send |
 |---|---|
@@ -126,12 +142,28 @@ a timeline you can change. It is new and experimental: cinematic, before and aft
 | Before and after | pairs of pictures |
 
 ```powershell
-.venv\Scripts\clipline skills
+.venv\Scripts\clipline exemplo                                      # a finished video from nothing, to see it work
+.venv\Scripts\clipline skills                                       # the ten Skills and their styles
 .venv\Scripts\clipline criar antes-e-depois before.jpg after.jpg
 ```
 
-Every decision says why it was made and which second of your file it came from. Your own changes stay when a new proposal is made.
-[How the Studio works](docs/estudio.md).
+- **You can see why.** Every decision says its reason and which second of your file it came from.
+- **You can change it.** Move, trim, hide, mute or lock anything on the timeline. What you changed stays when a new proposal is made.
+- **You can keep it.** Save your settings as a style, bring your own font, or write a new Skill. They live in your channel folder, outside
+  this repository.
+- **It can narrate.** Eight natural voices, made on your computer, in Portuguese, English, Spanish and French. They need an NVIDIA card
+  with 8 GB and a download of 11.5 GB. Without it there is a smaller voice that sounds artificial. None of them imitates a real person.
+- **It fits where you send it.** `--ate-mb 16` also makes a smaller copy for a messaging app, and `--otio` saves the edit so another editor can open it.
+
+The Studio is new. The four Skills in the picture above have been rendered from start to end with still photos and text, but not yet with
+real video footage. [How the Studio works](docs/estudio.md).
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/midia/painel-ajustar.en.escuro.webp">
+    <img src="docs/midia/painel-ajustar.en.webp" width="830" alt="The Adjust page: the video, the timeline with its tracks, and the options of the selected item.">
+  </picture>
+</p>
 
 ## How it works
 
@@ -214,7 +246,8 @@ Downloads come from the site of the link you paste, Hugging Face (speech model),
 
 ## Documentation
 
-The commands have Portuguese names and the documentation is in Portuguese. The panel's main screens are in English too.
+The commands have Portuguese names and the documentation is in Portuguese. The panel is in English too. The [index](docs/README.md) lists
+every page by what you want to do.
 
 | Page | What it covers |
 |---|---|
@@ -228,7 +261,8 @@ The commands have Portuguese names and the documentation is in Portuguese. The p
 | [Framing](docs/enquadramento.md) and [languages](docs/entrada-e-idiomas.md) | Smooth tracking, split screen, running without a GPU |
 | [Publishing](docs/publicacao.md) | Scheduling on YouTube, Instagram and TikTok |
 | [MCP server](docs/mcp.md) | Clipline as tools for an agent, without a shell |
-| [Development](docs/desenvolvimento.md) | Code structure, principles, tests, what is next |
+| [Architecture](docs/arquitetura.md) | A map of the code, module by module |
+| [Development](docs/desenvolvimento.md) | Principles, tests, what is next |
 
 ## Contributing
 
@@ -243,6 +277,7 @@ The code is [MIT](LICENSE). Use only videos that are yours or that you have the 
 
 Music by Kevin MacLeod ([incompetech.com](https://incompetech.com)), CC BY 4.0. Caption font Montserrat and panel font
 Schibsted Grotesk, both SIL OFL 1.1. Face models YuNet (MIT) and SFace (Apache 2.0), from OpenCV Zoo. Voice models pyannote segmentation 3.0 (MIT) and
-3D-Speaker (Apache 2.0), and noise model DPDFNet (Apache 2.0), through sherpa-onnx. Photos keep the
+3D-Speaker (Apache 2.0), and noise model DPDFNet (Apache 2.0), through sherpa-onnx. Narration by Qwen3-TTS (Apache 2.0) or
+Supertonic 3 (OpenRAIL-M). Example photos on this page and in the Studio from [StockSnap](https://stocksnap.io), CC0. Photos keep the
 licence of each author. Code adapted from other projects is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 The Clipline name and logo are not covered by the code licence.

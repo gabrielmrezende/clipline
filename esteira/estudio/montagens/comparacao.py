@@ -16,6 +16,7 @@ LADO_MAIOR = 2200
 PARECIDAS = 0.35  # quantos dos pontos achados precisam concordar para o alinhamento valer
 PONTOS_MINIMOS = 25
 MUSICA_SOZINHA = 5.0
+TAMANHO_DO_ROTULO = {"impacto": 0.11}  # letra estreita precisa ser maior para ler igual
 BEIRADA = 0.06  # do rótulo até o lado da tela
 
 
@@ -152,6 +153,8 @@ def _rotulo(c: Contexto, nome: str, texto: str, inicio: int, dura: int, caixa: C
     """`lado`: com a linha que passa de lado, o depois mora à esquerda e o antes à direita, cada um sobre a própria imagem."""
     largura = 0.44 if c.orientacao != "deitado" else 0.24
     altura = 0.055 if c.orientacao == "em pé" else 0.085
+    tamanho = TAMANHO_DO_ROTULO.get(str(c["estilo_do_rotulo"]), 0.058)
+    altura = round(altura * tamanho / 0.058, 4)
     topo = 0.115 if c.orientacao == "em pé" else 0.07
     if not caixa.cheia:  # dentro da metade dela
         largura = min(largura, caixa.w - 0.08)
@@ -160,7 +163,7 @@ def _rotulo(c: Contexto, nome: str, texto: str, inicio: int, dura: int, caixa: C
         y = topo
     x = {"esquerda": caixa.x + BEIRADA, "direita": caixa.x + caixa.w - BEIRADA - largura}.get(lado, caixa.x + (caixa.w - largura) / 2)
     lugar = Caixa(x, y, largura, altura)
-    return Texto(nome, inicio, dura, texto=texto, estilo=str(c["estilo_do_rotulo"]), caixa=lugar, alinhar=lado, tamanho=0.058, fundo=str(c["cor_do_rotulo"]),
+    return Texto(nome, inicio, dura, texto=texto, estilo=str(c["estilo_do_rotulo"]), caixa=lugar, alinhar=lado, tamanho=tamanho, fundo=str(c["cor_do_rotulo"]),
                  entrada="subir", saida="fusao", motivo="diz qual das duas é esta")
 
 

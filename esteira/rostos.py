@@ -39,7 +39,7 @@ def _detector_opencv(reconhecer: bool = True, de_perto: bool = False):
 
     import numpy as np
 
-    # Por buffer: o OpenCV no Windows não abre caminho com acento ("Tudo é Política").
+    # Por buffer: o OpenCV no Windows não abre caminho com acento ("Conversa às Terças").
     def carregar(nome):
         return np.fromfile(str(MODELOS / nome), dtype=np.uint8)
 

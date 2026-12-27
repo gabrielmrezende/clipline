@@ -17,6 +17,8 @@ interface Props {
   aoAproveitar: (() => void) | null;
 }
 
+const SILENCIO_LUFS = -70; // o piso da medida: o vídeo não tem som nenhum
+
 /** O vídeo final: montar, ver o que a conferência achou e baixar. */
 export function Exportar({ estado, aoAjustar, aoAproveitar }: Props) {
   const t = textosDoEstudio();
@@ -131,7 +133,7 @@ export function Exportar({ estado, aoAjustar, aoAproveitar }: Props) {
                 {pronto.lufs === null ? null : (
                   <>
                     <dt>{t.exportar.volume}</dt>
-                    <dd>{t.exportar.volumeDe(numero(pronto.lufs))}</dd>
+                    <dd>{pronto.lufs <= SILENCIO_LUFS ? t.exportar.semSom : t.exportar.volumeDe(numero(pronto.lufs))}</dd>
                   </>
                 )}
               </dl>

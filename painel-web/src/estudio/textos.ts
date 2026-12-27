@@ -56,6 +56,7 @@ const pt = {
   },
   meus: {
     titulo: "Meus vídeos",
+    todos: "Ver todos os vídeos",
     vazio: "Os vídeos que você começar ficam guardados aqui, para continuar quando quiser.",
     continuar: (nome: string) => `Continuar ${nome}`,
     apagar: "Apagar",
@@ -425,6 +426,7 @@ const pt = {
     quadros: "Quadros por segundo",
     volume: "Volume",
     volumeDe: (n: string) => `${n} LUFS`,
+    semSom: "Sem som",
     creditosTexto: "Cole na descrição do vídeo, onde você publicar.",
     seguir: "E agora?",
     seguirTexto: "Os mesmos arquivos, ou este vídeo pronto, servem para outro tipo de vídeo. Este aqui não muda.",
@@ -495,6 +497,7 @@ const en: TextosDoEstudio = {
   },
   meus: {
     titulo: "My videos",
+    todos: "See all videos",
     vazio: "The videos you start are kept here, so you can continue whenever you want.",
     continuar: (nome) => `Continue ${nome}`,
     apagar: "Delete",
@@ -603,7 +606,7 @@ const en: TextosDoEstudio = {
     tudoPronto: "Everything is ready to build.",
     montar: "Build the video",
     remontar: "Build again",
-    atrasada: "Some settings or program improvements are not in the video yet. What you changed by hand stays.",
+    atrasada: "Some changes are not in the video yet. What you adjusted by hand stays.",
     trancado: "The video is being built. Stop it or wait to change anything.",
   },
   trabalho: {
@@ -856,6 +859,7 @@ const en: TextosDoEstudio = {
     quadros: "Frames per second",
     volume: "Volume",
     volumeDe: (n) => `${n} LUFS`,
+    semSom: "No sound",
     creditosTexto: "Paste them in the video description, wherever you publish it.",
     seguir: "What next?",
     seguirTexto: "The same files, or this finished video, can become another type of video. This one does not change.",

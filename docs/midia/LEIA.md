@@ -1,9 +1,21 @@
-# Os vídeos do README
+# As imagens do README
 
-O topo dos dois READMEs tem lugar para uma animação de antes e depois e três cortes prontos. Enquanto os arquivos não
+## As que já estão lá
+
+| Arquivo | O que é | Como foi feito |
+|---|---|---|
+| `estudio.webp`, `estudio.en.webp` | Quatro vídeos do Estúdio lado a lado: narração sem rosto, antes e depois, tipografia e cinema | Trechos do `video.mp4` de cada projeto, como saíram. Só fotos paradas e texto. Sem som |
+| `painel-criar*.webp`, `painel-ajustar*.webp` | O painel de verdade, em cada idioma, claro e escuro | Captura da tela com projetos de exemplo |
+
+As fotos são do [StockSnap](https://stocksnap.io), CC0. Mudou a tela ou a montagem? Refaça a imagem: ela mostra o programa, e não uma
+ideia dele. Cada animação fica abaixo de 4 MB.
+
+## As que faltam
+
+O topo dos dois READMEs tem lugar para uma animação de antes e depois e três cortes de podcast prontos. Enquanto os arquivos não
 existem, o bloco fica dentro de um comentário, entre `<!-- pendente: midia -->` e `<!-- /pendente -->`.
 
-## Os arquivos
+### Os arquivos
 
 | Arquivo | O que mostra | Tamanho | Peso |
 |---|---|---|---|
@@ -13,7 +25,7 @@ existem, o bloco fica dentro de um comentário, entre `<!-- pendente: midia -->`
 Os três cortes devem ser diferentes entre si: outra pessoa falando, outro plano, um com foto na tela. Nada de montagem que
 o Clipline não faz: o que aparece ali é o `corte.mp4` como saiu.
 
-## Como fazer
+### Como fazer
 
 1. Faça o episódio com a versão que vai ser publicada, com o `clipline.toml` padrão, e aprove três cortes no painel.
 2. Anote onde o corte começa no episódio: é o `inicio` dele em `aprovados.json`, em segundos.
@@ -33,7 +45,7 @@ ffmpeg -ss 0 -t 5 -i corte.mp4 -vf "fps=12,scale=360:-2:flags=lanczos" -c:v libw
    de tela lê.
 5. Rode `python -m pytest tests/test_links_da_documentacao.py`: ele falha se faltar um dos quatro arquivos.
 
-## Com som
+### Com som
 
 Imagem animada não tem som. Para quem quiser ouvir, há dois jeitos:
 
@@ -45,7 +57,7 @@ Imagem animada não tem som. Para quem quiser ouvir, há dois jeitos:
 
 O vídeo inteiro não entra no git.
 
-## O episódio da demonstração
+### O episódio da demonstração
 
 A demonstração usa um podcast da NASA. Nos Estados Unidos, o material da NASA em geral não tem direito autoral, mas há
 regras ([orientação da NASA](https://www.nasa.gov/nasa-brand-center/images-and-media/)):

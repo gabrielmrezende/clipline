@@ -78,8 +78,7 @@
   text-align: right;
 }
 .seguir {
-  padding-top: 1rem;
-  border-top: 1px solid var(--linha);
+  padding-top: 0.5rem;
 }
 .seguir button {
   margin-top: 0.75rem;

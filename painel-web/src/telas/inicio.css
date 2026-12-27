@@ -419,6 +419,34 @@
   overflow-wrap: anywhere;
   user-select: all;
 }
+/* No computador, o nome da seção fica à esquerda e o que se muda à direita. */
+@media (min-width: 900px) {
+  .preferencias,
+  .configuracoes {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 34rem);
+    column-gap: 3rem;
+    align-items: start;
+    max-width: none;
+    margin: 0;
+    padding: 2rem 0;
+    border-top: 1px solid var(--linha);
+  }
+  :is(.preferencias, .configuracoes) > * {
+    grid-column: 2;
+  }
+  :is(.preferencias, .configuracoes) > h2 {
+    grid-row: 1;
+    grid-column: 1;
+    margin: 0;
+  }
+  .configuracoes > label:first-of-type {
+    margin-top: 0;
+  }
+  .configuracoes > button {
+    justify-self: start;
+  }
+}
 .preferencias .opcao {
   display: flex;
   align-items: center;

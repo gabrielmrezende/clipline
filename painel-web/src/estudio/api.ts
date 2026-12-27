@@ -1,8 +1,8 @@
 import { ErroApi, enviarJson, pedir, pedirBlob } from "../api";
+import { RAIZ } from "./enderecos";
 import { textosDoEstudio } from "./textos";
 import type { Mudanca, Opcoes, Projeto, Resumo, Skill, Tarefa, Trabalho, Valor, Vozes } from "./tipos";
 
-const RAIZ = "/api/estudio";
 const do_ = (id: string) => `${RAIZ}/projetos/${encodeURIComponent(id)}`;
 
 export const lerSkills = () => pedir<Skill[]>(`${RAIZ}/skills`);
@@ -13,9 +13,9 @@ export const tirarEstilo = (skill: string, estilo: string) =>
   pedir<void>(`${RAIZ}/skills/${encodeURIComponent(skill)}/estilos/${encodeURIComponent(estilo)}`, { method: "DELETE" });
 export const guardarEstilo = (id: string, nome: string) => enviarJson<{ id: string }>(`${do_(id)}/estilo/guardar`, "POST", { nome });
 export const aprender = (ligado: boolean) => enviarJson<void>(`${RAIZ}/aprender`, "PUT", { ligado });
-export const miniatura = (skill: string, momento: number, idioma: string) =>
-  `${RAIZ}/skills/${encodeURIComponent(skill)}/miniatura.webp?momento=${momento}&idioma=${idioma}`;
-
+export { miniatura } from "./enderecos";
+export const retratoDoEstilo = (skill: string, estilo: string, idioma: string) =>
+  `${RAIZ}/skills/${encodeURIComponent(skill)}/estilos/${encodeURIComponent(estilo)}.webp?idioma=${idioma}`;
 export const lerVozes = (idioma: string) => pedir<Vozes>(`${RAIZ}/vozes?${new URLSearchParams({ idioma })}`);
 /** Uma frase curta nesta voz, na língua do vídeo. Na primeira vez o computador ainda precisa gerar. */
 export const amostraDaVoz = (id: string, idioma: string, parar: AbortSignal) =>

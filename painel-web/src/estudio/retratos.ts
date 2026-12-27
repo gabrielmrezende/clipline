@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from "react";
-import { campo } from "./linha";
+import { CSSProperties, useEffect, useRef, useState } from "react";
+import * as api from "./api";
+import { campo, fimDe } from "./linha";
 import type { ItemCru, Linha } from "./tipos";
 
-/** O que a prévia deixa ver e ouvir na fita: um retrato a cada tanto e o desenho do som. Tudo tirado aqui no navegador. */
+/** O que o vídeo deixa ver e ouvir na fita: um retrato a cada tanto e o desenho do som. Tudo tirado aqui no navegador. */
 export interface Retratos {
   /** Uma imagem só, com os retratos lado a lado. */
   tira: string;
   quantos: number;
-  /** Segundos entre um retrato e o seguinte. */
-  passo: number;
+  /** Até que segundo do vídeo cada retrato vale. */
+  ate: number[];
   /** Largura de um retrato para cada pixel de altura. */
   proporcao: number;
 }
@@ -49,7 +50,55 @@ async function tirarRetratos(url: string, parou: () => boolean): Promise<Retrato
   video.removeAttribute("src");
   video.load();
   const imagem = await new Promise<Blob | null>((pronto) => tela.toBlob(pronto, "image/jpeg", 0.72));
-  return imagem && !parou() ? { tira: URL.createObjectURL(imagem), quantos, passo, proporcao: w / h } : null;
+  return imagem && !parou() 
+    ? { tira: URL.createObjectURL(imagem), quantos, ate: Array.from({ length: quantos }, (_, i) => (i + 1) * passo), proporcao: w / h }
+    : null;
+}
+
+const QUADROS_NO_MAXIMO = 24;
+const SEGUNDOS_POR_QUADRO = 2;
+
+/** Sem prévia ainda: poucos quadros pequenos, desenhados pelo servidor, um de cada vez. Cada trecho tem ao menos um. */
+async function pedirQuadros(id: string, linha: Linha, parou: () => boolean): Promise<Retratos | null> {
+  const itens = linha.trilhas.filter((t) => t.papel === "principal").flatMap((t) => t.itens).sort((a, b) => a.inicio - b.inicio);
+  if (itens.length === 0) return null;
+  let partes = itens.flatMap((item) => {
+    const n = Math.max(1, Math.round(item.duracao / linha.fps / SEGUNDOS_POR_QUADRO));
+    return Array.from({ length: n }, (_, i) => [item.inicio + (i * item.duracao) / n, i === n - 1 ? fimDe(item) : item.inicio + ((i + 1) * item.duracao) / n]);
+  });
+  if (partes.length > QUADROS_NO_MAXIMO) {
+    const cada = linha.duracao / QUADROS_NO_MAXIMO;
+    partes = Array.from({ length: QUADROS_NO_MAXIMO }, (_, i) => [i * cada, (i + 1) * cada]);
+  }
+  const proporcao = linha.largura / linha.altura;
+  const largura = Math.round(ALTURA * proporcao);
+  const tela = document.createElement("canvas");
+  tela.width = largura * partes.length;
+  tela.height = ALTURA;
+  const pincel = tela.getContext("2d");
+  if (!pincel) return null;
+  for (const [i, [de, ate]] of partes.entries()) {
+    if (parou()) return null;
+    const imagem = new Image();
+    imagem.src = api.quadro(id, Math.min(linha.duracao - 1, Math.floor((de + ate) / 2)), largura, "fita");
+    await imagem.decode();
+    pincel.drawImage(imagem, i * largura, 0, largura, ALTURA);
+  }
+  const imagem = await new Promise<Blob | null>((pronto) => tela.toBlob(pronto, "image/jpeg", 0.8));
+  return imagem && !parou()
+    ? { tira: URL.createObjectURL(imagem), quantos: partes.length, ate: partes.map(([, ate]) => ate / linha.fps), proporcao }
+    : null;
+}
+
+/** O retrato que vale neste segundo, como fundo de uma caixa na proporção do vídeo. */
+export function fundoDoRetrato({ tira, quantos, ate }: Retratos, segundo: number): CSSProperties {
+  const achado = ate.findIndex((fim) => segundo < fim);
+  const n = achado < 0 ? quantos - 1 : achado;
+  return {
+    backgroundImage: `url(${tira})`,
+    backgroundSize: `${quantos * 100}% 100%`,
+    backgroundPosition: `${quantos > 1 ? (n / (quantos - 1)) * 100 : 0}% 0`,
+  };
 }
 
 async function tirarSom(url: string): Promise<number[] | null> {
@@ -100,11 +149,11 @@ export function segundoNaPrevia(mapa: Pedaco[], item: ItemCru, k: number, fps: n
   return achado ? achado.segundos + (us - achado.deUs) / 1e6 / achado.velocidade : (item.inicio + k) / fps;
 }
 
-export function useRetratos(previa: { url: string; atual: boolean } | null, linha: Linha | null) {
+export function useRetratos(id: string, previa: { url: string; atual: boolean } | null, linha: Linha, ocupado: boolean) {
   const [retratos, setRetratos] = useState<Retratos | null>(null);
   const [som, setSom] = useState<number[] | null>(null);
   const mapa = useRef<Pedaco[]>([]);
-  if (previa?.atual && linha) mapa.current = pedacos(linha);
+  if (previa?.atual) mapa.current = pedacos(linha);
   const url = previa?.url ?? null;
 
   useEffect(() => {
@@ -133,6 +182,33 @@ export function useRetratos(previa: { url: string; atual: boolean } | null, linh
       if (tira) URL.revokeObjectURL(tira);
     };
   }, [url]);
+
+  // Um pedido só, ao abrir: depois de um ajuste, o mapa ainda acha o retrato de cada pedaço.
+  const agora = useRef(linha);
+  agora.current = linha;
+  const semPrevia = !url && !ocupado;
+  useEffect(() => {
+    if (!semPrevia) return;
+    let parou = false;
+    let tira = "";
+    const desta = agora.current;
+    pedirQuadros(id, desta, () => parou)
+      .then((novos) => {
+        if (!novos) return;
+        if (parou) return URL.revokeObjectURL(novos.tira);
+        tira = novos.tira;
+        mapa.current = pedacos(desta);
+        setRetratos(novos);
+      })
+      .catch(() => undefined); // sem retratos a fita fica com a cor lisa
+    return () => {
+      parou = true;
+      if (tira) {
+        URL.revokeObjectURL(tira);
+        setRetratos(null);
+      }
+    };
+  }, [id, semPrevia]);
 
   return { retratos, som, mapa: mapa.current };
 }

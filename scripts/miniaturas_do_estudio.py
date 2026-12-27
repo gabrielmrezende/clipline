@@ -23,7 +23,7 @@ LARGURA, ALTURA = 540, 960
 FOTOS = {  # nome curto: código da foto em stocksnap.io
     "microfone_e_fones": "1KWAKXJW1J", "de_frente": "NJCWWNF3FM", "de_lado": "RWVETLWYA7", "de_costas": "YA3HZPUFYL",
     "microfone_dourado": "H3V72OR6KN", "botas": "WPOWZBGDTU", "lago": "49DRZB7NUN", "montanha": "GKXSAHXHOS", "ciclista": "A4DYF4H2G6",
-    "noite": "FXI47GZVBZ", "costa": "GWABYFN45M",
+    "noite": "FXI47GZVBZ", "costa": "GWABYFN45M", "microfone_de_estudio": "IQVHQYS3GL",
 }
 PASTA = caminhos.AUTOMACAO / ".cache" / "miniaturas"
 

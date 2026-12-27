@@ -187,6 +187,7 @@ Achar, provar, escolher e pôr na tela.
 | `procura.py` | A procura das fotos de cada momento de um corte. |
 | `acervos.py` | De onde vêm as fotos da busca conferida, e a prova de que cada uma mostra a pessoa. |
 | `identidade.py` | Quem é a pessoa (ou o que é a coisa) citada na fala, pelo Wikidata. |
+| `servicos.py` | Os pedidos aos serviços de fotos: um por vez em cada servidor, com prazo, espera quando ele está ocupado e resposta guardada em disco. |
 | `wikimedia.py` | Busca na API do Commons, filtro de licença, link final e tamanho. |
 | `videos_livres.py` | Vídeo de apoio de licença livre: Wikimedia Commons e, com a chave do dono, Pexels. |
 | `triagem.py` | O que sobra das fotos antes de alguém olhar: sem logotipo, mapa e documento, sem repetida, as melhores na frente. |
@@ -230,10 +231,11 @@ O corte medido, consertado, aprovado e publicado.
 | `olhar.py` | O último olhar: o agente vê o corte pronto, quadro a quadro com a fala, antes da pessoa. |
 | `revisao_visual.py` | Revisão visual por IA: alguns quadros de cada corte.mp4 vistos por um modelo de visão antes do dono. |
 | `revisao.py` | Gera o `revisao.md`. |
+| `textos.py` | Confere os textos das redes contra a fala do corte: citação que ninguém disse, isca e idioma errado. |
 | `aprovacao.py` | Aprovar o corte pelo painel: copia o corte.mp4 para video-final/. |
 | `kit.py` | Comando `kit`: títulos, descrição, capítulos, frases e carrossel do episódio inteiro; confere tempos e citações. |
 | `pacote.py` | Comando `pacote`: uma pasta por corte com vídeo, capa e textos, para postar à mão. |
-| `publicar/` | Comando `publicar`: `post.py` (textos), `fila.py` (`postagens.json` e trava), `agendar.py` (resumo e confirmação), `rodar.py` (publica o que venceu), `envio.py`, `youtube.py`, `instagram.py`, `tiktok.py`, `credenciais.py` (Gerenciador de Credenciais do Windows), `tarefa.py` (Agendador). |
+| `publicar/` | Comando `publicar`: `post.py` (textos), `fila.py` (`postagens.json` e trava), `agendar.py` (resumo e confirmação), `rodar.py` (publica o que venceu), `lote.py` e `programar.py` (uma data para cada corte aprovado), `envio.py`, `youtube.py`, `instagram.py`, `tiktok.py`, `credenciais.py` (Gerenciador de Credenciais do Windows), `http.py` (os pedidos às redes), `tarefa.py` e `agendador.py` (a tarefa agendada de cada sistema). |
 
 ### Agente sem shell
 

@@ -27,6 +27,9 @@ Em `sem-rosto` e `historia`, a sua gravação é o melhor caminho. Sem ela, [uma
 encurtado nem reescrito. Em `historia`, uma linha que começa com um nome e dois-pontos (`Ana: Quem está aí?`) ganha outra
 voz.
 
+Em `historia`, a frase da virada aparece grande, no meio da tela, depois de um silêncio. Ela sai do roteiro, palavra por palavra. Quem
+acha a virada é o agente: sem ele, a história sai sem essa parada. Uma frase com mais de 70 letras continua na legenda.
+
 Também em `sem-rosto` e `historia`, o ajuste "Buscar fotos livres" procura no Wikimedia Commons uma foto para a frase sem imagem sua.
 Ela só procura coisa e lugar, nunca pessoa. O crédito vai para `creditos.txt`, e a proposta pede que você confira cada foto. Pelo
 terminal, o download só acontece com `[automatico] fotos_livres = true`.
@@ -40,7 +43,8 @@ Nas Skills com legenda, "Emoji na legenda" põe um desenho pequeno quando a fala
 e tela dividida, "Tirar a música da gravação" deixa só a voz de um vídeo que já veio com trilha.
 
 Em `cinematografico`, a câmera lenta só entra em vídeo gravado com 50 quadros por segundo ou mais. Em `antes-e-depois`, as
-fotos só são alinhadas quando o programa tem certeza de que mostram o mesmo ângulo; senão, ele avisa.
+fotos só são alinhadas quando o programa tem certeza de que mostram o mesmo ângulo; senão, ele avisa. Quando a linha passa de lado, cada
+rótulo fica do lado da sua imagem: o depois à esquerda e o antes à direita. No fim, com as duas juntas, cada uma leva o seu.
 
 Se a gravação já tem legenda, nome na tela ou slide, a legenda nova muda de altura para não cobrir. Dá para desligar em "Desviar do
 texto que já está na imagem".
@@ -54,8 +58,9 @@ página Criar como qualquer outro, e dá para mexer nele.
 
 Tudo isto mora em `4 - Estudio/`, fora do repositório: o `git pull` não mexe em nada.
 
-- **Letra.** Ponha um arquivo `.ttf` ou `.otf` em `fontes/`. Ela aparece no ajuste "Letra" de todas as Skills. Use só letra que você tem
-  o direito de usar.
+- **Letra.** A legenda tem a opção "Letra de revista", com serifa, alta e fina. Nos cartões e no título de cinema, ela se chama
+  "Revista". Para usar a sua, ponha um arquivo `.ttf` ou `.otf` em `fontes/`: ela aparece no ajuste "Letra do vídeo" de todas as Skills
+  montadas no Estúdio. Use só letra que você tem o direito de usar.
 - **Estilo.** Chegou no ponto? "Guardar como meu estilo", em Arquivos e estilo, ou `clipline criar --projeto "meu-video" --guardar-preset "Meu
   canal"`. Ele vira mais um preset daquela Skill.
 - **Skill.** `clipline skills --nova "Minha aula" --de fala-com-legenda` cria `skills/minha-aula/skill.toml`. Você edita o texto do arquivo, e
@@ -119,6 +124,9 @@ inglês, espanhol e francês (`en-helena`, `es-helena`, `fr-helena`). Elas não 
 modelo a partir de uma descrição de idade e tom, na instalação, e o som guardado ali mantém a voz igual em todos os
 vídeos. Em outro computador a mesma descrição pode dar uma voz um pouco diferente.
 
+Os ajustes `voz` e `voz_dos_personagens` começam em `auto`, que no painel é "A melhor deste computador": a voz natural onde ela está
+instalada, e a comum nos outros. Uma voz escolhida em outro computador, e que não existe neste, também vira `auto`.
+
 Tudo fica em `.voz-natural/`, na pasta do canal e fora do git. Para desinstalar, apague essa pasta: o Estúdio volta para a
 voz comum. Não há como dar uma gravação para imitar.
 
@@ -141,6 +149,12 @@ voz comum. Não há como dar uma gravação para imitar.
 A miniatura da biblioteca são três momentos, `miniatura.webp`, `miniatura-2.webp` e `miniatura-3.webp`, de 540×960, na pasta da Skill, e os
 mesmos em inglês com `.en` antes de `.webp`. As dez de hoje usam fotos de domínio público e são montadas por
 `python scripts/miniaturas_do_estudio.py`. Sem elas, a tela mostra os presets com as cores deles.
+
+Cada estilo pronto também mostra no painel uma imagem de como fica: um quadro de um vídeo montado naquele estilo, em
+`estilos/<estilo>.webp`, de 270×480, e `estilos/<estilo>.en.webp` em inglês. Só `cortes-de-podcast` não tem, porque não usa montagem do
+Estúdio. Para uma Skill nova, ponha o id dela em `QUANDO` (que parte do vídeo vira a imagem) e em `materiais` (as fotos e os textos),
+dentro de `scripts/miniaturas_dos_estilos.py`, e rode `python scripts/miniaturas_dos_estilos.py <id>`. A voz do computador precisa
+estar instalada. Sem a imagem, o estilo continua lá, só com o nome e a descrição.
 
 Uma Skill é uma pasta em `estudio/skills/` com um `skill.toml`. Ele diz o que a pessoa envia, o que ela pode ajustar, os
 quatro presets e qual montagem usar. A tela, o terminal e o MCP leem esse arquivo: uma Skill nova aparece nos três sem

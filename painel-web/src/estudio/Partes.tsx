@@ -3,7 +3,7 @@ import { BotoesDaTrilha } from "./BotoesDaTrilha";
 import { Icone } from "./campos";
 import { nomeDoItem } from "./Fita";
 import { campo, fimDe, naOrdemDaTela, nomeDaTrilha, podeDividir, tempo, tirar } from "./linha";
-import { Retratos, Pedaco, segundoNaPrevia } from "./retratos";
+import { Retratos, Pedaco, fundoDoRetrato, segundoNaPrevia } from "./retratos";
 import { textosDoEstudio } from "./textos";
 import type { ItemCru, Linha, Mudanca } from "./tipos";
 
@@ -69,11 +69,7 @@ export function Partes({ linha, quadro, escolhido, desligado, retratos, mapa, ao
                   <span
                     className="parte-foto"
                     aria-hidden="true"
-                    style={{
-                      backgroundImage: `url(${retratos.tira})`,
-                      backgroundSize: `${retratos.quantos * 100}% 100%`,
-                      backgroundPosition: `${(Math.min(retratos.quantos - 1, Math.floor(segundoNaPrevia(mapa, item, Math.floor(item.duracao / 2), linha.fps) / retratos.passo)) / Math.max(1, retratos.quantos - 1)) * 100}% 0`,
-                    }}
+                    style={fundoDoRetrato(retratos, segundoNaPrevia(mapa, item, Math.floor(item.duracao / 2), linha.fps))}
                   />
                 ) : null}
                 <span className="parte-tempo">{tempo(item.inicio / linha.fps, v)}</span>

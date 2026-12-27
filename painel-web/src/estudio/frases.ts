@@ -101,7 +101,11 @@ const FRASES: [string, string][] = [
   ["benefício informado: {}", "a benefit you gave: {}"],
   ["mostra o que está sendo dito: {}", "shows what is being said: {}"],
   ["a fala diz \"{}\"", "the speech says “{}”"],
+  ["a narração", "the narration"],
   ["a narração ({})", "the narration ({})"],
+  ["acompanha a narração", "goes with the narration"],
+  ["{}, em câmera lenta de verdade", "{}, in true slow motion"],
+  ["mudado por você", "changed by you"],
   ["música: {}", "music: {}"],
   ["a cor vira em \"{}\": a ideia mudou de lado", "the color flips at “{}”, where the idea turns"],
   ["detalhe {}: a parte com mais desenho da foto", "detail {}: the part of the photo with the most texture"],
@@ -248,4 +252,7 @@ export function emIngles(frase: string): string {
 }
 
 /** Um aviso ou motivo escrito pelo servidor, no idioma do painel. */
-export const doServidor = (frase: string) => (idiomaDoPainel() === "pt" ? frase : emIngles(frase));
+export function doServidor(frase: string): string {
+  const dita = idiomaDoPainel() === "pt" ? frase : emIngles(frase);
+  return dita.charAt(0).toUpperCase() + dita.slice(1);
+}

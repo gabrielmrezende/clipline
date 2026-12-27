@@ -285,6 +285,8 @@ def criar(args) -> int:
             for a in arquivos:
                 print(f"  {a}", file=para)
             print("Letreiros, cor, movimento e transições não vão nesse formato.", file=para)
+            if args.ate_mb or args.qualidade != "normal":
+                print("O vídeo não foi feito: --qualidade e --ate-mb valem para o comando sem --otio.", file=para)
             return responder("otio", 0, **comum, arquivos=[str(a) for a in arquivos])
         e = entrega.previa(p, avisar) if args.previa else entrega.exportar(p, avisar, qualidade=args.qualidade, ate_mb=args.ate_mb or 0)
     except Pendente as pendente:

@@ -20,10 +20,15 @@ O que já existia, o que entrou, o que ficou de fora e por quê. Para usar o Est
 | Etapa | Módulos em `esteira/estudio/` |
 |---|---|
 | Receber e medir | `projeto.py`, `quadros.py`, `analise.py`, `ritmo.py`, `sincronia.py` |
-| Decidir | `registro.py`, `proposta.py`, `montagens/` |
+| Decidir | `registro.py`, `meus.py`, `proposta.py`, `preferencias.py`, `montagens/` |
 | Editar | `linha.py`, `operacoes.py`, `conferir_linha.py` |
-| Desenhar | `compor.py`, `movimento.py`, `letreiro.py`, `cor.py`, `som.py`, `sons.py`, `voz.py` |
-| Entregar | `renderizar.py`, `entrega.py`, `intercambio.py`, `preferencias.py` |
+| Desenhar | `compor.py`, `movimento.py`, `letreiro.py`, `cor.py` |
+| Soar | `som.py`, `sons.py`, `voz.py`, `voz_natural.py`, `voz_natural_motor.py`, `por_extenso.py`, `numeros.py`, `linguas.py` |
+| Entregar | `renderizar.py`, `entrega.py`, `copia.py`, `intercambio.py` |
+
+Em `montagens/`, há um módulo por tipo de vídeo (`fala.py`, `anuncio.py`, `vitrine.py`, `cinema.py`, `comparacao.py`, `cenas.py`,
+`tipografia.py`, `dividida.py`) e os que servem a eles: `pecas.py`, `extras.py`, `desvio.py`, `locucao.py`, `ficha.py`,
+`foto_de_produto.py` e `fotos_livres.py`. O que cada módulo faz está em [`arquitetura.md`](arquitetura.md).
 
 As dez Skills são pastas em `estudio/skills/`. O formato da linha do tempo está em
 [`esquemas/linha.schema.json`](esquemas/linha.schema.json), com número de versão.
@@ -60,22 +65,26 @@ flowchart LR
 | Claude Code ou Codex | Em cada proposta, se houver um dos dois | O texto da fala ou do roteiro, as medidas e folhas de miniaturas |
 | Wikimedia Commons | Com "Buscar fotos livres" ou "Buscar vídeos livres" e a autorização | As palavras da busca |
 | Pexels | Só com a sua chave guardada e "Buscar vídeos livres" ligado | As palavras da busca e a chave |
-| Hugging Face e GitHub | Ao instalar um modelo | O pedido do arquivo |
+| Hugging Face e GitHub; na voz natural, também PyTorch e PyPI | Ao instalar um modelo | O pedido do arquivo |
 
 Nenhuma variável de ambiente nova é obrigatória. As chaves de conta continuam no cofre do sistema.
 
 ## 5. Situação dos testes
 
-Escrito em 27/12/2026. O dono do projeto pediu para terminar o código antes de testar.
+Escrito em 27/12/2026. O dono do projeto pediu para terminar o código antes de testar. **A suíte de testes não rodou depois das
+últimas mudanças, feitas nesse mesmo dia.**
 
 | Parte | Situação |
 |---|---|
-| Base (linha, montagem, sons, letreiros) e as cinco primeiras Skills: fala com legenda, tipografia animada, tela dividida, vitrine de produto e anúncio de criador | Têm testes automáticos. A suíte inteira não rodou depois da última junção |
-| Cinematográfico, antes e depois, sem rosto e história | Só a sintaxe e a leitura do `skill.toml` foram conferidas. **Nenhum vídeo foi montado com elas** |
-| Fotos livres, `--otio`, `--qualidade`, `procurar`, `kit`, `pacote` | Só a sintaxe foi conferida |
+| Base (linha, montagem, sons, letreiros) e as cinco primeiras Skills: fala com legenda, tipografia animada, tela dividida, vitrine de produto e anúncio de criador | Têm testes automáticos |
+| Cinematográfico, antes e depois, sem rosto e história | Montadas do começo ao fim com fotos paradas. **Não foram experimentadas com gravação de vídeo de verdade nem com música na batida.** Sem testes automáticos |
+| Voz natural | Uma narração sem rosto foi montada do começo ao fim com ela. Sem testes automáticos |
+| `--otio`, `--qualidade leve`, `--ate-mb` | Usados uma vez num projeto de fotos. O `.otio` não foi aberto em outro editor. Sem testes automáticos |
+| Fotos livres, `procurar`, `kit`, `pacote` | Só a sintaxe foi conferida |
 | `[legenda] palavrao`, `[imagens] entrada`, `[enquadramento] aproximacao`, `[musica] na_batida` e `efeitos` | Só a sintaxe foi conferida. Desligados em canal já configurado |
 | Emoji na legenda, `separar`, `parecidas`, vídeos livres | Uma execução curta de cada peça, fora de um vídeo completo. Sem testes automáticos |
-| Página Criar, Mais cortes e Traduzir a legenda | Compilam. Não foram vistas no navegador depois da última mudança |
+| Páginas do Estúdio no painel (Criar, Arquivos e estilo, Ajustar, Exportar) | Vistas no navegador, claro, escuro e no celular. Sem testes automáticos depois da última mudança |
+| Mais cortes e Traduzir a legenda | Compilam. Não foram vistas no navegador depois da última mudança |
 
 ## 6. Limites conhecidos
 
@@ -94,7 +103,7 @@ uma plataforma na nuvem. O Clipline roda no computador de uma pessoa, sem servid
 
 ## 8. Próximos passos
 
-1. Montar um vídeo real com cada Skill, olhar e corrigir.
+1. Montar um vídeo com cada Skill a partir de gravação de verdade, e com música na batida, olhar e corrigir.
 2. Rodar as suítes de Python, do painel e do navegador, e escrever os testes das partes da seção 5 que não têm.
 3. Medir o tempo de cada etapa com vídeos de tamanhos diferentes e publicar aqui.
 4. Gravar os vídeos de demonstração do README.

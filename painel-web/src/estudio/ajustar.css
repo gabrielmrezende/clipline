@@ -271,6 +271,9 @@
   .tocador .amarelo {
     min-height: 44px;
   }
+  .tocador:has(.tocador-aviso) .tocador-tempo span {
+    display: none;
+  }
   /* Não cabe: o botão já diz o que fazer, e o leitor de tela continua ouvindo a frase. */
   .tocador-aviso span {
     position: absolute;

@@ -10,7 +10,7 @@ import { Palco, useTocador } from "./Palco";
 import { Partes } from "./Partes";
 import { useRetratos } from "./retratos";
 import { textosDoEstudio } from "./textos";
-import type { Campos, ItemCru, Linha, Mudanca, Opcoes } from "./tipos";
+import type { Campos, ItemCru, Linha, Mudanca, Opcoes, Projeto } from "./tipos";
 import { useMedida } from "./useLeitura";
 import type { Estado } from "./useProjeto";
 
@@ -25,6 +25,15 @@ export function Ajustar(props: Props) {
   return props.estado.linha ? <Mesa {...props} linha={props.estado.linha} /> : null;
 }
 
+/** O que toca no monitor: a prévia ou, enquanto não há uma em dia, o vídeo já exportado com esta mesma edição. */
+function useMostra({ previa, pronto, video }: Projeto): Projeto["previa"] {
+  const servia = useRef<string | null>(null);
+  if (pronto?.atual && video) servia.current = video;
+  if (previa?.atual) return previa;
+  if (pronto?.atual && video) return { url: video, atual: true };
+  return previa ?? (servia.current ? { url: servia.current, atual: false } : null);
+}
+
 /** A mesa: o vídeo, a fita embaixo e a folha ao lado. */
 function Mesa({ estado, opcoes, aoExportar, linha }: Props & { linha: Linha }) {
   const t = textosDoEstudio();
@@ -33,7 +42,8 @@ function Mesa({ estado, opcoes, aoExportar, linha }: Props & { linha: Linha }) {
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const [dito, setDito] = useState("");
   const tocador = useTocador(linha);
-  const { retratos, som, mapa } = useRetratos(projeto.previa, linha);
+  const { retratos, som, mapa } = useRetratos(projeto.id, projeto.previa, linha, estado.ocupado);
+  const mostra = useMostra(projeto);
   const achado = achar(linha, escolhido);
   const desligado = estado.ocupado;
   const folha = useRef<HTMLDivElement>(null);
@@ -98,6 +108,7 @@ function Mesa({ estado, opcoes, aoExportar, linha }: Props & { linha: Linha }) {
     <div className="mesa">
       <Palco
         projeto={projeto}
+        previa={mostra}
         linha={linha}
         tocador={tocador}
         vez={estado.vez}

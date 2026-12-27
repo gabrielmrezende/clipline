@@ -95,6 +95,8 @@ function useQuadroSolto(ligado: boolean, id: string, numero: number, vez: number
 
 interface Props {
   projeto: Projeto;
+  /** O vídeo que toca, e se ele já tem os ajustes de agora. */
+  previa: Projeto["previa"];
   linha: Linha;
   tocador: Tocador;
   vez: number;
@@ -107,10 +109,9 @@ interface Props {
   children?: ReactNode;
 }
 
-export function Palco({ projeto, linha, tocador, vez, mexendo, selecionado, ocupado, aoMoverCaixa, aoAtualizar, children }: Props) {
+export function Palco({ projeto, previa, linha, tocador, vez, mexendo, selecionado, ocupado, aoMoverCaixa, aoAtualizar, children }: Props) {
   const t = textosDoEstudio();
   const { video, quadro, ir, tocando, setTocando, alternar, mudo, setMudo } = tocador;
-  const { previa } = projeto;
   const atual = !!previa?.atual && !mexendo;
   // Com um item escolhido, o quadro já é pedido antes da primeira mudança: a gravação fica lida no servidor.
   const solto = useQuadroSolto(!tocando && !ocupado && (!atual || !!selecionado), projeto.id, quadro, vez);
@@ -125,7 +126,7 @@ export function Palco({ projeto, linha, tocador, vez, mexendo, selecionado, ocup
             ref={video}
             src={previa.url}
             playsInline
-            preload="auto"
+            preload={projeto.previa ? "auto" : "metadata"}
             muted={mudo}
             aria-label={t.palco.video}
             onClick={alternar}
@@ -146,11 +147,13 @@ export function Palco({ projeto, linha, tocador, vez, mexendo, selecionado, ocup
           <Icone nome={tocando ? "pausar" : "tocar"} tamanho={24} />
         </button>
         <span className="tocador-tempo">
-          <b>{agora}</b> / {tempo(linha.duracao / linha.fps, t.geral.virgula)}
+          <b>{agora}</b> <span>/ {tempo(linha.duracao / linha.fps, t.geral.virgula)}</span>
         </span>
-        <button type="button" className="so-icone" aria-label={mudo ? t.palco.comSom : t.palco.semSom} disabled={!previa} onClick={() => setMudo(!mudo)}>
-          <Icone nome={mudo ? "mudo" : "som"} />
-        </button>
+        {previa ? (
+          <button type="button" className="so-icone" aria-label={mudo ? t.palco.comSom : t.palco.semSom} onClick={() => setMudo(!mudo)}>
+            <Icone nome={mudo ? "mudo" : "som"} />
+          </button>
+        ) : null}
         {ocupado ? null : !previa ? (
           <p className="tocador-aviso">
             <span>{t.palco.semPrevia}</span>

@@ -11,6 +11,14 @@ O Clipline é um editor de vídeo gratuito que você usa pelo Claude Code ou pel
 conversa, o seu agente escolhe os trechos e cada um vira um vídeo vertical de 1080x1920, com quem fala no quadro,
 legenda, música, fotos e os textos do post. Todo corte é conferido antes de você ver, e nada é publicado sem você mandar.
 
+Não tem gravação? Mande fotos, um roteiro ou uma frase, e o [Clipline Estúdio](#clipline-estúdio) edita um vídeo curto com isso:
+
+<p>
+  <img src="docs/midia/estudio.webp" width="830" alt="Quatro vídeos verticais lado a lado: uma história narrada sobre uma estrada, um antes e depois de uma costa, letras grandes animadas e uma montagem de cinema de um lago.">
+</p>
+
+Estes quatro saíram do Estúdio como você vê, a partir de fotos paradas e texto.
+
 <!-- pendente: midia -->
 <!--
 <p>
@@ -102,6 +110,7 @@ textos ou escreve o que mudar: "começa mais tarde e tira a segunda foto".
 
 Vai postar à mão? `pacote "<pasta>"` faz uma pasta por corte, com o vídeo, a capa e o texto de cada rede. `kit "<pasta>"` escreve títulos,
 descrição, capítulos e frases do episódio inteiro, e `procurar "as palavras"` acha quem disse aquilo, e quando.
+`sons "<arquivo>"` marca risada, aplauso e música, e `parecidas "pôr do sol" "<pasta>"` acha as fotos e os vídeos que combinam.
 
 Quer só um assunto? `fazer "<link>" --sobre "impostos"`. Mais três cortes? `fazer "<pasta>" --mais 3`. Quer que os cortes de um episódio novo se façam sozinhos? O
 [`vigiar`](docs/vigiar.md) olha os canais que você liberou e avisa no celular quando eles ficam prontos.
@@ -109,8 +118,14 @@ Quer só um assunto? `fazer "<link>" --sobre "impostos"`. Mais três cortes? `fa
 ## Clipline Estúdio
 
 O Estúdio faz um vídeo curto com os seus arquivos, e não só a partir de uma gravação longa. Você escolhe uma Skill, manda os arquivos e
-recebe uma edição pronta numa linha do tempo que dá para mudar. É novo e experimental: cinematográfico, antes e depois, sem rosto e história
-ainda não foram usados com gravação de verdade.
+recebe uma edição pronta numa linha do tempo que dá para mudar.
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/midia/painel-criar.escuro.webp">
+    <img src="docs/midia/painel-criar.webp" width="830" alt="A página Criar do painel, com as Skills para escolher e um quadro de verdade de cada uma.">
+  </picture>
+</p>
 
 | Skill | O que você manda |
 |---|---|
@@ -126,12 +141,29 @@ ainda não foram usados com gravação de verdade.
 | Antes e depois | pares de imagens |
 
 ```powershell
-.venv\Scripts\clipline skills
+.venv\Scripts\clipline exemplo                                      # um vídeo pronto a partir de nada, para ver funcionando
+.venv\Scripts\clipline skills                                       # as dez Skills e os estilos
 .venv\Scripts\clipline criar antes-e-depois antes.jpg depois.jpg
 ```
 
-Cada decisão diz o motivo e de que segundo do seu arquivo ela saiu. O que você muda continua lá quando a proposta é refeita.
-[Como o Estúdio funciona](docs/estudio.md).
+- **Dá para ver o porquê.** Cada decisão diz o motivo e de que segundo do seu arquivo ela saiu.
+- **Dá para mudar.** Mova, encurte, esconda, cale ou tranque qualquer coisa na linha do tempo. O que você mudou continua lá quando a
+  proposta é refeita.
+- **Dá para guardar.** Salve os seus ajustes como um estilo, use a sua letra ou escreva uma Skill nova. Tudo fica na pasta do seu canal,
+  fora deste repositório.
+- **Ele narra.** Oito vozes naturais, feitas no seu computador, em português, inglês, espanhol e francês. Elas pedem uma placa NVIDIA com
+  8 GB e um download de 11,5 GB. Sem isso, há uma voz menor, que soa artificial. Nenhuma imita uma pessoa de verdade.
+- **Cabe onde você vai mandar.** `--ate-mb 16` faz também uma cópia menor, para o WhatsApp, e `--otio` grava a edição para abrir em outro editor.
+
+O Estúdio é novo. As quatro Skills da imagem lá de cima já fizeram vídeo do começo ao fim com fotos paradas e texto, mas ainda não com
+gravação de verdade. [Como o Estúdio funciona](docs/estudio.md).
+
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/midia/painel-ajustar.escuro.webp">
+    <img src="docs/midia/painel-ajustar.webp" width="830" alt="A página Ajustar: o vídeo, a linha do tempo com as trilhas e as opções do item escolhido.">
+  </picture>
+</p>
 
 ## Como funciona
 
@@ -214,6 +246,8 @@ delas em arquivo.
 
 ## Documentação
 
+O [índice](docs/README.md) lista cada página pelo que você quer fazer.
+
 | Página | O que tem |
 |---|---|
 | [Instalação](docs/instalacao.md) | Opções do instalador, Docker e o que o git não traz |
@@ -226,7 +260,8 @@ delas em arquivo.
 | [Enquadramento](docs/enquadramento.md) e [idiomas](docs/entrada-e-idiomas.md) | Seguir o rosto, tela dividida, computador sem placa |
 | [Publicação](docs/publicacao.md) | Agendar no YouTube, no Instagram e no TikTok |
 | [Servidor MCP](docs/mcp.md) | O Clipline como ferramentas para um agente, sem terminal |
-| [Desenvolvimento](docs/desenvolvimento.md) | Estrutura do código, princípios, testes e o que vem depois |
+| [Arquitetura](docs/arquitetura.md) | O mapa do código, módulo por módulo |
+| [Desenvolvimento](docs/desenvolvimento.md) | Princípios, testes e o que vem depois |
 
 ## Contribuir
 
@@ -241,6 +276,7 @@ O código é [MIT](LICENSE). Use só vídeos seus ou que você tem o direito de 
 
 Músicas de Kevin MacLeod ([incompetech.com](https://incompetech.com)), CC BY 4.0. Fonte da legenda, Montserrat, e do
 painel, Schibsted Grotesk, as duas com SIL OFL 1.1. Modelos de rosto YuNet (MIT) e SFace (Apache 2.0), do OpenCV Zoo. Cada
-foto segue a licença do autor. Modelos de voz: pyannote segmentation 3.0 (MIT) e 3D-Speaker (Apache 2.0), pelo
-sherpa-onnx. O código adaptado de outros projetos está em
+foto segue a licença do autor. Modelos de voz: pyannote segmentation 3.0 (MIT) e 3D-Speaker (Apache 2.0), e de ruído, DPDFNet
+(Apache 2.0), pelo sherpa-onnx. Narração com o Qwen3-TTS (Apache 2.0) ou o Supertonic 3 (OpenRAIL-M). As fotos de exemplo desta página e do
+Estúdio são do [StockSnap](https://stocksnap.io), CC0. O código adaptado de outros projetos está em
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). O nome e a marca Clipline não fazem parte da licença do código.

@@ -20,9 +20,10 @@
   max-width: 17ch;
   margin: 0;
   color: inherit;
-  font-size: clamp(2.25rem, 1.4rem + 2.8vw, 3.5rem);
+  font-size: clamp(2.25rem, 2rem + 1vw, 2.75rem);
   font-weight: 800;
-  line-height: 1;
+  line-height: 1.02;
+  text-wrap: balance;
   letter-spacing: -0.035em;
 }
 .escolher-sub {
@@ -49,7 +50,6 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 0.35rem;
   margin: 1.5rem 0 0 -0.6rem;
   padding: 0;
   border: 0;
@@ -204,7 +204,7 @@
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transition: opacity 320ms cubic-bezier(0.23, 1, 0.32, 1);
+  transition: opacity 240ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .retrato img[data-visivel] {
   opacity: 1;
@@ -336,13 +336,22 @@
 @media (max-width: 519px) {
   .ficha dl,
   .aprendido,
-  .ficha-acoes,
   .ficha .controle,
   .ficha-nota {
     grid-column: 1 / -1;
   }
   .ficha-texto {
     display: contents;
+  }
+  /* O que é e o botão ficam ao lado do retrato: dá para começar sem rolar. */
+  .retrato {
+    position: static;
+    grid-row: 1 / span 2;
+  }
+  .ficha-acoes {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: end;
   }
   .ficha-descricao {
     font-size: 1rem;
@@ -355,7 +364,7 @@
   /* A ficha é filha da linha escolhida; aqui ela sai da linha e ocupa a segunda coluna inteira, ao lado do título. */
   .escolher-dentro {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 39rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 37rem);
     grid-template-rows: repeat(calc(var(--linhas) + 3), auto) 1fr;
     column-gap: clamp(2rem, 4vw, 3.5rem);
   }
@@ -381,7 +390,7 @@
     top: 1.25rem;
     grid-column: 2;
     grid-row: 1 / -1;
-    grid-template-columns: minmax(0, 18.5rem) minmax(13rem, 1fr);
+    grid-template-columns: minmax(0, 18rem) minmax(13rem, 1fr);
     align-self: start;
     gap: 1.5rem;
     margin: 0;
@@ -389,6 +398,26 @@
   }
   .ficha-texto {
     align-content: start;
+  }
+}
+
+.ultimos-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+.ultimos-topo a {
+  font-weight: 600;
+}
+.ultimos .contato > li {
+  width: max(calc(var(--altura) * var(--proporcao)), 9.75rem);
+}
+@media (max-width: 519px) {
+  .ultimos .contato > li {
+    width: auto;
   }
 }
 

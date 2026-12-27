@@ -66,7 +66,7 @@ ESTILOS: dict[str, Estilo] = {
                       descricao="letra alta com contorno, para gancho e fala forte"),
     "caixa": Estilo("Montserrat-ExtraBold.ttf", 0.062, 1.42, 0, 0.36, contorno=0.09, sombra=0.35, fundo="palavra", linhas=2,
                     descricao="caixa colorida que segue a palavra falada"),
-    "limpo": Estilo("Inter-SemiBold.ttf", 0.062, 1.28, contorno=0.024, sombra=0.9, linhas=2,
+    "limpo": Estilo("Inter-SemiBold.ttf", 0.062, 1.28, contorno=0.05, sombra=1.0, linhas=2,
                     descricao="discreto, para entrevista e aula"),
     "revista": Estilo("InstrumentSerif-Regular.ttf", 0.108, 1.02, -0.008, 0.22, contorno=0.01, sombra=0.95, linhas=2,
                       descricao="serifada, alta e fina, para documentário e história"),
@@ -575,7 +575,8 @@ def estados(item: Texto, disposicao: Disposicao, quadro: int, fps: int) -> list[
     for p in disposicao.palavras:
         falada = item.palavras[p.indice] if p.indice < len(item.palavras) else None
         espera_a_fala = item.modo in ("uma_a_uma", "acumular") and falada is not None
-        comeca = falada.quadro if espera_a_fala else round(p.indice * ATRASO_ENTRE_PALAVRAS * fps)
+        # Sem animação de entrada, a frase aparece inteira: palavra pingando só onde alguém pediu.
+        comeca = falada.quadro if espera_a_fala else 0 if item.entrada == "nenhuma" else round(p.indice * ATRASO_ENTRE_PALAVRAS * fps)
         if item.entrada == "digitar":
             aparece = (quadro + 1) / fps * LETRAS_POR_SEGUNDO - (0 if espera_a_fala else escritas)
             if espera_a_fala:
@@ -735,8 +736,14 @@ class Letreiro:
 
         if estilo.fundo == "faixa":
             for n, (x, base, largura) in enumerate(self.disposicao.linhas):
-                da_linha = [e.opacidade for e, p in zip(agora, self.disposicao.palavras) if p.linha == n]
-                forca = max(da_linha, default=0.0)
+                da_linha = [(e.opacidade, p) for e, p in zip(agora, self.disposicao.palavras) if p.linha == n]
+                forca = max((o for o, _ in da_linha), default=0.0)
+                if self.item.modo in ("uma_a_uma", "acumular") and forca:  # a faixa cresce com as palavras, e não espera vazia
+                    ditas = [(o, p) for o, p in da_linha if o > 0]
+                    x = fim = ditas[0][1].x - ditas[0][1].largura / 2
+                    for o, p in ditas:
+                        fim += (p.x + p.largura / 2 - fim) * o
+                    largura = fim - x
                 sobra, alto = corpo * 0.34, corpo * 0.36
                 retangulo(x - sobra, base - subida - alto, x + largura + sobra, base + alto, corpo * 0.24, forca * 0.88)
         elif estilo.fundo == "palavra":

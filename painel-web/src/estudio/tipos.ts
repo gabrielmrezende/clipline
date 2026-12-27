@@ -59,6 +59,8 @@ export interface Skill {
   /** Só com porta "cortes": o estilo dos cortes que cada estilo pronto usa. */
   estilos_dos_cortes?: Record<string, string>;
   miniatura: boolean;
+  /** Os estilos prontos que têm uma imagem de como ficam. */
+  retratos?: string[];
   /** Quantas cenas o retrato tem: mais de uma, elas passam quando a pessoa aponta para ele. */
   momentos?: number;
   costume: Costume;

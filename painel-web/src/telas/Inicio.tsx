@@ -1,5 +1,5 @@
 import "./inicio.css";
-import { FormEvent, useEffect, useId, useRef, useState } from "react";
+import { FormEvent, Suspense, lazy, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   EpisodioDaTela,
@@ -16,11 +16,13 @@ import { Fita } from "../componentes/Fita";
 import { ParaVer, esperando } from "../componentes/ParaVer";
 import { ChamarProgramar } from "../componentes/ChamarProgramar";
 import { FotosEsperando } from "../componentes/FotosEsperando";
-import { ParaCriar } from "../estudio/ParaCriar";
+import { ParaCriar, TiposDeVideo } from "../estudio/ParaCriar";
 import { useEstiloDosCortes } from "../estudio/useEstiloDosCortes";
 import { frase } from "../frase";
 import { gravarFotos, lerFotos } from "../preferencias";
 import { textos } from "../textos";
+
+const UltimosVideos = lazy(() => import("../estudio/UltimosVideos").then((m) => ({ default: m.UltimosVideos })));
 
 const LIMITE_DO_ASSUNTO = 200; // letras, o mesmo do servidor
 export { ESPERA_ANDANDO_MS, trabalhos };
@@ -84,6 +86,7 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
   }
 
   const videos = dados?.videos ?? [];
+  const fila = dados ? esperando(dados.episodios) : [];
   return (
     <section className="pedir" aria-labelledby={`${id}-titulo`}>
       <div className="pedir-dentro">
@@ -213,9 +216,10 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
         <p role="alert" className="pedir-erro">
           {erro ?? daCriar.erro}
         </p>
-        <ParaCriar />
+        {fila.length > 0 ? <ParaCriar /> : null}
         </div>
-        {dados ? <ParaVer fila={esperando(dados.episodios)} /> : null}
+        {/* Do lado fica o próximo passo: um corte que espera a pessoa ou, sem nenhum, o que dá para criar. */}
+        {fila.length > 0 ? <ParaVer fila={fila} /> : <TiposDeVideo esperar={!dados} />}
       </div>
     </section>
   );
@@ -283,6 +287,11 @@ export function Inicio() {
     void import("./VerCorte").catch(() => {});
   }, [carregou]);
   const andando = dados ? trabalhos(dados) : [];
+  const criados = dados ? (
+    <Suspense fallback={null}>
+      <UltimosVideos />
+    </Suspense>
+  ) : null;
   return (
     <main className="inicio" data-estreia={estreia || undefined}>
       <Pedir dados={dados} aoPedir={ler} />
@@ -302,6 +311,7 @@ export function Inicio() {
             </ul>
           </section>
         ) : null}
+        {dados?.episodios.length === 0 ? criados : null}
         <section aria-labelledby="titulo-episodios">
           <h2 id="titulo-episodios">{t.episodios.titulo}</h2>
           {!dados && !erro ? <EsqueletoEpisodios /> : null}
@@ -315,6 +325,7 @@ export function Inicio() {
             {dados?.episodios.map((e) => <Episodio key={e.nome} episodio={e} aoMudar={ler} />)}
           </ul>
         </section>
+        {dados?.episodios.length ? criados : null}
       </div>
     </main>
   );

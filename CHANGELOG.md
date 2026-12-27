@@ -29,7 +29,14 @@ inteira: ver a seção 5 de `docs/estudio-relatorio.md`.
 - `--ate-mb 16`: uma cópia menor, para o WhatsApp ou o Discord, ao lado do vídeo inteiro.
 - A legenda desvia do texto que a gravação já traz na imagem, e a conferência do vídeo pronto aponta imagem parada, com o segundo.
 - `skills --aprender sim|nao|apagar`: o Estúdio só aprende o seu gosto se você deixar, e esquece quando você manda.
-- Narração por computador, na sua máquina, em fase experimental. O vídeo avisa que a voz é de computador.
+- Narração por computador, na sua máquina, com oito vozes naturais (Qwen3-TTS, Apache 2.0) em português do Brasil, inglês, espanhol e
+  francês. Pedem uma placa NVIDIA com 8 GB e 11,5 GB de download. Sem elas vale a voz menor (Supertonic 3), que é experimental e soa
+  artificial. `voz` e `voz_dos_personagens` são `"auto"`: a melhor voz instalada. O vídeo avisa que a voz é de computador.
+- Cada estilo pronto mostra no painel um quadro de verdade, feito pela mesma montagem que faz o vídeo, e não um desenho.
+- No antes e depois, quando a linha passa de lado, cada rótulo fica sobre a imagem dele. Na história, a frase da virada pode ocupar o meio da tela.
+- Letra `revista`, com serifa, para abertura e legenda, e a letra discreta mais legível em fundo claro.
+- Avisos, motivos e opções do Estúdio também em inglês no painel.
+- A legenda na faixa não abre mais com a faixa vazia: ela cresce com as palavras. O cartão de benefício não fica mais embaixo da chamada.
 - `clipline fazer --estilo impacto`: a aparência dos cortes daquele episódio. Sem a opção, vale a do canal, como antes.
 
 ### Cortes

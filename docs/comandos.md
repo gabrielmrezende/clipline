@@ -47,6 +47,7 @@ para um corte só, e o resultado sai por corte: `ok`, `ok com alertas: ...` ou `
 | `--sobre "impostos e pão"` | Só trechos sobre este assunto. `--sobre ""` volta aos melhores trechos |
 | `--quadro "Nome"`, `--numero N`, `--convidado "Nome"` | Nome da pasta do episódio. Padrão: o quadro do `clipline.toml`, o próximo número e o título do vídeo |
 | `--pessoas N` | Quantas pessoas falam no vídeo. Sem isso, a esteira conta; com o pyannote, são 3 |
+| `--estilo NOME` | A aparência da legenda nos cortes deste episódio. Os nomes estão no `refazer`. Padrão: a do canal |
 | `--motor claude`, `codex` ou `sessao` | Quem escolhe os trechos, as imagens e os textos. Padrão: o que houver |
 | `--modelo NOME` | Modelo do motor |
 | `--fotos-livres --confirmar` | Só o dono: baixa nesta rodada as fotos escolhidas, com licença livre e crédito |
@@ -93,7 +94,15 @@ Códigos de saída: `0` pronto, `3` esperando respostas da sessão, `1` parado o
 **`skills`**: `--nova NOME --de SKILL` cria uma Skill sua a partir de outra; `skills <skill> --tirar-preset ESTILO` tira um estilo
 que você guardou; `--aprender sim`, `nao` ou `apagar` diz se o Estúdio aprende o seu gosto com o que você exporta; `--json`.
 
-**`exemplo`**: `--idioma pt` ou `en`; `--json`. **`separar`**, **`parecidas`**, **`sons`** e **`procurar`** também aceitam `--json`.
+**`exemplo`**: `--idioma pt` ou `en`; `--json`.
+
+**`procurar`**: `--episodio "Nome"` procura só nos episódios com isso no nome; `--json`.
+
+**`sons`**: `--tipo risada`, `aplauso`, `grito` ou `musica` mostra só esse som; `--json`.
+
+**`separar`**: `--para PASTA` diz onde gravar; `--json`. **`parecidas`**: `--quantas N`; `--json`.
+
+**`pacote`**: `--numero N` para um corte só; `--json`.
 
 **`kit`**: aceita `--motor`, `--modelo` e `--json`, os mesmos do `fazer`. Cada frase citada precisa existir na fala. Nada é publicado.
 
@@ -172,7 +181,7 @@ As opções de cada etapa (aqui, `--numero N` pode repetir):
 | `validar` | `--json` diz arquivo, campo e correção como dados |
 | `planos` | `--numero N`, `--forcar`, `--religar` (recalcula a ligação entre voz e pessoa e inclui o `--forcar`) |
 | `preparar <pasta>` | `--numero N`, `--forcar` |
-| `imagens` | `--numero N`; `--confirmar`, só no `gerar`, que gasta. `imagens conectar openai` (ou `google`, `anthropic`) pede a chave e guarda no cofre do sistema |
+| `imagens` | `--numero N`; `--confirmar`, só no `gerar`, que gasta. `imagens conectar openai` (ou `google`, `anthropic`, `pexels`) pede a chave e guarda no cofre do sistema |
 | `montar` | `--numero N`, `--forcar`, `--sem-imagens` |
 
 **`preparar`**, sem pasta, prepara o computador: lista o que falta baixar, com origem, tamanho e licença, e baixa depois do sim.

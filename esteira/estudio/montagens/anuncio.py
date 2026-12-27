@@ -812,6 +812,10 @@ def montar(c: Contexto, plano: dict) -> Linha:
     modo = str(c["chamada_final"])
     if modo == "por_cima" and dados.chamada:
         por_cima = _chamada_por_cima(c, dados, blocos[-1], total, camera, vistos, janelas)
+        if por_cima is not None and trilhas[-1] is not None:  # o cartão e a chamada moram no mesmo lugar: um sai antes do outro
+            chama = por_cima.itens[0].inicio
+            cabem = tuple(replace(i, duracao=min(i.duracao, chama - c.q(0.1) - i.inicio)) for i in trilhas[-1].itens if chama - i.inicio >= c.q(1.2))
+            trilhas[-1] = replace(trilhas[-1], itens=cabem) if cabem else None
         trilhas.append(por_cima)
         if por_cima is None:
             modo = "cartela"

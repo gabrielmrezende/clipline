@@ -100,6 +100,7 @@ def opcoes() -> dict:
 def skills() -> list[dict]:
     aprende = preferencias.ligado()
     return [skill_em_dict(s) | {"miniatura": _miniatura(s.id) is not None,
+                               "retratos": [p.id for p in s.presets if _retrato(s, p.id)],
                                "momentos": next((n for n in range(9, 0, -1) if _miniatura(s.id, n)), 0), "costume": preferencias.costume(s.id), "aprende": aprende}
             | ({"estilos_dos_cortes": _estilos_dos_cortes(s)} if s.porta == "cortes" else {}) for s in registro.todas()]
 
@@ -126,6 +127,22 @@ def miniatura(skill: str, momento: Annotated[int, Query(ge=1, le=9)] = 1, idioma
     if achada is None:
         raise HTTPException(404, "Esta Skill não tem miniatura.")
     return FileResponse(achada, media_type="image/webp", headers={"Cache-Control": "max-age=3600"})
+
+
+def _retrato(skill: registro.Skill, estilo: str, idioma: str = "pt") -> Path | None:
+    """Um quadro de um vídeo montado naquele estilo. Sem o do idioma pedido, o outro."""
+    nomes = ([f"{estilo}.en.webp"] if idioma == "en" else []) + [f"{estilo}.webp"]
+    return next((skill.pasta / "estilos" / n for n in nomes if (skill.pasta / "estilos" / n).is_file()), None)
+
+
+@roteador.get("/skills/{skill}/estilos/{estilo}.webp")
+def retrato(skill: str, estilo: str, idioma: Literal["pt", "en"] = "pt") -> FileResponse:
+    dela = next((s for s in registro.todas() if s.id == skill), None)
+    # Só um estilo que a Skill tem: o nome vem de fora e não pode virar caminho.
+    achado = _retrato(dela, estilo, idioma) if dela and any(p.id == estilo for p in dela.presets) else None
+    if achado is None:
+        raise HTTPException(404, "Este estilo não tem imagem.")
+    return FileResponse(achado, media_type="image/webp", headers={"Cache-Control": "max-age=3600"})
 
 
 @roteador.delete("/skills/{skill}/estilos/{estilo}", status_code=204)

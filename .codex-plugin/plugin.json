@@ -1,6 +1,6 @@
 {
   "name": "clipline",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Turn a long video or podcast into finished vertical clips: transcript, speaker zoom, captions, music, images, checks and post texts, on your own computer. Do link do episódio aos cortes prontos.",
   "author": { "name": "Gabriel Rezende", "url": "https://github.com/gabrielmrezende" },
   "homepage": "https://github.com/gabrielmrezende/clipline",

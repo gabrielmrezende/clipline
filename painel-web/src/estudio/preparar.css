@@ -302,6 +302,68 @@
 .estilos label:has(input:checked) > span:last-of-type > span {
   color: var(--tinta);
 }
+/* Com imagem, a escolha é pelo que se vê: um quadro de cada estilo, e embaixo o que o escolhido faz. */
+.estilos[data-com-imagem] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem 0.5rem;
+}
+.estilos[data-com-imagem] > :is(legend, p) {
+  grid-column: 1 / -1;
+}
+.estilos[data-com-imagem] label {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  border-radius: 8px;
+}
+.estilos[data-com-imagem] label:is(:hover, :has(input:checked)) {
+  background: none;
+}
+.estilos[data-com-imagem] :is(.estilo-retrato, .estilo-amostra) {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 9 / 16;
+  border-radius: 8px;
+  outline: 1px solid rgba(128, 140, 165, 0.35);
+  outline-offset: -1px;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.estilos[data-com-imagem] label:has(input:checked) :is(.estilo-retrato, .estilo-amostra) {
+  outline: 3px solid var(--azul);
+  outline-offset: 2px;
+}
+.estilos[data-com-imagem] label:active :is(.estilo-retrato, .estilo-amostra) {
+  transform: scale(0.97);
+}
+.estilos[data-com-imagem] strong {
+  display: block;
+  padding-top: 0.15rem;
+  margin-right: -0.4rem;
+  font-size: 0.775rem;
+  font-weight: 550;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+}
+.estilos[data-com-imagem] label:has(input:checked) strong {
+  color: var(--azul-texto);
+}
+.estilos[data-com-imagem] .estilo-tirar {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  background: var(--papel);
+}
+.estilo-escolhido {
+  margin: 0;
+  color: var(--grafite);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
 .formatos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr));

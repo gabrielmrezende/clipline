@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { frase } from "../frase";
 import * as api from "./api";
@@ -36,15 +36,10 @@ interface Apagado {
   voltar: string;
 }
 
-export function MeusVideos({ skills }: { skills: Skill[] | null }) {
-  const t = textosDoEstudio();
+/** Os vídeos feitos aqui, do mais novo para o mais antigo. Enquanto algum é montado, a lista se atualiza. */
+export function useVideos() {
   const [videos, setVideos] = useState<Resumo[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  // Quem apagou de dentro do vídeo cai aqui, com o mesmo desfazer.
-  const deLa = (useLocation().state as { apagado?: Apagado } | null)?.apagado ?? null;
-  const [apagado, setApagado] = useState<Apagado | null>(deLa);
-  const [aviso, setAviso] = useState("");
-
   const ler = useCallback(async () => {
     try {
       setVideos(await api.lerProjetos());
@@ -61,6 +56,23 @@ export function MeusVideos({ skills }: { skills: Skill[] | null }) {
     const espera = setTimeout(() => void ler(), ESPERA_ANDANDO_MS);
     return () => clearTimeout(espera);
   }, [videos, ler]);
+  return { videos, setVideos, erro, setErro, ler };
+}
+
+export function MeusVideos({ skills }: { skills: Skill[] | null }) {
+  const t = textosDoEstudio();
+  const { videos, setVideos, erro, setErro, ler } = useVideos();
+  const lugar = useLocation();
+  // Quem apagou de dentro do vídeo cai aqui, com o mesmo desfazer.
+  const deLa = (lugar.state as { apagado?: Apagado } | null)?.apagado ?? null;
+  const [apagado, setApagado] = useState<Apagado | null>(deLa);
+  const [aviso, setAviso] = useState("");
+  const titulo = useRef<HTMLHeadingElement>(null);
+  // "Ver todos os vídeos", no Início, chega direto nesta lista, depois que as duas partes da página carregaram.
+  const chegou = lugar.hash === "#meus-videos" && !!skills && !!videos;
+  useEffect(() => {
+    if (chegou) titulo.current?.scrollIntoView?.();
+  }, [chegou]);
 
   async function apagar(video: Resumo) {
     try {
@@ -87,7 +99,7 @@ export function MeusVideos({ skills }: { skills: Skill[] | null }) {
 
   return (
     <section className="meus" aria-labelledby="meus-videos">
-      <h2 id="meus-videos">{t.meus.titulo}</h2>
+      <h2 id="meus-videos" ref={titulo}>{t.meus.titulo}</h2>
       {erro ? (
         <p role="alert" className="mensagem-erro">
           {erro}{" "}
@@ -130,7 +142,7 @@ export function MeusVideos({ skills }: { skills: Skill[] | null }) {
   );
 }
 
-function Video({ video, skill, aoApagar }: { video: Resumo; skill: Skill | undefined; aoApagar: () => void }) {
+export function Video({ video, skill, aoApagar }: { video: Resumo; skill: Skill | undefined; aoApagar?: () => void }) {
   const t = textosDoEstudio();
   const { texto, tom } = situacao(video);
   const ocupado = andando(video.trabalho);
@@ -153,9 +165,11 @@ function Video({ video, skill, aoApagar }: { video: Resumo; skill: Skill | undef
           <h3>{video.nome}</h3>
           <p data-tom={tom || undefined}>{texto}</p>
         </div>
-        <button type="button" className="discreto so-icone" aria-label={`${t.meus.apagar} ${video.nome}`} title={t.meus.apagar} disabled={ocupado} onClick={aoApagar}>
-          <Icone nome="tirar" />
-        </button>
+        {aoApagar ? (
+          <button type="button" className="discreto so-icone" aria-label={`${t.meus.apagar} ${video.nome}`} title={t.meus.apagar} disabled={ocupado} onClick={aoApagar}>
+            <Icone nome="tirar" />
+          </button>
+        ) : null}
       </div>
     </li>
   );

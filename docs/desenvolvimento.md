@@ -103,14 +103,17 @@ Automacao/
 │   ├── contrato.py, falantes.py, diagnostico.py, config.py, caminhos.py, canal.py, idiomas.py
 │   ├── entrada.py        baixar por link (yt-dlp)
 │   ├── mcp_servidor.py, revisao_visual.py, classificador.py   peças do agente
+│   ├── estudio/          o Clipline Estúdio: linha do tempo, montagens, som e entrega
 │   ├── imagens_ia/       provedores de imagem de IA
 │   ├── painel/           API FastAPI do painel, fila persistente e eventos (SSE)
 │   └── publicar/         YouTube, Instagram, TikTok, fila e tarefa agendada
 ├── painel-web/           interface do painel (React + TypeScript + Vite)
-├── scripts/              instalação em um comando e apoio do Docker
+├── estudio/              as dez Skills do Estúdio, declaradas em arquivo
+├── scripts/              instalação em um comando, atalho, build do painel e imagens do Estúdio
 ├── Dockerfile, compose.yaml  imagem em CPU com o painel
 ├── tests/                testes da esteira e da API
 ├── docs/                 documentação, marca e material de divulgação
+│   └── historico/        auditorias, especificações e planos antigos, com data
 ├── musicas/              catálogo e uso da biblioteca (os .mp3 ficam fora do git)
 ├── modelos/              modelos de rosto e de texto (os .onnx ficam fora do git)
 ├── assets/               fonte da legenda
@@ -129,7 +132,9 @@ Meu Canal/
 └── Automacao/        este repositório
 ```
 
-O mapa dos módulos e os arquivos que ligam as etapas estão em [`arquitetura.md`](arquitetura.md).
+Cada pasta grande tem um guia curto: [`docs/`](README.md), [`docs/historico/`](historico/README.md),
+[`esteira/`](../esteira/README.md), [`estudio/`](../estudio/README.md) e [`scripts/`](../scripts/README.md). O mapa dos módulos e os
+arquivos que ligam as etapas estão em [`arquitetura.md`](arquitetura.md).
 
 ## O agente no repositório
 
@@ -203,11 +208,12 @@ Falta:
 - [ ] Imagem Docker com GPU (CUDA) e com o `vozes`
 - [ ] Edição avançada do painel em inglês e em outros idiomas
 
-
 As auditorias, as especificações e os planos de cada funcionalidade, como foram escritos na época, estão em
-[`historico/`](historico).
+[`historico/`](historico/README.md).
 
 ## Todos os documentos
+
+O [índice](README.md) tem a mesma lista, separada pelo que você quer fazer.
 
 | Documento | Conteúdo |
 |---|---|
@@ -220,13 +226,17 @@ As auditorias, as especificações e os planos de cada funcionalidade, como fora
 | [`enquadramento.md`](enquadramento.md) | Quadro cheio, quem fala, imagem dividida, acompanhamento suave e tela dividida |
 | [`conferencia.md`](conferencia.md) | O que é medido em cada corte pronto e o que é consertado |
 | [`estilo.md`](estilo.md) | Medir os Shorts do canal e comparar com a esteira |
+| [`estudio.md`](estudio.md) | O Clipline Estúdio: as dez Skills, a voz, os projetos e como criar uma Skill |
+| [`estudio-relatorio.md`](estudio-relatorio.md) | O que foi testado no Estúdio, o que não foi, as decisões e os limites |
+| [`vigiar.md`](vigiar.md) | O episódio novo do canal vira cortes sozinho, com aviso no celular |
+| [`resultados.md`](resultados.md) | Quanto cada corte publicado rendeu |
 | [`painel.md`](painel.md) | Instalar, abrir e usar o painel |
 | [`painel-revisao.md`](painel-revisao.md) | Player, áreas das redes, remoções, confirmações, blocos e tema |
 | [`publicacao.md`](publicacao.md) | Tarefa agendada no Windows, Linux e macOS, registro, trava e extras do YouTube |
 | [`mcp.md`](mcp.md) | Servidor MCP, revisão visual e classificador de pessoa real |
 | [`seguranca-do-agente.md`](seguranca-do-agente.md) | Travas do agente, defesa do painel e limites |
 | [`arquitetura.md`](arquitetura.md) | O mapa do código: cada módulo, os arquivos entre as etapas e as regras |
-| [`esquemas/`](esquemas) | JSON Schema dos arquivos que o agente grava |
-| [`historico/`](historico) | Auditorias, especificações e planos antigos |
+| [`esquemas/`](esquemas) | JSON Schema dos arquivos que o agente grava e da linha do tempo do Estúdio |
+| [`historico/`](historico/README.md) | Auditorias, especificações e planos antigos |
 | [`divulgacao/`](divulgacao) e [`midia/`](midia) | Material para divulgar o projeto e os vídeos do README |
 | [`CHANGELOG.md`](../CHANGELOG.md) | O que mudou em cada versão |

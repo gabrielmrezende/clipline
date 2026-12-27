@@ -1,6 +1,6 @@
 import "./criar.css";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { frase } from "../frase";
 import * as api from "./api";
 import { Aprendido } from "./Aprendido";
@@ -45,9 +45,11 @@ export function Biblioteca({ skills, erro, aoTentar, aoMudar }: PropsDaBibliotec
   const t = textosDoEstudio();
   const id = useId();
   const [tenho, setTenho] = useState<TipoDeEntrada | "">("");
-  const [escolhida, setEscolhida] = useState<string | null>(null);
+  // Quem clicou num tipo de vídeo no Início chega com ele já aberto, no alto da lista.
+  const pedida = useSearchParams()[0].get("tipo");
+  const [escolhida, setEscolhida] = useState<string | null>(pedida);
   const filtros = useMemo(() => TIPOS.filter((tipo) => skills?.some((s) => serveCom(s, tipo))), [skills]);
-  const vistas = skills?.filter((s) => serveCom(s, tenho)) ?? [];
+  const vistas = (skills?.filter((s) => serveCom(s, tenho)) ?? []).sort((a, b) => Number(b.id === pedida) - Number(a.id === pedida));
   const atual = vistas.find((s) => s.id === escolhida) ?? vistas[0];
 
   return (

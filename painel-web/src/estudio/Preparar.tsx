@@ -9,7 +9,7 @@ import { Escrita, Icone } from "./campos";
 import { aceita, comAjuste, coresDosEstilos, doPapel, faltando, grupos, letraSobre, valorDe, valorDoEstilo } from "./formulario";
 import { EscolhaDeVoz, eDeVoz } from "./EscolhaDeVoz";
 import { proporcao } from "./MeusVideos";
-import { no, textosDoEstudio } from "./textos";
+import { idiomaDoPainel, no, textosDoEstudio } from "./textos";
 import type { Material, Skill } from "./tipos";
 import type { Envios } from "./useEnvios";
 import type { Estado } from "./useProjeto";
@@ -54,6 +54,8 @@ export function Preparar({ estado, skill, envios, agente, aoMudarEstilos }: Prop
           {estado.ocupado ? <p className="lateral-nota">{t.preparo.trancado}</p> : null}
           {skill ? (
             <>
+              {/* O estilo vem antes: é o que mais muda o vídeo, e o arquivo que falta já é pedido no monitor. */}
+              <Estilos estado={estado} skill={skill} aoMudarEstilos={aoMudarEstilos} />
               <section>
                 <h2>{t.arquivos.titulo}</h2>
                 <Arquivos estado={estado} skill={skill} envios={envios} />
@@ -61,7 +63,6 @@ export function Preparar({ estado, skill, envios, agente, aoMudarEstilos }: Prop
               {skill.ajustes.filter(eDeVoz).map((a) => (
                 <EscolhaDeVoz key={a.id} ajuste={a} estado={estado} skill={skill} envios={envios} />
               ))}
-              <Estilos estado={estado} skill={skill} aoMudarEstilos={aoMudarEstilos} />
               <Formatos estado={estado} skill={skill} />
               <section>
                 <Escrita
@@ -264,6 +265,7 @@ function Estilos({ estado, skill, aoMudarEstilos }: { estado: Estado; skill: Ski
   const cores = coresDosEstilos(skill);
   const [erro, setErro] = useState("");
   if (skill.presets.length === 0) return null;
+  const comImagem = !!skill.retratos?.length;
   async function tirar(estilo: string) {
     try {
       await api.tirarEstilo(skill.id, estilo);
@@ -274,19 +276,21 @@ function Estilos({ estado, skill, aoMudarEstilos }: { estado: Estado; skill: Ski
     }
   }
   return (
-    <fieldset className="estilos">
+    <fieldset className="estilos" data-com-imagem={comImagem || undefined}>
       <legend>{t.estilo}</legend>
       {skill.presets.map((p) => (
         <label key={p.id}>
           <input type="radio" name={id} checked={p.id === atual} onChange={() => estado.preferir({ preset: p.id })} />
-          {cores ? (
-            <span className="estilo-amostra" aria-hidden="true" style={{ background: cores[p.id], color: letraSobre(cores[p.id]) }}>
+          {skill.retratos?.includes(p.id) ? (
+            <img className="estilo-retrato" src={api.retratoDoEstilo(skill.id, p.id, idiomaDoPainel())} alt="" width={270} height={480} loading="lazy" />
+          ) : cores || comImagem ? (
+            <span className="estilo-amostra" aria-hidden="true" style={cores ? { background: cores[p.id], color: letraSobre(cores[p.id]) } : undefined}>
               Aa
             </span>
           ) : null}
           <span>
             <strong>{no(p.nome)}</strong>
-            <span>{no(p.descricao)}</span>
+            {comImagem ? null : <span>{no(p.descricao)}</span>}
           </span>
           {p.id.startsWith("meu-") && p.id !== atual ? (
             <button type="button" className="so-icone estilo-tirar" aria-label={t.tirarEstilo(no(p.nome))} title={t.tirarEstilo(no(p.nome))} onClick={() => void tirar(p.id)}>
@@ -295,6 +299,7 @@ function Estilos({ estado, skill, aoMudarEstilos }: { estado: Estado; skill: Ski
           ) : null}
         </label>
       ))}
+      {comImagem ? <p className="estilo-escolhido">{no(skill.presets.find((p) => p.id === atual)?.descricao)}</p> : null}
       {erro ? <p role="alert">{erro}</p> : null}
     </fieldset>
   );

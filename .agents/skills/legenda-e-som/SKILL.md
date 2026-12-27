@@ -43,6 +43,7 @@ O `fazer` ouve cada trecho de novo e pergunta o que a pessoa falou onde as escut
 | Voz baixa ou volumes diferentes entre cortes | `[voz] normalizar = true` no `clipline.toml` |
 | Uma pessoa bem mais baixa que a outra | `[voz] por_pessoa = true`, idem (precisa do `vozes.json`, do comando `vozes`) |
 | Voz só num lado do fone | `[voz] juntar_lados = true`, idem |
+| O episódio já veio com música por baixo | `[voz] tirar_musica = true`, idem. Fica só a voz; ouça o resultado antes de aprovar |
 | Faixa sem crédito | Não use. A biblioteca (`esteira musicas baixar`) traz o crédito, que vai exato para os textos |
 
 Em fala tensa ou emocionada, menos música é melhor. Se ela disputa a atenção com a voz, está alta.

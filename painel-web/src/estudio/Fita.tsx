@@ -8,7 +8,7 @@ import {
   podeDividir, pontas, presoNaTrilha, regua, rolagemDepoisDoZoom, tempo, tirar,
 } from "./linha";
 import type { Tocador } from "./Palco";
-import { Pedaco, Retratos, desenhoDoSom, segundoNaPrevia } from "./retratos";
+import { Pedaco, Retratos, desenhoDoSom, fundoDoRetrato, segundoNaPrevia } from "./retratos";
 import { textosDoEstudio } from "./textos";
 import type { Campos, ItemCru, Linha, Mudanca, Trilha } from "./tipos";
 
@@ -443,20 +443,13 @@ const Imagens = memo(function Imagens({ item, linha, escala, visto, retratos, so
   if (retratos && lado) {
     for (let x = Math.floor(de / lado) * lado; x < ate; x += lado) {
       const s = segundoNaPrevia(mapa, item, Math.min(item.duracao - 1, (x + lado / 2) / escala), linha.fps);
-      vagas.push({ x, n: Math.max(0, Math.min(retratos.quantos - 1, Math.floor(s / retratos.passo))) });
+      vagas.push({ x, fundo: fundoDoRetrato(retratos, s) });
     }
   }
   return (
     <span className="item-imagens">
-      {vagas.map(({ x, n }) => (
-        <span
-          key={x}
-          style={{
-            left: x, width: lado + 0.5, backgroundImage: `url(${retratos!.tira})`,
-            backgroundSize: `${retratos!.quantos * 100}% 100%`,
-            backgroundPosition: `${retratos!.quantos > 1 ? (n / (retratos!.quantos - 1)) * 100 : 0}% 0`,
-          }}
-        />
+      {vagas.map(({ x, fundo }) => (
+        <span key={x} style={{ left: x, width: lado + 0.5, ...fundo }} />
       ))}
       {som ? (
         <svg viewBox="0 0 100 100" preserveAspectRatio="none">

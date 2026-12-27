@@ -231,6 +231,10 @@
     padding-block: 1.25rem;
     container-type: inline-size;
   }
+  /* O arquivo já é conhecido: no celular ele cede lugar para o estilo aparecer inteiro na primeira tela. */
+  .projeto .preparar .palco-quadro:not(.palco-vazio) {
+    width: min(100cqw - 2.5rem, 27svh * var(--proporcao));
+  }
   :is(.preparar, .exportar) .palco-quadro {
     width: min(100cqw - 2.5rem, 46svh * var(--proporcao));
   }
