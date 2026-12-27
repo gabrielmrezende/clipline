@@ -61,6 +61,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `[imagens] disposicao = "dividida"`: a foto em cima e quem fala embaixo. `recorte = "assunto"`: o recorte procura o rosto
   ou o assunto da foto.
 - Quando o serviço de fotos está ocupado, a esteira espera, tenta de novo e marca o momento como pendente.
+- A procura vai pelos títulos do Wikimedia. A busca por texto livre quase sempre respondia "ocupado", e sobravam fotos de
+  assunto vizinho. Foto que não cita a coisa pedida no título, na descrição, nas categorias nem nos dados fica de fora. Em
+  40 momentos de 11 vídeos, os que têm uma foto certa para escolher foram de 21 para 38.
 - O `fazer` diz na primeira linha o que vai acontecer com as fotos e como liberar. O instalador e o `init` perguntam uma
   vez, para canal novo, se as de licença livre podem entrar sozinhas; o Enter vale não. Sem a permissão, a proposta sai numa
   procura só, e o último olhar vem depois do ok.

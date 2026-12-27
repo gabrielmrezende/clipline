@@ -34,8 +34,12 @@ Em cada foto, diga o que ela precisa mostrar:
 - `o_que`: a coisa com nome próprio (lugar, instituição, objeto, acontecimento), como na Wikipédia.
 - `contexto`: em poucas palavras, o cargo, a profissão ou o lugar que separa essa pessoa ou coisa das outras de mesmo
   nome. "vereador de Campinas", não "pessoa importante". Só o que você sabe; na dúvida, menos.
-- `buscas`: até {MAXIMO_DE_BUSCAS} termos, do mais exato para o mais amplo, no idioma que acha mais (lugar e fato do
-  Brasil, em português; o resto, em inglês). Descreva a cena da foto, não a ideia. Para pessoa pode ficar vazia.
+- `buscas`: até {MAXIMO_DE_BUSCAS} buscas de 2 ou 3 palavras, como alguém escreveria no título da foto: o objeto e o
+  lugar, não a ideia nem a ação. "students classroom", e não "alunos usando o computador para pesquisar". Uma no idioma
+  do lugar de que se fala, outra em inglês, a terceira com um sinônimo. Para pessoa pode ficar vazia.
+O acervo é o Wikimedia Commons: tem muito lugar, obra, objeto, bicho, comida e acontecimento com nome, e quase nenhuma
+cena de banco de imagens (gente analisando dados, reunião, "equipe trabalhando"). Peça o que tem nome ou forma: a coisa
+citada, não alguém fazendo algo com ela. Sem uma coisa assim na fala, não peça imagem.
 Preencha `quem` ou `o_que` ou, se for uma cena sem nome próprio, só `buscas`. {ia}
 
 Pede imagem:

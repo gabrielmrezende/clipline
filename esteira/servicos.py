@@ -71,6 +71,7 @@ WIKIPEDIAS = (
 )
 ESPACO_DAS_CATEGORIAS = 14
 BUSCA_POR_DADOS = ("haswbstatement:", "incategory:", "deepcat:")
+BUSCA_POR_TITULO = "intitle:"
 NASA = Servico("o acervo da NASA", "https://images-api.nasa.gov/search")
 
 
@@ -260,12 +261,14 @@ class Servicos:
         return dados
 
     def commons(self, params: dict) -> dict:
-        """A busca de fotos pelo texto fica ocupada sozinha: a busca por dados (P180), a de categorias, que é pequena,
-        e as páginas têm outras portas."""
+        """A busca de fotos pelo texto fica ocupada sozinha: a busca por dados (P180), a pelo título, a de categorias,
+        que é pequena, e as páginas têm outras portas."""
         busca = str(params.get("gsrsearch") or params.get("srsearch") or "")
         porta = "" if not busca else "dados" if busca.startswith(BUSCA_POR_DADOS) else "busca"
         if porta == "busca" and params.get("srnamespace") == ESPACO_DAS_CATEGORIAS:
             porta = "categorias"
+        elif busca.startswith(BUSCA_POR_TITULO):
+            porta = "titulo"
         return self.perguntar(COMMONS, {**params, "format": "json", "formatversion": 2}, porta)
 
     def baixar(self, url: str, destino: Path) -> None:

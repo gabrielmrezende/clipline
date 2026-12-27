@@ -3,7 +3,15 @@ import time
 import pytest
 
 from esteira import servicos, wikimedia
-from esteira.wikimedia import buscar_candidatas, data_da_foto, licenca_aceita, tamanho, url_final
+from esteira.servicos import Ocupado
+from esteira.wikimedia import (
+    buscar_candidatas,
+    data_da_foto,
+    formas_no_titulo,
+    licenca_aceita,
+    tamanho,
+    url_final,
+)
 from tests.auxiliares_fotos import OCUPADA, servidor_de_fotos
 
 
@@ -82,6 +90,46 @@ def test_consulta_pede_largura_500():
     buscar_candidatas("Senna", falso)
     assert params["iiurlwidth"] == 500 and params["gsrnamespace"] == 6
     assert params["gsrsearch"] == "Senna filetype:bitmap" and params["gsrlimit"] == 20
+
+
+@pytest.mark.parametrize("busca, formas", [
+    ("sala de aula", ["sala aula"]),
+    ("students classroom laptops", ["students classroom laptops", "students classroom"]),
+    ("Plaza de Armas Huaral", ["Plaza Armas Huaral"]),  # sem o nome da cidade, viria a praça de outra
+    ("World Health Organization headquarters Geneva", ["World Health Organization headquarters Geneva",
+                                                      "World Health Organization Geneva"]),
+    ("château d'eau", ["château d'eau"]), ("SARS-CoV-2 virus", ["SARS-CoV-2 virus"]), ("Senna", ["Senna"]),
+    ('"glass" -red (wine): ~x*', ["glass red wine x", "glass red wine", "glass red"]),  # nada vira comando da busca
+    ("東京駅", ["東京駅"]), ("de la", ["de la"]), ("!!", []),
+])
+def test_a_busca_vai_ao_titulo_e_so_perde_palavra_comum(busca, formas):
+    assert [" ".join(f) for f in formas_no_titulo(busca)] == formas
+
+
+def _so_por(respostas, pedidos):
+    def consultar(params):
+        pedidos.append(params["gsrsearch"])
+        resposta = respostas.get(params["gsrsearch"].removesuffix(" filetype:bitmap"), [])
+        if resposta == "ocupada":
+            raise Ocupado("o Wikimedia")
+        return _resposta([_pagina(f"File:{t}.jpg", i) for i, t in enumerate(resposta, 1)])
+    return consultar
+
+
+def test_acha_pelo_titulo_sem_a_busca_em_texto_que_vive_ocupada():
+    pedidos = []
+    achadas = buscar_candidatas("students classroom laptops", _so_por({
+        "intitle:students intitle:classroom intitle:laptops": ["A"], "intitle:students intitle:classroom": ["A", "B"],
+        "students classroom laptops": "ocupada"}, pedidos))
+    assert [c.titulo for c in achadas] == ["File:A.jpg", "File:B.jpg"] and len(pedidos) == 2
+
+
+def test_nada_no_titulo_e_o_texto_ocupado_e_nenhuma_foto_e_nao_espera():
+    pedidos = []
+    assert buscar_candidatas("buraco", _so_por({"buraco": "ocupada"}, pedidos)) == []
+    assert pedidos == ["intitle:buraco filetype:bitmap", "buraco filetype:bitmap"]
+    with pytest.raises(Ocupado):  # o Wikimedia inteiro fora do ar: aí, sim, fica para depois
+        buscar_candidatas("buraco", _so_por({"intitle:buraco": "ocupada"}, []))
 
 
 def _com_meta(licenca, **meta):

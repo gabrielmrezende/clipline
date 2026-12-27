@@ -15,12 +15,15 @@ from esteira.wikimedia import (
     LADO_MINIMO,
     LIMITE_AUTOR,
     LIMITE_DESCRICAO,
+    BASTAM,
     PEDIDO_DE_FOTOS,
     SO_FOTOS,
     Candidata,
     candidata_da_pagina,
     data_da_foto,
+    formas_no_titulo,
     licenca_aceita,
+    no_titulo,
     texto_limpo,
 )
 
@@ -73,6 +76,16 @@ class Acervos:
             },
             "categoria",
         )
+
+    def pelo_titulo(self, busca: str) -> list[Candidata]:
+        """As fotos com as palavras da busca no título; achando poucas, também as que têm só as principais."""
+        achadas: dict[str, Candidata] = {}
+        for palavras in formas_no_titulo(busca):
+            for c in self.pelo_texto(no_titulo(palavras)):
+                achadas.setdefault(c.pagina, c)
+            if len(achadas) >= BASTAM:
+                break
+        return list(achadas.values())
 
     def pelo_texto(self, busca: str) -> list[Candidata]:
         busca = f"{busca} {SO_FOTOS}"

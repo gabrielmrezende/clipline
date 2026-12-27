@@ -45,8 +45,8 @@ def _momento(**extra):
     return Momento(10.0, 13.0, "fala", "foto", "Momento", **extra)
 
 
-def _regra(servidor, texto=OCUPADA, categorias=None, quebrar=()):
-    """Wikidata e Wikipédia gravados; no Commons, a categoria e a imagem principal respondem, e o texto não."""
+def _regra(servidor, texto=OCUPADA, categorias=None, titulos=None):
+    """Wikidata e Wikipédia gravados; no Commons, o título, a categoria e a imagem principal respondem, e o texto não."""
     def regra(p, vez):
         def paginas(*nomes, **info):
             return {"query": {"pages": [pagina(servidor[0].url, n, i, **info) for i, n in enumerate(nomes, 1)]}}
@@ -54,6 +54,8 @@ def _regra(servidor, texto=OCUPADA, categorias=None, quebrar=()):
         if "q" in p:
             return {"collection": {"items": []}}
         if p.get("generator") == "search":
+            if p["gsrsearch"].startswith("intitle:"):
+                return paginas(*(titulos or {}).get(p["gsrsearch"].removesuffix(" filetype:bitmap"), ()))
             return {"query": {"pages": []}} if "haswbstatement" in p["gsrsearch"] else texto
         if p.get("generator") == "categorymembers":
             nome = p["gcmtitle"].split(":", 1)[1]
@@ -82,6 +84,7 @@ def test_busca_ocupada_para_sempre_e_a_pessoa_ainda_tem_foto(tmp_path):
     assert len(m.candidatas) == 2 and all(c["prova"] for c in m.candidatas)
     assert "Beltrano" not in " ".join(c["titulo"] for c in m.candidatas)
     assert m.identidade.startswith("João Campos (") and "Recife" in m.identidade and not m.pendente
+    # O texto e o título não provam quem é a pessoa: não são nem perguntados.
     assert not any(p.get("generator") == "search" and "haswbstatement" not in p["gsrsearch"] for p in s.pedidos)
     assert m.candidatas[0]["rostos"] == [[0.36, 0.1875, 0.18, 0.375]]
     assert (corte / "trabalho" / "candidatas" / "miniaturas" / "01-1-1.jpg").is_file()
@@ -100,15 +103,45 @@ def test_xara_sem_prova_fica_sem_foto_e_diz_por_que(tmp_path):
 
 
 def test_coisa_sem_verbete_vem_das_categorias_parecidas(tmp_path):
-    momento = _momento(buscas=["plataforma de petróleo"])
+    momento = _momento(buscas=["plataforma de petróleo", "oil platform"])
     _, [m], *_ = _buscar(tmp_path, [momento], categorias=["Oil platforms"])
-    assert [c["titulo"] for c in m.candidatas][0] == "File:Oil platforms em 2024.jpg"
-    assert "ocupado" in m.faltou and not m.pendente  # deu para escolher, mas a procura ficou incompleta
+    # A categoria traz de tudo: "Evento com Beltrano da Silva" não cita o que foi pedido e fica de fora.
+    assert [c["titulo"] for c in m.candidatas] == ["File:Oil platforms em 2024.jpg"]
+    assert not m.faltou and not m.pendente
 
 
-def test_nada_respondeu_fica_para_depois_e_nao_sem_imagem(tmp_path):
+def test_a_coisa_pedida_vem_do_titulo_com_a_busca_em_texto_ocupada(tmp_path):
+    achadas = {"intitle:students intitle:classroom": [f"Students in classroom {i}" for i in range(12)]}
+    _, [m], _, s = _buscar(tmp_path, [_momento(buscas=["students classroom laptops"])], titulos=achadas)
+    assert len(m.candidatas) == 9 and all("classroom" in c["titulo"] for c in m.candidatas) and not m.pendente
+    assert not any(p.get("srnamespace") == "14" for p in s.pedidos)  # já há o bastante: as categorias não são precisas
+
+
+def test_o_nome_da_coisa_sozinho_nao_poe_uma_foto_na_frente(tmp_path):
+    achadas = {"intitle:Recife intitle:street": ["Recife street market"]}
+    _, [m], *_ = _buscar(tmp_path, [_momento(o_que="Recife", contexto="cidade", buscas=["Recife street"])], titulos=achadas)
+    assert m.candidatas[0]["titulo"] == "File:Recife street market.jpg"
+
+
+def test_nada_no_titulo_e_resposta_e_nao_servico_ocupado(tmp_path):
+    """A busca em texto vive ocupada: esperar por ela era "rode de novo" para sempre."""
     _, [m], *_ = _buscar(tmp_path, [_momento(buscas=["buraco na rua"])], prazo=1.5)
-    assert m.pendente.startswith("o Wikimedia") and not m.motivo and not m.descartar
+    assert m.motivo == "sem imagem: nenhuma foto livre encontrada" and not m.pendente
+
+
+def test_o_wikimedia_fora_do_ar_fica_para_depois_e_nao_sem_imagem(tmp_path):
+    ep, corte = _episodio(tmp_path, [_momento(buscas=["buraco na rua"])])
+    with servidor_de_fotos(lambda p, vez: OCUPADA) as s:
+        buscar_episodio(ep, None, [], servicos=s.servicos(1.5))
+    [m] = ler_pedidos(corte / "trabalho")
+    assert "ocupado" in m.pendente and not m.motivo and not m.descartar
+
+
+def test_a_foto_recusada_nao_volta(tmp_path):
+    achadas = {"intitle:oil intitle:platform": ["Oil platform A", "Oil platform B"]}
+    recusada = "https://commons.wikimedia.org/wiki/File:Oil_platform_A.jpg"
+    _, [m], *_ = _buscar(tmp_path, [_momento(buscas=["oil platform"], recusadas=[recusada])], titulos=achadas)
+    assert [c["titulo"] for c in m.candidatas] == ["File:Oil platform B.jpg"]
 
 
 def test_sem_o_detector_so_vale_a_imagem_principal(tmp_path, monkeypatch):
