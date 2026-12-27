@@ -1,5 +1,6 @@
 """As telas principais: colar o link, acompanhar, parar, continuar, capa e refazer."""
 
+import io
 import json
 import os
 import sys
@@ -10,8 +11,9 @@ from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
-from esteira import ajustes, caminhos, conferencia, entrada
+from esteira import ajustes, caminhos, capa, conferencia, entrada
 from esteira.agente import ErroAgente
 from esteira.cortar import pasta_do_corte
 from esteira.fazer import PEDIDO_DO_PAINEL
@@ -337,6 +339,46 @@ def test_capa_refeita_so_quando_o_corte_muda(tela):
     cliente.get(_url("/cortes/1/capa"))
     assert len(feitas) == 2
     assert cliente.get(_url("/cortes/2/capa")).status_code == 404
+
+
+def test_escolher_a_capa_pelo_painel(tela, monkeypatch):
+    cliente, cortes, app = tela
+    destino = pasta_do_corte(_corte(cortes), Corte(1, "Um", 10, 20, "tenso"))
+    (destino / "corte.mp4").write_bytes(b"video de agora")
+    cores = {1: (200, 30, 30), 2: (30, 30, 200)}
+
+    def gerar(pasta, base=None):
+        capas = pasta / "trabalho" / "capas"
+        capas.mkdir(parents=True, exist_ok=True)
+        for k, cor in cores.items():
+            Image.new("RGB", (1080, 1920), cor).save(capas / f"capa-{k}.jpg")
+        dados = {"versao": 1, "video": capa._marca(pasta / "corte.mp4"), "escolhida": None, "capas": [
+            {"numero": k, "tempo_ms": k * 1500, "arquivo": f"capa-{k}.jpg", "nota": 0.9, "rosto": True, "olhos": "conferir"} for k in cores]}
+        (capas / "capas.json").write_text(json.dumps(dados), "utf-8")
+        return dados
+
+    def cor_da_capa():
+        with Image.open(io.BytesIO(cliente.get(_url("/cortes/1/capa")).content)) as imagem:
+            assert imagem.width == 360
+            return imagem.convert("RGB").getpixel((100, 100))
+
+    monkeypatch.setattr(capa, "gerar", gerar)
+    assert cliente.get(_url("/cortes/1/capas")).json() == {"prontas": False, "escolhida": None, "capas": []}
+    assert cliente.put(_url("/cortes/1/capas"), json={"numero": 1}).status_code == 409  # nada separado ainda
+    assert cliente.post(_url("/cortes/1/capas")).status_code == 422  # sem o corpo do clique, nada começa
+    assert cliente.post(_url("/cortes/1/capas"), json={"confirmado": True}).status_code == 202
+    _esperar(lambda: cliente.get(_url("/cortes/1/capas")).json()["prontas"])
+    primeira = cliente.get(_url("/cortes/1/capas")).json()["capas"][0]
+    assert set(primeira) == {"numero", "tempo", "nota", "rosto", "olhos", "imagem"} and primeira["tempo"] == 1.5
+    assert cliente.get(primeira["imagem"]).headers["content-type"] == "image/jpeg"
+    assert cor_da_capa()[0] > 150  # sem escolha, a de maior nota
+    escolhida = cliente.put(_url("/cortes/1/capas"), json={"numero": 2})
+    assert escolhida.json()["escolhida"] == 2 and cor_da_capa()[2] > 150
+    assert cliente.put(_url("/cortes/1/capas"), json={"numero": 7}).status_code == 409
+    assert cliente.put(_url("/cortes/1/capas"), json={"numero": None}).json()["escolhida"] is None
+    assert cliente.get(_url("/cortes/1/capas/9.jpg")).status_code == 404
+    (destino / "corte.mp4").write_bytes(b"outra montagem")
+    assert cliente.get(_url("/cortes/1/capas")).json()["prontas"] is False
 
 
 def test_capa_de_video_ilegivel_e_404(tela):

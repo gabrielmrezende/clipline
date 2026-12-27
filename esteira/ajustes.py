@@ -17,7 +17,7 @@ from esteira.agente import ErroAgente
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.creditos import atualizar as atualizar_creditos
 from esteira.falantes import palavras_do_intervalo
-from esteira.fazer import ENQUADRAMENTO, IDADE_DA_TRAVA, TRAVA, Andamento, Dependencias, Opcoes, Rodada, completar_imagens
+from esteira.fazer import ENQUADRAMENTO, IDADE_DA_TRAVA, TRAVA, Andamento, Dependencias, Opcoes, Rodada, completar_imagens, separar_capas
 from esteira.fluxo_imagens import chave_momento
 from esteira.imagens_no_video import no_corte
 from esteira.midia import ErroMidia
@@ -308,6 +308,9 @@ def aplicar(
             if ajuste.muda_o_video and deps.conferir is not None:
                 avisar("Conferindo o corte")
                 avisos += _conferir_de_novo(r, numero)
+            if ajuste.muda_o_video:
+                avisar("Separando os quadros da capa")
+                separar_capas(r, corte)
     except Pendente as espera:
         return Resultado("esperando", "1 pergunta espera a resposta do agente", pedidos=[espera])
     except Ocupado:

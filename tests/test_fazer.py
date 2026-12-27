@@ -120,7 +120,7 @@ def mundo(tmp_path, monkeypatch, videos):
         planejar=lambda p, ns: planejar_episodio(p, ns, detectar=detectar, sem_vozes=True),
         preparar=lambda p, n: preparar_episodio(p, {n}, nomes=[], pasta_musicas=musicas)[n],
         buscar=lambda p, n, pessoas: buscar_episodio(p, {n}, pessoas, wikimedia_falso, baixar_foto)[n],
-        baixar_fotos=baixar_fotos, montar=montar, conferir=None, pasta_musicas=musicas,
+        baixar_fotos=baixar_fotos, montar=montar, conferir=None, capas=None, pasta_musicas=musicas,
         remontar=lambda p, n: fazer._remontar(p, n, lambda ep, k: montar(ep, k, True)),
         refazer_video=lambda p, n: montar(p, n, True),
         replanejar=lambda p, ns: planejar_episodio(p, ns, forcar=True, detectar=detectar, sem_vozes=True),
@@ -332,6 +332,22 @@ def test_wikimedia_fora_do_ar_nao_impede_o_corte(mundo):
     mundo.deps.buscar = fora
     r = mundo.rodar()
     assert r.estado == "pronto" and any("Wikimedia" in a for a in r.cortes[1]["avisos"])
+
+
+def test_quadros_da_capa_saem_com_cada_corte_e_nunca_param_o_corte(mundo):
+    pedidas = []
+
+    def separar(destino):
+        pedidas.append(destino.name)
+        if destino.name.startswith("02"):
+            raise fazer.ErroMidia("nenhum quadro deste vídeo serve de capa")
+
+    mundo.deps.capas = separar
+    r = mundo.rodar()
+    assert pedidas == ["01-o-primeiro", "02-o-segundo"]
+    assert [c["estado"] for c in r.cortes.values()] == ["pronto", "pronto"]
+    assert any("não separei quadros para a capa" in a for a in r.cortes[2]["avisos"])
+    assert not any("capa" in a for a in r.cortes[1]["avisos"])
 
 
 def test_nenhuma_foto_serviu(mundo):

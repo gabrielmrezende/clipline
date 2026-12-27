@@ -211,6 +211,19 @@ corrija o texto (até 2 linhas de 40 caracteres) e clique em `Salvar`. Depois, `
 `corte.mp4` de novo. Se o `montagem.json` mudou por fora enquanto a tela estava aberta, o painel recusa e pede para
 recarregar.
 
+## Capa
+
+A lista de cortes mostra a capa que você escolheu ou, sem escolha, o melhor quadro que a esteira achou. As três opções de
+cada corte e a escolha estão na API, que a tela do corte usa:
+
+| Pedido | O que faz |
+|---|---|
+| `GET /api/episodios/{ep}/cortes/{n}/capas` | `{"prontas": true, "escolhida": 2, "capas": [{"numero": 1, "tempo": 12.4, "nota": 0.91, "rosto": true, "olhos": "parecem abertos", "imagem": "/api/..."}]}` |
+| `POST` no mesmo endereço, com `{"confirmado": true}` | separa os quadros, na fila (uns 10 segundos por corte) |
+| `PUT` no mesmo endereço, com `{"numero": 2}` | guarda a escolha; `{"numero": null}` desfaz |
+
+O que cada rede recebe está em [`publicacao.md`](publicacao.md#capa).
+
 ## Publicar
 
 O bloco **Publicar** faz o mesmo que `publicar agendar`, sem terminal:

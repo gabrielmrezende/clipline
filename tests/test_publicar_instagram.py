@@ -58,6 +58,15 @@ def test_reels_publicado(monkeypatch, video):
     assert esperas == [10]
 
 
+def test_a_capa_vai_em_milissegundos_e_o_resto_do_envio_nao_muda(monkeypatch, video):
+    corpos = []
+    for extras in ({"capa_ms": 2200}, {}):
+        servidor, _ = _preparar(monkeypatch, _sequencia())
+        Instagram(esperar=lambda s: None).publicar(video, TEXTOS, DATA, "", **extras)
+        corpos.append(urllib.parse.parse_qs(servidor.pedidos[0].data.decode()))
+    assert corpos[0].pop("thumb_offset") == ["2200"] and corpos[0] == corpos[1]
+
+
 def test_status_error_nao_e_temporario(monkeypatch, video):
     _preparar(monkeypatch, _sequencia("ERROR")[:4])
     with pytest.raises(ErroRede) as erro:

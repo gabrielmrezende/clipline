@@ -10,9 +10,12 @@ as partes abaixo foram adaptadas de outros projetos abertos.
   and the idea that every finding carries its fix, from `pipeline/qa.py` and `skills/quality-check`);
   `skills/gancho-e-ritmo/references/ganchos.md` (hook categories and the first-words test, from `skills/viral-hooks`);
   `skills/textos-e-calendario/references/textos.md` (hook first, first three words, one idea and one ask per post, weak asks
-  and filler to avoid, from `skills/post-writer`).
+  and filler to avoid, from `skills/post-writer`);
+  `esteira/capa.py` (sharpness, stillness, contrast and face measures, their weights and the spacing between picks, from
+  `pipeline/thumbnails.py` and `pipeline/thumbnails.mjs`).
 - Changes: rewritten in Portuguese for a horizontal episode cut into a middle band with captions below; new checks for
-  phrase boundaries, lost words, credits and pacing; examples rewritten.
+  phrase boundaries, lost words, credits and pacing; examples rewritten. In the cover picker: face size compared with the
+  biggest faces of the clip, the profile grid crop, an eye-openness measure, and photos and end card left out.
 
 ```
 MIT License

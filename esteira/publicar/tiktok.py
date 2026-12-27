@@ -96,9 +96,10 @@ class TikTok:
     def __init__(self, esperar=time.sleep):
         self.esperar = esperar
 
-    def publicar(self, video: Path, textos: Textos, data: datetime, modo: str, ia: bool = False) -> Resultado:
-        """`ia`: marca o post como gerado por IA (post_info.is_aigc). O rascunho (inbox) não tem esse campo:
-        lá o dono liga o rótulo no app."""
+    def publicar(self, video: Path, textos: Textos, data: datetime, modo: str, ia: bool = False,
+                 capa_ms: int | None = None) -> Resultado:
+        """`ia`: marca o post como gerado por IA (post_info.is_aigc). `capa_ms`: o quadro da capa. O rascunho (inbox)
+        não tem esses campos: lá o dono liga o rótulo e escolhe a capa no app."""
         acesso = _acesso()
         conteudo = Path(video).read_bytes()
         lista = partes(len(conteudo))
@@ -120,6 +121,9 @@ class TikTok:
                 "title": textos.tiktok, "privacy_level": "PUBLIC_TO_EVERYONE",
                 "disable_comment": False, "disable_duet": False, "disable_stitch": False,
                 **({"is_aigc": True} if ia else {}),
+                # Sem ele, o TikTok usa o primeiro quadro.
+                # https://developers.tiktok.com/doc/content-posting-api-reference-direct-post
+                **({"video_cover_timestamp_ms": capa_ms} if capa_ms is not None else {}),
             },
             "source_info": origem,
         })

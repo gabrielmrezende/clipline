@@ -118,6 +118,13 @@ def test_credito_da_foto_acompanha_o_video_nos_tres_textos(pronto):
     assert pronto.aplicar(ajustes.Ajuste(sem_imagens=True)).estado == "pronto" and creditos() == [[], [], []]
 
 
+def test_video_refeito_ganha_quadros_novos_para_a_capa(pronto):
+    pedidas = []
+    pronto.deps.capas = lambda destino: pedidas.append(destino.name)
+    assert pronto.aplicar(ajustes.Ajuste(textos={"tiktok": "Texto novo."})).estado == "pronto" and pedidas == []
+    assert pronto.aplicar(ajustes.Ajuste(sem_imagens=True)).estado == "pronto" and pedidas == ["01-o-primeiro"]
+
+
 def test_textos_sem_montar_de_novo(pronto):
     montagens = len([c for c in pronto.chamadas if c.startswith("montar")])
     r = pronto.aplicar(ajustes.Ajuste(textos={"youtube_titulo": "Outro título?", "tiktok": "Texto novo."}))

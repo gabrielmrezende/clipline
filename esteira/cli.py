@@ -514,6 +514,39 @@ def _conferir_corte(args) -> int:
     return 0 if relatorios and not erros and all(r.aprovado for _, r in relatorios) else 1
 
 
+def _capa(args) -> int:
+    """Separa os melhores quadros de cada corte. A escolha só vai para as redes depois que o dono aprova o resumo."""
+    from esteira import capa
+
+    pasta = garantir_escrita(Path(args.pasta))
+    cortes = [c for c in ler_aprovados(pasta) if args.numero in (None, c.numero)]
+    if not cortes or (args.escolher is not None and args.numero is None):
+        print("Erro: diga o corte com --numero" if cortes else "Erro: nenhum corte com esse número", file=sys.stderr)
+        return 1
+    saida, erros = [], []
+    for c in cortes:
+        destino = pasta_do_corte(pasta, c)
+        try:
+            dados = capa.garantir(destino)
+            if args.escolher is not None:
+                dados = capa.escolher(destino, args.escolher or None)
+        except (ErroMidia, OSError, ValueError) as erro:
+            erros.append(f"Corte {c.numero}: {erro}")
+            continue
+        saida.append({"numero": c.numero, "pasta": str(destino / TRABALHO / capa.PASTA), "escolhida": dados["escolhida"], "capas": dados["capas"]})
+    if args.json:
+        print(json.dumps({"cortes": saida, "erros": erros}, ensure_ascii=False, indent=2))
+        return 1 if erros else 0
+    for corte in saida:
+        print(f"Corte {corte['numero']}: {corte['pasta']}")
+        for k in corte["capas"]:
+            marca = "  escolhida" if k["numero"] == corte["escolhida"] else ""
+            print(f"  {k['numero']}. {k['arquivo']}  {k['tempo_ms'] / 1000:.1f} s  nota {k['nota']:.2f}  olhos: {k['olhos']}{marca}")
+    if erros:
+        print("\n".join(erros), file=sys.stderr)
+    return 1 if erros else 0
+
+
 def _aprender_estilo(args) -> int:
     """Mede os vídeos publicados do canal e grava Contexto/estilo-medido.md, com a proposta de clipline.toml."""
     from esteira import estilo
@@ -767,6 +800,13 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--sem-ouvir", action="store_true", help="não transcreve o corte de novo (mais rápido)")
     c.add_argument("--json", action="store_true")
     c.set_defaults(funcao=_conferir_corte)
+
+    c = comandos.add_parser("capa", help="separa os três melhores quadros de cada corte para a capa")
+    c.add_argument("pasta")
+    c.add_argument("--numero", type=int, help="só este corte")
+    c.add_argument("--escolher", type=int, metavar="N", help="a capa que o dono quer (1 a 3); 0 desfaz a escolha")
+    c.add_argument("--json", action="store_true")
+    c.set_defaults(funcao=_capa)
 
     c = comandos.add_parser("aprender-estilo", help="mede os Shorts publicados do canal e compara com os cortes da esteira")
     c.add_argument("alvo", help="link do canal (ou da aba Shorts), ou uma pasta com os vídeos")

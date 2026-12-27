@@ -204,6 +204,12 @@ def _wikipedia(idioma: str, parametros: dict) -> dict:
     return consultar(parametros, f"https://{idioma}.wikipedia.org/w/api.php")
 
 
+def _capas(destino: Path) -> None:
+    from esteira.capa import garantir
+
+    garantir(destino)
+
+
 def _revisao(pasta: Path) -> None:
     from esteira.revisao import escrever_revisao
 
@@ -230,6 +236,7 @@ class Dependencias:
     repreparar: Callable[[Path, int, list[str]], str] = _repreparar
     conferir: Callable[[Path, int], Relatorio] | None = _conferir
     wikipedia: nomes.Consulta = _wikipedia
+    capas: Callable[[Path], object] | None = _capas
     revisar: Callable[[Path], None] = _revisao
     pasta_cortes: Path = caminhos.CORTES
     pasta_entrada: Path = entrada.PASTA
@@ -695,6 +702,16 @@ def _imagens(r: Rodada, cortes: list[Corte]) -> None:
                 r.andamento.corte(c, FAZENDO, [f"{perda}: {erro}"])
 
 
+def separar_capas(r: Rodada, corte: Corte) -> None:
+    """Três quadros bons para a pessoa escolher a capa. Sem eles, o corte continua pronto."""
+    if r.deps.capas is None:
+        return
+    try:
+        r.deps.capas(r.destino(corte))
+    except (*ERROS_DE_UM_CORTE, ImportError) as erro:
+        r.andamento.corte(corte, FAZENDO, [f"não separei quadros para a capa: {erro}"])
+
+
 def _montar_cortes(r: Rodada, cortes: list[Corte]) -> None:
     for posicao, c in enumerate(cortes, 1):
         destino = r.destino(c)
@@ -721,6 +738,7 @@ def _montar_cortes(r: Rodada, cortes: list[Corte]) -> None:
                 r.andamento.conferencia(c, relatorio.aprovado)
             except ERROS_DE_UM_CORTE as erro:
                 r.andamento.corte(c, FAZENDO, [f"não deu para conferir: {erro}"])
+        separar_capas(r, c)
         r.andamento.corte(c, PRONTO)
 
 
