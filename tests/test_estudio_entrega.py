@@ -96,6 +96,11 @@ def test_pedido_errado_diz_o_que_fazer(estudio, capsys, argumentos, frase):
     assert codigo == 1 and frase in lido.err and json.loads(lido.out)["estado"] == "erro"
 
 
+def test_o_mesmo_papel_pode_vir_varias_vezes():
+    assert estudio_comandos._em_pares(["apoio=a.jpg", "apoio=b=c.jpg"], "--papel") == [("apoio", "a.jpg"), ("apoio", "b=c.jpg")]
+    assert estudio_comandos._pares(["cor=quente", "cor=frio"], "--ajuste") == {"cor": "frio"}
+
+
 def test_a_pergunta_da_sessao_sai_com_codigo_3_e_o_mesmo_comando_continua(estudio, gravacao, capsys):
     codigo = cli.principal(["criar", "fala-com-legenda", str(gravacao), "--motor", "sessao", "--json", "--so-proposta"])
     visto = json.loads(capsys.readouterr().out)
