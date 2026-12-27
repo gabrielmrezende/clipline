@@ -167,6 +167,7 @@ class Motor:
             os.replace(resposta, pasta / f"{pergunta.chave}.recusada.json")
         if self.nome == "sessao":
             caminhos.gravar_atomico(pedido, texto + _recusa(problemas), newline="\n")
+            _guardar_imagens(pedido, pergunta.imagens, Path(episodio))
             raise Pendente(pergunta.chave, pedido, resposta)
         for _ in range(TENTATIVAS):
             dados = extrair_json(self._rodar(texto + _recusa(problemas), pergunta.imagens))
@@ -186,6 +187,32 @@ class Motor:
             arquivo = pasta / "resposta.txt"
             saida = self.executar(comando_codex(self.modelo, imagens, arquivo), texto, pasta)
             return arquivo.read_text("utf-8") if arquivo.is_file() else saida
+
+
+def _lista_de_imagens(pedido: Path) -> Path:
+    return pedido.with_name(pedido.name.removesuffix(".pedido.md") + ".imagens.json")
+
+
+def _guardar_imagens(pedido: Path, imagens: Sequence[Path], episodio: Path) -> None:
+    """Quais folhas a pergunta manda olhar, para quem não abre arquivos (o servidor MCP) mandar junto."""
+    nomes = [Path(i).resolve().relative_to(episodio.resolve()).as_posix() for i in imagens
+             if Path(i).resolve().is_relative_to(episodio.resolve())]
+    lista = _lista_de_imagens(pedido)
+    if nomes:
+        caminhos.gravar_atomico(lista, json.dumps(nomes, ensure_ascii=False) + "\n", newline="\n")
+    else:
+        lista.unlink(missing_ok=True)
+
+
+def imagens_do_pedido(pedido: Path) -> list[Path]:
+    """As folhas de uma pergunta que espera resposta. Só arquivos de dentro do episódio."""
+    episodio = Path(pedido).resolve().parent.parent
+    try:
+        nomes = json.loads(_lista_de_imagens(Path(pedido)).read_text("utf-8"))
+        achadas = [(episodio / nome).resolve() for nome in nomes]
+    except (OSError, ValueError, TypeError):
+        return []
+    return [a for a in achadas if a.is_relative_to(episodio) and a.is_file()]
 
 
 MARCA_DA_RECUSA = "\n<!-- resposta anterior recusada -->\n"

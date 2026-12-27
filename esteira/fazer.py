@@ -763,6 +763,7 @@ def _concluir(r: Rodada) -> Resultado:
         pedidos = r.pedidos or [espera]
         quantos = "1 pergunta espera" if len(pedidos) == 1 else f"{len(pedidos)} perguntas esperam"
         resultado = Resultado(ESPERANDO, f"{quantos} a resposta do agente", r.pasta, pedidos=pedidos)
+    r.andamento.dados["perguntas"] = [p.chave for p in resultado.pedidos]
     r.andamento.fim(resultado.estado, resultado.mensagem)
     return resultado
 

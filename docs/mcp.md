@@ -35,6 +35,31 @@ Hoje o agente opera a esteira pelo terminal e o hook `.claude/hooks/travas.py` l
 O servidor MCP troca o terminal por ferramentas que não têm esses parâmetros: não há como pedir a uma delas que
 confirme, force, publique, gaste ou leia uma chave, porque o caminho não existe.
 
+### Usar no aplicativo do Claude, sem terminal
+
+Com o servidor ligado, você conversa: "faz os cortes deste vídeo", com o link ou o caminho do arquivo. O Claude começa o
+trabalho, acompanha, olha as fotos e os quadros (eles chegam como imagem na conversa), responde o que a esteira pergunta e
+mostra cada corte pronto. Nada é publicado nem aprovado por ali.
+
+1. Instale o extra `[mcp]` (acima) e peça o bloco pronto, já com os caminhos do seu computador:
+
+   ```
+   .venv\Scripts\python.exe -m esteira mcp --configuracao
+   ```
+
+2. No aplicativo do Claude, abra Configurações, Desenvolvedor, Editar configuração, e cole o bloco no arquivo que ele
+   mostra. Se já houver outros servidores em `mcpServers`, acrescente só a parte `clipline`.
+3. Feche e abra o aplicativo.
+
+No Codex, a mesma coisa é um comando (use os caminhos que o passo 1 mostrou):
+
+```
+codex mcp add clipline --env "PYTHONPATH=C:\caminho\Automacao" -- "C:\caminho\Automacao\.venv\Scripts\python.exe" -m esteira mcp
+```
+
+O servidor roda no seu computador, com os seus arquivos. Uma conversa no navegador não alcança o seu computador: use o
+aplicativo do Claude, o Claude Code ou o Codex.
+
 ### Ligar no Claude Code
 
 1. Instale o extra `[mcp]` (acima).
@@ -66,6 +91,12 @@ variável `MCP_TOOL_TIMEOUT` (em milissegundos; veja o bloco de configuração a
 | `revisao` | Refaz o relatório `revisao.md` | sim (relatório gerado) |
 | `resumo_publicacao` | Confere um agendamento e mostra o resumo que o dono confirmaria | não |
 | `resumo_revisao_visual` | Quantos cortes iriam à revisão visual e o custo estimado | não |
+| `fazer` | Do vídeo aos cortes prontos; começa ou continua o trabalho num processo à parte e volta em até 40 s | sim, só o que falta |
+| `andamento` | O passo de agora, as perguntas que esperam ou o que ficou pronto | não |
+| `ler_pergunta` | O texto de uma pergunta e as folhas de fotos ou de quadros, como imagem | não |
+| `responder` | Guarda a resposta; depois da última, o trabalho continua sozinho | sim |
+| `refazer` | Outro começo ou fim, outra música, outras imagens, só no que o automático fez e ninguém tocou | sim |
+| `ver_corte` | Doze quadros do corte pronto, com a fala de cada um, e o que a conferência achou | não |
 
 ### Regras das gravações
 
@@ -84,6 +115,8 @@ variável `MCP_TOOL_TIMEOUT` (em milissegundos; veja o bloco de configuração a
 - **Conteúdo é dado.** Transcrição, textos, títulos e autores do Wikimedia voltam num envelope com `aviso` dizendo que
   aquilo é dado, não instrução.
 - **Erros.** A recusa chega ao agente como uma frase (o que falta, o que fazer), nunca como um rastro de exceção.
+- **O que o dono liberou.** `fazer` baixa vídeo só de canal em `[automatico] canais` e foto só com `fotos_livres = true`,
+  como no terminal. Não há parâmetro para autorizar: nome, clima ou busca com cara de opção (`--confirmar`) chega como texto.
 - **Uma de cada vez.** O servidor atende uma ferramenta por vez; `montar` pode segurar as outras por minutos.
 
 ### Tirar o shell do agente
@@ -112,8 +145,8 @@ Confira com `/permissions` e `/mcp` na sessão. Sem o terminal, o agente ainda e
 
 | Etapa | Quem roda sem shell |
 |---|---|
-| `transcrever`, `vozes` | o dono (GPU e token do Hugging Face) |
-| `imagens buscar`, `resumo`, `sugerir`, `gerar` | o dono, pelo painel ou pelo terminal (rede, downloads, gasto) |
+| `transcrever` e `vozes` avulsos | o dono (dentro do `fazer`, a ferramenta já roda os dois) |
+| `imagens buscar`, `resumo`, `sugerir`, `gerar` avulsos | o dono, pelo painel ou pelo terminal (rede, downloads, gasto) |
 | `musica`, `cartao`, `sugerir-cortes` | o dono |
 | `montar --forcar`, `planos --religar`, `preparar --forcar` | o dono (refazem trabalho pronto) |
 | `revisao-visual --confirmar`, `publicar` | o dono (gastam ou publicam) |

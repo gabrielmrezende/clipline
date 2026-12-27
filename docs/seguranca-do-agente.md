@@ -50,6 +50,9 @@ O `.claude/settings.json` do repositório não mudou. Tirar o shell do agente é
 
 ### Limites que ficam
 
+- `fazer` e `refazer`, pelo MCP, rodam a CLI num processo à parte. A linha é montada no servidor: valor sempre colado na
+  opção, alvo conferido (link, vídeo que existe ou episódio que existe) e nenhum caminho para `--confirmar`,
+  `--fotos-livres` ou `--forcar`. As folhas que vão para a conversa são só as de dentro do episódio.
 - O servidor MCP só tira poder quando o shell sai. Com `Bash` liberado, o agente ainda roda qualquer comando, e quem
   segura é o hook, que lê o texto.
 - O hook confere `Bash`, `PowerShell`, `Write`, `Edit`, `MultiEdit` e `NotebookEdit`. A `PowerShell`, que o Claude

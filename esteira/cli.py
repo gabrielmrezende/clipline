@@ -463,7 +463,14 @@ def _refazer(args) -> int:
         escolhido = motor.Motor("sessao")  # sem texto livre, só a escolha de uma foto nova pergunta algo
     if isinstance(pedido, str) or pedido.trocar_fotos:
         escolhido = motor.Motor(motor.escolher(args.motor or "", padrao.auto_motor), args.modelo or padrao.auto_modelo)
-    resultado = ajustes.aplicar(pasta, args.numero, pedido, escolhido, avisar=print)
+    avisar = (lambda texto: print(texto, file=sys.stderr, flush=True)) if args.json else (lambda texto: print(texto, flush=True))
+    resultado = ajustes.aplicar(pasta, args.numero, pedido, escolhido, avisar=avisar)
+    if args.json:
+        print(json.dumps({
+            "estado": resultado.estado, "mensagem": resultado.mensagem, "pasta": str(pasta), "avisos": resultado.avisos,
+            "perguntas": [{"pedido": str(p.pedido), "resposta": str(p.resposta)} for p in resultado.pedidos],
+        }, ensure_ascii=False, indent=2))
+        return CODIGOS_DO_FAZER.get(resultado.estado, 1)
     for aviso in resultado.avisos:
         print(f"  {aviso}")
     if resultado.estado == "erro":
@@ -564,6 +571,11 @@ def _mcp(args) -> int:
         print('O servidor MCP precisa do pacote mcp: rode ".venv\\Scripts\\python.exe -m pip install -e .[mcp]"',
               file=sys.stderr)
         return 1
+    if args.configuracao:
+        from esteira.mcp_producao import configuracao
+
+        print(json.dumps(configuracao(sys.executable), ensure_ascii=False, indent=2))
+        return 0
     sys.stderr.reconfigure(encoding="utf-8")  # o log do servidor (stderr) vai para o cliente MCP, que lê UTF-8
     mcp_servidor.rodar(Path(args.cortes).resolve() if args.cortes else CORTES)
     return 0
@@ -591,6 +603,7 @@ def _revisao_visual(args) -> int:
 def _registrar_agente(comandos) -> None:
     c = comandos.add_parser("mcp", help="servidor MCP (stdio): a esteira como ferramentas para o agente, sem shell")
     c.add_argument("--cortes", help="pasta dos episódios (padrão: ../2 - Cortes)")
+    c.add_argument("--configuracao", action="store_true", help="mostra o bloco para colar no aplicativo do Claude e sai")
     c.set_defaults(funcao=_mcp)
 
     c = comandos.add_parser("revisao-visual", help="quadros de cada corte.mp4 revisados por IA (revisao-visual.md)")
@@ -744,6 +757,7 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--tirar-imagem", action="append", metavar="CHAVE", help="ex.: 0012-senado (ver imagens-sugeridas/)")
     c.add_argument("--sem-imagens", action="store_true")
     c.add_argument("--foto", action="append", metavar="CHAVE=BUSCA", help="procura outra foto para esse momento")
+    c.add_argument("--json", action="store_true")
     c.add_argument("--motor", choices=["claude", "codex", "sessao"])
     c.add_argument("--modelo")
     c.set_defaults(funcao=_refazer)
