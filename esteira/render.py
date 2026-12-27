@@ -30,8 +30,7 @@ SAIDA_COMUM = ["-r", str(QUADROS), "-pix_fmt", "yuv420p", *SOM_COMUM]
 FADE_EMENDA = 0.008  # onde o tempo pula, o som desce e sobe em 8 ms: sem isso, estala
 FOLGA_DO_TRECHO = 0.1  # quadros e som a mais de cada lado, para sobrar o que aparar
 ALTURA_PAINEL = 960  # cada metade da tela dividida (1080x960)
-LIMITE_DO_FILTRO = 20000  # caracteres; filtro com trajetos acima disso vai num arquivo (a linha de comando do Windows
-# aceita 32767)
+LIMITE_DO_FILTRO = 20000  # caracteres; acima disso o filtro vai num arquivo (a linha de comando do Windows aceita 32767)
 
 
 def filtro_9x16(entrada: str, saida: str, corte: tuple[int, int, int | str, int | str]) -> str:
@@ -295,8 +294,7 @@ def renderizar_final(
 
     args = [arg for entrada in entradas for arg in entrada]
     grafo = ";".join(partes)
-    dinamico = any(p.trajeto or p.divisao for _, _, p in segmentos)
-    em_arquivo = dinamico and len(grafo) > LIMITE_DO_FILTRO
+    em_arquivo = len(grafo) > LIMITE_DO_FILTRO
     if em_arquivo:
         args += [opcao_filtro_em_arquivo(versao_ffmpeg()), ".legenda_tmp/filtro.txt"]
     else:

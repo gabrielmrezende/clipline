@@ -7,7 +7,8 @@ import subprocess
 import numpy as np
 import pytest
 
-from esteira.midia import executar_ffmpeg, versao_ffmpeg
+from esteira import render
+from esteira.midia import executar_ffmpeg, sondar, versao_ffmpeg
 from esteira.planos import Plano
 from esteira.receita import Receita
 from esteira.render import opcao_filtro_em_arquivo, quadros_dos_segmentos, renderizar_final
@@ -93,6 +94,21 @@ def test_emenda_no_meio_de_um_tom_nao_estala(tmp_path):
     renderizar_final(Receita(faixas, [], [], encerramento=False), fonte, None, tmp_path, saida)
     degraus = np.abs(np.diff(_som(saida)[4410:-4410]))
     assert degraus.max() <= 2 * np.percentile(degraus, 99)
+
+
+def test_corte_com_muitas_emendas_cabe_na_linha_de_comando(tmp_path, monkeypatch):
+    """O Windows recusa comando com mais de 32767 caracteres; 80 emendas passam disso, e o filtro vai num arquivo."""
+    fonte = tmp_path / "fonte.mov"
+    executar_ffmpeg(["-y", "-f", "lavfi", "-i", "color=gray:s=320x180:r=30:d=26", "-f", "lavfi", "-i",
+                     "sine=duration=26", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "pcm_s16le", str(fonte)])
+    comandos = []
+    original = render.executar_ffmpeg
+    monkeypatch.setattr(render, "executar_ffmpeg", lambda args, cwd=None: (comandos.append(args), original(args, cwd)))
+    faixas = [(round(k * 0.3, 3), round(k * 0.3 + 0.2, 3)) for k in range(80)]
+    saida = tmp_path / "corte.mp4"
+    render.renderizar_final(Receita(faixas, [], [], encerramento=False), fonte, None, tmp_path, saida)
+    assert sum(len(a) + 3 for a in comandos[0]) < 32767
+    assert sondar(saida).duracao == pytest.approx(16, abs=0.1)
 
 
 def test_quadros_somam_o_total_mesmo_com_pedacos_menores_que_um_quadro():
