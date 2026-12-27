@@ -125,6 +125,19 @@ Downloaded on first use from the sherpa-onnx releases, never stored in this repo
 (MIT, Copyright 2022 CNRS) and **3D-Speaker CAM++ zh-en** (Apache License 2.0). They run on **sherpa-onnx** (Apache
 License 2.0), the optional extra `vozes-locais`.
 
+## Narration voice / Voz da narração
+
+Downloaded only when the owner asks for a narration, never stored in this repository: **Supertonic 3** (Copyright 2025
+Supertone Inc.), in the int8 version converted by sherpa-onnx. The model weights are under the **BigScience Open RAIL-M
+License** (full text in `docs/licencas/supertonic-3-openrail-m.txt`) and the original code under MIT. It runs on
+**sherpa-onnx** 2.x, which no longer carries espeak-ng (GPL).
+
+- The license allows commercial use and claims no rights over the audio. Its use restrictions (Attachment A) go with the
+  model: no deceiving, no defaming, no impersonating someone, no medical advice, and the video must say that the narration
+  was made by a computer. `esteira/estudio/voz.py` carries the notice shown in the video and has no way to receive a
+  recording to imitate.
+- Only generic voices that come with the model are used.
+
 ## Tools called, not copied / Ferramentas chamadas, não copiadas
 
 - **rea-video**: also optional as a tool, installed by the owner in its own environment and called from the command line.
