@@ -200,6 +200,12 @@ def _preco_ia() -> float:
     return float(ajustes.provedores[ajustes.provedor]["preco_usd"])
 
 
+def _resultados(base: Path, canais: tuple, agora: datetime) -> None:
+    from esteira.resultados import atualizar_se_preciso
+
+    atualizar_se_preciso(base, canais, agora)
+
+
 def _revisao(pasta: Path) -> None:
     from esteira.revisao import escrever_revisao
 
@@ -227,6 +233,7 @@ class Dependencias:
     conferir: Callable[[Path, int], Relatorio] | None = _conferir
     olhar: Callable[[Path, list, Path], None] | None = _folha_do_corte
     revisar: Callable[[Path], None] = _revisao
+    resultados: Callable[[Path, tuple, datetime], None] = _resultados
     pasta_cortes: Path = caminhos.CORTES
     pasta_entrada: Path = entrada.PASTA
     pasta_musicas: Path = caminhos.MUSICAS
@@ -417,6 +424,7 @@ def _escolher_cortes(r: Rodada) -> None:
     if not palavras:
         raise Parado("A transcrição saiu vazia: não achei fala neste vídeo.")
     quantos = r.opcoes.quantos
+    r.deps.resultados(r.pasta.parent, config.atual().auto_canais, r.deps.agora())
     pergunta = julgamento.pergunta_cortes(r.pasta, minimo, maximo, quantos)
     dados = r.motor.perguntar(
         r.pasta, pergunta, lambda d: julgamento.conferir_cortes(d, palavras, minimo, maximo, quantos))

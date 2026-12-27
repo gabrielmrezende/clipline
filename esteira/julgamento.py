@@ -87,6 +87,8 @@ class Escolhidos:
 def pergunta_cortes(
     pasta: Path, minimo: float, maximo: float, quantos: int | None = None, contexto: Path | None = None,
 ) -> Pergunta:
+    from esteira import resultados
+
     transcricao = Path(pasta) / "transcricao"
     arquivo = next((a for a in (transcricao / "texto-falantes.md", transcricao / "texto.md") if a.is_file()), None)
     texto = arquivo.read_text("utf-8") if arquivo else ""
@@ -100,6 +102,13 @@ encaixar na frase inteira. Ordene do mais forte para o mais fraco.
 
 Dê as cinco notas da skill (0 a 10). Em "contexto", 10 é nenhum risco de o recorte mudar o sentido da fala: leia o que
 vem antes e depois. Um corte com "contexto" abaixo de {NOTA_DE_CONTEXTO} não entra no automático."""
+    rendeu = resultados.do_episodio(pasta)
+    if rendeu:
+        tarefa += """
+
+Em <resultados> está o que este público já assistiu, em relação à mediana do canal. Use como indício do tipo de abertura,
+de duração e de assunto que prende aqui. É pouca amostra: não troque um trecho forte por um fraco só porque parece com um
+que foi bem, e nada ali justifica mudar o sentido da fala."""
     resposta = f"""{{"cortes": [{{"titulo": "até {LIMITE_TITULO} caracteres", "inicio": 724.1, "fim": 801.4,
   "clima": "{'|'.join(CLIMAS_VALIDOS)}", "instagram": true,
   "notas": {{"gancho": 8, "autonomia": 9, "clareza": 7, "contexto": 9, "interesse": 8}},
@@ -107,6 +116,7 @@ vem antes e depois. Um corte com "contexto" abaixo de {NOTA_DE_CONTEXTO} não en
   "porque": "por que funciona", "riscos": "o que conferir"}}],
  "descartados": [{{"titulo": "...", "inicio": 0.0, "fim": 0.0, "motivo": "..."}}]}}"""
     dados = f"<episodio>{json.dumps(ficha, ensure_ascii=False)}</episodio>\n\n<transcricao>\n{texto[:LIMITE_TRANSCRICAO]}{aviso}\n</transcricao>"
+    dados += f"\n\n<resultados>\n{rendeu}\n</resultados>" if rendeu else ""
     return Pergunta("cortes", _pedido(tarefa, resposta, ("escolher-cortes", "gancho-e-ritmo/references/ganchos.md"), dados, contexto))
 
 
