@@ -145,8 +145,11 @@ def achar_falas(
     if completa != ligacao:
         ligacao = completa
         decididas = decidir()
-    return ligacao, {leitura.corte.numero: quem_fala.continuar_com_a_mesma_voz(falas, vozes)
-                     for leitura, falas in zip(leituras, decididas)}
+    prontas = {}
+    for leitura, falas in zip(leituras, decididas):
+        falas = quem_fala.sem_palpite_solto(falas, vozes, ligacao, leitura.corte.inicio, leitura.corte.fim)
+        prontas[leitura.corte.numero] = quem_fala.continuar_com_a_mesma_voz(falas, vozes)
+    return ligacao, prontas
 
 
 def gravar_falas(destino: Path, leitura: Leitura, pessoas: list[str], falas: list[Fala]) -> None:

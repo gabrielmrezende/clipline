@@ -47,6 +47,12 @@ def test_quem_so_passa_nao_abre_pergunta():
     assert vozes_em_duvida([muitos], [donos], VOZES, {}) == ([], [])
 
 
+def test_uma_fala_comprida_rende_mais_de_um_momento():
+    lido = SimpleNamespace(corte=SimpleNamespace(inicio=0.0, fim=30.0))
+    achados = quem_e_quem._momentos("V2", [TrechoVoz(0, 8, "V1"), TrechoVoz(8, 30, "V2")], [lido], [])
+    assert [(round(m.inicio, 1), round(m.fim, 1)) for m in achados] == [(8, 15.3), (15.3, 22.7), (22.7, 30)]
+
+
 def test_momentos_sao_os_longos_de_uma_voz_so():
     lido, _ = leitura(["P1", "P2"])
     vozes = [TrechoVoz(0, 10, "V1"), TrechoVoz(8, 9, "V2"), TrechoVoz(12, 18, "V1"), TrechoVoz(20, 21, "V1"), TrechoVoz(38, 60, "V1")]

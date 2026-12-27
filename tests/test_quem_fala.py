@@ -187,6 +187,28 @@ def test_interprete_colada_na_tela_nao_conta():
     assert rostos.colados_na_tela(fixa, rostos.trilhas(fixa, limites), limites) == set()
 
 
+def test_mosaico_que_encolhe_e_cresce_nao_e_gente_colada():
+    """Medido numa chamada de quatro janelas: encolhidas, meio segundo grandes, encolhidas de novo, grandes."""
+    limites = [0.0, 20.7, 21.2, 24.6, 40.0]
+    pequenas, grandes = [(0.31, 0.17, 0.2), (0.73, 0.21, 0.2)], [(0.28, 0.22, 0.27), (0.76, 0.26, 0.25)]
+    dets = [Deteccao(t / 2, x, y, altura * 0.6, altura, [1.0 - i, float(i)]) for t in range(80)
+            for i, (x, y, altura) in enumerate(grandes if 20.7 <= t / 2 < 21.2 or t / 2 >= 24.6 else pequenas)]
+    assert rostos.colados_na_tela(dets, rostos.trilhas(dets, limites), limites) == set()
+
+
+def test_boca_que_mexe_uns_segundos_na_fala_longa_de_outra_voz_nao_ganha_a_tela():
+    """Medido no mosaico de quatro: P1 leva a mão ao rosto por 3 s enquanto V2, ainda sem pessoa, fala por 22 s."""
+    vozes = [TrechoVoz(0, 10, "V1"), TrechoVoz(10, 32, "V2")]
+    falas = [Fala(0, 10, "P3", 1), Fala(10, 20, None, 0.5), Fala(20, 23, "P1", 0.9), Fala(23, 32, None, 0.5)]
+    soltas = quem_fala.sem_palpite_solto(falas, vozes, {"V1": "P3"}, 0, 32)
+    assert [f.pessoa for f in soltas] == ["P3", None, None, None]
+    assert quem_fala.sem_palpite_solto(falas, vozes, {}, 0, 32) == falas  # sem ligação nenhuma, vale a boca
+
+    curta = [TrechoVoz(0, 10, "V1"), TrechoVoz(10, 14, "V2")]  # quem falou pouco, mas com a boca certa o tempo todo
+    falas = [Fala(0, 10, "P3", 1), Fala(10, 14, "P1", 0.9)]
+    assert quem_fala.sem_palpite_solto(falas, curta, {"V1": "P3"}, 0, 14) == falas
+
+
 # --- quando quase só uma pessoa fala, ou a boca quase não aparece ---
 
 

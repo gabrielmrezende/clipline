@@ -381,3 +381,17 @@ def test_gravacao_de_tela_mostra_o_slide_em_cima_e_a_pessoa_embaixo():
 def test_slide_sem_ninguem_se_move_devagar():
     (parado,) = quadros(Cena(0, 10, []), olhar=Olhar(grafica=True, parada=True))
     assert parado.divisao[0]["lento"] is True
+
+
+def test_foto_com_duas_pessoas_aparece_toda_mesmo_com_uma_delas_falando():
+    foto, camera = Olhar(parada=True), Olhar()
+    planos = corte([(0, 8, [ANA], "P1"), (8, 12, [ANA, BIA], "P1"), (12, 20, [ANA], "P1")], [camera, foto, camera])
+    assert [disposicao(p) for p in planos] == ["cheio", "inteiro", "cheio"] and planos[1].divisao[0]["lento"] is True
+
+
+def test_retrato_enche_a_tela_e_foto_de_longe_aparece_toda():
+    (retrato,) = corte([(0, 5, [CLOSE], "P1")], [Olhar(parada=True)])
+    assert disposicao(retrato) == "cheio" and retrato.divisao[0]["lento"] is True
+    longe = Rosto("P1", 0.4, 0.3, 0.03, 0.07)
+    (toda,) = quadros(Cena(0, 5, [longe]), [TrechoVoz(0, 5, "V")], {"V": "P1"}, Olhar(parada=True))
+    assert disposicao(toda) == "inteiro"

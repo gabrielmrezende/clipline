@@ -13,7 +13,9 @@ from pathlib import Path
 from esteira.acompanhar import Amostra
 from esteira.enquadrar import Cena, Rosto
 from esteira.midia import ErroMidia, executar_ffmpeg
-from esteira.moldura import INTEIRA, LARGURA_DE_OLHAR, PARADA, Area, Parte, area_util, parte_que_muda, reduzir, separar_quadrinhos
+from esteira.moldura import (
+    INTEIRA, LARGURA_DE_OLHAR, PARADA, Area, Parte, area_util, parte_que_muda, reduzir, rostos_parados, separar_quadrinhos,
+)
 from esteira.quadro import Olhar
 
 QUADROS_POR_CENA = 2
@@ -193,7 +195,7 @@ def olhar_cena(video: Path, amostras: dict[str, list[Amostra]], cena: Cena, rost
             medida = borda_do_rosto(cinza, _rosto_em(rosto, tempo, amostras))
             if medida is not None:  # o quadro mais nítido: o outro pode ter pego a pessoa em movimento
                 bordas[rosto.pessoa] = min(medida, bordas.get(rosto.pessoa, medida))
-    return Olhar(False, None, bordas, util, quadrinhos, conteudo)
+    return Olhar(False, None, bordas, util, quadrinhos, conteudo, not quadrinhos and rostos_parados(pequenos, rostos))
 
 
 def corte_parado(video: Path, inicio: float, fim: float, bocas: list) -> Area | None:

@@ -35,6 +35,7 @@ DENTRO_DA_LINHA = 2  # px para dentro da divisa
 QUADRINHO_MINIMO = 0.1  # do quadro
 PROPORCOES_DO_QUADRINHO = (0.5, 2.0)  # largura / altura
 CONTEUDO_MINIMO = 0.4  # do lado do quadro: menos que isso ao lado do quadrinho não é o slide
+ROSTO_PARADO = 0.05  # fração da área do rosto que muda
 SLIDE_PARADO = 0.05  # fração do slide que muda entre dois quadros: o cursor, um item novo
 
 
@@ -358,6 +359,16 @@ def _maior_sobra(areas: list[Area], util: Area) -> Area | None:
 
 MUDOU = 14  # níveis
 PARADA = 0.12  # fração da imagem que muda entre dois quadros quaisquer: uma onda de áudio, umas formas flutuando
+
+
+def rostos_parados(quadros: list, rostos: Sequence[Rosto]) -> bool:
+    """É uma foto: nem os rostos mudam de um momento para o outro. Medido em 38 cenas: numa foto não muda nada; em gente
+    de verdade, mesmo quieta e pequena no quadro, muda mais de um quarto."""
+    if len(quadros) < 2 or not rostos:
+        return False
+    areas = [(max(0.0, r.x - 0.7 * r.largura), max(0.0, r.y - 0.7 * r.altura),
+              min(1.0, r.x + 0.7 * r.largura), min(1.0, r.y + 0.6 * r.altura)) for r in rostos]
+    return all(parte_que_muda([_pedaco(q, area) for q in quadros]) <= ROSTO_PARADO for area in areas)
 
 
 def parte_que_muda(quadros: list) -> float:

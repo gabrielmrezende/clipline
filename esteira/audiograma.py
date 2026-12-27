@@ -19,6 +19,7 @@ CHEIO_DA_BARRA = 0.55  # do passo entre uma barra e a seguinte
 LETRA = "Montserrat-Bold.ttf"
 # O lugar que a fonte de só áudio sem capa deixa livre para o título (ver `fonte.py`)
 TITULO = (100, 400, 980, 860)  # x0, y0, x1, y1
+QUADROS_DA_ENTRADA = 15  # do título, a 30 por segundo; o último fica até o fim
 LETRA_MAIOR, LETRA_MENOR, LINHAS = 124, 60, 5
 
 Trechos = list[tuple[float, float, Plano]]
@@ -127,6 +128,7 @@ def filtro_do_titulo(entrada: int, video: str, saida: str) -> str:
     """O título fica na tela o corte todo, e entra subindo um pouco, de leve."""
     x0, y0, _, _ = TITULO
     return (
-        f"[{entrada}:v]format=rgba,fade=t=in:st=0:d=0.35:alpha=1[{saida}t];"
+        f"[{entrada}:v]format=rgba,loop=loop={QUADROS_DA_ENTRADA}:size=1:start=0,setpts=N/30/TB,"  # um PNG tem um quadro só
+        f"fade=t=in:st=0:d=0.35:alpha=1[{saida}t];"
         f"[{video}][{saida}t]overlay={x0}:'{y0}+24*pow(1-min(t/0.5,1),3)':eof_action=repeat[{saida}]"
     )

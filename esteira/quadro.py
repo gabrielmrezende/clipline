@@ -88,7 +88,7 @@ class Olhar:
     util: Area = INTEIRA  # a imagem de verdade, sem as tarjas lisas em volta
     quadrinhos: dict[str, Area] = field(default_factory=dict)  # chamada ou gravação de tela: só o vídeo de cada pessoa
     conteudo: Area | None = None  # o slide ou a tela que aparece ao lado dos quadrinhos
-    parada: bool = False  # uma foto: nada se mexe na cena
+    parada: bool = False  # uma foto: nada se mexe na cena, nem os rostos
 
 
 @dataclass(frozen=True)
@@ -599,11 +599,25 @@ def _melhor(vez: Vez, tela: _Tela) -> Plano:
         area = vez.olhar.area or (vez.olhar.util if vez.olhar.util != INTEIRA else None)
         area = encher_a_tela(area, tela.fonte) if area else None
         return plano_inteiro(de, ate, area, vez.olhar.grafica, vez.olhar.parada)
+    if vez.olhar.parada:
+        return _foto(vez, tela)
     if vez.quem is not None:
         return _um(vez, tela) or _na_faixa(vez, tela)
     dupla = vez.dois or (vez.rostos if len(vez.rostos) == 2 else [])
     novo = plano_de_dois(de, ate, dupla, vez.olhar, tela.fonte, vez.amostras, tela.quem_mais_fala) if dupla else None
     return novo or _todos(vez, tela)
+
+
+def _foto(vez: Vez, tela: _Tela) -> Plano:
+    """Uma foto de gente no meio do vídeo: o retrato de uma pessoa enche a tela; com mais gente, ou com a pessoa pequena
+    ao lado do que ela mostra, a foto aparece toda, porque ninguém nela está falando."""
+    if len(vez.rostos) == 1:
+        parte = parte_de(vez.olhar, vez.rostos[0].pessoa, tela.fonte)
+        grande = parte.rosto(vez.rostos[0]).altura >= ROSTO_PEQUENO
+        plano = _um(replace(vez, quem=vez.rostos[0]), tela) if grande else None
+        if plano is not None:
+            return replace(plano, divisao=[{**plano.divisao[0], "lento": True}])
+    return plano_inteiro(vez.plano.inicio, vez.plano.fim, encher_a_tela(vez.olhar.util, tela.fonte), parada=True)
 
 
 def _do_mesmo_jeito(vezes: list[Vez], planos: list[Plano], tela: _Tela) -> list[Plano]:
@@ -613,7 +627,7 @@ def _do_mesmo_jeito(vezes: list[Vez], planos: list[Plano], tela: _Tela) -> list[
     tempos: dict[str, dict[str, float]] = {}
     soltos = (*UM_QUADRO, FAIXA, INTEIRO)
     for vez, plano in zip(vezes, planos):
-        if vez.quem is not None and disposicao(plano) in soltos:
+        if vez.quem is not None and not vez.olhar.parada and disposicao(plano) in soltos:
             dela = tempos.setdefault(vez.quem.pessoa, {"": 0.0, CHEIO: 0.0, MEDIO: 0.0})
             dela[""] += vez.duracao
             for nome in UM_QUADRO:
@@ -624,7 +638,7 @@ def _do_mesmo_jeito(vezes: list[Vez], planos: list[Plano], tela: _Tela) -> list[
         alvos[pessoa] = CHEIO if cheia else MEDIO if dela[MEDIO] else ""
     prontos = []
     for vez, plano in zip(vezes, planos):
-        alvo = alvos.get(vez.quem.pessoa, "") if vez.quem is not None else ""
+        alvo = alvos.get(vez.quem.pessoa, "") if vez.quem is not None and not vez.olhar.parada else ""
         if alvo and disposicao(plano) in soltos and disposicao(plano) != alvo:
             plano = _um(vez, tela, (alvo,), BORDA_MAXIMA * FOLGA_DA_BORDA) or plano
         prontos.append(plano)

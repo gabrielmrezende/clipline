@@ -132,3 +132,14 @@ def test_ida_e_volta_das_medidas():
     assert (dentro.x, dentro.y, dentro.zoom) == pytest.approx((plano.x, plano.y, plano.zoom), abs=1e-3)
     assert dentro.trajeto[1][1:] == pytest.approx([0.5, 0.6], abs=1e-3)
     assert Parte(INTEIRA, 1280, 720).plano_de_volta(plano, 0.5) == plano
+
+
+def test_foto_de_gente_e_gente_de_verdade():
+    from esteira.moldura import rostos_parados
+
+    foto = colar(camera(LARGURA, ALTURA, VERDE, 9))
+    viva = [q.copy() for q in foto]
+    for i, quadro in enumerate(viva):
+        quadro[120 + 25 * i:170 + 25 * i, 145:180] = 250  # só o rosto se mexe
+    assert rostos_parados(foto, [ANA]) and not rostos_parados(viva, [ANA]) and not rostos_parados(viva, [ANA, BIA])
+    assert not rostos_parados(foto, []) and not rostos_parados(foto[:1], [ANA])

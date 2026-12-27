@@ -56,6 +56,7 @@ TEMPO_PARA_LIGAR = 8.0  # s de fala com certeza, na ligação pela maioria das v
 MAIORIA = 0.8
 MESMA_VOZ = 10.0  # s sem certeza entre duas falas da mesma pessoa, com a mesma voz soando o tempo todo
 SEM_VOZES = 3.0  # o mesmo, quando não há vozes separadas para confirmar
+PALPITE_SOLTO = 0.5  # fração da fala de uma voz: menos que isso com a mesma pessoa, a boca só mexeu ali por acaso
 VOZ_OUVIDA = 10  # passos com a boca decidida; voz que soou menos que isso não diz se a separação é boa
 VEZ_CURTA = 2.5  # s; vezes de falar mais curtas que isso, coladas, são troca rápida, risada ou fala por cima
 
@@ -400,6 +401,27 @@ def ligar_pela_maioria(cortes: list[list[Fala]], vozes: list[TrechoVoz], ligacao
         if certo and outras < CONTRARIO_LONGO and pessoa not in novas.values():
             novas[voz] = pessoa
     return novas
+
+
+def sem_palpite_solto(
+    falas: list[Fala], vozes: list[TrechoVoz], ligacao: dict[str, str], inicio: float, fim: float
+) -> list[Fala]:
+    """Se as vozes se ligaram a pessoas, menos uma, o dono dessa não é quem mexeu a boca por uns segundos no meio de uma
+    fala longa dela: alguém que coça o queixo ou muda de posição. Ali não se sabe quem fala, e a tela mostra todos."""
+    if not ligacao:
+        return falas
+    soou: dict[str, float] = {}
+    for v in vozes:
+        soou[v.voz] = soou.get(v.voz, 0.0) + max(0.0, min(v.fim, fim) - max(v.inicio, inicio))
+    donos = [_voz_do_passo(vozes, f.inicio, f.fim) for f in falas]
+    prontas = []
+    for fala, voz in zip(falas, donos):
+        if fala.pessoa is not None and voz is not None and voz not in ligacao:
+            dela = sum(f.fim - f.inicio for f, v in zip(falas, donos) if v == voz and f.pessoa == fala.pessoa)
+            if dela < PALPITE_SOLTO * soou[voz]:
+                fala = Fala(fala.inicio, fala.fim, None, fala.certeza)
+        prontas.append(fala)
+    return prontas
 
 
 def continuar_com_a_mesma_voz(falas: list[Fala], vozes: list[TrechoVoz]) -> list[Fala]:

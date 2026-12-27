@@ -6,7 +6,7 @@ from PIL import Image
 
 from esteira import audiograma
 from esteira.audiograma import com_a_onda, desenhar_titulo, filtro_do_titulo, intervalos, quebrar, titulo_dos_planos
-from esteira.midia import executar_ffmpeg
+from esteira.midia import executar_ffmpeg, sondar
 from esteira.planos import Plano
 from esteira.quadro import Fonte, disposicao, plano_com_titulo, plano_de_cartao, plano_em_pe
 from esteira.quadro_filtros import ALTURA_DA_ONDA, VAO_DA_ONDA, filtro_do_quadro, lugar_do_cartao
@@ -75,6 +75,15 @@ def test_linhas_equilibradas():
     assert len(linhas) == 2 and abs(len(linhas[0]) - len(linhas[1])) < 10
 
 
-def test_o_titulo_entra_por_cima_do_video():
-    filtro = filtro_do_titulo(3, "vprin", "vtitulo")
-    assert filtro.startswith("[3:v]") and "[vprin]" in filtro and filtro.endswith("[vtitulo]")
+def test_o_titulo_fica_na_tela_ate_o_fim(tmp_path):
+    """O filtro certo no papel já deixou o título transparente o corte inteiro: aqui se olha a imagem."""
+    titulo, video, quadro = desenhar_titulo("Quanto custa?", tmp_path / "t.png"), tmp_path / "v.mp4", tmp_path / "q.png"
+    executar_ffmpeg([
+        "-y", "-f", "lavfi", "-i", "color=black:s=1080x1920:r=30:d=2", "-i", str(titulo), "-filter_complex",
+        filtro_do_titulo(1, "0:v", "v"), "-map", "[v]", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+        str(video)])
+    for segundo in ("0.8", "1.8"):
+        executar_ffmpeg(["-y", "-ss", segundo, "-i", str(video), "-frames:v", "1", str(quadro)])
+        with Image.open(quadro) as imagem:
+            assert np.asarray(imagem.convert("L")).max() > 230
+    assert sondar(video).duracao == pytest.approx(2, abs=0.1)

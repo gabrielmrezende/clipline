@@ -26,6 +26,7 @@ CHAVE, FOLHA_DAS_PESSOAS, FOLHA_DOS_MOMENTOS = "quem-e-quem", "pessoas.jpg", "qu
 FALA_MINIMA = 8.0  # s da voz nos cortes: menos que isso não vale uma pergunta
 PRESENCA = 0.2  # fração do corte em que a pessoa aparece, para ser uma das que conversam
 MOMENTOS_POR_VOZ, VOZES_NA_PERGUNTA = 3, 4
+MOMENTO_MINIMO = 4.0  # s: uma fala mais curta que o dobro disso é um momento só
 PASSO_DOS_QUADROS = 0.5  # s entre os quadros de um mesmo momento
 QUADROS, LARGURA_DO_QUADRO, ALTURA_DO_TITULO = 3, 480, 34
 LETRAS_DA_FALA = 260
@@ -86,17 +87,21 @@ def vozes_em_duvida(
 
 
 def _momentos(voz: str, vozes: Sequence[TrechoVoz], leituras: Sequence[Leitura], palavras: Sequence) -> list[Momento]:
-    """Os trechos mais longos em que só essa voz soa, dentro dos cortes, com o que se diz neles."""
-    achados = []
+    """Os trechos mais longos em que só essa voz soa, dentro dos cortes, com o que se diz neles. Uma fala comprida rende
+    mais de um momento: num quadro só, a boca de quem fala pode estar fechada."""
+    achados: list[tuple[float, float]] = []
     for leitura in leituras:
         for v in vozes:
             a, b = max(v.inicio, leitura.corte.inicio), min(v.fim, leitura.corte.fim)
             sozinha = not any(o.voz != voz and o.inicio < b and a < o.fim for o in vozes)
             if v.voz == voz and b - a > QUADROS * PASSO_DOS_QUADROS and sozinha:
-                texto = " ".join(p.texto for p in palavras if a <= p.inicio < b)
-                achados.append(Momento(voz, a, b, texto[:LETRAS_DA_FALA]))
-    longos = sorted(achados, key=lambda m: m.inicio - m.fim)[:MOMENTOS_POR_VOZ]
-    return sorted(longos, key=lambda m: m.inicio)
+                achados.append((a, b))
+    pedacos = []
+    for a, b in achados:
+        n = max(1, min(-(-MOMENTOS_POR_VOZ // len(achados)), int((b - a) / MOMENTO_MINIMO)))
+        pedacos += [(a + (b - a) * k / n, a + (b - a) * (k + 1) / n) for k in range(n)]
+    longos = sorted(sorted(pedacos, key=lambda p: p[0] - p[1])[:MOMENTOS_POR_VOZ])
+    return [Momento(voz, a, b, " ".join(p.texto for p in palavras if a <= p.inicio < b)[:LETRAS_DA_FALA]) for a, b in longos]
 
 
 # --- as folhas --------------------------------------------------------------------------------------------------------
