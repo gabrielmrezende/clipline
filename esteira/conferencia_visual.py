@@ -78,7 +78,7 @@ def _vista_antiga(cue: Cue, visual: Visual, emenda: float | None) -> Vista:
     fontsize = FONTSIZE_PADRAO if visual.tamanho == 100 else tamanho_que_cabe(cue.linhas, FONTSIZE_PADRAO * visual.tamanho / 100)
     corpo, subida = letras.corpo_do_fontsize(fontsize, arquivo), letras.medidas(arquivo)[0]
     altura = fontsize * len(cue.linhas)
-    topo = visual.altura if emenda is None else emenda - altura / 2
+    topo = visual.altura if emenda is None else emenda - fontsize
     largura = max(letras.largura(linha, arquivo) for linha in cue.linhas) * corpo
     escritos = [Escrito(linha, LARGURA / 2, topo + n * fontsize + subida * corpo, corpo, arquivo, CONTORNO_ANTIGO)
                 for n, linha in enumerate(cue.linhas)]

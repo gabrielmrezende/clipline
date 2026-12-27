@@ -268,7 +268,8 @@ def _corpo(visual: Visual) -> float:
 
 
 def montar_tela(cue: Cue, visual: Visual, emenda: float | None = None) -> Montada:
-    """`emenda`: o y onde as duas metades da tela dividida se encontram; a legenda fica centrada nela."""
+    """`emenda`: o y onde as duas metades da tela dividida se encontram. A primeira linha fica em cima dela e a segunda,
+    embaixo: uma linha só, centrada, sairia riscada pelo traço que separa as metades."""
     estilo, corpo = ESTILOS[visual.legenda], _corpo(visual)
     limite = LARGURA_SEGURA - 2 * estilo.folga
     marcada, k = _chave(cue.destaque) if cue.destaque else "", 0
@@ -278,7 +279,7 @@ def montar_tela(cue: Cue, visual: Visual, emenda: float | None = None) -> Montad
     maiuscula = letras.medidas(arquivo)[2] * corpo
     passo = estilo.entrelinha * corpo
     altura = maiuscula + passo * (len(cue.linhas) - 1)
-    topo = emenda - altura / 2 if emenda is not None else visual.altura + (passo - maiuscula) / 2
+    topo = visual.altura + (passo - maiuscula) / 2 if emenda is None else emenda - (maiuscula + passo) / 2
     textos = [p for linha in cue.linhas for p in linha.split()]
     tempos = _acesas(cue, _tempos_da_tela(cue, textos))
     tela = Montada(cue.inicio, cue.fim, corpo)

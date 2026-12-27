@@ -149,7 +149,21 @@ def test_tela_dividida_vai_para_a_emenda(tmp_path):
         visual = Visual(legenda=legenda, altura=1240)
         cue = Cue(0.0, 1.0, ["Olha só"], palavras=[[0.0, 0.5], [0.5, 1.0]], originais=["Olha", "só"])
         _, y0, _, y1 = _tinta(_quadros(tmp_path, [cue], visual, [0.3], [(0.0, 1.0, 960)])[0])
-        assert abs((y0 + y1) / 2 - 960) < 45, legenda
+        assert abs((y0 + y1) / 2 - 960) < 90, legenda
+
+
+def test_a_linha_entre_as_metades_nao_risca_a_legenda(tmp_path):
+    """Na tela dividida há um traço preto na emenda. Com uma linha só, a legenda ficava centrada nele: riscada no meio."""
+    for legenda in NOVAS:
+        visual = Visual(legenda=legenda, altura=1240)
+        uma = Cue(0.0, 1.0, ["Olha só"], palavras=[[0.0, 0.5], [0.5, 1.0]], originais=["Olha", "só"])
+        quadro = _quadros(tmp_path, [uma], visual, [0.3], [(0.0, 1.0, 960)])[0].convert("RGB")
+        assert _tinta(quadro)[3] <= 957, legenda
+        if animada.ESTILOS[legenda].linhas > 1:
+            duas = Cue(0.0, 1.0, ["Olha só", "que bom"], palavras=[[0.25 * k, 0.25 * k + 0.25] for k in range(4)])
+            bases = [animada.montar_tela(c, visual, 960).palavras[0].base for c in (uma, duas)]
+            assert bases[0] == bases[1], legenda  # a primeira linha não pula quando a frase ganha a segunda
+            assert _tinta(_quadros(tmp_path, [duas], visual, [0.3], [(0.0, 1.0, 960)])[0].crop((0, 957, 1080, 963))) is None, legenda
 
 
 def test_letra_maior_e_letra_menor(tmp_path):

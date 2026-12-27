@@ -189,7 +189,7 @@ def test_partir_legenda_nas_trocas_de_layout():
 
 def test_legenda_vai_para_a_emenda_so_na_tela_dividida(tmp_path):
     arquivo = tmp_path / "l.ass"
-    escrever_ass([Cue(0, 1, ["fora"]), Cue(1, 2, ["dentro"])], arquivo)
+    escrever_ass([Cue(0, 1, ["fora"]), Cue(1, 2, ["em cima", "dentro"])], arquivo)
     texto = legenda_no_meio(arquivo.read_text("utf-8"), [(1.0, 2.0)])
     fora = next(linha for linha in texto.splitlines() if linha.endswith("fora"))
     dentro = next(linha for linha in texto.splitlines() if linha.endswith("dentro"))
@@ -202,4 +202,5 @@ def test_legenda_por_palavra_tambem_vai_para_a_emenda(tmp_path):
     escrever_ass([Cue(1, 2, ["olá Brasil"], palavras=[[1.0, 1.4], [1.5, 2.0]])], arquivo, estilo="palavra")
     texto = legenda_no_meio(arquivo.read_text("utf-8"), [(1.0, 2.0)])
     eventos = [linha for linha in texto.splitlines() if linha.startswith("Dialogue:")]
-    assert len(eventos) == 2 and all(dividida.POSICAO_LEGENDA in e for e in eventos)
+    # Uma linha só: em cima do traço da emenda, onde fica a primeira linha de uma tela de duas.
+    assert len(eventos) == 2 and all(r"\an2\pos(540,960)" in e for e in eventos)

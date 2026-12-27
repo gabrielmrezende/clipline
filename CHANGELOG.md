@@ -58,6 +58,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
   italiano e alemão. Em 19 cortes de teste, as telas mal quebradas caíram de 34 para 1.
 - Nos estilos animados, a vírgula aparece no meio da tela ("para ele, ele joga"). O `legenda.srt` e a legenda do painel
   mostram as telas exatamente como elas saem no vídeo. Um corte já pronto só muda quando você o monta de novo.
+- Na tela dividida, a legenda de uma linha fica em cima do traço que separa as duas pessoas, e não riscada por ele.
 
 ### Imagens
 - `[imagens] busca = "conferida"`: confirma na Wikidata quem é a pessoa citada, procura também na NASA quando o assunto é
