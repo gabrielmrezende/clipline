@@ -183,11 +183,10 @@ def no_corte(destino: Path) -> list[dict]:
 
 
 def _assinatura(itens: list[dict]) -> list[tuple]:
-    return [
-        (i.get("arquivo"), round(float(i.get("inicio", 0)), 3), round(float(i.get("fim", 0)), 3), i.get("modificado_ns", 0),
-         i.get("disposicao", ""))
-        for i in itens
-    ]
+    def tempos(i: dict) -> list[float]:
+        return [round(float(t), 3) for t in i.get("pedido") or (i.get("inicio", 0), i.get("fim", 0))]
+
+    return [(i.get("arquivo"), *tempos(i), i.get("modificado_ns", 0), i.get("disposicao", "")) for i in itens]
 
 
 def montagem_desatualizada(destino: Path) -> bool:

@@ -94,6 +94,8 @@ jeito. A legenda vai para a emenda e continua aparecendo.
 - No último olhar, o agente vê a foto nessa mesma tela, com o lugar da legenda e de quem fala.
 - Cartão de notícia mostra a manchete e a fonte inteiras.
 - A imagem aproxima ou afasta 6%, devagar, do começo ao fim.
+- Ela entra e sai na troca de tela da legenda mais próxima (até 1,5 s do tempo pedido), porque a legenda muda de lugar junto.
+  Sem troca por perto, vale o tempo pedido.
 
 A chave é lida a cada `montar`. Se você mudar a chave, os cortes já montados que têm imagem aparecem como desatualizados, e a
 próxima montagem usa a disposição nova.

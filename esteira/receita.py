@@ -29,6 +29,7 @@ class ImagemNoVideo:
     disposicao: str = ""  # "": a imagem cobre a tela; "dividida": fica em cima, com quem fala embaixo
     original: str = ""  # a foto como foi baixada, relativa à pasta do corte: a parte de cima é cortada dela
     onde: list[float] | None = None  # a caixa do que precisa aparecer na foto (x0, y0, x1, y1), de 0 a 1
+    pedido: list[float] | None = None  # início e fim antes de encaixar nas telas da legenda; None: são os mesmos
 
 
 @dataclass

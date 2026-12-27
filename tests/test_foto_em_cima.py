@@ -12,7 +12,7 @@ from esteira import config, foto_em_cima
 from esteira.cartao import gerar_cartao
 from esteira.dividida import intervalos_na_saida
 from esteira.enquadrar import Rosto
-from esteira.foto_em_cima import DIVIDIDA, abrir_espaco, compor, miolo
+from esteira.foto_em_cima import DIVIDIDA, abrir_espaco, com_a_legenda, compor, miolo
 from esteira.imagens import preparar_foto
 from esteira.imagens_no_video import _assinatura
 from esteira.midia import executar_ffmpeg
@@ -131,6 +131,13 @@ def test_o_assunto_que_nao_cobre_a_tela_entra_o_maior_possivel(tmp_path, largura
     foto = _foto_baixada(largura, altura, tmp_path, [((*dentro, 30), VERDE), ((*fora, 20), vermelho)])
     quadro = Image.open(compor(foto, "foto", tmp_path / "s.png", lambda f: [], onde=onde))
     assert tem_cor(quadro, VERDE) and not tem_cor(quadro, vermelho)
+
+
+def test_o_assunto_quase_do_tamanho_da_tela_nao_deixa_um_fio_de_desfoque(tmp_path):
+    """Caso de verdade: um globo pouco mais largo que a parte de cima ficou com 26 px de desfoque em cima e embaixo."""
+    foto = _foto_baixada(1600, 900, tmp_path, [((0.19, 0.5, 30), VERDE), ((0.81, 0.5, 30), ROXO)])
+    quadro = Image.open(compor(foto, "foto", tmp_path / "s.png", lambda f: [], onde=[0.15, 0.1, 0.85, 0.9]))
+    assert _cobre_tudo(quadro) and tem_cor(quadro, VERDE) and tem_cor(quadro, ROXO)
 
 
 def test_o_rosto_perto_do_assunto_entra_junto_se_couber(tmp_path):
@@ -273,6 +280,18 @@ def test_corte_com_foto_em_cima(corte, tmp_path):
     assert (quadros[30][ALTURA_DE_CIMA // 4 - 14:ALTURA_DE_CIMA // 4 + 14, 90:180].min(axis=2) > 215).sum() == 0
 
 
+def test_a_foto_chega_junto_com_o_plano_de_baixo_num_corte_de_muitos_pedacos(corte, tmp_path):
+    """Caso de verdade: o `concat` arredonda o tempo de cada pedaço para baixo, e a foto entrava um quadro depois do plano
+    de baixo: uma piscada preta na parte de cima."""
+    pasta, video, receita = corte
+    receita.faixas = [(0.0, 0.21), (0.4, 0.75), (0.9, 1.31), (1.45, 1.72), (2.0, 6.0)]
+    renderizar_final(receita, video, None, pasta, pasta / "corte.mp4", imagens=[_imagem(1.6, 3.6)])
+    quadros = _quadros(pasta / "corte.mp4", tmp_path)
+    assert not [i for i, q in enumerate(quadros) if q[20:200].max() < 40]
+    foto = [i for i, q in enumerate(quadros) if np.abs(q[:200, 100:170] - np.array(ROXO)).sum(axis=2).min() < 90]
+    assert foto == list(range(48, 108))
+
+
 def test_a_foto_se_move_devagar_e_sem_tremer(corte, tmp_path):
     pasta, video, receita = corte
     renderizar_final(receita, video, None, pasta, pasta / "corte.mp4", imagens=[_imagem(1.0, 4.0)])
@@ -312,3 +331,38 @@ def test_desfoque_do_teste_e_o_da_esteira():
     ruido = Image.fromarray(np.random.default_rng(2).integers(0, 255, (400, 400, 3), dtype=np.uint8))
     borrada = np.asarray(ruido.filter(ImageFilter.GaussianBlur(imagens.DESFOQUE)).convert("L")).astype(int)
     assert np.abs(np.diff(borrada, axis=1)).mean() < foto_em_cima.DETALHE_DO_DESFOQUE
+
+
+# --- a hora de entrar e de sair ---
+
+
+def _telas(*tempos):
+    return [Cue(a, b, ["uma tela"]) for a, b in tempos]
+
+
+TELAS = _telas((0, 2.0), (2.0, 3.7), (3.9, 6.0), (6.0, 9.2), (9.2, 12.4))
+
+
+@pytest.mark.parametrize("pedido, sai", [
+    ((2.6, 5.4), (2.0, 6.0)),  # no meio de duas telas: entra no começo de uma e sai no fim da outra
+    ((3.5, 6.3), (3.7, 6.0)),  # a troca de tela está logo ali
+    ((3.8, 6.0), (3.8, 6.0)),  # entre duas telas, a legenda não pula
+    ((7.9, 10.8), (7.9, 10.8)),  # nenhuma troca por perto: fica no tempo pedido
+    ((2.9, 5.1), (2.0, 6.0)),
+])
+def test_a_imagem_dividida_entra_e_sai_na_troca_de_tela_da_legenda(pedido, sai):
+    """Caso de verdade: "ainda há riscos para a saúde" começava na emenda e a última palavra pulava para baixo."""
+    [pronta] = com_a_legenda([_imagem(*pedido)], TELAS, 12)
+    assert (pronta.inicio, pronta.fim) == sai
+    assert pronta.pedido == (None if sai == pedido else list(pedido))
+    assert _assinatura([dataclasses.asdict(pronta)]) == _assinatura([dataclasses.asdict(_imagem(*pedido))])  # não é outra montagem
+
+
+def test_uma_imagem_nao_entra_por_cima_da_outra_nem_passa_do_fim():
+    juntas = com_a_legenda([_imagem(2.0, 5.2), _imagem(5.2, 8.9), _imagem(9.4, 11.9)], TELAS, 11.95)
+    assert all(a.fim <= b.inicio for a, b in zip(juntas, juntas[1:])) and juntas[-1].fim <= 11.95
+
+
+def test_a_imagem_de_tela_cheia_fica_no_tempo_pedido():
+    cheia = dataclasses.replace(_imagem(2.6, 5.4), disposicao="")
+    assert com_a_legenda([cheia], TELAS, 12) == [cheia]

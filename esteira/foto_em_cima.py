@@ -6,11 +6,14 @@ vem do guia do herk-edit-kit (MIT); o código é daqui.
 """
 
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from esteira.cartao import ARQUIVO_FONTE, TOPO_TEXTO
+from esteira.modelos import Cue
+from esteira.pedidos import IMAGEM_MAXIMA, IMAGEM_MINIMA
 from esteira.planos import Plano
 from esteira.quadro import ALTURA, ALTURA_DE_CIMA, LARGURA, Fonte, plano_de_apoio
 from esteira.receita import ImagemNoVideo
@@ -22,11 +25,16 @@ ZOOM = 1.06  # do começo ao fim da imagem
 PERDA_MAXIMA = 0.35  # sem saber onde está o assunto, cortar mais que isso o esconde: aí a foto entra inteira
 PERDA_COM_ASSUNTO = 0.62  # sabendo onde ele está, até uma foto 9:16 cobre a parte de cima
 CABE_DE_LADO, CABE_DE_PE = 0.94, 0.9  # quanto do pedaço o assunto ocupa, para o ZOOM não comer a borda dele
+FAIXA_FINA = 1.12  # um pedaço só isto maior que a tela deixaria um fio de desfoque na borda, com cara de defeito
 MARGEM_DA_FOTO = 36  # px em volta da foto inteira; maior que o que o ZOOM come
 TOPO_DO_TEXTO, BASE_DO_TEXTO = 130, 780  # entre as abas do aplicativo e a legenda
 DETALHE_DO_DESFOQUE = 1.2  # diferença média entre pixels vizinhos; a cópia desfocada fica abaixo disso
 FAIXA_MINIMA = 40  # px
 PROPORCOES = (16 / 9, 3 / 2, 4 / 3, 1)  # as de quase toda foto
+
+# Segundos até a troca de tela da legenda mais próxima. A foto não entra bem depois da palavra que ela mostra.
+ENTRA_ANTES, ENTRA_DEPOIS = 1.5, 0.4
+SAI_ANTES, SAI_DEPOIS = 1.5, 1.5
 
 Caixa = tuple[float, float, float, float]  # x0, y0, x1, y1 em frações da foto
 
@@ -38,6 +46,31 @@ def e_dividida(imagem: ImagemNoVideo) -> bool:
 def na_grade(tempo: float) -> float:
     """O tempo no quadro mais próximo: a troca da imagem e a do plano de baixo caem no mesmo quadro."""
     return round(tempo * QUADROS) / QUADROS
+
+
+def com_a_legenda(imagens: Sequence[ImagemNoVideo], telas: Sequence[Cue], duracao: float) -> list[ImagemNoVideo]:
+    """As imagens divididas entram e saem na troca de tela da legenda. Ela muda de lugar junto com a imagem: no meio de
+    uma frase, pulava da parte de baixo para a emenda. Sem troca de tela por perto, a imagem fica no tempo pedido."""
+
+    def trocas(tempo: float, antes: float, depois: float) -> list[float]:
+        dentro = next((c for c in telas if c.inicio + 1 / QUADROS < tempo < c.fim - 1 / QUADROS), None)
+        pontas = [dentro.inicio, dentro.fim] if dentro else []
+        return sorted((p for p in pontas if tempo - antes <= p <= tempo + depois), key=lambda p: abs(p - tempo))
+
+    prontas: list[ImagemNoVideo] = []
+    livre = 0.0
+    em_ordem = sorted(imagens, key=lambda i: i.inicio)
+    for imagem, seguinte in zip(em_ordem, [*em_ordem[1:], None]):
+        if e_dividida(imagem):
+            ate = min(duracao, seguinte.inicio if seguinte else duracao)
+            inicio = next((p for p in trocas(imagem.inicio, ENTRA_ANTES, ENTRA_DEPOIS) if p >= livre), imagem.inicio)
+            fim = next((p for p in trocas(imagem.fim, SAI_ANTES, SAI_DEPOIS)
+                        if p <= ate and IMAGEM_MINIMA <= p - inicio <= IMAGEM_MAXIMA + 1), imagem.fim)
+            if (inicio, fim) != (imagem.inicio, imagem.fim) and fim - inicio >= IMAGEM_MINIMA:
+                imagem = replace(imagem, inicio=inicio, fim=fim, pedido=[imagem.inicio, imagem.fim])
+        prontas.append(imagem)
+        livre = imagem.fim
+    return prontas
 
 
 def abrir_espaco(
@@ -119,9 +152,11 @@ def _corte(foto: Image.Image, rostos: list[Caixa], onde: Caixa | None = None) ->
             (a for a in assuntos if (a[2] - a[0]) * largura <= CABE_DE_LADO * w and (a[3] - a[1]) * altura <= CABE_DE_PE * h),
             assuntos[0])
         if proporcao > alvo:
-            w = min(largura, round(max(w, (x1 - x0) * largura / CABE_DE_LADO, (1 - PERDA_COM_ASSUNTO) * largura)))
+            preciso = max((x1 - x0) * largura / CABE_DE_LADO, (1 - PERDA_COM_ASSUNTO) * largura)
+            w = w if preciso <= FAIXA_FINA * w else min(largura, round(preciso))
         else:
-            h = min(altura, round(max(h, (y1 - y0) * altura / CABE_DE_PE, (1 - PERDA_COM_ASSUNTO) * altura)))
+            preciso = max((y1 - y0) * altura / CABE_DE_PE, (1 - PERDA_COM_ASSUNTO) * altura)
+            h = h if preciso <= FAIXA_FINA * h else min(altura, round(preciso))
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     elif perda > PERDA_MAXIMA:
         return 0, 0, largura, altura
@@ -220,7 +255,10 @@ def previa(foto: Path, saida: Path, onde: Sequence[float] | None = None) -> Path
 
 
 def filtro_da_foto(entrada: int, saida: str, ordem: int, imagem: ImagemNoVideo) -> str:
-    """A foto composta, com aproximação lenta na posição par e afastamento na ímpar, no tamanho da parte de cima."""
+    """A foto composta, com aproximação lenta na posição par e afastamento na ímpar, no tamanho da parte de cima.
+
+    Ela começa um quadro antes, escondida: o `concat` arredonda o tempo de cada trecho para baixo, e o quadro da troca
+    passava antes de ela chegar. Quem a mostra na hora certa é o `colar`."""
     inicio, fim = na_grade(imagem.inicio), na_grade(imagem.fim)
     passo = f"{ZOOM - 1:.4f}*in/{max(round((fim - inicio) * QUADROS) - 1, 1)}"
     z = f"(1+{passo})" if ordem % 2 == 0 else f"({ZOOM}-{passo})"
@@ -228,7 +266,7 @@ def filtro_da_foto(entrada: int, saida: str, ordem: int, imagem: ImagemNoVideo) 
     return (
         f"[{entrada}:v]format=yuv444p,perspective=x0='{x0}':y0='{y0}':x1='{x1}':y1='{y0}':x2='{x0}':y2='{y1}':x3='{x1}':y3='{y1}'"
         f":interpolation=linear:eval=frame,scale={LARGURA}:{ALTURA_DE_CIMA}:flags=area:out_range=tv,setsar=1,format=yuv420p,"
-        f"setpts=PTS-STARTPTS+{inicio:.3f}/TB[{saida}]"
+        f"setpts=PTS-STARTPTS+{max(0, inicio - 1 / QUADROS):.3f}/TB[{saida}]"
     )
 
 

@@ -304,7 +304,7 @@ def test_montar_poe_as_imagens_prontas_e_registra(tmp_path):
     mtime = (corte / "imagens-sugeridas" / "0001-placa-1.jpg").stat().st_mtime_ns
     assert registro["imagens"] == [{
         "inicio": 1.0, "fim": 3.0, "arquivo": "imagens-sugeridas/0001-placa-1.jpg", "tipo": "foto",
-        "disposicao": "", "momento": "0001-placa", "modificado_ns": mtime, "original": "", "onde": None,
+        "disposicao": "", "momento": "0001-placa", "modificado_ns": mtime, "original": "", "onde": None, "pedido": None,
         "credito": {"autor": "Fulano", "licenca": "CC BY-SA 4.0", "pagina": "https://c/A1", "titulo": "File:A1.jpg"},
     }]
     assert _vermelho_em(corte / "corte.mp4", 2.0, tmp_path / "q.png")
