@@ -30,7 +30,7 @@ from esteira.quadro import (
     DIVIDIDA, FAIXA, INTEIRO, UM_QUADRO, Fonte, caixa_na_folha, disposicao, montar_quadros, mostrar_todos,
     plano_em_pe, seguir_na_faixa,
 )
-from esteira.quem_fala import NAO_SEI, Fala, como_vozes
+from esteira.quem_fala import NAO_SEI, Fala, como_vozes, juntar_trocas_rapidas
 from esteira.transcrever import ler_palavras
 from esteira.vozes import ErroVozes, ler_vozes
 
@@ -172,7 +172,7 @@ def _para_a_folha(plano: Plano) -> Plano:
 
 def _enquadrar_quem_fala(corte: Corte, cenas: list[Cena], falas: list[Fala]) -> tuple[list[Plano], list[str]]:
     """Como `_enquadrar_corte`, com quem fala já decidido. Sem certeza, a cena mostra todos (e sai um alerta)."""
-    trechos, donos = como_vozes(falas)
+    trechos, donos = como_vozes(juntar_trocas_rapidas(falas))
     planos = [plano for cena in cenas for plano in enquadrar_cena(cena, trechos, donos, None, TROCA_MINIMA, TROCA_MINIMA)[0]]
     alertas = [f"{_mmss(c.inicio - corte.inicio)} sem rosto" for c in cenas if not c.rostos]
     alertas += [

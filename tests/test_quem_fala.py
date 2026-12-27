@@ -5,7 +5,7 @@ import pytest
 
 from esteira import quem_fala, rostos
 from esteira.enquadrar import TrechoVoz
-from esteira.quem_fala import NAO_SEI, Fala, Movimento, como_vozes, decidir, escolher_ligacao, ligar_pela_boca, movimento_da_boca
+from esteira.quem_fala import NAO_SEI, Fala, Movimento, como_vozes, decidir, escolher_ligacao, juntar_trocas_rapidas, ligar_pela_boca, movimento_da_boca
 from esteira.rostos import Deteccao
 
 FALANDO, OUVINDO = 0.14, 0.04
@@ -78,6 +78,31 @@ def test_uma_voz_so_para_todos_nao_vira_quem_fala_mais():
     assert escolher_ligacao(ligar_pela_boca(vistos, [TrechoVoz(0, 40, "V1")], 0, 40), {}) == {}
     sozinha = mexer("P1", 0, 30, FALANDO)
     assert escolher_ligacao(ligar_pela_boca(sozinha, [TrechoVoz(0, 30, "V1")], 0, 30), {}) == {"V1": "P1"}
+
+
+def test_ligacao_por_sorte_cai_com_o_resto_das_vozes():
+    """V1 combinou com P1, mas V2 e V3, que soam muito mais, não combinam com ninguém: a separação não presta."""
+    def acordo(vitorias):
+        return quem_fala.Acordo(vitorias * 1.0, vitorias)
+
+    sorte = {("V1", "P1"): acordo(20), ("V2", "P1"): acordo(20), ("V2", "P2"): acordo(20), ("V3", "P1"): acordo(15),
+             ("V3", "P2"): acordo(25)}
+    assert escolher_ligacao(sorte, {}) == {} and escolher_ligacao(sorte, {"V9": "P9"}) == {"V9": "P9"}
+    boa = {("V1", "P1"): acordo(40), ("V2", "P2"): acordo(40), ("V3", "P1"): acordo(3), ("V3", "P3"): acordo(3)}
+    assert escolher_ligacao(boa, {}) == {"V1": "P1", "V2": "P2"}
+
+
+def test_troca_rapida_mostra_todos_e_a_vez_longa_nao():
+    def montar(*vezes):
+        falas, t = [], 0.0
+        for pessoa, duracao in vezes:
+            falas.append(Fala(t, t + duracao, pessoa, 0.9))
+            t += duracao
+        return [(f.pessoa, f.fim - f.inicio) for f in juntar_trocas_rapidas(falas)]
+
+    assert montar(("P1", 20), (None, 0.5), ("P2", 2), (None, 0.5), ("P1", 20)) == [("P1", 20), (None, 3), ("P1", 20)]
+    assert montar(("P1", 20), (None, 0.5), ("P2", 4), ("P1", 20)) == [("P1", 20), (None, 0.5), ("P2", 4), ("P1", 20)]
+    assert montar(("P2", 2), ("P1", 20), ("P2", 1)) == [("P2", 2), ("P1", 20), ("P2", 1)]  # as pontas do corte
 
 
 def test_ligacao_aprende_em_plano_com_varios_rostos():

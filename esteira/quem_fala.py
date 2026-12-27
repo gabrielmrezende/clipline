@@ -50,6 +50,8 @@ BOCA_DECIDIDA = 0.3
 CONCORDANCIA_MINIMA = 0.7  # medido: 0,75 a 1,0 com as vozes certas; 0,5 a 0,6, no comum, com elas embaralhadas
 GANHO_MINIMO = 0.5  # quem fala quase o tempo todo "combina" com qualquer voz; 0 é o acaso e 1, o acordo perfeito
 QUASE_SO_ELA = 0.95
+VOZ_OUVIDA = 10  # passos com a boca decidida; voz que soou menos que isso não diz se a separação é boa
+VEZ_CURTA = 2.5  # s; vezes de falar mais curtas que isso, coladas, são troca rápida, risada ou fala por cima
 
 
 @dataclass
@@ -285,7 +287,17 @@ def escolher_ligacao(acordos: dict[tuple[str, str], Acordo], conhecidas: dict[st
         acima_do_acaso = no_total >= QUASE_SO_ELA or (parte - no_total) / (1 - no_total) >= GANHO_MINIMO
         if parte >= CONCORDANCIA_MINIMA and acima_do_acaso:
             ligacao[voz] = pessoa
-    return ligacao
+    return ligacao if _vozes_confiaveis(acordos, ligacao) else dict(conhecidas)
+
+
+def _vozes_confiaveis(acordos: dict[tuple[str, str], Acordo], ligacao: dict[str, str]) -> bool:
+    """Numa separação boa, quase toda voz que se ouviu bastante combina com uma boca. Se a maior parte não combina com
+    nenhuma, a que combinou foi por sorte."""
+    ouvidas: dict[str, int] = {}
+    for (voz, _), acordo in acordos.items():
+        ouvidas[voz] = ouvidas.get(voz, 0) + acordo.vitorias
+    muito = {voz: n for voz, n in ouvidas.items() if n >= VOZ_OUVIDA}
+    return sum(n for voz, n in muito.items() if voz in ligacao) >= sum(muito.values()) / 2
 
 
 def _soma_log(valores: list[float]) -> float:
@@ -347,6 +359,19 @@ def decidir(
         else:
             falas.append(Fala(a, b, pessoa, certeza))
     return falas
+
+
+def juntar_trocas_rapidas(falas: list[Fala]) -> list[Fala]:
+    """Vezes curtas seguidas viram um trecho sem ninguém (a tela mostra todos): é onde a boca e a voz mais erram, e o
+    quadro pularia de um para outro. A primeira e a última ficam como estão: podem ser o pedaço de uma vez longa."""
+    prontas: list[Fala] = []
+    for i, fala in enumerate(falas):
+        curta = 0 < i < len(falas) - 1 and fala.fim - fala.inicio < VEZ_CURTA
+        if curta and prontas and i > 1 and prontas[-1].pessoa is None and prontas[-1].fim == fala.inicio:
+            prontas[-1] = Fala(prontas[-1].inicio, fala.fim, None, min(prontas[-1].certeza, fala.certeza))
+        else:
+            prontas.append(Fala(fala.inicio, fala.fim, None, fala.certeza) if curta else fala)
+    return prontas
 
 
 NAO_SEI = "?"  # a "voz" dos trechos sem certeza: sem pessoa ligada, o enquadramento mostra todos
