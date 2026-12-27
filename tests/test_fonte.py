@@ -7,6 +7,7 @@ import pytest
 from PIL import Image
 
 from esteira import fonte
+from esteira.audiograma import TITULO
 from esteira.episodio import criar_episodio, video_do_episodio
 from esteira.fonte import examinar, faixa_com_fala, preparar
 from esteira.midia import ErroMidia, executar_ffmpeg, ler_faixas, saida_ffmpeg, sondar
@@ -65,8 +66,9 @@ def test_so_audio_vira_video_em_pe_com_a_voz_inteira(tmp_path):
 
 
 def _centro_de_uma_barra():
-    passo = fonte.ONDA[0] / fonte.BARRAS
-    return round((1080 - fonte.ONDA[0]) / 2 + passo * 20 + passo * 0.25), fonte.TOPO_DA_ONDA + fonte.ONDA[1] // 2
+    largura, altura = fonte.ONDA_SEM_CAPA
+    passo = largura / fonte.BARRAS
+    return round((1080 - largura) / 2 + passo * 20 + passo * 0.25), fonte.TOPO_SEM_CAPA + altura // 2
 
 
 def test_capa_do_mp3_aparece_inteira_e_nao_vira_o_video(tmp_path):
@@ -180,3 +182,26 @@ def test_copia_que_falha_nao_deixa_resto(tmp_path, monkeypatch):
     with pytest.raises(ErroMidia, match="disco cheio"):
         preparar(audio, tmp_path / "ep")
     assert list((tmp_path / "ep").rglob("*.mp4")) == []
+
+
+def test_so_audio_sem_capa_deixa_o_meio_para_o_titulo_e_avisa(tmp_path, monkeypatch):
+    monkeypatch.setattr(fonte.caminhos, "IDENTIDADE", tmp_path / "identidade")
+    audio = tmp_path / "programa.mp3"
+    _ff("-f", "lavfi", "-i", "sine=frequency=300:duration=3", audio)
+    copia, motivos = preparar(audio, tmp_path / "ep", "Conversa de Bastidor")
+    assert "capa.jpg" in motivos[0] and fonte.sem_capa(tmp_path / "ep")
+    x0, y0, x1, y1 = TITULO
+    _ff("-ss", 1, "-i", copia, "-frames:v", 1, tmp_path / "q.png")
+    with Image.open(tmp_path / "q.png") as imagem:
+        meio, onda = imagem.convert("RGB").crop((x0, y0, x1, y1)), imagem.convert("RGB").crop((0, fonte.TOPO_SEM_CAPA, 1080, 1150))
+        assert max(max(faixa) for faixa in meio.getextrema()) < 90  # nada escrito onde o título entra
+        assert onda.getextrema()[0][1] > 180
+
+
+def test_com_capa_nao_avisa_nem_muda_o_desenho(tmp_path, monkeypatch):
+    monkeypatch.setattr(fonte.caminhos, "IDENTIDADE", tmp_path / "identidade")
+    (tmp_path / "identidade").mkdir()
+    Image.new("RGB", (300, 300), "blue").save(tmp_path / "identidade" / "capa.png")
+    _ff("-f", "lavfi", "-i", "sine=duration=2", tmp_path / "a.wav")
+    _, motivos = preparar(tmp_path / "a.wav", tmp_path / "ep")
+    assert "capa.jpg" not in motivos[0] and not fonte.sem_capa(tmp_path / "ep")

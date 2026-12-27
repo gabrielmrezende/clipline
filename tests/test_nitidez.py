@@ -85,3 +85,50 @@ def test_fusao_num_video_de_verdade(tmp_path):
     (troca,) = nitidez.transicoes(video, 0, 9)
     assert troca == pytest.approx(4.3, abs=0.35)
     assert nitidez.com_transicoes([0.0, 4.2], [troca]) == [0.0, 4.2]  # já havia um corte seco ali
+
+
+def _fotos(*cenas):
+    """Miniaturas a 5 por segundo: cada cena é (cor da mancha, quadros, quanto treme)."""
+    sorteio, quadros = np.random.default_rng(1), []
+    for semente, quantos, treme in cenas:
+        base = np.repeat(np.repeat(np.random.default_rng(semente).integers(40, 200, (9, 16, 3)), 4, axis=0), 4, axis=1)
+        quadros += [(base + sorteio.normal(0, treme, base.shape)).astype(np.float32) for _ in range(quantos)]
+    return quadros
+
+
+def test_fotos_que_se_trocam_devagar_tem_uma_troca_so():
+    a, b = _fotos((1, 15, 2)), _fotos((2, 15, 2))
+    meio = [(a[-1] * (1 - k) + b[0] * k) for k in (0.25, 0.5, 0.75)]
+    (troca,) = nitidez.achar_degraus([*a, *meio, *b], 100.0)
+    assert troca == pytest.approx(103.3, abs=0.3)
+
+
+def test_camera_que_aparece_pouco_entre_duas_fotos_tem_as_duas_trocas():
+    trocas = nitidez.achar_degraus(_fotos((1, 15, 1), (2, 7, 4), (3, 15, 1)), 0.0)
+    assert trocas == [pytest.approx(3.0, abs=0.4), pytest.approx(4.4, abs=0.4)]
+
+
+def test_tranco_na_camera_da_mao_nao_e_troca():
+    imagem = np.random.default_rng(5).integers(0, 255, (36, 70, 3)).astype(np.float32)
+    quadros = [imagem[:, 2:66]] * 15 + [imagem[:, 5:69]] * 15  # a mesma cena, três pontos para o lado
+    assert float(np.abs(quadros[0] - quadros[-1]).mean()) > nitidez.DEGRAU_DA_IMAGEM
+    assert nitidez.achar_degraus(quadros, 0.0) == []
+
+
+def test_limites_que_se_encostam_viram_um():
+    assert nitidez.com_transicoes([0.0, 10.0], [3.0, 3.4, 9.5]) == [0.0, 3.0, 10.0]
+
+
+def _corte(monkeypatch, imagens):
+    monkeypatch.setattr(nitidez, "_abrir_quadros", lambda v, tempos, largura=0: [
+        (t, Image.fromarray(imagens(i))) for i, t in enumerate(tempos)])
+
+
+def test_corte_parado_e_a_capa_e_nao_gente_quieta(monkeypatch):
+    capa = np.random.default_rng(3).integers(0, 255, (180, 320, 3)).astype(np.uint8)
+    _corte(monkeypatch, lambda i: capa)
+    assert nitidez.corte_parado("v", 0, 60, []) == (0.0, 0.0, 1.0, 1.0)
+    assert nitidez.corte_parado("v", 0, 60, [[t, 0, 0.004] for t in range(50)]) is not None  # o rosto da foto não fala
+    assert nitidez.corte_parado("v", 0, 60, [[t, 0, 0.12] for t in range(50)]) is None
+    _corte(monkeypatch, lambda i: np.roll(capa, 40 * i, axis=1))
+    assert nitidez.corte_parado("v", 0, 60, []) is None

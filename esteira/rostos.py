@@ -223,12 +223,15 @@ def agrupar_trilhas(
 
 def colados_na_tela(deteccoes: list[Deteccao], caminhos: list[list[int]], limites: list[float]) -> set[int]:
     """As trilhas de quem foi posto por cima do vídeo (o intérprete de Libras, uma câmera no canto): em pelo menos
-    dois cortes de câmera, fica no mesmo lugar e do mesmo tamanho enquanto outro rosto muda. Não contam como cena."""
-    def pontas(corte: float, depois: bool) -> list[tuple[int, Deteccao]]:
+    dois cortes de câmera, fica no mesmo lugar e do mesmo tamanho enquanto outro rosto muda. Não contam como cena.
+    Só se comparam as duas cenas vizinhas do corte: numa chamada em que as janelas encolhem, crescem por um instante e
+    encolhem de novo, ninguém está colado."""
+    def pontas(corte: float, vizinho: float, depois: bool) -> list[tuple[int, Deteccao]]:
         lista = []
         for n, caminho in enumerate(caminhos):
             d = deteccoes[caminho[0] if depois else caminho[-1]]
-            if 0 <= (d.tempo - corte if depois else corte - d.tempo) <= 2 * PASSO:
+            na_cena = corte <= d.tempo < vizinho if depois else vizinho <= d.tempo <= corte
+            if na_cena and abs(d.tempo - corte) <= 2 * PASSO:
                 lista.append((n, d))
         return lista
 
@@ -237,8 +240,8 @@ def colados_na_tela(deteccoes: list[Deteccao], caminhos: list[list[int]], limite
 
     ligadas: list[set[int]] = []
     vezes: dict[int, int] = {}
-    for corte in limites[1:-1]:
-        antes, depois = pontas(corte, False), pontas(corte, True)
+    for anterior, corte, seguinte in zip(limites, limites[1:], limites[2:]):
+        antes, depois = pontas(corte, anterior, False), pontas(corte, seguinte, True)
         ficaram = [(n, m) for n, a in antes for m, b in depois if igual(a, b)]
         mudou = len(ficaram) < max(len(antes), len(depois))
         for n, m in ficaram if mudou else ():

@@ -67,6 +67,16 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `[enquadramento] quadro = "cheio"`: quem fala ocupa a tela inteira. A esteira liga cada voz a um rosto, também pelo
   movimento da boca, e troca o quadro junto com a fala; com dois na conversa, pode dividir a tela. Ligado em canal novo.
 - Vídeo quadrado ou em pé não sai mais achatado na faixa do meio.
+- No quadro cheio, a disposição é escolhida para o corte inteiro: a mesma pessoa falando fica sempre do mesmo jeito, e a tela
+  só muda quando muda a voz ou o que está sendo mostrado.
+- As tarjas lisas em volta da imagem saem antes do enquadramento, e na chamada dividida cada pessoa é recortada dentro da
+  janela dela, sem um pedaço da vizinha.
+- Gravação de tela com a câmera de quem fala num canto: o slide vai em cima e a pessoa embaixo, os dois grandes.
+- Vídeo em pé com a câmera parada alterna entre o quadro inteiro e uma aproximação em quem fala, na troca de frase.
+- Quem fala quase o tempo todo, ou está de máscara ou longe, também é ligado à voz dele. Quando nem assim dá para saber, o
+  `fazer` pergunta uma vez por episódio ao agente.
+- Capa parada o corte inteiro: aparece toda, num cartão com movimento lento e a onda da voz. Só áudio sem capa ganha o título
+  do corte grande no meio da tela, e o `fazer` avisa no começo que faltou a capa.
 
 ### Legenda e aparência
 - `[visual] estilo`: `podcast`, `impacto`, `sobrio` ou `classico`, com a palavra falada em destaque, linhas quebradas pelo

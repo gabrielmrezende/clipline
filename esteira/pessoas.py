@@ -88,6 +88,11 @@ def _recorte(imagem: Image.Image, rosto: Rosto) -> Image.Image:
     topo = min(max(rosto.y * altura - lado / 2, 0), max(altura - lado, 0))
     caixa = (int(esquerda), int(topo), int(min(esquerda + lado, largura)), int(min(topo + lado, altura)))
     recorte = imagem.crop(caixa)
+    # Numa chamada em mosaico, o vizinho também aparece no recorte: a marca diz de quem é o código.
+    meia_largura, meia_altura = rosto.largura * largura * 0.6, rosto.altura * altura * 0.6
+    x, y = rosto.x * largura - caixa[0], rosto.y * altura - caixa[1]
+    ImageDraw.Draw(recorte).rectangle(
+        (x - meia_largura, y - meia_altura, x + meia_largura, y + meia_altura), outline="#FFEE00", width=max(2, round(lado / 160)))
     recorte.thumbnail((LARGURA_CELULA, LARGURA_CELULA))
     return recorte
 

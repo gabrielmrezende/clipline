@@ -3,7 +3,8 @@
 A maioria dos vídeos entra como está. Os que enganariam as etapas seguintes ganham uma cópia de trabalho dentro do
 episódio (`trabalho/fonte.mp4`), e o original nunca é tocado:
 
-- só áudio: vira um vídeo em pé com a capa do programa e uma onda que acompanha a voz;
+- só áudio: vira um vídeo em pé com a capa do programa e uma onda que acompanha a voz. Sem capa, o meio fica livre para
+  o título de cada corte, que entra na montagem (`audiograma.py`);
 - HDR do celular: as cores passam para o padrão das redes (sem isso, saem lavadas);
 - pixel que não é quadrado (filmadora, TV antiga): o rosto deixa de sair achatado;
 - som que começa depois da imagem: sem alinhar, a legenda anda na frente da boca;
@@ -20,9 +21,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from esteira import caminhos, config
+from esteira.audiograma import quebrar
 from esteira.midia import ErroMidia, executar_ffmpeg, faixa_de_video, ler_faixas, saida_ffmpeg, sondar
 
-TRABALHO, COPIA = "trabalho", "fonte.mp4"
+TRABALHO, COPIA, FICHA = "trabalho", "fonte.mp4", "fonte.json"
 EXTENSOES_DE_AUDIO = (".mp3", ".m4a", ".wav", ".flac", ".ogg", ".opus", ".aac", ".wma")
 HDR = ("arib-std-b67", "smpte2084")
 DESCOMPASSO = 0.05  # segundos entre o começo do som e o da imagem
@@ -43,7 +45,11 @@ CAPA = 760  # lado da capa quadrada, em pixels
 TOPO_DA_CAPA = 250
 ONDA = (760, 130)
 TOPO_DA_ONDA = 1060
+ONDA_SEM_CAPA, TOPO_SEM_CAPA = (912, 230), 920
+NOME_DO_PROGRAMA, TOPO_DO_NOME = 44, 270  # px: pequeno, em cima do lugar do título do corte
 BARRAS = 48
+SEM_CAPA = ("é só áudio, e não achei a capa do programa: o corte leva o título grande e a onda da voz. Para sair com a capa, "
+            "ponha capa.jpg ao lado do arquivo ou na pasta da identidade e comece de novo")
 
 
 @dataclass
@@ -138,6 +144,24 @@ def examinar(arquivo: Path, medir: Callable[[Path, int, float], float] = _volume
 # --- só áudio -------------------------------------------------------------------------------------------------------
 
 
+def tem_capa(arquivo: Path) -> bool:
+    return any(s.get("codec_type") == "video" for s in ler_faixas(arquivo)["streams"]) or _capa_ao_lado(arquivo) is not None
+
+
+def _capa_ao_lado(arquivo: Path) -> Path | None:
+    lugares = [Path(arquivo).parent, caminhos.IDENTIDADE]
+    return next((p for lugar in lugares for nome in ("capa.jpg", "capa.png", "capa.jpeg") if (p := lugar / nome).is_file()), None)
+
+
+def sem_capa(pasta: Path) -> bool:
+    """O episódio é só áudio e a cópia de trabalho deixou o meio livre para o título do corte."""
+    try:
+        ficha = json.loads((Path(pasta) / TRABALHO / FICHA).read_text("utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(ficha, dict) and bool(ficha.get("sem_capa"))
+
+
 def _imagem_da_capa(arquivo: Path, pasta: Path) -> Path | None:
     """A capa que veio dentro do arquivo; sem ela, `capa.jpg` ou `capa.png` ao lado do áudio ou na pasta da identidade."""
     if any(s.get("codec_type") == "video" for s in ler_faixas(arquivo)["streams"]):
@@ -147,8 +171,7 @@ def _imagem_da_capa(arquivo: Path, pasta: Path) -> Path | None:
             return saida
         except ErroMidia:
             pass
-    lugares = [Path(arquivo).parent, caminhos.IDENTIDADE]
-    return next((p for lugar in lugares for nome in ("capa.jpg", "capa.png", "capa.jpeg") if (p := lugar / nome).is_file()), None)
+    return _capa_ao_lado(arquivo)
 
 
 def _cor(ass: str) -> tuple[int, int, int]:
@@ -158,11 +181,11 @@ def _cor(ass: str) -> tuple[int, int, int]:
 
 
 def desenhar_fundo(capa: Path | None, titulo: str, saida: Path) -> None:
-    """O quadro parado: a capa inteira sobre ela mesma, grande e escura. Sem capa, o nome do programa."""
+    """O quadro parado: a capa inteira sobre ela mesma, grande e escura. Sem capa, um fundo com o nome do programa pequeno
+    em cima e o meio livre."""
     from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
     largura, altura = TELA
-    x = (largura - CAPA) // 2
     if capa is not None:
         with Image.open(capa) as original:
             arte = ImageOps.exif_transpose(original).convert("RGB")
@@ -173,40 +196,39 @@ def desenhar_fundo(capa: Path | None, titulo: str, saida: Path) -> None:
         ImageDraw.Draw(mascara).rounded_rectangle((0, 0, quadro.width - 1, quadro.height - 1), 28, fill=255)
         fundo.paste(quadro, ((largura - quadro.width) // 2, TOPO_DA_CAPA + (CAPA - quadro.height) // 2), mascara)
     else:
-        fundo = Image.new("RGB", TELA, FUNDO)
-        desenho, tamanho = ImageDraw.Draw(fundo), 120
-        while True:
-            letra = ImageFont.truetype(str(caminhos.FONTES / "Montserrat-Bold.ttf"), tamanho)
-            linhas = _quebrar(titulo, lambda t, letra=letra: desenho.textlength(t, font=letra), CAPA)
-            if tamanho <= 54 or (len(linhas) <= 4 and all(desenho.textlength(linha, font=letra) <= CAPA for linha in linhas)):
-                break
-            tamanho -= 6
-        passo = round(tamanho * 1.12)
-        y = TOPO_DA_CAPA + (CAPA - passo * len(linhas[:5])) // 2
-        for linha in linhas[:5]:
-            desenho.text((x, y), linha, font=letra, fill=(255, 255, 255))
-            y += passo
+        fundo = _luz(_cor(config.atual().legenda_cor_destaque))
+        desenho = ImageDraw.Draw(fundo)
+        letra = ImageFont.truetype(str(caminhos.FONTES / "Montserrat-Bold.ttf"), NOME_DO_PROGRAMA)
+        for i, linha in enumerate(quebrar(titulo, lambda t: desenho.textlength(t, font=letra), CAPA)[:2]):
+            desenho.text((largura / 2, TOPO_DO_NOME + i * round(NOME_DO_PROGRAMA * 1.2)), linha, font=letra, fill=(176, 178, 186), anchor="ma")
     fundo.save(saida)
 
 
-def _quebrar(texto: str, medir: Callable[[str], float], largura: float) -> list[str]:
-    linhas: list[str] = []
-    for palavra in texto.split():
-        if linhas and medir(f"{linhas[-1]} {palavra}") <= largura:
-            linhas[-1] += f" {palavra}"
-        else:
-            linhas.append(palavra)
-    return linhas or [""]
+def _luz(cor: tuple[int, int, int]):
+    """Um fundo escuro com uma luz fraca, da cor de destaque do canal, atrás da onda. Feito pequeno e ampliado, com um grão
+    fino: num degradê escuro liso, a compressão das redes desenha faixas."""
+    from PIL import Image, ImageChops
+
+    largura, altura = TELA
+    pequeno = largura // 8, altura // 8
+    luz = ImageChops.invert(Image.radial_gradient("L")).resize((pequeno[0] * 2, pequeno[1]), Image.Resampling.BICUBIC)
+    centro = (TOPO_SEM_CAPA + ONDA_SEM_CAPA[1] // 2) // 8
+    mascara = Image.new("L", pequeno, 0)
+    mascara.paste(luz.point(lambda v: round(v * 0.16)), (-pequeno[0] // 2, centro - pequeno[1] // 2))
+    fundo = Image.composite(Image.new("RGB", pequeno, cor), Image.new("RGB", pequeno, FUNDO), mascara)
+    fundo = fundo.resize(TELA, Image.Resampling.BICUBIC)
+    grao = Image.effect_noise(TELA, 5).convert("RGB")
+    return ImageChops.add(fundo, grao, 1, -128)
 
 
-def _mascara_das_barras(saida: Path) -> None:
-    """Corta a onda em barras de ponta redonda, com o intervalo entre elas transparente."""
+def _mascara_das_barras(saida: Path, onda: tuple[int, int] = ONDA) -> None:
+    """Corta a onda em barras, com o intervalo entre elas transparente."""
     from PIL import Image, ImageDraw
 
-    imagem = Image.new("L", ONDA, 0)
-    desenho, passo = ImageDraw.Draw(imagem), ONDA[0] / BARRAS
+    imagem = Image.new("L", onda, 0)
+    desenho, passo = ImageDraw.Draw(imagem), onda[0] / BARRAS
     for i in range(BARRAS):
-        desenho.rectangle((round(i * passo), 0, round(i * passo + passo * 0.55), ONDA[1]), fill=255)
+        desenho.rectangle((round(i * passo), 0, round(i * passo + passo * 0.55), onda[1]), fill=255)
     imagem.save(saida)
 
 
@@ -214,16 +236,18 @@ def _video_do_audio(arquivo: Path, fonte: Fonte, titulo: str, saida: Path) -> No
     ajustes = config.atual()
     with tempfile.TemporaryDirectory(prefix="fonte-") as temporaria:
         pasta = Path(temporaria)
-        desenhar_fundo(_imagem_da_capa(arquivo, pasta), titulo, pasta / "fundo.png")
-        _mascara_das_barras(pasta / "barras.png")
+        capa = _imagem_da_capa(arquivo, pasta)
+        onda, topo = (ONDA, TOPO_DA_ONDA) if capa is not None else (ONDA_SEM_CAPA, TOPO_SEM_CAPA)
+        desenhar_fundo(capa, titulo, pasta / "fundo.png")
+        _mascara_das_barras(pasta / "barras.png", onda)
         tom = "0x{:02X}{:02X}{:02X}".format(*_cor(ajustes.legenda_cor_destaque))
         filtro = (
             f"[0:a:{fonte.faixa}]{ALINHAR},asplit=2[som][onda];"
-            f"[onda]aformat=channel_layouts=mono,dynaudnorm=f=250:g=11,showwaves=s={BARRAS}x{ONDA[1] // 2}:mode=cline:rate=30:colors={tom}:"
-            f"scale=sqrt:draw=full,format=rgba,scale={ONDA[0]}:{ONDA[1]}:flags=neighbor,split[cor][forma];"
+            f"[onda]aformat=channel_layouts=mono,dynaudnorm=f=250:g=11,showwaves=s={BARRAS}x{onda[1] // 2}:mode=cline:rate=30:colors={tom}:"
+            f"scale=sqrt:draw=full,format=rgba,scale={onda[0]}:{onda[1]}:flags=neighbor,split[cor][forma];"
             f"[forma]alphaextract[alfa];[2:v]format=gray[barras];[alfa][barras]blend=all_mode=multiply[corte];"
             f"[cor][corte]alphamerge[barra];"
-            f"[1:v]format=yuv420p[fundo];[fundo][barra]overlay={(TELA[0] - ONDA[0]) // 2}:{TOPO_DA_ONDA}:shortest=1,format=yuv420p[v]"
+            f"[1:v]format=yuv420p[fundo];[fundo][barra]overlay={(TELA[0] - onda[0]) // 2}:{topo}:shortest=1,format=yuv420p[v]"
         )
         _codificar(["-i", str(arquivo), "-loop", "1", "-framerate", "30", "-i", str(pasta / "fundo.png"), "-loop", "1", "-framerate",
                     "30", "-i", str(pasta / "barras.png"), "-filter_complex", filtro, "-map", "[v]", "-map", "[som]"], SOM, saida)
@@ -259,6 +283,9 @@ def preparar(arquivo: Path, pasta: Path, titulo: str = "") -> tuple[Path, list[s
     fonte = examinar(arquivo)
     if not fonte.motivos:
         return arquivo, []
+    falta_a_capa = fonte.so_audio and not tem_capa(arquivo)
+    if falta_a_capa:
+        fonte.motivos[-1] = SEM_CAPA
     destino = pasta / TRABALHO / COPIA
     if not destino.is_file():
         destino.parent.mkdir(parents=True, exist_ok=True)
@@ -270,6 +297,8 @@ def preparar(arquivo: Path, pasta: Path, titulo: str = "") -> tuple[Path, list[s
                 _copiar(arquivo, fonte, temporario)
             sondar(temporario)
             shutil.move(temporario, destino)
+            if falta_a_capa:
+                caminhos.gravar_atomico(destino.with_name(FICHA), json.dumps({"sem_capa": True}))
         finally:
             temporario.unlink(missing_ok=True)
     return destino, fonte.motivos

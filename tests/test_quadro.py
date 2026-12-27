@@ -5,7 +5,7 @@ import re
 
 import pytest
 
-from esteira import config, quadro
+from esteira import config, quadro, ritmo
 from esteira.acompanhar import Amostra, percurso_calmo, velocidade_maxima
 from esteira.dividida import intervalos_na_saida, legenda_no_meio
 from esteira.enquadrar import Cena, Rosto, TrechoVoz, enquadrar_cena
@@ -149,7 +149,7 @@ def _caminho(posicao, inicio=0.0, fim=20.0):
     amostras = [Amostra(i * 0.5, posicao(i * 0.5), 0.36, 0.3) for i in range(int(fim * 2) + 1)]
     folga = (0.13 * janela.largura, 0.08 * janela.altura)
     limite = (0.24 * janela.largura, 0.14 * janela.altura)
-    x, _, trajeto = percurso_calmo(amostras, inicio, fim, janela, folga, limite, (0.5, 0.5), (0, 0.1), quadro._preso)
+    x, _, trajeto = percurso_calmo(amostras, inicio, fim, janela, folga, limite, (0.5, 0.5), (0, 0.1), quadro.preso)
     return x, trajeto, janela
 
 
@@ -245,7 +245,7 @@ def _parada(fim=30.0, trajeto=None, borda=2.0, rosto=(0.5, 0.35, 0.12, 0.29)):
 
 def _alternar(plano, fins, rosto=(0.5, 0.35, 0.29)):
     vistos = {"P1": [Amostra(i * 0.5, *rosto) for i in range(int(plano.fim * 2))]}
-    return quadro.alternar_zoom([plano], vistos, fins, HD, LEGENDA)
+    return ritmo.alternar_zoom([plano], vistos, fins, HD, LEGENDA)
 
 
 def test_camera_parada_alterna_o_zoom_nos_fins_de_frase():
@@ -262,9 +262,10 @@ def test_camera_parada_alterna_o_zoom_nos_fins_de_frase():
 def test_camera_parada_sem_alternar():
     assert len(_alternar(_parada(fim=8.0), [4.0])) == 1  # plano curto
     assert len(_alternar(_parada(), [])) == 1  # sem fim de frase
-    assert _alternar(_parada(borda=4.0), [6.0, 14.0]) == [_parada(borda=4.0)]  # a fonte não tem definição
+    (sem_definicao,) = _alternar(_parada(borda=4.0), [6.0, 14.0])  # a fonte não aguenta aproximar: só respira devagar
+    assert sem_definicao.zoom == _parada().zoom and sem_definicao.divisao[0]["lento"] is True
     na_borda = _alternar(_parada(), [6.0, 14.0], rosto=(0.59, 0.35, 0.29))
-    assert na_borda == [_parada()]  # mais perto, o rosto encostaria na borda
+    assert [p.zoom for p in na_borda] == [_parada().zoom]  # mais perto, o rosto encostaria na borda
     outra = Plano(0.0, 30.0, 0.5, 0.5, 1.0)
     assert _alternar(outra, [6.0, 14.0]) == [outra]  # só no quadro cheio
 
@@ -275,3 +276,122 @@ def test_camera_parada_com_o_recorte_andando():
     assert [p.zoom > 1.1 for p in novos] == [False, True, False]
     assert [t for t, _, _ in novos[1].trajeto] == [t for t, _, _ in andando.trajeto]
     assert novos[1].trajeto[0][1] == pytest.approx(0.48) and novos[1].trajeto[0][2] != 0.495
+
+
+# --- a disposição é do corte, não da cena ---
+
+
+def corte(vezes, olhares, amostras=None, fonte=HD, topo=LEGENDA):
+    """`vezes`: (início, fim, rostos, quem fala)."""
+    cenas = [Cena(a, b, rostos) for a, b, rostos, _ in vezes]
+    planos = []
+    for cena, (a, b, rostos, quem) in zip(cenas, vezes):
+        vozes, ligacao = ([TrechoVoz(a, b, "V")], {"V": quem}) if quem else ([], {})
+        planos += enquadrar_cena(cena, vozes, ligacao, None, 1.5, 1.5)[0]
+    return montar_quadros(planos, cenas, amostras or {}, lambda c, r: olhares[cenas.index(c)], fonte, topo)
+
+
+def test_a_mesma_camera_tem_uma_definicao_so():
+    """Numa das cenas a pessoa se mexeu e a medida saiu ruim: a tela não pula por causa disso."""
+    boa, ruim = Olhar(bordas={"P1": 2.0}), Olhar(bordas={"P1": 6.0})
+    planos = corte([(0, 5, [CLOSE], "P1"), (5, 9, [CLOSE], "P1"), (9, 20, [CLOSE], "P1")], [boa, ruim, boa])
+    assert {disposicao(p) for p in planos} == {"cheio"}
+
+
+def test_outra_camera_da_mesma_pessoa_tem_a_definicao_dela():
+    longe = Rosto("P1", 0.5, 0.36, 0.05, 0.12)
+    planos = corte([(0, 5, [CLOSE], "P1"), (5, 20, [longe], "P1")], [Olhar(bordas={"P1": 2.0}), Olhar(bordas={"P1": 7.0})])
+    assert disposicao(planos[0]) != disposicao(planos[1])
+
+
+def test_quem_nao_cabe_na_tela_inteira_em_boa_parte_fica_no_45_o_tempo_todo():
+    baixo = Rosto("P1", 0.5, 0.5, 0.14, 0.32)
+    vezes = [(0, 10, [CLOSE], "P1"), (10, 22, [baixo], "P1")]
+    amostras = {"P1": [Amostra(t / 2, 0.5, (0.36 if t < 20 else 0.5), 0.32) for t in range(44)]}
+    planos = corte(vezes, [Olhar(bordas={"P1": 2.0})] * 2, amostras)
+    assert [disposicao(p) for p in planos] == ["medio", "medio"]
+
+
+def test_um_instante_sem_saber_quem_fala_nao_pisca():
+    dois = [ANA, BIA]
+    planos = corte([(0, 8, dois, "P1"), (8, 9, dois, None), (9, 20, dois, "P1")], [Olhar()] * 3)
+    assert {p.divisao[0]["pessoa"] for p in planos} == {"P1"} and {disposicao(p) for p in planos} == {"cheio"}
+    longa = corte([(0, 8, dois, "P1"), (8, 14, dois, None), (14, 20, dois, "P1")], [Olhar()] * 3)
+    assert [disposicao(p) for p in longa] == ["cheio", "dupla", "cheio"]
+    assert longa[1].divisao[1]["pessoa"] == "P1"  # quem mais fala fica na metade de baixo, a maior
+
+
+def test_rosto_baixo_sobe_o_recorte_em_vez_de_encolher():
+    """O queixo ficaria atrás da legenda no lugar de sempre: o 4:5 sobe na tela, e não vira a faixa pequena."""
+    baixo = Rosto("P1", 0.6, 0.5, 0.2, 0.56)
+    amostras = {"P1": [Amostra(t / 2, 0.6, 0.5, 0.56) for t in range(40)]}
+    (plano,) = corte([(0, 20, [baixo], "P1")], [Olhar(bordas={"P1": 2.2})], amostras, topo=1240)
+    assert disposicao(plano) == "medio" and quadro.topo_do_medio(plano) < quadro.TOPO_MEDIO
+    visto = onde_aparece((0.6, 0.5, 0.2, 0.56), janelas(plano, 0, HD, 1240))
+    assert visto.fracao == pytest.approx(1) and visto.caixa[3] < 1240
+
+
+# --- tarjas, chamada dividida e gravação de tela ---
+
+
+def test_o_recorte_nunca_mostra_a_tarja():
+    util = (0.2, 0.0, 0.8, 1.0)
+    perto_da_tarja = Rosto("P1", 0.28, 0.4, 0.08, 0.2)
+    (plano,) = corte([(0, 10, [perto_da_tarja], "P1")], [Olhar(bordas={"P1": 1.5}, util=util)])
+    (janela, *_) = janelas(plano, 0, HD, LEGENDA)
+    assert janela.fonte[0] >= 0.2 - 1e-3 and janela.fonte[2] <= 0.8 + 1e-3
+
+
+CHAMADA = Olhar(bordas={"P1": 1.6, "P2": 1.6}, util=(0.0, 0.25, 1.0, 0.75),
+                quadrinhos={"P1": (0.0, 0.25, 0.497, 0.75), "P2": (0.503, 0.25, 1.0, 0.75)})
+NA_CHAMADA = [Rosto("P1", 0.27, 0.45, 0.07, 0.17), Rosto("P2", 0.62, 0.45, 0.07, 0.17)]
+
+
+def test_na_chamada_quem_fala_enche_a_tela_sem_o_vizinho_pela_metade():
+    fonte = Fonte(1920, 1080)
+    planos = corte([(0, 10, NA_CHAMADA, "P2")], [CHAMADA], fonte=fonte)
+    (plano,) = planos
+    assert disposicao(plano) in quadro.UM_QUADRO and plano.divisao[0]["pessoa"] == "P2"
+    (janela, *_) = janelas(plano, 0, fonte, LEGENDA)
+    assert janela.fonte[0] >= 0.503 - 1e-3  # nada da janela da esquerda
+    assert plano.divisao[0]["parte"] == [0.503, 0.25, 1.0, 0.75]
+
+
+def test_na_chamada_sem_saber_quem_fala_cada_metade_e_uma_janela():
+    fonte = Fonte(1920, 1080)
+    (plano,) = corte([(0, 10, NA_CHAMADA, None)], [CHAMADA], fonte=fonte)
+    assert disposicao(plano) == "dupla"
+    esquerda, direita = janelas(plano, 0, fonte, LEGENDA)
+    assert esquerda.fonte[2] <= 0.497 + 1e-3 and direita.fonte[0] >= 0.503 - 1e-3
+
+
+def test_gravacao_de_tela_mostra_o_slide_em_cima_e_a_pessoa_embaixo():
+    pessoa = Rosto("P1", 0.89, 0.5, 0.05, 0.12)
+    olhar = Olhar(bordas={"P1": 3.0}, util=(0.0, 0.15, 0.77, 0.85), quadrinhos={"P1": (0.78, 0.4, 1.0, 0.6)},
+                  conteudo=(0.0, 0.15, 0.75, 0.85))
+    (plano,) = corte([(0, 10, [pessoa], "P1")], [olhar])
+    assert disposicao(plano) == "conteudo" and plano.divisao[0]["area"] == [0.0, 0.15, 0.75, 0.85]
+    slide, dela = janelas(plano, 0, HD, LEGENDA)
+    assert dela.fonte[0] >= 0.78 - 1e-3 and dela.fonte[2] <= 1.0  # nada do slide junto dela
+    assert slide.tela[2] > 700 and slide.tela[1] + slide.tela[3] <= quadro.ALTURA_DE_CIMA <= dela.tela[1]
+    apoio = quadro.plano_de_apoio(plano, HD)  # com uma foto em cima, a pessoa continua no mesmo lugar
+    assert disposicao(apoio) == "apoio" and (apoio.x, apoio.zoom) == (plano.divisao[1]["x"], plano.divisao[1]["zoom"])
+
+
+def test_slide_sem_ninguem_se_move_devagar():
+    (parado,) = quadros(Cena(0, 10, []), olhar=Olhar(grafica=True, parada=True))
+    assert parado.divisao[0]["lento"] is True
+
+
+def test_foto_com_duas_pessoas_aparece_toda_mesmo_com_uma_delas_falando():
+    foto, camera = Olhar(parada=True), Olhar()
+    planos = corte([(0, 8, [ANA], "P1"), (8, 12, [ANA, BIA], "P1"), (12, 20, [ANA], "P1")], [camera, foto, camera])
+    assert [disposicao(p) for p in planos] == ["cheio", "inteiro", "cheio"] and planos[1].divisao[0]["lento"] is True
+
+
+def test_retrato_enche_a_tela_e_foto_de_longe_aparece_toda():
+    (retrato,) = corte([(0, 5, [CLOSE], "P1")], [Olhar(parada=True)])
+    assert disposicao(retrato) == "cheio" and retrato.divisao[0]["lento"] is True
+    longe = Rosto("P1", 0.4, 0.3, 0.03, 0.07)
+    (toda,) = quadros(Cena(0, 5, [longe]), [TrechoVoz(0, 5, "V")], {"V": "P1"}, Olhar(parada=True))
+    assert disposicao(toda) == "inteiro"

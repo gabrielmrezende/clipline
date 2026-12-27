@@ -7,10 +7,10 @@ from dataclasses import dataclass
 
 from esteira.planos import Plano, centro_em, paineis
 from esteira.quadro import (
-    ALTURA, ALTURA_DE_BAIXO, ALTURA_DE_CIMA, ALTURA_MEDIO, APOIO, CHEIO, DIVIDIDA, DUPLA, INTEIRO, LARGURA, MEDIO, TOPO_DA_FAIXA,
-    TOPO_MEDIO, Fonte, area_do_plano, disposicao, tamanho_do_recorte,
+    ALTURA, ALTURA_DE_BAIXO, ALTURA_DE_CIMA, ALTURA_MEDIO, APOIO, CARTAO, CHEIO, CONTEUDO, DIVIDIDA, DUPLA, INTEIRO, LARGURA, MEDIO,
+    TOPO_DA_FAIXA, Fonte, area_do_plano, disposicao, pessoa_do_conteudo, tamanho_do_recorte, topo_do_medio,
 )
-from esteira.quadro_filtros import lugar_do_apoio, lugar_do_inteiro
+from esteira.quadro_filtros import lugar_do_apoio, lugar_do_cartao, lugar_do_conteudo, lugar_do_inteiro
 
 Rosto = tuple[float, float, float, float]  # centro x, centro y, largura e altura, em frações do quadro do episódio
 Caixa = tuple[float, float, float, float]  # x0, y0, x1, y1 em pixels da tela
@@ -46,14 +46,21 @@ def janelas(plano: Plano, tempo: float, fonte: Fonte, topo_da_legenda: int) -> l
             largura, altura, x, y = lugar_do_apoio(plano, fonte)
             return [Janela(area_do_plano(plano), (x, y, largura, altura))]
         return [_janela(plano, tempo, fonte, LARGURA, ALTURA_DE_BAIXO, ALTURA_DE_CIMA)]
-    if nome == INTEIRO or fonte.em_pe:
+    if nome == CONTEUDO:
+        largura, altura, x, y = lugar_do_conteudo(plano, fonte)
+        embaixo = _janela(pessoa_do_conteudo(plano), tempo, fonte, LARGURA, ALTURA_DE_BAIXO, ALTURA_DE_CIMA)
+        return [Janela(area_do_plano(plano), (x, y, largura, altura)), embaixo]
+    if nome == CARTAO:
+        largura, altura, x, y = lugar_do_cartao(plano, fonte, topo_da_legenda)
+        return [Janela(area_do_plano(plano), (x, y, largura, altura))]
+    if nome == INTEIRO or fonte.em_pe and nome not in (CHEIO, DUPLA, MEDIO):
         largura, altura, x, y = lugar_do_inteiro(plano, fonte, topo_da_legenda)
         return [Janela(area_do_plano(plano), (x, y, largura, altura))]
     if nome in (DUPLA, DIVIDIDA):
         alturas = (ALTURA_DE_CIMA, ALTURA_DE_BAIXO) if nome == DUPLA else (ALTURA // 2, ALTURA // 2)
         cima, baixo = paineis(plano)
         return [_janela(cima, tempo, fonte, LARGURA, alturas[0], 0), _janela(baixo, tempo, fonte, LARGURA, alturas[1], alturas[0])]
-    altura, topo = {CHEIO: (ALTURA, 0), MEDIO: (ALTURA_MEDIO, TOPO_MEDIO)}.get(nome, (ALTURA_DE_BAIXO, TOPO_DA_FAIXA))
+    altura, topo = {CHEIO: (ALTURA, 0), MEDIO: (ALTURA_MEDIO, topo_do_medio(plano))}.get(nome, (ALTURA_DE_BAIXO, TOPO_DA_FAIXA))
     return [_janela(plano, tempo, fonte, LARGURA, altura, topo)]
 
 

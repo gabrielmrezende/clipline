@@ -185,3 +185,78 @@ def test_interprete_colada_na_tela_nao_conta():
 
     fixa = [d for i in range(30) for d in (det(i * 0.5, 0.3, A), det(i * 0.5, 0.7, B))]
     assert rostos.colados_na_tela(fixa, rostos.trilhas(fixa, limites), limites) == set()
+
+
+def test_mosaico_que_encolhe_e_cresce_nao_e_gente_colada():
+    """Medido numa chamada de quatro janelas: encolhidas, meio segundo grandes, encolhidas de novo, grandes."""
+    limites = [0.0, 20.7, 21.2, 24.6, 40.0]
+    pequenas, grandes = [(0.31, 0.17, 0.2), (0.73, 0.21, 0.2)], [(0.28, 0.22, 0.27), (0.76, 0.26, 0.25)]
+    dets = [Deteccao(t / 2, x, y, altura * 0.6, altura, [1.0 - i, float(i)]) for t in range(80)
+            for i, (x, y, altura) in enumerate(grandes if 20.7 <= t / 2 < 21.2 or t / 2 >= 24.6 else pequenas)]
+    assert rostos.colados_na_tela(dets, rostos.trilhas(dets, limites), limites) == set()
+
+
+def test_boca_que_mexe_uns_segundos_na_fala_longa_de_outra_voz_nao_ganha_a_tela():
+    """Medido no mosaico de quatro: P1 leva a mão ao rosto por 3 s enquanto V2, ainda sem pessoa, fala por 22 s."""
+    vozes = [TrechoVoz(0, 10, "V1"), TrechoVoz(10, 32, "V2")]
+    falas = [Fala(0, 10, "P3", 1), Fala(10, 20, None, 0.5), Fala(20, 23, "P1", 0.9), Fala(23, 32, None, 0.5)]
+    soltas = quem_fala.sem_palpite_solto(falas, vozes, {"V1": "P3"}, 0, 32)
+    assert [f.pessoa for f in soltas] == ["P3", None, None, None]
+    assert quem_fala.sem_palpite_solto(falas, vozes, {}, 0, 32) == falas  # sem ligação nenhuma, vale a boca
+
+    curta = [TrechoVoz(0, 10, "V1"), TrechoVoz(10, 14, "V2")]  # quem falou pouco, mas com a boca certa o tempo todo
+    falas = [Fala(0, 10, "P3", 1), Fala(10, 14, "P1", 0.9)]
+    assert quem_fala.sem_palpite_solto(falas, curta, {"V1": "P3"}, 0, 14) == falas
+
+
+# --- quando quase só uma pessoa fala, ou a boca quase não aparece ---
+
+
+def test_quem_fala_quase_o_tempo_todo_se_liga_se_ninguem_a_contradiz():
+    """Uma pessoa responde por um minuto e a outra só pergunta: a primeira "combina" com qualquer voz, e a folga sobre o
+    acaso é pequena. O que decide é nunca haver outra boca mexendo enquanto a dela está parada."""
+    vistos = [*mexer("P1", 0, 40, FALANDO), *mexer("P2", 0, 40, OUVINDO), *mexer("P2", 40, 46, FALANDO), *mexer("P1", 40, 46, OUVINDO)]
+    vozes = [TrechoVoz(0, 40, "V1"), TrechoVoz(40, 46, "V2")]
+    assert escolher_ligacao(ligar_pela_boca(vistos, vozes, 0, 46), {}) == {"V1": "P1", "V2": "P2"}
+
+
+def test_outra_boca_mexendo_por_segundos_desfaz_a_ligacao():
+    vistos = [*mexer("P1", 0, 40, FALANDO), *mexer("P2", 0, 40, OUVINDO), *mexer("P2", 40, 46, FALANDO), *mexer("P1", 40, 46, OUVINDO)]
+    uma_voz_para_os_dois = [TrechoVoz(0, 46, "V1")]
+    acordos = ligar_pela_boca(vistos, uma_voz_para_os_dois, 0, 46)
+    assert acordos["V1", "P1"].contrario >= 5 and escolher_ligacao(acordos, {}) == {}
+
+
+def test_ligacao_pela_maioria_do_que_se_decidiu():
+    vozes = [TrechoVoz(0, 30, "V1")]
+    poucas = [[Fala(0, 6, "P1", 0.8), Fala(6, 12, None, 0.4), Fala(12, 20, "P1", 0.8)]]
+    assert quem_fala.ligar_pela_maioria(poucas, vozes, {}) == {"V1": "P1"}
+    assert quem_fala.ligar_pela_maioria([[Fala(0, 5, "P1", 0.8)]], vozes, {}) == {}  # pouco tempo
+    dividida = [[Fala(0, 20, "P1", 0.8), Fala(20, 24, "P2", 0.8)]]
+    assert quem_fala.ligar_pela_maioria(dividida, vozes, {}) == {}  # a mesma voz teve uma fala longa de outra pessoa
+    assert quem_fala.ligar_pela_maioria(poucas, vozes, {"V2": "P1"}) == {"V2": "P1"}  # a pessoa já tem voz
+
+
+def test_a_boca_que_some_no_meio_da_fala_nao_muda_a_tela():
+    falas = [Fala(0, 6, "P1", 0.9), Fala(6, 12, None, 0.4), Fala(12, 20, "P1", 0.9)]
+    uma = [TrechoVoz(0, 20, "V1")]
+    assert [(f.inicio, f.fim, f.pessoa) for f in quem_fala.continuar_com_a_mesma_voz(falas, uma)] == [(0, 20, "P1")]
+    outra = [TrechoVoz(0, 7, "V1"), TrechoVoz(7, 11, "V2"), TrechoVoz(11, 20, "V1")]
+    assert len(quem_fala.continuar_com_a_mesma_voz(falas, outra)) == 3
+    assert len(quem_fala.continuar_com_a_mesma_voz(falas, [])) == 3  # sem as vozes, só um instante passa
+    curta = [Fala(0, 6, "P1", 0.9), Fala(6, 8, None, 0.4), Fala(8, 20, "P1", 0.9)]
+    assert len(quem_fala.continuar_com_a_mesma_voz(curta, [])) == 1
+
+
+def test_quem_passa_no_fundo_nao_ganha_a_fala():
+    from esteira.leitura import Leitura
+    from esteira.modelos import Corte
+
+    perto = [Deteccao(t, 0.4, 0.4, 0.15, 0.3, [1.0, 0.0]) for t in range(20)]
+    fundo = [Deteccao(t, 0.8, 0.4, 0.04, 0.08, [0.0, 1.0]) for t in range(3)]
+    lido = Leitura(Corte(1, "x", 0, 20, "leve"), [], [*perto, *fundo], [list(range(20)), list(range(20, 23))],
+                   [[t, n, 0.1] for t in range(3) for n in (0, 1)])
+    donos = ["P1"] * 20 + ["P2"] * 3
+    assert lido.de_passagem(donos) == {"P2"} and {m.pessoa for m in lido.movimentos(donos)} == {"P1"}
+    lado_a_lado = Leitura(lido.corte, [], [*perto, *[Deteccao(t, 0.8, 0.4, 0.12, 0.25, [0.0, 1.0]) for t in range(3)]])
+    assert lado_a_lado.de_passagem(donos) == set()  # grande: é da conversa, mesmo que apareça pouco

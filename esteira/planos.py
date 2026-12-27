@@ -18,6 +18,8 @@ LARGURA_MINIATURA = 400
 COLUNAS = 4
 COR_SUAVE = "#00E5FF"
 CORES_PAINEIS = ("#00E5FF", "#FF4FD8")  # metade de cima, metade de baixo
+ZOOM_MAXIMO_DA_FAIXA = 2.0
+ZOOM_MAXIMO_DO_QUADRO = 16.0  # o quadrinho de uma pessoa numa gravação de tela é uma fração pequena da imagem
 
 
 @dataclass
@@ -45,6 +47,12 @@ def plano_em_dict(plano: Plano) -> dict:
     return dados
 
 
+def zoom_maximo(plano: Plano, painel: dict | None = None) -> float:
+    """O zoom é contado sobre o quadro inteiro do episódio. Só as disposições com nome recortam de um pedaço dele."""
+    primeiro = painel or (plano.divisao[0] if isinstance(plano.divisao, list) and plano.divisao else None)
+    return ZOOM_MAXIMO_DO_QUADRO if isinstance(primeiro, dict) and primeiro.get("quadro") else ZOOM_MAXIMO_DA_FAIXA
+
+
 def paineis(plano: Plano) -> list[Plano]:
     """As duas metades de um plano de tela dividida (cima, baixo), como planos comuns."""
     if not isinstance(plano.divisao, list) or len(plano.divisao) != 2:
@@ -56,9 +64,9 @@ def paineis(plano: Plano) -> list[Plano]:
         ]
     except (KeyError, TypeError, ValueError, AttributeError):
         raise ValueError("enquadramento.json: cada quadro da divisao precisa de x, y e zoom") from None
-    for metade in metades:
-        if not 1.0 <= metade.zoom <= 2.0:
-            raise ValueError("enquadramento.json: zoom da divisao fora de 1,0 a 2,0")
+    for metade, painel in zip(metades, plano.divisao):
+        if not 1.0 <= metade.zoom <= zoom_maximo(plano, painel):
+            raise ValueError(f"enquadramento.json: zoom da divisao fora de 1,0 a {zoom_maximo(plano, painel):.0f},0")
         _conferir_trajeto(metade.trajeto)
     return metades
 

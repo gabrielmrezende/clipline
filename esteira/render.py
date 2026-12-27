@@ -3,7 +3,7 @@ import shutil
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from esteira import config, fala, foto_em_cima, gancho, legenda_animada, lugar_da_legenda
+from esteira import audiograma, config, fala, foto_em_cima, gancho, legenda_animada, lugar_da_legenda
 from esteira.aparencia import Visual, resolver
 from esteira.caminhos import FONTES
 from esteira.enquadrar import TrechoVoz
@@ -404,9 +404,11 @@ def renderizar_final(
     entrada_do_quadro = [arg for entrada in entradas for arg in entrada]
     quadro = list(partes)  # só o vídeo enquadrado, sem legenda nem imagem: é onde o cartão do gancho procura os rostos
     temporaria = saida.parent / ".legenda_tmp"
-    rotulo_video = "vprin"
     divididos = intervalos_na_saida(segmentos)
-    texto_do_gancho = gancho_do_corte(receita, visual)
+    rotulo_video = audiograma.com_a_onda(
+        partes, "vprin", segmentos, Fonte(origem.largura, origem.altura), resolver(ajustes).altura, visual.cor.replace("#", "0x"))
+    titulo = audiograma.titulo_dos_planos(receita.planos)
+    texto_do_gancho = "" if titulo else gancho_do_corte(receita, visual)  # o título já diz o mesmo, o corte todo
     cobertos = [(i.inicio, i.fim) for i in imagens if not foto_em_cima.e_dividida(i)]
     arranjo = lugar_da_legenda.do_corte(
         telas_do_corte(receita, visual, fala.idioma(), cobertos, divididos), visual, video, segmentos,
@@ -415,6 +417,12 @@ def renderizar_final(
         partes += lugar_da_legenda.filtro_da_cobertura(
             rotulo_video, "vcoberto", ".legenda_tmp/cobertura.ass", duracao_principal(receita))
         rotulo_video = "vcoberto"
+    if titulo:
+        temporaria.mkdir(exist_ok=True)
+        titulo = gancho_do_corte(receita, visual) or titulo
+        entradas.append(["-i", str(audiograma.desenhar_titulo(titulo, temporaria / "titulo.png"))])
+        partes.append(audiograma.filtro_do_titulo(len(entradas) - 1, rotulo_video, "vtitulo"))
+        rotulo_video = "vtitulo"
     for ordem, imagem in enumerate(divididas):  # antes da legenda, que fica por cima da emenda
         temporaria.mkdir(exist_ok=True)
         foto = foto_em_cima.da_imagem(Path(pasta), imagem, temporaria / f"foto{ordem}.png")

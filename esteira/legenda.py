@@ -160,7 +160,7 @@ def cues_do_canal(
         from esteira import legenda_animada  # ele importa este módulo
 
         faladas = quebras.limpar(_no_corte(corrigir_palavras(palavras, nomes), faixas), idioma)
-        return legenda_animada.dividir_fala(faladas, visual, idioma, nomes)
+        return _ate_o_fim(legenda_animada.dividir_fala(faladas, visual, idioma, nomes), faixas)
     return montar_cues(
         corrigir_palavras(palavras, nomes), faixas, nomes, visual.quebra, visual.frase, idioma
     )

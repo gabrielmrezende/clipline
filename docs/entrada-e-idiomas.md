@@ -12,7 +12,7 @@ esteira faz uma cópia de trabalho em `trabalho/fonte.mp4`, dentro do episódio.
 
 | O arquivo | O que a cópia muda |
 |---|---|
-| Só áudio | Vira um vídeo em pé com a capa e uma onda que acompanha a voz. A capa vem de dentro do arquivo, de `capa.jpg` ao lado dele ou da pasta da identidade; sem capa, entra o nome do programa |
+| Só áudio | Vira um vídeo em pé com a capa e uma onda que acompanha a voz. A capa vem de dentro do arquivo, de `capa.jpg` ao lado dele ou da pasta da identidade; sem capa, entra o título de cada corte, grande, e o `fazer` avisa no começo |
 | HDR, como o do iPhone | Passa para as cores comuns; sem isso, o corte sai lavado |
 | Pixel que não é quadrado (filmadora, TV antiga) | A imagem ganha a largura certa |
 | Som e imagem que começam em tempos diferentes | Ficam alinhados, para a legenda não andar na frente da boca |

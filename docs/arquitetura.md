@@ -242,6 +242,10 @@ flowchart TB
 | `montar.py` / `render.py` | Comando `montar`: monta o filtro do ffmpeg e codifica `corte.mp4`. |
 | `pedidos.py` | Formato e validação do `pedidos.json` (momentos de imagem). |
 | `publicar/` | Comando `publicar`: `post.py` (textos), `fila.py` (`postagens.json` e trava), `agendar.py` (resumo e confirmação), `rodar.py` (publica o que venceu), `envio.py`, `youtube.py`, `instagram.py`, `tiktok.py`, `credenciais.py` (Gerenciador de Credenciais do Windows), `tarefa.py` (Agendador). |
+| `audiograma.py` | Programa só em áudio ou imagem parada: a onda da voz e o título do corte na tela. |
+| `moldura.py` | Onde está a imagem de verdade: sem as tarjas lisas em volta e, na chamada dividida ou gravação de tela, o quadrinho de cada pessoa. |
+| `quem_e_quem.py` | De quem é cada voz, quando a boca não decide: uma pergunta por episódio ao agente. |
+| `ritmo.py` | O ritmo com a câmera parada: aproxima no fim de uma frase, afasta na seguinte; no vídeo em pé, alterna o quadro inteiro e quem fala. |
 | `wikimedia.py` | Busca na API do Commons, filtro de licença, link final e tamanho. |
 | `folhas.py` | Folha de contato das fotos candidatas. |
 | `imagens.py` | Preparo da foto em 1080x1920 e prefixo `MMSS`. |

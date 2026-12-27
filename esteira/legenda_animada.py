@@ -204,7 +204,6 @@ def dividir_fala(faladas: Sequence[Falada], visual: Visual, idioma: str, nomes: 
             palavras=[[round(p.inicio, 3), round(p.fim, 3)] for p in faladas[i:j]], originais=[p.texto for p in faladas[i:j]],
             vozes=vozes if any(vozes) else None, medida=assinatura(visual),
         ))
-    saida[-1] = replace(saida[-1], fim=max(saida[-1].fim, cues[-1].fim))  # até o corte acabar (legenda._ate_o_fim)
     return saida
 
 
@@ -217,6 +216,8 @@ def telas(cues: list[Cue], visual: Visual, idioma: str) -> list[Cue]:
         prontas = [parte for c in cues for parte in ([c] if _cabe(c, visual) else _dividir_uma(c, visual, idioma))]
     else:
         prontas = dividir_fala(quebras.em_ordem(faladas_das_telas(cues)), visual, idioma)
+        if prontas:
+            prontas[-1] = replace(prontas[-1], fim=max(prontas[-1].fim, cues[-1].fim))  # até o corte acabar (legenda._ate_o_fim)
     tempos = _adiantar([(c.inicio, c.fim) for c in prontas])
     return [replace(c, inicio=a, fim=b, linhas=[_ao_desenhar(l, visual) for l in c.linhas],
                     destaque=c.destaque and _ao_desenhar(c.destaque, visual)) for c, (a, b) in zip(prontas, tempos)]

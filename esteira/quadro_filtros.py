@@ -1,11 +1,10 @@
 """Os filtros do ffmpeg das disposições do quadro cheio (`quadro.py`). O `render.py` chama só `filtro_do_quadro`."""
 
-from dataclasses import replace
-
 from esteira.planos import PROPORCAO_FAIXA, Plano, _conferir_trajeto, _expressao, _interpolar, paineis
 from esteira.quadro import (
-    ALTURA, ALTURA_DE_BAIXO, ALTURA_DE_CIMA, ALTURA_MEDIO, APOIO, CHEIO, DIVIDIDA, DUPLA, FAIXA, FUNDO_LIMPO, INTEIRO,
-    LARGURA, MEDIO, TOPO_DA_FAIXA, TOPO_LIVRE, TOPO_MEDIO, Fonte, ampliacao, area_do_plano, caber, disposicao, tamanho_do_recorte,
+    ALTURA, ALTURA_DE_BAIXO, ALTURA_DE_CIMA, ALTURA_MEDIO, APOIO, CARTAO, CHEIO, CONTEUDO, DIVIDIDA, DUPLA, EM_PE, FAIXA,
+    FUNDO_LIMPO, INTEIRO, LARGURA, MEDIO, TOPO_DA_FAIXA, TOPO_LIVRE, Fonte, ampliacao, area_do_plano, caber, disposicao,
+    pessoa_do_conteudo, proporcao_da_area, tamanho_do_recorte, topo_do_medio,
 )
 
 FIM_DO_FILTRO = "fps=30,setsar=1,format=yuv420p"
@@ -13,9 +12,19 @@ AMPLIACAO_COM_REALCE = 1.4  # daqui para cima, o contorno que a ampliação amac
 REALCE = "cas=strength=0.4:planes=1"
 DISSOLVER = 110  # px da borda do recorte 4:5 que somem no desfoque
 ALTURA_MAXIMA_DO_INTEIRO = 1036  # a da faixa
+TOPO_DO_QUADRADO = 190  # uma foto quase quadrada precisa de altura para não encolher nos lados
+QUASE_QUADRADA = 1.45  # largura / altura
+TOPO_DO_CONTEUDO = 130  # abaixo das abas dos aplicativos
+ACIMA_DA_EMENDA = 96  # px; a legenda na emenda ocupa isso para cima
 FOLGA_ACIMA_DA_LEGENDA = 24
 LINHA_DA_EMENDA = 6  # px
 ABAIXO_DA_EMENDA, BASE_DO_APOIO = 100, 1620  # px; a legenda ocupa até 90 px abaixo da emenda
+APROXIMACAO_LENTA = 0.05  # quanto uma imagem parada cresce, devagar, antes de voltar
+VAIVEM = (10.0, 20.0)  # s de ida e volta: o dobro do plano, dentro destes limites
+LARGURA_DO_CARTAO, TOPO_DO_CARTAO, CANTO_DO_CARTAO = 984, 300, 30
+FUNDO_SEM_LETRAS = 30  # força do desfoque: um título grande na capa não pode ser lido atrás dela
+FUNDO_DO_CARTAO = 0.55  # quanto sobra da luz do fundo: a imagem é a mesma do cartão, e sem isso ele some nela
+ALTURA_DA_ONDA, VAO_DA_ONDA = 120, 52  # a onda da voz fica entre o cartão e a legenda
 ACIMA_DO_MEIO = 0.8  # um vídeo 4:5 fica um pouco acima do meio: embaixo é onde os aplicativos cobrem mais
 
 
@@ -61,12 +70,12 @@ def recortar(alvo: Plano, painel: tuple[int, int], fonte: Fonte, de: float, ate:
     )
 
 
-def desfocar(largura: int = LARGURA, altura: int = ALTURA) -> str:
+def desfocar(largura: int = LARGURA, altura: int = ALTURA, forca: int = 11) -> str:
     """O fundo: a própria imagem cobrindo a tela, desfocada e mais escura. Desfoca pequeno e amplia: fica igual ao
     desfoque em tamanho cheio e custa uma fração do tempo."""
     pequena = f"{_par(largura / 4)}:{_par(altura / 4)}"
     return (
-        f"scale={pequena}:force_original_aspect_ratio=increase,crop={pequena},gblur=sigma=11,"
+        f"scale={pequena}:force_original_aspect_ratio=increase,crop={pequena},gblur=sigma={forca},"
         f"scale={largura}:{altura}:flags=bicubic,eq=brightness=-0.09:saturation=1.15"
     )
 
@@ -76,46 +85,97 @@ def cor_da_imagem(largura: int = LARGURA, altura: int = ALTURA) -> str:
     return f"scale=1:1:flags=area,scale={largura}:{altura}:flags=neighbor,eq=brightness=-0.3:contrast=0.55:saturation=0.8"
 
 
+def vaivem(plano: Plano, de: float) -> str:
+    """O movimento lento de uma imagem parada: aproxima e volta, sem começar nem parar de uma vez. `de` é o tempo do
+    episódio em que este pedaço começa: o movimento continua de um pedaço do plano para o outro."""
+    periodo = min(max(2 * (plano.fim - plano.inicio), VAIVEM[0]), VAIVEM[1])
+    z = f"(1+{APROXIMACAO_LENTA / 2}*(1-cos(2*PI*({de - plano.inicio:.3f}+in/30)/{periodo:.2f})))"
+    x0, y0, x1, y1 = f"W/2-W/2/{z}", f"H/2-H/2/{z}", f"W/2+W/2/{z}", f"H/2+H/2/{z}"
+    return (
+        f"perspective=x0='{x0}':y0='{y0}':x1='{x1}':y1='{y0}':x2='{x0}':y2='{y1}':x3='{x1}':y3='{y1}'"
+        ":interpolation=cubic:eval=frame"
+    )
+
+
+def _lento(plano: Plano, de: float) -> str:
+    return f",{vaivem(plano, de)}" if (plano.divisao or [{}])[0].get("lento") else ""
+
+
 def _medio(entrada: str, saida: str, plano: Plano, fonte: Fonte, de: float, ate: float) -> str:
     mascara = (
         f"color=c=white:s={LARGURA}x{ALTURA_MEDIO}:r=30:d=0.04,format=gray,"
         f"geq=lum='255*min(1,min(Y,{ALTURA_MEDIO - 1}-Y)/{DISSOLVER})',loop=loop=-1:size=1:start=0"
     )
     return (
-        f"[{entrada}]fps=30,{recortar(plano, (LARGURA, ALTURA_MEDIO), fonte, de, ate)},split=2[{saida}a][{saida}b];"
+        f"[{entrada}]fps=30,{recortar(plano, (LARGURA, ALTURA_MEDIO), fonte, de, ate)}{_lento(plano, de)},split=2[{saida}a][{saida}b];"
         f"[{saida}a]{desfocar()}[{saida}f];{mascara}[{saida}m];"
         f"[{saida}b][{saida}m]alphamerge=shortest=1[{saida}c];"
-        f"[{saida}f][{saida}c]overlay=0:{TOPO_MEDIO}:shortest=1,{FIM_DO_FILTRO}[{saida}]"
+        f"[{saida}f][{saida}c]overlay=0:{topo_do_medio(plano)}:shortest=1,{FIM_DO_FILTRO}[{saida}]"
     )
 
 
 def _recorte_da_area(plano: Plano, fonte: Fonte) -> str:
     x0, y0, x1, y1 = area_do_plano(plano)
-    x, y = int(x0 * fonte.largura) // 2 * 2, int(y0 * fonte.altura) // 2 * 2
-    return f"crop={_par((x1 - x0) * fonte.largura)}:{_par((y1 - y0) * fonte.altura)}:{x}:{y}"
+    w, h = _par((x1 - x0) * fonte.largura), _par((y1 - y0) * fonte.altura)
+    x, y = min(_par(x0 * fonte.largura), fonte.largura - w), min(_par(y0 * fonte.altura), fonte.altura - h)
+    return f"crop={w}:{h}:{max(0, x)}:{max(0, y)}"
 
 
 def lugar_do_inteiro(plano: Plano, fonte: Fonte, topo_da_legenda: int) -> tuple[int, int, int, int]:
     """Largura, altura, x e y da imagem inteira na tela: acima da legenda e abaixo do título. A de um vídeo que já é
     vertical usa a tela toda, com a legenda por cima, como no vídeo de quem gravou em pé."""
-    if fonte.em_pe:
+    proporcao = proporcao_da_area(area_do_plano(plano), fonte)
+    if fonte.em_pe or proporcao <= EM_PE:
         largura, altura, x, y = caber(area_do_plano(plano), fonte, 0, ALTURA)
         return largura, altura, x, round(y * ACIMA_DO_MEIO / 2) * 2
     base = topo_da_legenda - FOLGA_ACIMA_DA_LEGENDA
-    topo = max(TOPO_LIVRE, (TOPO_LIVRE + base - ALTURA_MAXIMA_DO_INTEIRO) // 2) if base - TOPO_LIVRE >= 400 else 0
+    livre = TOPO_DO_QUADRADO if proporcao < QUASE_QUADRADA else TOPO_LIVRE
+    topo = max(livre, (livre + base - ALTURA_MAXIMA_DO_INTEIRO) // 2) if base - livre >= 400 else 0
     return caber(area_do_plano(plano), fonte, topo, max(base, topo + 400))
 
 
-def _inteiro(entrada: str, saida: str, plano: Plano, fonte: Fonte, topo_da_legenda: int) -> str:
+def _inteiro(entrada: str, saida: str, plano: Plano, fonte: Fonte, topo_da_legenda: int, de: float) -> str:
     largura, altura, x, y = lugar_do_inteiro(plano, fonte, topo_da_legenda)
+    painel, lento = (plano.divisao or [{}])[0], _lento(plano, de)
+    antes = "fps=30," if lento else ""
     if (largura, altura) == (LARGURA, ALTURA):
-        return f"[{entrada}]{_recorte_da_area(plano, fonte)},scale={LARGURA}:{ALTURA}:flags=lanczos,{FIM_DO_FILTRO}[{saida}]"
-    limpo = fonte.em_pe or (plano.divisao or [{}])[0].get("fundo") == FUNDO_LIMPO
+        cheia = f"scale={LARGURA}:{ALTURA}:flags=lanczos"
+        return f"[{entrada}]{antes}{_recorte_da_area(plano, fonte)},{cheia}{lento},{FIM_DO_FILTRO}[{saida}]"
+    limpo = fonte.em_pe or painel.get("fundo") == FUNDO_LIMPO
     fundo = cor_da_imagem() if limpo else desfocar()
     return (
-        f"[{entrada}]{_recorte_da_area(plano, fonte)},split=2[{saida}a][{saida}b];[{saida}a]{fundo}[{saida}f];"
-        f"[{saida}b]scale={largura}:{altura}:flags=lanczos[{saida}c];"
+        f"[{entrada}]{antes}{_recorte_da_area(plano, fonte)},split=2[{saida}a][{saida}b];[{saida}a]{fundo}[{saida}f];"
+        f"[{saida}b]scale={largura}:{altura}:flags=lanczos{lento}[{saida}c];"
         f"[{saida}f][{saida}c]overlay={x}:{y},{FIM_DO_FILTRO}[{saida}]"
+    )
+
+
+def lugar_do_cartao(plano: Plano, fonte: Fonte, topo_da_legenda: int) -> tuple[int, int, int, int]:
+    """Onde a imagem parada entra: com margem dos lados, no meio do que sobra entre o título e a legenda, com a onda."""
+    base = max(topo_da_legenda - FOLGA_ACIMA_DA_LEGENDA, TOPO_DO_CARTAO + 600)
+    onda = VAO_DA_ONDA + ALTURA_DA_ONDA
+    proporcao = proporcao_da_area(area_do_plano(plano), fonte)
+    largura = min(LARGURA_DO_CARTAO, (base - TOPO_DO_CARTAO - onda) * proporcao)
+    largura, altura = _par(largura), _par(largura / proporcao)
+    return largura, altura, (LARGURA - largura) // 4 * 2, _par(TOPO_DO_CARTAO + (base - TOPO_DO_CARTAO - onda - altura) / 2)
+
+
+def _cartao(entrada: str, saida: str, plano: Plano, fonte: Fonte, topo_da_legenda: int, de: float) -> str:
+    """A imagem inteira num cartão de cantos redondos, sobre ela mesma grande e escura. A onda entra depois, com o som do
+    corte (`audiograma.py`)."""
+    largura, altura, x, y = lugar_do_cartao(plano, fonte, topo_da_legenda)
+    r, e = CANTO_DO_CARTAO, FUNDO_DO_CARTAO
+    longe = f"hypot(max(abs(X-{(largura - 1) / 2})-{(largura - 1) / 2 - r},0),max(abs(Y-{(altura - 1) / 2})-{(altura - 1) / 2 - r},0))"
+    mascara = (
+        f"color=c=white:s={largura}x{altura}:r=30:d=0.04,format=gray,geq=lum='255*clip({r}-{longe}+0.5,0,1)',"
+        "loop=loop=-1:size=1:start=0"
+    )
+    return (
+        f"[{entrada}]fps=30,{_recorte_da_area(plano, fonte)},split=2[{saida}a][{saida}b];"
+        f"[{saida}a]{desfocar(forca=FUNDO_SEM_LETRAS)},colorchannelmixer=rr={e}:gg={e}:bb={e}[{saida}f];{mascara}[{saida}m];"
+        f"[{saida}b]scale={largura}:{altura}:flags=lanczos,{vaivem(plano, de)},setsar=1[{saida}c];"
+        f"[{saida}c][{saida}m]alphamerge=shortest=1[{saida}d];"
+        f"[{saida}f][{saida}d]overlay={x}:{y}:shortest=1,{FIM_DO_FILTRO}[{saida}]"
     )
 
 
@@ -127,6 +187,25 @@ def _dupla(entrada: str, saida: str, plano: Plano, fonte: Fonte, de: float, ate:
         f"[{saida}c]{recortar(cima, (LARGURA, ALTURA_DE_CIMA), fonte, de, ate)},setsar=1[{saida}c2];"
         f"[{saida}b]{recortar(baixo, (LARGURA, ALTURA_DE_BAIXO), fonte, de, ate)},setsar=1[{saida}b2];"
         f"[{saida}c2][{saida}b2]vstack=inputs=2,{linha},{FIM_DO_FILTRO}[{saida}]"
+    )
+
+
+def lugar_do_conteudo(plano: Plano, fonte: Fonte) -> tuple[int, int, int, int]:
+    """Onde o slide entra na parte de cima: entre as abas do aplicativo e a legenda da emenda."""
+    return caber(area_do_plano(plano), fonte, TOPO_DO_CONTEUDO, ALTURA_DE_CIMA - ACIMA_DA_EMENDA)
+
+
+def _conteudo(entrada: str, saida: str, plano: Plano, fonte: Fonte, de: float, ate: float) -> str:
+    """O slide sobre um fundo liso da cor dele, em cima; quem fala embaixo, sem um pedaço do slide junto."""
+    largura, altura, x, y = lugar_do_conteudo(plano, fonte)
+    lento = _lento(plano, de)
+    return (
+        f"[{entrada}]fps=30,split=3[{saida}a][{saida}b][{saida}p];"
+        f"[{saida}a]{_recorte_da_area(plano, fonte)},{cor_da_imagem(LARGURA, ALTURA_DE_CIMA)},setsar=1[{saida}f];"
+        f"[{saida}b]{_recorte_da_area(plano, fonte)},scale={largura}:{altura}:flags=lanczos{lento},setsar=1[{saida}c];"
+        f"[{saida}f][{saida}c]overlay={x}:{y},setsar=1[{saida}s];"
+        f"[{saida}p]{recortar(pessoa_do_conteudo(plano), (LARGURA, ALTURA_DE_BAIXO), fonte, de, ate)},setsar=1[{saida}q];"
+        f"[{saida}s][{saida}q]vstack=inputs=2,{FIM_DO_FILTRO}[{saida}]"
     )
 
 
@@ -171,13 +250,18 @@ def filtro_do_quadro(
 ) -> str:
     nome, fonte = disposicao(plano), Fonte(largura, altura)
     if nome == CHEIO:
-        return f"[{entrada}]{recortar(plano, (LARGURA, ALTURA), fonte, de, ate)},{FIM_DO_FILTRO}[{saida}]"
+        antes = "fps=30," if _lento(plano, de) else ""
+        return f"[{entrada}]{antes}{recortar(plano, (LARGURA, ALTURA), fonte, de, ate)}{_lento(plano, de)},{FIM_DO_FILTRO}[{saida}]"
     if nome == MEDIO:
         return _medio(entrada, saida, plano, fonte, de, ate)
     if nome == APOIO:
         return _apoio(entrada, saida, plano, fonte, de, ate)
     if nome == DUPLA:
         return _dupla(entrada, saida, plano, fonte, de, ate)
+    if nome == CONTEUDO:
+        return _conteudo(entrada, saida, plano, fonte, de, ate)
+    if nome == CARTAO:
+        return _cartao(entrada, saida, plano, fonte, topo_da_legenda, de)
     if nome != INTEIRO and not fonte.em_pe:
         return _faixa_estreita(entrada, saida, plano, fonte, de, ate)
-    return _inteiro(entrada, saida, plano, fonte, topo_da_legenda)
+    return _inteiro(entrada, saida, plano, fonte, topo_da_legenda, de)
