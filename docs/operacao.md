@@ -93,7 +93,7 @@ Gravar `aprovados.json` com os cortes escolhidos pela esteira. Marcar
 Os demais cortes vão só para TikTok e Shorts.
 
 ```json
-{"cortes": [{"numero": 1, "titulo": "...", "inicio": 724.12, "fim": 801.40, "clima": "leve", "instagram": true}]}
+{"cortes": [{"numero": 1, "titulo": "...", "inicio": 724.12, "fim": 801.40, "clima": "leve", "instagram": true, "gancho": "..."}]}
 ```
 
 Registrar em `candidatos.md` os trechos descartados e o motivo:
@@ -103,6 +103,8 @@ Registrar em `candidatos.md` os trechos descartados e o motivo:
 Tempo: 00:12:04 a 00:13:21 (1min17)
 Abertura: "..."
 Fim: "..."
+Nota: gancho 8 · autonomia 9 · clareza 7 · risco de contexto 9 · interesse 8
+Gancho na tela: "..."
 Por que funciona: ...
 Riscos: ...
 Clima da música: ...
@@ -218,7 +220,7 @@ A legenda é toda branca. Não marcar destaques.
 ## 7. Imagens
 
 Ler `trabalho/legenda.srt` de cada corte e gravar `trabalho/pedidos.json` com
-4 a 6 momentos. Os tempos ficam em segundos, na linha do tempo do `corte.mp4`.
+3 a 6 momentos, ou nenhum se nada na fala pede imagem. Os tempos ficam em segundos, na linha do tempo do `corte.mp4`.
 Todo momento tem `nome`, um rótulo curto.
 
 ```json

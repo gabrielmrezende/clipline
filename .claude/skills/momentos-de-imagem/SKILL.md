@@ -12,7 +12,8 @@ description: Chooses when an image appears in a clip and which one (free Wikimed
 
 ## Escolher
 
-- De 4 a 6 momentos por corte, cada um de 2 a 5 s, sem sobreposição.
+- De 3 a 6 momentos por corte, cada um de 2 a 5 s, sem sobreposição. Se nada na fala pede imagem, nenhum: imagem fora do
+  assunto é pior do que ficar sem.
 - Um momento ilustra o que está sendo dito naquele instante. Não ilustre o óbvio (o rosto de quem já está na tela).
 - `tipo`:
   - `foto`: lugar, objeto, evento ou pessoa pública com foto livre. `busca` em inglês costuma render mais no Commons.
