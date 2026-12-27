@@ -172,9 +172,9 @@ corte só.
 .venv\Scripts\python.exe -m esteira preparar "<pasta do episódio>"
 ```
 
-Cria `montagem.json`, `legenda.srt` e `registro.json` em `trabalho/`. Antes de cortar uma pausa, a esteira mede o
-áudio: se houver som (riso, "uhum", fala que a transcrição perdeu) ou alguém falando nela segundo o `vozes.json`, a
-pausa fica, e o `edicoes.md` registra "pausa com som mantida". A
+Cria `montagem.json`, `legenda.srt` e `registro.json` em `trabalho/`. Antes de cortar uma pausa, a esteira procura voz
+nela: sai só a parte vazia, mesmo com barulho ou música no fundo. O que parece ser da pessoa (riso, "uhum", fala que a
+transcrição perdeu) fica, e o `edicoes.md` registra "pausa com som mantida". A
 música sai do clima do corte. Use `--numero N` para um corte só e `--forcar`
 para refazer.
 

@@ -12,6 +12,7 @@ MAX_PALAVRAS = 6
 MIN_PALAVRAS = 3
 MAX_CARACTERES = 28
 PONTUACAO_FINAL = ".,;:!?…"
+ESPERA_DO_FIM = 1.0  # segundos
 
 CABECALHO_ASS = """[Script Info]
 ScriptType: v4.00+
@@ -96,7 +97,7 @@ def montar_cues(
     """As telas da legenda. `quebra` "simples" enche cada tela até o limite, como sempre; "equilibrada" divide a fala
     inteira de uma vez (quebra.py). `frase`: guarda a maiúscula e a pontuação da fala (só na equilibrada)."""
     if quebra == "equilibrada":
-        return _cues_equilibradas(palavras, faixas, nomes, frase, idioma)
+        return _ate_o_fim(_cues_equilibradas(palavras, faixas, nomes, frase, idioma), faixas)
     conhecidos = _nomes_conhecidos(nomes)
     visiveis: list[tuple[str, float, float]] = []
     originais: list[str] = []
@@ -134,6 +135,14 @@ def montar_cues(
         tempos = [[round(v[1], 3), round(v[2], 3)] for v in visiveis[i : i + n]]
         cues.append(Cue(visiveis[i][1], visiveis[i + n - 1][2], linhas, palavras=tempos, originais=originais[i : i + n]))
         i += n
+    return _ate_o_fim(cues, faixas)
+
+
+def _ate_o_fim(cues: list[Cue], faixas: list[tuple[float, float]]) -> list[Cue]:
+    """A última tela fica até o corte acabar: ela não some enquanto a última palavra ainda se ouve."""
+    fim = round(sum(b - a for a, b in faixas), 3)
+    if cues and 0 < fim - cues[-1].fim <= ESPERA_DO_FIM:
+        cues[-1] = replace(cues[-1], fim=fim)
     return cues
 
 

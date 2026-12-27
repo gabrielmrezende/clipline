@@ -115,6 +115,12 @@ def test_correcoes_da_legenda_voltam_na_tela_de_mesmo_texto():
     assert novas_geradas[0].linhas == ["tres quatro"]
 
 
+def test_a_correcao_da_ultima_tela_de_um_corte_antigo_nao_se_perde():
+    geradas = [Cue(0.0, 1.0, ["um dois"]), Cue(1.0, 2.4, ["tres"])]  # hoje a última tela vai até o fim do corte
+    guardadas = [Cue(0.0, 1.0, ["um dois"]), Cue(1.0, 2.0, ["três"])]
+    assert correcoes_da_legenda(guardadas, geradas) == [(["tres"], ["três"])]
+
+
 def test_reaplicar_com_outro_numero_de_palavras_tira_o_tempo_por_palavra():
     cues = [Cue(0.0, 1.0, ["um dois"], palavras=[[0, 0.5], [0.5, 1]])]
     novas, _ = reaplicar_correcoes(cues, [(["um dois"], ["um dois três"])])

@@ -199,6 +199,8 @@ def correcoes_da_legenda(guardadas: list[Cue], geradas: list[Cue]) -> list[tuple
     correcoes = []
     for cue in guardadas:
         candidatas = por_tempo.get(_tempos(cue))
+        if not candidatas and cue is guardadas[-1] and geradas and _tempos(geradas[-1])[0] == _tempos(cue)[0]:
+            candidatas = [geradas[-1]]  # nos cortes de antes, a última tela sumia junto com a última palavra
         if not candidatas:
             continue
         gerada = candidatas.pop(0)

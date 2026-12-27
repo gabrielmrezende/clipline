@@ -43,6 +43,13 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - Som gravado acima do limite (comum em Opus e AAC) não estoura mais antes da transcrição, e um canal invertido não anula
   o outro.
 
+### Pausas, começo e fim do corte
+- **Mudança de padrão.** Quem diz o que é pausa agora é um detector de voz, e não o volume: a pausa com barulho de rua ou
+  música no fundo também sai, e uma risada ou uma fala que a transcrição não entendeu fica. Vale para os cortes preparados
+  daqui em diante; um corte pronto não muda. Sem o faster-whisper instalado, continua valendo o volume.
+- A última palavra sai inteira, com uma folga curta e o som descendo, e a legenda dela fica na tela até o fim. O corte
+  também não abre mais com segundos só de música antes da voz.
+
 ### Quem fala
 - `vozes` separa quem fala **sem conta nem token**, no processador (extra `vozes-locais`, que o `preparar` instala), e conta
   as pessoas sozinho. Quem já usa o pyannote continua nele.

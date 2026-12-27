@@ -1,6 +1,8 @@
 import json
 
-from esteira import cortar
+import pytest
+
+from esteira import cortar, voz_no_som
 from esteira.cortar import ler_aprovados, pasta_de_trabalho, preparar_episodio
 from esteira.midia import ErroMidia
 from esteira.modelos import Corte
@@ -8,6 +10,7 @@ from esteira.musica import Faixa, atualizar_musica, credito, gravar_catalogo, le
 from esteira.planos import Plano, gravar_planos
 from esteira.receita import gravar_receita, ler_receita
 from tests.auxiliares import preparar_episodio_teste, preparar_teste
+from tests.auxiliares_voz import escuta
 
 BOM = {"numero": 1, "titulo": "Bom corte", "inicio": 1.0, "fim": 62.9, "clima": "leve"}
 RUIM = {"numero": 2, "titulo": "Ruim", "inicio": 1.0, "fim": 10.9, "clima": "tenso"}
@@ -234,8 +237,9 @@ def test_preparar_poe_alertas_de_planos_no_tempo_do_corte(tmp_path):
     ]
 
 
-def test_pausa_com_som_no_audio_fica_no_corte(tmp_path):
-    """A transcrição perdeu uma fala (riso, "uhum"): o tom do vídeo de teste segue na pausa, então ela fica."""
+def test_sem_o_detector_de_voz_a_pausa_com_som_fica_no_corte(tmp_path, monkeypatch):
+    """Só pelo volume, o tom do vídeo de teste pode ser uma fala que a transcrição perdeu: a pausa fica."""
+    monkeypatch.setattr(voz_no_som, "_detector", lambda: None)
     corte = {**BOM, "inicio": 1.0, "fim": 62.9}
     pasta, _ = preparar_episodio_teste(tmp_path, [corte])
     palavras = json.loads((pasta / "transcricao" / "palavras.json").read_text("utf-8"))
@@ -265,3 +269,44 @@ def test_sem_medir_silencio_avisa_e_corta_pela_transcricao(tmp_path):
 def test_sem_videos_de_encerramento_nao_escolhe_nenhum(monkeypatch):
     monkeypatch.setattr(cortar, "ENCERRAMENTOS", [])
     assert cortar.escolher_encerramento(1) is None
+
+
+def _com_voz(monkeypatch, som):
+    monkeypatch.setattr(voz_no_som, "do_trecho", lambda pasta, video, de, ate: som)
+
+
+def test_a_pausa_sem_voz_sai_mesmo_com_som_no_fundo(tmp_path, monkeypatch):
+    pasta, _ = preparar_episodio_teste(tmp_path, [{**BOM, "inicio": 1.0, "fim": 62.9}])
+    palavras = json.loads((pasta / "transcricao" / "palavras.json").read_text("utf-8"))
+    palavras = [p for p in palavras if not 5 <= p["inicio"] < 15]
+    (pasta / "transcricao" / "palavras.json").write_text(json.dumps(palavras), "utf-8")
+    _com_voz(monkeypatch, escuta(80, [(0.9, 5.3), (15, 63.3)], fundo=-20))
+    preparar_teste(pasta)  # o vídeo tem um tom contínuo, alto
+    faixas = ler_receita(pasta / "01-bom-corte" / "trabalho").faixas
+    assert faixas[0][1] == pytest.approx(5.375, abs=0.04) and faixas[1][0] == pytest.approx(14.925, abs=0.04)
+    assert faixas[-1][1] > 62.95  # e a última palavra sai inteira
+
+
+def test_a_ultima_palavra_e_a_ultima_tela_vao_ate_a_voz_acabar(tmp_path, monkeypatch):
+    pasta, _ = preparar_episodio_teste(tmp_path, [{**BOM, "inicio": 1.0, "fim": 62.9}])
+    palavras = [p for p in json.loads((pasta / "transcricao" / "palavras.json").read_text("utf-8")) if p["inicio"] != 63]
+    (pasta / "transcricao" / "palavras.json").write_text(json.dumps(palavras), "utf-8")
+    _com_voz(monkeypatch, escuta(80, [(0.9, 63.4), (64, 80)]))
+    preparar_teste(pasta)
+    receita = ler_receita(pasta / "01-bom-corte" / "trabalho")
+    assert receita.faixas[-1][1] == pytest.approx(63.4 + 0.12, abs=0.04)
+    assert receita.legenda[-1].fim == pytest.approx(sum(b - a for a, b in receita.faixas), abs=0.01)
+
+
+def test_a_pausa_que_a_transcricao_nao_viu_tambem_sai(tmp_path, monkeypatch):
+    """Ela esticou a palavra por cima de 3 segundos sem voz: entre as palavras não sobra pausa nenhuma."""
+    pasta, _ = preparar_episodio_teste(tmp_path, [{**BOM, "inicio": 1.0, "fim": 62.9}])
+    arquivo = pasta / "transcricao" / "palavras.json"
+    palavras = [p for p in json.loads(arquivo.read_text("utf-8")) if not 11 <= p["inicio"] < 14]
+    palavras[9]["fim"] = 14.0  # começa em 10
+    arquivo.write_text(json.dumps(palavras), "utf-8")
+    _com_voz(monkeypatch, escuta(80, [(0.9, 10.9), (14, 80)]))
+    preparar_teste(pasta)
+    receita = ler_receita(pasta / "01-bom-corte" / "trabalho")
+    assert len(receita.faixas) == 2 and receita.faixas[0][1] == pytest.approx(10.975, abs=0.04)
+    assert sum(len(" ".join(c.linhas).split()) for c in receita.legenda) == len([p for p in palavras if 1 <= p["inicio"] < 62.9])

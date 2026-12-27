@@ -5,7 +5,7 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
-from esteira import config, enfase, fala, tiradas
+from esteira import config, enfase, fala, tempos_da_voz, tiradas, voz_no_som
 from esteira.aparencia import resolver
 from esteira.caminhos import CONTEXTO, ENCERRAMENTOS, MUSICAS, gravar_atomico
 from esteira.enquadrar import _mmss
@@ -24,6 +24,7 @@ from esteira.validar import validar_trecho
 TRABALHO = "trabalho"
 IMAGENS_SUGERIDAS = "imagens-sugeridas"
 VIDEO_FINAL = "video-final"
+EM_VOLTA = 1.5  # segundos ouvidos antes e depois do corte, para a primeira e a última palavra
 CORTE_MP4 = "corte.mp4"
 
 
@@ -104,12 +105,34 @@ def _com_enfase(cues: list, trecho: list[Palavra], faixas: list, video: Path, vi
         return cues
 
 
+def _pela_voz(
+    palavras: list[Palavra], corte: Corte, escuta: voz_no_som.Escuta,
+) -> tuple[list[Palavra], float, tuple[float, float] | None]:
+    """As palavras com o tempo conferido na voz, onde acaba a última, e onde o corte começa e acaba para nenhuma sair pela
+    metade."""
+    perto = [i for i, p in enumerate(palavras) if p.fim > corte.inicio - EM_VOLTA and p.inicio < corte.fim + EM_VOLTA]
+    # Transcrito de novo, o vídeo devolve a última palavra acabando um pouco depois: ela continua sendo do corte.
+    dentro = [i for i in perto if (palavras[i].inicio + palavras[i].fim) / 2 >= corte.inicio
+              and palavras[i].inicio < corte.fim - 0.05 and palavras[i].fim <= corte.fim + tempos_da_voz.CAUDA]
+    if not dentro:
+        return palavras, corte.fim, None
+    a, b = perto[0], perto[-1] + 1
+    palavras = [*palavras[:a], *tempos_da_voz.acertar(palavras[a:b], escuta), *palavras[b:]]
+    pontas = (tempos_da_voz.comeco_do_corte(palavras, dentro[0], escuta),
+              max(corte.fim, tempos_da_voz.fim_do_corte(palavras, dentro[-1], escuta)))
+    return palavras, max(corte.fim, palavras[dentro[-1]].fim), pontas
+
+
 def _preparar_um(
     destino: Path, corte: Corte, palavras: list[Palavra], nomes: list[str], tem_som: TemSom | None = None,
-    video: Path | None = None,
+    video: Path | None = None, escuta: voz_no_som.Escuta | None = None,
 ) -> list:
+    fim, pontas = corte.fim, None
+    if escuta is not None:
+        palavras, fim, pontas = _pela_voz(palavras, corte, escuta)
     faixas, edicoes = planejar_limpeza(
-        palavras, corte.inicio, corte.fim, tem_som, tiradas=tiradas.valendo(Path(destino) / TRABALHO))
+        palavras, corte.inicio, fim, tem_som, tiradas=tiradas.valendo(Path(destino) / TRABALHO),
+        vazios=escuta.vazios if escuta is not None else None, pontas=pontas)
     trecho = [p for p in palavras if p.fim > corte.inicio and p.inicio < corte.fim]
     trabalho = pasta_de_trabalho(destino)
     visual = visual_guardado(trabalho)
@@ -177,6 +200,14 @@ def _tem_som(medir: MedirSilencio | None, video: Path, corte: Corte, vozes) -> t
     return tem_som_pelos_silencios(intervalos, dentro), None
 
 
+def _escutar(pasta: Path, video: Path, corte: Corte) -> voz_no_som.Escuta | None:
+    """A voz em volta do corte; None sem o detector, e aí as pausas são conferidas pelo volume."""
+    try:
+        return voz_no_som.do_trecho(pasta, video, max(0.0, corte.inicio - EM_VOLTA), corte.fim + EM_VOLTA)
+    except (ErroMidia, OSError, ValueError):
+        return None
+
+
 @fala.no_idioma_do_episodio
 def preparar_episodio(
     pasta: Path,
@@ -186,7 +217,8 @@ def preparar_episodio(
     pasta_musicas: Path = MUSICAS,
     medir_silencio: MedirSilencio | None = silencios,
 ) -> dict[int, str]:
-    """`medir_silencio`: confere no áudio cada pausa antes de cortar (None: só pela transcrição, como antes)."""
+    """As pausas são conferidas pela voz (voz_no_som.py) e, sem o detector dela, pelo volume. `medir_silencio`: outra medida
+    do volume, que passa a valer sozinha (None: só pela transcrição)."""
     pasta = Path(pasta)
     episodio = json.loads((pasta / "episodio.json").read_text("utf-8"))
     video = Path(episodio["video"])
@@ -210,10 +242,11 @@ def preparar_episodio(
         try:
             if problemas:
                 raise ErroMidia("; ".join(problemas))
-            tem_som, aviso_silencio = _tem_som(medir_silencio, video, corte, vozes)
+            escuta = _escutar(pasta, video, corte) if medir_silencio is silencios else None
+            tem_som, aviso_silencio = _tem_som(medir_silencio, video, corte, vozes) if escuta is None else (None, None)
             if aviso_silencio:
                 alertas.append(aviso_silencio)
-            faixas = _preparar_um(destino, corte, palavras, nomes, tem_som, video)
+            faixas = _preparar_um(destino, corte, palavras, nomes, tem_som, video, escuta)
             alertas = [_no_tempo_do_corte(a, corte, faixas) for a in alertas]
             if not (destino / TRABALHO / "enquadramento.json").exists():
                 alertas.append(SEM_ENQUADRAMENTO)
