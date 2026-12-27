@@ -79,7 +79,7 @@ valores = { legenda = "impacto", palavras_por_tela = 3, zoom = 0.22, cor = "vibr
 [presets.conversa]
 nome = { pt = "Conversa", en = "Conversation" }
 descricao = { pt = "Caixa que segue a palavra, câmera calma e cor natural.", en = "Box that follows the word, calm camera and natural color." }
-valores = { legenda = "caixa", palavras_por_tela = 5, zoom = 0.12, cor = "natural", efeitos = false, cor_de_destaque = "#7C5CFF" }
+valores = { legenda = "caixa", palavras_por_tela = 5, zoom = 0.12, cor = "natural", efeitos = false, cor_de_destaque = "#6B46FF" }
 
 [presets.aula]
 nome = { pt = "Aula", en = "Lesson" }
