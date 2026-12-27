@@ -184,7 +184,8 @@ def agrupar_trilhas(
 ) -> tuple[list[str], dict[str, list[float]]]:
     """Como `agrupar`, mas decide uma vez por trilha, com a média das assinaturas dela, e começa pelos rostos maiores.
 
-    Um quadro ruim não cria mais uma pessoa nova, e duas trilhas que aparecem juntas nunca são a mesma pessoa."""
+    Um quadro ruim não cria mais uma pessoa nova, e duas trilhas que aparecem juntas nunca são a mesma pessoa. Juntas num
+    quadro só não conta: na troca de câmera, uma imagem misturada mostra a mesma pessoa nos dois lugares."""
     medias = []
     for caminho in caminhos:
         somas = [sum(v) for v in zip(*(_normalizar(deteccoes[i].assinatura) for i in caminho))]
@@ -195,7 +196,10 @@ def agrupar_trilhas(
     pessoas = [""] * len(deteccoes)
     for n in ordem:
         quando = {deteccoes[i].tempo for i in caminhos[n]}
-        livres = [(_cosseno(medias[n], a), nome) for nome, a in grupos.items() if not quando & tempos.get(nome, set())]
+        juntas = min(2, len(quando))
+        livres = [
+            (_cosseno(medias[n], a), nome) for nome, a in grupos.items() if len(quando & tempos.get(nome, set())) < juntas
+        ]
         melhor, nome = max(livres, default=(0.0, ""))
         if melhor < LIMIAR_MESMA_PESSOA:
             numero = 1

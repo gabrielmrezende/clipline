@@ -139,6 +139,14 @@ def test_quem_aparece_junto_nunca_e_a_mesma_pessoa():
     assert len(set(pessoas)) == 2
 
 
+def test_quadro_misturado_na_troca_de_camera_nao_divide_a_pessoa():
+    """Aos 5,0 s, a troca de câmera pega a imagem no meio: a mesma pessoa no lugar antigo e no novo."""
+    dets = [det(i * 0.5, 0.17, A, altura=0.12) for i in range(11)] + [det(5 + i * 0.5, 0.6, A, altura=0.3) for i in range(8)]
+    caminhos = rostos.trilhas(dets, [0, 10])
+    assert len(caminhos) == 2
+    assert set(rostos.agrupar_trilhas(dets, caminhos, {})[0]) == {"P1"}
+
+
 def test_interprete_colada_na_tela_nao_conta():
     """Fica no mesmo lugar enquanto as outras câmeras trocam; a mesa com câmera fixa e cortes de fala não é isso."""
     dets, limites = [], [0, 5, 10, 15]
