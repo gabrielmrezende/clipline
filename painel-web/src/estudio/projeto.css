@@ -1,0 +1,282 @@
+/* Um vídeo por dentro: a barra em cima e, embaixo, a mesa inteira na altura da janela. */
+.projeto {
+  display: flex;
+  flex-direction: column;
+}
+.barra {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  padding: 0 0.5rem;
+  border-bottom: 1px solid var(--linha);
+}
+.barra-voltar {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 52px;
+  border-radius: var(--raio);
+  color: var(--grafite);
+}
+.barra-voltar:hover {
+  color: var(--tinta);
+}
+.barra-nome {
+  position: relative;
+  justify-self: start;
+  max-width: 100%;
+  min-width: 6rem;
+}
+.barra-nome span,
+.barra .barra-nome input {
+  padding: 0 0.5rem;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.barra-nome span {
+  display: block;
+  overflow: hidden;
+  height: 40px;
+  line-height: 40px;
+  white-space: pre;
+  visibility: hidden;
+}
+.barra .barra-nome > span {
+  padding-right: 1rem;
+}
+.barra .barra-nome input {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  margin: 0;
+  border-color: transparent;
+  background: transparent;
+  text-overflow: ellipsis;
+}
+.barra .barra-nome input:hover:not(:disabled) {
+  border-color: var(--linha-forte);
+}
+.barra .barra-nome input:focus {
+  border-color: var(--azul);
+  background: var(--papel);
+}
+.barra-salvo {
+  grid-area: 1 / 3;
+}
+.menu {
+  grid-area: 1 / 4;
+}
+.barra-salvo {
+  padding: 0 0.5rem;
+  color: var(--grafite);
+  font-size: 0.875rem;
+}
+.barra-partes {
+  display: flex;
+  grid-column: 1 / -1;
+  overflow-x: auto;
+  margin: 0 -0.5rem;
+  padding: 0 0.5rem;
+  scrollbar-width: none;
+}
+.barra-partes button {
+  position: relative;
+  flex: 1 0 auto;
+  min-height: 46px;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--grafite);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.barra-partes button:active:not(:disabled) {
+  transform: none;
+}
+.barra-partes button::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.5rem -1px;
+  height: 3px;
+  border-radius: 2px 2px 0 0;
+  background: transparent;
+}
+.barra-partes button[aria-current] {
+  color: var(--tinta);
+  font-weight: 700;
+}
+.barra-partes button[aria-current]::after {
+  background: var(--azul);
+}
+.barra-partes button:focus-visible {
+  outline-offset: -3px;
+  border-radius: 6px;
+}
+@media (min-width: 760px) {
+  .barra {
+    display: flex;
+    padding: 0 0.75rem;
+  }
+  .barra-nome {
+    flex: 0 1 auto;
+    max-width: 22rem;
+  }
+  .barra-partes {
+    margin: 0 auto;
+    overflow: visible;
+  }
+  .barra-partes button {
+    min-height: 56px;
+    padding: 0 0.7rem;
+    font-size: 0.9375rem;
+  }
+  .barra-partes button::after {
+    inset-inline: 0.7rem;
+  }
+}
+
+.menu {
+  position: relative;
+}
+.menu-lista {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  min-width: 16rem;
+  padding: 0.35rem;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--papel);
+  box-shadow: 0 16px 40px -12px rgba(10, 18, 38, 0.35);
+  transform-origin: top right;
+  transition:
+    opacity 0.14s var(--ease-out),
+    transform 0.14s var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.menu-lista button {
+  justify-content: flex-start;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  text-align: left;
+}
+.menu-lista button:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--nevoa);
+  color: var(--tinta);
+}
+.menu-lista .menu-apagar,
+.menu-lista .menu-apagar:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--erro);
+}
+.menu-erro {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 30;
+  width: 18rem;
+}
+
+.recados:empty {
+  display: none;
+}
+.recado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.6rem 1.25rem;
+  background: var(--alerta-fundo);
+  color: var(--alerta);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.recado-erro {
+  padding-block: 0.25rem;
+  background: var(--erro-fundo);
+  color: var(--erro);
+}
+.recado-erro .so-icone {
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+}
+
+.linha-de-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+.projeto-carregando .palco {
+  height: calc(100dvh - 57px);
+}
+
+/* No celular e no tablet, uma coluna; no computador, a mesa cabe na janela e só a folha rola. */
+:is(.preparar, .mesa, .exportar) > .palco {
+  height: min(58svh, 38rem);
+}
+@media (max-width: 759px) {
+  /* Aqui o monitor tem a altura do vídeo: um vídeo deitado não deixa um vazio em cima dos arquivos. */
+  :is(.preparar, .exportar) > .palco {
+    height: auto;
+    padding-block: 1.25rem;
+    container-type: inline-size;
+  }
+  :is(.preparar, .exportar) .palco-quadro {
+    width: min(100cqw - 2.5rem, 46svh * var(--proporcao));
+  }
+  .lateral-pe {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  }
+}
+@media (min-width: 1100px) {
+  .projeto {
+    height: calc(100dvh - 57px);
+    min-height: 34rem;
+  }
+  :is(.preparar, .mesa, .exportar) {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(23rem, 28vw, 27rem);
+    grid-template-rows: minmax(13rem, 1fr) auto;
+    min-height: 0;
+  }
+  :is(.preparar, .mesa, .exportar) > .palco {
+    grid-column: 1;
+    height: auto;
+  }
+  :is(.preparar, .exportar) > .palco {
+    grid-row: 1 / -1;
+  }
+  :is(.preparar, .mesa, .exportar) > .lateral {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    border-left: 1px solid var(--linha);
+  }
+  .lateral-corpo,
+  .mesa .lateral {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  .mesa .lateral-corpo {
+    overflow: visible;
+    flex: 1 0 auto;
+  }
+  .mesa .lateral-pe {
+    position: sticky;
+    bottom: 0;
+  }
+}

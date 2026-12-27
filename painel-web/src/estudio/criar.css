@@ -1,0 +1,497 @@
+/* A escolha do tipo de vídeo: um cardápio em letra grande no azul, com a ficha do escolhido ao lado. */
+.escolher {
+  background: var(--faixa);
+  color: #ffffff;
+}
+.escolher :focus-visible {
+  outline-color: #ffffff;
+}
+.escolher-dentro,
+.meus {
+  max-width: var(--largura);
+  margin: 0 auto;
+  padding-inline: 1.25rem;
+}
+.escolher-dentro {
+  padding-top: clamp(2rem, 5vw, 3.75rem);
+  padding-bottom: clamp(2rem, 5vw, 3.75rem);
+}
+.escolher h1 {
+  max-width: 17ch;
+  margin: 0;
+  color: inherit;
+  font-size: clamp(2.25rem, 1.4rem + 3.6vw, 4rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+.escolher-sub {
+  max-width: 52ch;
+  margin: 0.85rem 0 0;
+  font-size: 1.125rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.escolher-erro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.5rem 0 0;
+  padding: 0.75rem 1rem;
+  border-radius: var(--raio);
+  background: var(--erro-fundo);
+  color: var(--erro);
+}
+
+/* "Eu tenho: de tudo, vídeo, fotos". Uma frase que se completa, e não uma fileira de botões. */
+.tenho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.35rem;
+  margin: 1.5rem 0 0 -0.6rem;
+  padding: 0;
+  border: 0;
+  font-size: 1.0625rem;
+}
+.tenho legend {
+  float: left;
+  padding: 0 0.25rem 0 0.6rem;
+}
+.tenho label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  font-size: inherit;
+  font-weight: 560;
+  cursor: pointer;
+}
+.tenho span {
+  padding: 0.15rem 0;
+  border-bottom: 2px solid transparent;
+  color: #d5e2ff;
+}
+.tenho label:hover span {
+  border-color: rgba(255, 255, 255, 0.45);
+}
+.tenho input:checked + span {
+  border-color: var(--momento);
+  color: #ffffff;
+  font-weight: 700;
+}
+.tenho input:focus-visible + span {
+  outline: 2px solid #ffffff;
+  outline-offset: 5px;
+  border-radius: 2px;
+}
+
+.cardapio {
+  display: grid;
+  margin-top: 1.5rem;
+}
+.prato {
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+}
+.prato:last-child {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+}
+.prato > label {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.1rem 1rem;
+  padding: 0.7rem 0;
+  font-weight: inherit;
+  cursor: pointer;
+}
+.prato-nome {
+  color: #ffffff;
+  font-size: clamp(1.3125rem, 1rem + 1.1vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+.prato-nome {
+  grid-column: 1 / -1;
+}
+.prato-pede,
+.prato-tipo {
+  color: #cfdeff;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+.prato input:checked ~ .prato-nome {
+  color: var(--momento);
+}
+@media (hover: hover) and (pointer: fine) {
+  .prato > label:hover .prato-nome {
+    color: var(--momento);
+  }
+}
+.prato > label:has(input:focus-visible) {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.cardapio-vazio {
+  gap: 1.6rem;
+  padding-top: 1rem;
+}
+.cardapio-vazio span {
+  height: 1.6rem;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.ficha {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+  margin: 0.25rem 0 1.25rem;
+  padding: 1rem;
+  border-radius: var(--raio-g);
+  background: #0a1226;
+  color: #e3e9f6;
+}
+.retrato {
+  position: sticky;
+  top: 1rem;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #16213d;
+  outline: 1px solid rgba(255, 255, 255, 0.1);
+  outline-offset: -1px;
+}
+.retrato img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.retrato ul {
+  display: grid;
+  gap: 0.2em;
+  margin: 0;
+  padding: 0.5rem;
+  font-size: clamp(1rem, 0.6rem + 1.4vw, 1.625rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-align: center;
+  list-style: none;
+}
+.retrato li span {
+  display: inline-block;
+  padding: 0.12em 0.4em 0.18em;
+  border-radius: 0.25em;
+}
+.ficha-texto {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.ficha-descricao {
+  margin: 0;
+  color: #ffffff;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.ficha dl {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+.ficha dt {
+  color: #9fabc6;
+  font-size: 0.875rem;
+}
+.ficha dd {
+  margin: 0 0 0.6rem;
+  text-wrap: pretty;
+}
+.ficha dd:last-child {
+  margin: 0;
+}
+.ficha dl {
+  display: block;
+}
+.ficha ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ficha li span {
+  color: #9fabc6;
+}
+.ficha-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.ficha-acoes .amarelo {
+  min-height: 3rem;
+  padding: 0 1.5rem;
+  font-size: 1.0625rem;
+}
+.ficha-nota {
+  margin: 0;
+  color: #c7d1e8;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.ficha-nota:empty {
+  display: none;
+}
+@media (max-width: 519px) {
+  .ficha dl,
+  .ficha-acoes,
+  .ficha-nota {
+    grid-column: 1 / -1;
+  }
+  .ficha-texto {
+    display: contents;
+  }
+  .ficha-descricao {
+    font-size: 1rem;
+  }
+  .ficha-acoes .amarelo {
+    width: 100%;
+  }
+}
+@media (min-width: 900px) {
+  /* A ficha é filha da linha escolhida; aqui ela sai da linha e ocupa a segunda coluna inteira, ao lado do título. */
+  .escolher-dentro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 32rem);
+    grid-template-rows: repeat(calc(var(--linhas) + 3), auto) 1fr;
+    column-gap: clamp(2rem, 4.5vw, 4rem);
+  }
+  .escolher-dentro > * {
+    grid-column: 1;
+  }
+  .cardapio:not(.cardapio-vazio),
+  .prato {
+    display: contents;
+  }
+  .prato > label {
+    grid-column: 1;
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
+  }
+  .prato:first-child > label {
+    margin-top: 1.75rem;
+  }
+  .prato:last-child > label {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+  }
+  .ficha {
+    position: sticky;
+    top: 1.25rem;
+    grid-column: 2;
+    grid-row: 1 / -1;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    align-self: start;
+    gap: 1.5rem;
+    margin: 0;
+    padding: 1.25rem;
+  }
+  .ficha-texto {
+    align-content: space-between;
+    min-height: 23rem;
+  }
+}
+
+/* ---------- Meus vídeos: uma folha de contato, cada quadro na proporção do vídeo ---------- */
+.meus {
+  position: relative;
+  padding-top: clamp(2rem, 4vw, 3rem);
+  padding-bottom: 5rem;
+}
+.meus h2 {
+  margin: 0 0 1.25rem;
+  font-size: 1.5rem;
+}
+.meus-vazio {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--grafite);
+}
+.contato {
+  --altura: 13.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.75rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.contato > li {
+  width: max(calc(var(--altura) * var(--proporcao)), 11rem);
+}
+.contato a {
+  display: block;
+  border-radius: 10px;
+}
+.contato-quadro {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(var(--altura) * var(--proporcao));
+  max-width: 100%;
+  aspect-ratio: var(--proporcao);
+  overflow: hidden;
+  border-radius: 10px;
+  background: #0a1226;
+  color: #e3e9f6;
+}
+.contato-quadro::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(128, 140, 165, 0.35);
+  transition: box-shadow 0.15s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .contato a:hover .contato-quadro::after {
+    box-shadow: inset 0 0 0 3px var(--azul);
+  }
+}
+.contato-quadro :is(img, video) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.contato-sem {
+  padding: 0.75rem;
+  color: #b4c0da;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+}
+.contato-barra {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  height: 5px;
+  background: var(--momento);
+  transform: scaleX(var(--quanto));
+  transform-origin: left;
+  transition: transform 0.3s linear;
+}
+.contato-pe {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.25rem;
+  margin-top: 0.35rem;
+}
+.contato-pe > div {
+  min-width: 0;
+  padding-top: 0.35rem;
+}
+.contato h3 {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  font-size: 0.9375rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.contato p {
+  margin: 0.1rem 0 0;
+  color: var(--grafite);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.contato p[data-tom="erro"] {
+  color: var(--erro);
+}
+.contato p[data-tom="pronto"] {
+  color: var(--ok);
+}
+.contato p[data-tom="andando"] {
+  color: var(--azul-texto);
+}
+.contato-osso {
+  width: calc(var(--altura) * var(--proporcao));
+  height: var(--altura);
+  border-radius: 10px;
+}
+@media (max-width: 519px) {
+  .contato {
+    --altura: 12rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .contato > li {
+    width: auto;
+  }
+  .contato > li > a {
+    display: grid;
+    align-items: end;
+    justify-items: start;
+    height: var(--altura);
+  }
+  .contato-quadro {
+    width: min(100%, calc(var(--altura) * var(--proporcao)));
+  }
+}
+.desfeito {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  left: 1.25rem;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 0.4rem 0.4rem 0.4rem 1rem;
+  border-radius: 14px;
+  background: #0a1226;
+  color: #ffffff;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  box-shadow: 0 12px 32px -8px rgba(10, 18, 38, 0.5);
+  transition:
+    opacity 0.2s var(--ease-out),
+    transform 0.2s var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+.desfeito span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.desfeito button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--momento);
+}
+.desfeito button:hover:not(:disabled) {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--momento);
+}

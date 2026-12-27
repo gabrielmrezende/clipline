@@ -19,6 +19,7 @@ import { Fita } from "../componentes/Fita";
 import { ParaVer, esperando } from "../componentes/ParaVer";
 import { ChamarProgramar } from "../componentes/ChamarProgramar";
 import { FotosEsperando } from "../componentes/FotosEsperando";
+import { ParaCriar } from "../estudio/ParaCriar";
 import { frase } from "../frase";
 import { gravarFotos, lerFotos } from "../preferencias";
 import { textos } from "../textos";
@@ -231,6 +232,7 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
         <p role="alert" className="pedir-erro">
           {erro}
         </p>
+        <ParaCriar />
         </div>
         {dados ? <ParaVer fila={esperando(dados.episodios)} /> : null}
       </div>

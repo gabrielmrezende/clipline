@@ -1,0 +1,651 @@
+/*
+ * A página Criar. A mesma mesa de corte do painel: o vídeo num monitor escuro, a fita embaixo dele e a folha quieta ao
+ * lado. O azul cheio só aparece na escolha do tipo de vídeo; o amarelo marca a ação e o ponto do tempo.
+ */
+.criar,
+.projeto,
+.aproveitar {
+  --faixa: #0750d8;
+  --momento: #ffc53d;
+  --sobre-momento: #1c1500;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) :is(.criar, .projeto, .aproveitar) {
+    --faixa: #0b3a99;
+  }
+}
+:root[data-tema="escuro"] :is(.criar, .projeto, .aproveitar) {
+  --faixa: #0b3a99;
+}
+
+/* ---------- Botões ---------- */
+:is(.criar, .projeto) .amarelo {
+  border-color: var(--momento);
+  background: var(--momento);
+  color: var(--sobre-momento);
+  font-weight: 700;
+}
+:is(.criar, .projeto) .amarelo:hover:not(:disabled) {
+  border-color: #ffd470;
+  background: #ffd470;
+  color: var(--sobre-momento);
+}
+:is(.criar, .projeto) .so-icone {
+  flex: none;
+  width: 44px;
+  padding: 0;
+}
+:is(.criar, .projeto) .ligacao {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+:is(.criar, .projeto) .botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--linha-forte);
+  border-radius: var(--raio);
+  color: var(--tinta);
+  font-size: 0.9375rem;
+  font-weight: 560;
+  line-height: 1.2;
+  text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.16s var(--ease-out);
+}
+:is(.criar, .projeto) .botao:active {
+  transform: scale(0.97);
+}
+:is(.criar, .projeto) .botao:hover {
+  border-color: var(--azul);
+}
+:is(.criar, .projeto) .botao.primario {
+  border-color: var(--azul);
+  color: var(--sobre-azul);
+}
+
+.projeto input[hidden] {
+  display: none;
+}
+
+/* ---------- Controles dos ajustes ---------- */
+.controle {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.controle-topo {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+}
+.controle-topo :is(label, legend) {
+  padding: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.projeto .controle-voltar {
+  position: relative;
+  min-height: 28px;
+  width: 28px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  color: var(--azul-texto);
+}
+.projeto .controle-voltar::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.controle-ajuda {
+  margin: 0.15rem 0 0;
+  color: var(--grafite);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.controle-numero {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+  color: var(--grafite);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.projeto .controle-numero input {
+  width: 3.75rem;
+  min-height: 2rem;
+  margin: 0;
+  padding: 0 0.4rem;
+  border-color: transparent;
+  background: var(--nevoa);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.projeto .controle-numero input:hover:not(:disabled) {
+  border-color: var(--borda-campo);
+}
+.projeto .controle-numero input:focus {
+  border-color: var(--azul);
+  background: var(--papel);
+}
+
+/* O controle deslizante: a parte cheia diz o valor antes do número. */
+.projeto .controle input[type="range"] {
+  appearance: none;
+  height: 2.25rem;
+  min-height: 0;
+  background: none;
+  cursor: pointer;
+}
+.projeto .controle input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--azul) var(--cheio), var(--linha-forte) var(--cheio));
+}
+.projeto .controle input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--azul) var(--cheio), var(--linha-forte) var(--cheio));
+}
+.projeto .controle input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border: 2px solid var(--azul);
+  border-radius: 50%;
+  background: var(--papel);
+  transition: transform 0.14s var(--ease-out);
+}
+.projeto .controle input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--azul);
+  border-radius: 50%;
+  background: var(--papel);
+}
+.projeto .controle input[type="range"]:active:not(:disabled)::-webkit-slider-thumb {
+  transform: scale(1.18);
+}
+.projeto .controle input[type="range"]:focus-visible {
+  outline: none;
+}
+.projeto .controle input[type="range"]:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--azul);
+  outline-offset: 3px;
+}
+.projeto .controle input[type="range"]:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--azul);
+  outline-offset: 3px;
+}
+.projeto :is(.controle, .controle-topo) input:disabled,
+.projeto select:disabled,
+.projeto textarea:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Escolhas curtas, todas à vista. O rádio continua lá, por baixo. */
+.segmentos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 0.15rem;
+  padding: 3px;
+  border-radius: var(--raio);
+  background: var(--nevoa);
+}
+.segmentos label {
+  position: relative;
+  flex: 1 1 auto;
+  cursor: pointer;
+}
+.segmentos input,
+.cores input[type="radio"],
+.tenho input,
+.partes-quais input,
+.cardapio input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.segmentos span {
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  padding: 0.25rem 0.6rem;
+  border-radius: 7px;
+  color: var(--grafite);
+  font-size: 0.875rem;
+  font-weight: 560;
+  line-height: 1.2;
+  text-align: center;
+}
+.segmentos label:hover span {
+  color: var(--tinta);
+}
+.segmentos input:checked + span {
+  background: var(--papel);
+  color: var(--tinta);
+  font-weight: 650;
+  box-shadow:
+    0 0 0 1px var(--linha-forte),
+    0 1px 2px rgba(10, 18, 38, 0.12);
+}
+.segmentos input:focus-visible + span {
+  outline: 2px solid var(--azul);
+  outline-offset: 1px;
+}
+fieldset:disabled .segmentos {
+  opacity: 0.5;
+}
+
+/* Sim ou não. */
+.controle-sim label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 44px;
+  cursor: pointer;
+}
+.controle-sim input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.controle-sim .controle-ajuda {
+  margin-top: -0.35rem;
+  padding-left: 3.2rem;
+}
+.interruptor {
+  flex: none;
+  position: relative;
+  width: 2.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: var(--borda-campo);
+  transition: background-color 0.16s ease;
+}
+.interruptor::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 0.18s var(--ease-out);
+}
+input:checked + .interruptor {
+  background: var(--azul);
+}
+input:checked + .interruptor::after {
+  transform: translateX(1rem);
+}
+input:focus-visible + .interruptor {
+  outline: 2px solid var(--azul);
+  outline-offset: 2px;
+}
+input:disabled ~ * {
+  opacity: 0.6;
+}
+
+/* Cores. */
+.cores {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-left: -0.21rem;
+}
+@media (pointer: coarse) {
+  .projeto .cor > span {
+    width: 1.75rem;
+    height: 1.75rem;
+    margin: 0.4rem;
+  }
+}
+.cor,
+.cor-auto {
+  position: relative;
+  cursor: pointer;
+}
+.cor > span {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0.21rem;
+  border-radius: 50%;
+  background: var(--cor);
+  box-shadow: inset 0 0 0 1px rgba(128, 140, 165, 0.65);
+}
+.cor-livre > span {
+  background: conic-gradient(#ff3b4e, #ffe500, #19c37d, #1e7bff, #6b46ff, #ff5cc8, #ff3b4e);
+}
+.cor-livre[data-usada] > span {
+  background: var(--cor);
+}
+.cor input:checked + span,
+.cor[data-usada] > span {
+  outline: 2px solid var(--azul);
+  outline-offset: 2px;
+}
+.cor input:focus-visible + span,
+.cor-auto input:focus-visible + span {
+  outline: 3px solid var(--azul);
+  outline-offset: 3px;
+}
+.projeto .cor-livre input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.cor-auto span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  margin: 0 0.4rem 0 0.21rem;
+  padding: 0 0.6rem;
+  border-radius: 999px;
+  background: var(--nevoa);
+  color: var(--grafite);
+  font-size: 0.875rem;
+}
+.cor-auto input:checked + span {
+  outline: 2px solid var(--azul);
+  outline-offset: 1px;
+  color: var(--tinta);
+}
+
+/* Lista de frases. */
+.lista-frases {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.25rem 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+.lista-frases li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-left: 0.75rem;
+  border-radius: var(--raio);
+  background: var(--nevoa);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+.lista-nova {
+  display: flex;
+  gap: 0.5rem;
+}
+.projeto .lista-nova input {
+  margin: 0;
+}
+
+/* ---------- O monitor, comum às partes do vídeo ---------- */
+.palco {
+  --pe: 0rem;
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  min-width: 0;
+  min-height: 0;
+  background: var(--monitor);
+  color: var(--monitor-texto);
+  container-type: size;
+}
+.palco :focus-visible {
+  outline-color: var(--monitor-azul);
+}
+/* A maior caixa na proporção do vídeo que cabe na largura e na altura do monitor. */
+.palco-quadro {
+  position: relative;
+  align-self: center;
+  width: min(100cqw - 2.5rem, (100cqh - var(--pe) - 2.5rem) * var(--proporcao));
+  aspect-ratio: var(--proporcao);
+  border-radius: 6px;
+  background: #000000;
+}
+.palco-quadro > :is(video, img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: contain;
+}
+.palco-solto {
+  position: absolute;
+  inset: 0;
+}
+
+/* O que está sendo feito, por cima do vídeo. */
+.obra {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 1.25rem;
+  border-radius: inherit;
+  background: rgba(7, 13, 27, 0.86);
+  color: #ffffff;
+  text-align: center;
+}
+.obra strong {
+  font-size: 1.125rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.obra p {
+  max-width: 34ch;
+  margin: 0;
+  color: #c7d1e8;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.obra-barra {
+  width: min(100%, 15rem);
+  height: 6px;
+  margin-top: 0.75rem;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.2);
+}
+.obra-barra span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--momento);
+  transform: scaleX(var(--quanto));
+  transform-origin: left;
+  transition: transform 0.3s linear;
+}
+.obra-barra[data-sem-medida] span {
+  width: 35%;
+  transform: none;
+  animation: obra-vai 1.3s linear infinite;
+}
+@keyframes obra-vai {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(290%);
+  }
+}
+.obra-pe {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(100%, 15rem);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.obra button:not(.amarelo) {
+  border-color: rgba(255, 255, 255, 0.4);
+  background: transparent;
+  color: #ffffff;
+}
+.obra .amarelo {
+  margin-top: 0.75rem;
+}
+.obra .obra-nota {
+  margin-top: 0.35rem;
+  font-size: 0.875rem;
+}
+
+/* ---------- A folha ao lado ---------- */
+.lateral {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--papel);
+}
+.lateral-corpo {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 1.25rem;
+  border: 0;
+}
+.lateral-corpo h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+.lateral-nota {
+  margin: 0.25rem 0 0;
+  color: var(--grafite);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.lateral-pe {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--linha);
+  background: var(--papel);
+}
+.lateral-pe p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--grafite);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.lateral-pe .primario {
+  min-width: 9.5rem;
+  white-space: nowrap;
+}
+
+/* ---------- Usar em outro tipo de vídeo ---------- */
+.aproveitar form {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.5rem;
+}
+.aproveitar fieldset {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.aproveitar legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
+  font-weight: 650;
+}
+.aproveitar label {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--raio);
+  font-weight: 400;
+  cursor: pointer;
+}
+.aproveitar label:hover {
+  background: var(--nevoa);
+}
+.aproveitar label:has(input:checked) {
+  background: var(--azul-claro);
+}
+.aproveitar input {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--azul);
+}
+.aproveitar label > span > span {
+  display: block;
+  color: var(--grafite);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.aproveitar label:has(input:checked) > span > span {
+  color: var(--tinta);
+}
+.aproveitar em {
+  margin-left: 0.35rem;
+  color: var(--ok);
+  font-size: 0.875rem;
+  font-style: normal;
+  font-weight: 600;
+}
+.aproveitar-tipo {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.aproveitar .mensagem-erro {
+  margin: 0;
+}
+.aproveitar .mensagem-erro:empty {
+  display: none;
+}
