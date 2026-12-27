@@ -58,6 +58,15 @@ class Config:
     # Entrada e idiomas (docs/entrada-e-idiomas.md)
     transcricao_idioma: str = "pt"  # código do Whisper; também escolhe as listas de esteira/idiomas.py
     imagens_licencas: tuple = LICENCAS_WIKIMEDIA  # licenças aceitas na busca de fotos do Wikimedia
+    # Automático ([automatico], docs/automatico.md): o que o dono autoriza de uma vez para o `clipline fazer`.
+    # Tudo desligado sem a seção: nada é baixado nem gasto sem um clique.
+    auto_canais: tuple = ()  # IDs do YouTube (UC...) de onde o `fazer` baixa sem perguntar
+    auto_fotos_livres: bool = False  # baixar sem pausa as fotos do Wikimedia com licença aceita
+    auto_imagens_ia: bool = False  # gerar imagem de IA sem aprovar cada prompt, dentro do teto
+    auto_teto_ia_usd: float = 0.0  # gasto máximo com imagem de IA por episódio, em dólares
+    auto_quadro: str = "Episódio"  # nome do quadro quando o pedido não diz
+    auto_motor: str = ""  # "claude", "codex", "sessao" ou "" (o que houver)
+    auto_modelo: str = ""  # modelo do motor; "" = o padrão dele
 
 
 _TIPOS = {f.name: f.type for f in fields(Config) if f.name != "extras"}
@@ -73,6 +82,11 @@ SECOES = {
     ("enquadramento", "tela_dividida"): "enquadramento_tela_dividida",
 }
 SECOES.update({("transcricao", "idioma"): "transcricao_idioma", ("imagens", "licencas"): "imagens_licencas"})
+SECOES.update({
+    ("automatico", chave): f"auto_{chave}"
+    for chave in ("canais", "fotos_livres", "imagens_ia", "teto_ia_usd", "quadro", "motor", "modelo")
+})
+MOTORES = ("claude", "codex", "sessao")
 SECOES_DE_CAMINHOS = ("pastas", "identidade")  # lidas e conferidas por caminhos.py, fora da Config
 SECOES.update({
     ("ia", "classificador"): "ia_classificador", ("ia", "modelo_classificador"): "ia_modelo_classificador",
@@ -120,6 +134,7 @@ def ler(caminho: Path = ARQUIVO) -> Config:
     if not 0 < config.duracao_minima < config.duracao_maxima:
         raise ErroConfig("clipline.toml: duracao_minima precisa ser positiva e menor que duracao_maxima")
     _validar_entrada_e_idiomas(config)
+    _validar_automatico(config)
     if not config.credenciais_prefixo.strip():
         raise ErroConfig("clipline.toml: [credenciais] prefixo não pode ser vazio")
     return config
@@ -131,6 +146,28 @@ def _validar_entrada_e_idiomas(config: Config) -> None:
     if not config.imagens_licencas or any(nome not in LICENCAS_WIKIMEDIA for nome in config.imagens_licencas):
         validas = ", ".join(LICENCAS_WIKIMEDIA)
         raise ErroConfig(f"clipline.toml: [imagens] licencas deve listar uma ou mais destas: {validas}")
+
+
+def _validar_automatico(config: Config) -> None:
+    """Autorização mal escrita para tudo: uma chave desconhecida em [automatico] é quase sempre erro de digitação."""
+    desconhecidas = sorted(k for k in config.extras if k.startswith("automatico."))
+    if desconhecidas:
+        raise ErroConfig(f"clipline.toml: chave desconhecida em [automatico]: {desconhecidas[0].split('.', 1)[1]}")
+    for canal in config.auto_canais:
+        if not re.fullmatch(r"UC[A-Za-z0-9_-]{22}", canal):
+            raise ErroConfig(f"clipline.toml: [automatico] canais: {canal!r} não é um ID de canal do YouTube. Use o "
+                             "ID (começa com UC e tem 24 caracteres), não o nome nem a arroba: nome qualquer um copia")
+    if config.auto_teto_ia_usd < 0:
+        raise ErroConfig("clipline.toml: [automatico] teto_ia_usd não pode ser negativo")
+    if config.auto_imagens_ia and config.auto_teto_ia_usd <= 0:
+        raise ErroConfig("clipline.toml: [automatico] imagens_ia = true precisa de teto_ia_usd maior que zero")
+    if config.auto_imagens_ia and not config.ia_classificador:
+        raise ErroConfig("clipline.toml: [automatico] imagens_ia = true precisa de [ia] classificador = true: sem "
+                         "ninguém lendo cada prompt, a segunda trava de pessoa real tem de estar ligada")
+    if config.auto_motor and config.auto_motor not in MOTORES:
+        raise ErroConfig(f"clipline.toml: [automatico] motor deve ser um destes: {', '.join(MOTORES)}")
+    if not config.auto_quadro.strip():
+        raise ErroConfig("clipline.toml: [automatico] quadro não pode ser vazio")
 
 
 @lru_cache(maxsize=1)

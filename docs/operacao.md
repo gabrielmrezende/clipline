@@ -1,5 +1,8 @@
 # Operação da esteira de cortes
 
+> Para ir do link ao corte pronto sem pausas, use `esteira fazer` ([`automatico.md`](automatico.md)). Este roteiro é o
+> caminho passo a passo, para quando o dono quer decidir cada etapa ou refazer uma delas.
+
 Roteiro para o Claude Code. Rodar comandos a partir de `Automacao/`, com
 `.venv\Scripts\python.exe -m esteira`.
 

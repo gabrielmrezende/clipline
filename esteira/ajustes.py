@@ -1,0 +1,332 @@
+"""Refazer um corte pronto: outro começo ou fim, outra música, outra imagem, outros textos.
+
+É o que está atrás do botão "Refazer" do painel, do `clipline refazer` e das correções automáticas da conferência. O
+pedido em texto livre ("mais curto e sem a foto do Senado") vira um `Ajuste` pelo motor, e o `Ajuste` é conferido aqui
+antes de mudar qualquer arquivo. Cada troca usa as mesmas funções do painel, que voltam ao corte de antes se falharem.
+
+Fora do painel, só o que o automático fez e ninguém tocou pode ser refeito (`autoria.por_que_nao_refazer`).
+"""
+
+import json
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+
+from esteira import autoria, caminhos, config, julgamento
+from esteira.agente import ErroAgente
+from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
+from esteira.falantes import palavras_do_intervalo
+from esteira.fazer import ENQUADRAMENTO, IDADE_DA_TRAVA, TRAVA, Andamento, Dependencias, Opcoes, Rodada, completar_imagens
+from esteira.fluxo_imagens import chave_momento
+from esteira.modelos import Corte
+from esteira.motor import Motor, Pendente, Pergunta
+from esteira.musica import CLIMAS_VALIDOS, MUSICAS, Faixa, escolher_musica, ler_catalogo, ler_uso
+from esteira.painel.troca_musica import trocar_musica
+from esteira.painel.troca_trecho import trocar_trecho
+from esteira.pedidos import ARQUIVO as PEDIDOS, gravar_pedidos, ler_pedidos
+from esteira.publicar.fila import Ocupado, trava
+from esteira.publicar.post import conferir_textos, gravar_textos, ler_post, versao_dos_bytes
+from esteira.receita import VOLUME_MAXIMO, VOLUME_MINIMO, duracao_principal, ler_receita
+from esteira.transcrever import carregar_glossario, ler_palavras
+
+CAMPOS_DE_TEXTO = ("youtube_titulo", "youtube_descricao", "instagram", "tiktok")
+CONTEXTO_DO_PEDIDO = 45.0  # segundos antes e depois do corte que o motor lê para mudar o começo ou o fim
+TIRADA = "tirada a pedido"
+
+
+class ErroAjuste(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Ajuste:
+    inicio: float | None = None  # segundos do episódio
+    fim: float | None = None
+    clima: str = ""  # outra música, deste clima
+    volume_db: float | None = None
+    sem_imagens: bool = False
+    tirar_imagens: tuple[str, ...] = ()  # chaves dos momentos (MMSS-nome)
+    trocar_fotos: dict[str, str] = field(default_factory=dict)  # chave do momento -> nova busca
+    textos: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def muda_o_video(self) -> bool:
+        return self != replace(Ajuste(), textos=self.textos)
+
+    @property
+    def vazio(self) -> bool:
+        return self == Ajuste()
+
+
+@dataclass
+class Resultado:
+    estado: str  # "pronto", "esperando" ou "erro"
+    mensagem: str
+    avisos: list[str] = field(default_factory=list)
+    pedidos: list[Pendente] = field(default_factory=list)
+
+
+def _numero(dados: dict, campo: str) -> float | None:
+    valor = dados.get(campo)
+    if valor is None:
+        return None
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        raise ErroAjuste(f"{campo} precisa ser um número")
+    return float(valor)
+
+
+def ler_ajuste(dados: dict, chaves: set[str]) -> Ajuste:
+    """O ajuste a partir de JSON, conferido. `chaves`: os momentos de imagem que o corte tem."""
+    if dados.get("nao_da"):
+        raise ErroAjuste(str(dados["nao_da"])[:300])
+    clima = dados.get("clima") or ""
+    if clima and clima not in CLIMAS_VALIDOS:
+        raise ErroAjuste(f"clima precisa ser um destes: {', '.join(CLIMAS_VALIDOS)}")
+    volume = _numero(dados, "volume_db")
+    if volume is not None and not VOLUME_MINIMO <= volume <= VOLUME_MAXIMO:
+        raise ErroAjuste(f"volume_db precisa ficar entre {VOLUME_MINIMO:g} e {VOLUME_MAXIMO:g}")
+    tirar, fotos, textos = dados.get("tirar_imagens") or [], dados.get("trocar_fotos") or {}, dados.get("textos") or {}
+    if not isinstance(tirar, list) or not isinstance(fotos, dict) or not isinstance(textos, dict):
+        raise ErroAjuste("tirar_imagens precisa ser uma lista; trocar_fotos e textos, objetos")
+    desconhecidas = sorted({*map(str, tirar), *fotos} - chaves)
+    if desconhecidas:
+        raise ErroAjuste(f"imagem desconhecida: {desconhecidas[0]}. As deste corte: {', '.join(sorted(chaves)) or 'nenhuma'}")
+    if any(not isinstance(b, str) or not b.strip() for b in fotos.values()):
+        raise ErroAjuste("cada foto trocada precisa de um termo de busca")
+    if any(c not in CAMPOS_DE_TEXTO or not isinstance(t, str) or not t.strip() for c, t in textos.items()):
+        raise ErroAjuste(f"textos aceita só {', '.join(CAMPOS_DE_TEXTO)}, sem nenhum vazio")
+    return Ajuste(_numero(dados, "inicio"), _numero(dados, "fim"), clima, volume, dados.get("sem_imagens") is True,
+                  tuple(map(str, tirar)), {k: " ".join(b.split()) for k, b in fotos.items()}, dict(textos))
+
+
+# --- do texto livre para o ajuste -------------------------------------------------------------------------------
+
+
+def _estado_do_corte(pasta: Path, corte: Corte) -> str:
+    destino = pasta_do_corte(pasta, corte)
+    partes = [f"Corte {corte.numero}: {corte.titulo}", f"Trecho no episódio: {corte.inicio:g} a {corte.fim:g} s",
+              f"Clima da música: {corte.clima}"]
+    musica = ler_receita(destino / TRABALHO).musica
+    if musica:
+        partes.append(f"Volume da música: {musica.volume_db:g} dB (de {VOLUME_MINIMO:g} a {VOLUME_MAXIMO:g})")
+    for m in _momentos(destino):
+        if not m.descartar:
+            partes.append(f"Imagem {chave_momento(m)}: {m.tipo}, {m.nome}, busca \"{m.busca}\", fala \"{m.fala}\"")
+    if (destino / "post.md").is_file():
+        textos = ler_post(destino / "post.md")
+        partes += [f"{campo}:\n{getattr(textos, campo)}" for campo in CAMPOS_DE_TEXTO]
+    trecho = palavras_do_intervalo(ler_palavras(pasta), corte.inicio - CONTEXTO_DO_PEDIDO, corte.fim + CONTEXTO_DO_PEDIDO)
+    fala = " ".join(p.texto if i % 8 else f"[{p.inicio:.1f}] {p.texto}" for i, (_, p) in enumerate(trecho))
+    return "\n".join(partes) + f"\n\nFala, com os segundos do episódio entre colchetes:\n{fala}"
+
+
+def pergunta_ajuste(pasta: Path, corte: Corte, pedido: str, contexto: Path | None = None) -> Pergunta:
+    minimo, maximo = config.atual().duracao_minima, config.atual().duracao_maxima
+    tarefa = f"""O dono do canal viu o corte pronto e pediu, com as palavras dele:
+
+"{' '.join(pedido.split())[:2000]}"
+
+Traduza o pedido nas mudanças abaixo, só nas que ele pediu. O corte precisa continuar com {minimo:g} a {maximo:g} s, começar e
+terminar em frase inteira e não mudar o sentido da fala. Se o pedido não couber nestas mudanças, responda só
+{{"nao_da": "por que não dá e o que a pessoa pode fazer"}}."""
+    resposta = f"""{{"inicio": 731.2, "fim": 790.0,
+ "clima": "{'|'.join(CLIMAS_VALIDOS)}", "volume_db": -26,
+ "sem_imagens": false, "tirar_imagens": ["0012-senado"], "trocar_fotos": {{"0012-senado": "novo termo de busca"}},
+ "textos": {{"youtube_titulo": "...", "youtube_descricao": "...", "instagram": "...", "tiktok": "..."}}}}
+Ponha só os campos que mudam. "inicio" e "fim" são segundos do episódio; "clima" troca a música por outra desse clima."""
+    return Pergunta(f"{corte.numero:02d}-refazer", julgamento._pedido(tarefa, resposta, (), _estado_do_corte(pasta, corte), contexto))
+
+
+def interpretar(pasta: Path, numero: int, pedido: str, motor: Motor) -> Ajuste:
+    corte = _corte(pasta, numero)
+    chaves = {chave_momento(m) for m in _momentos(pasta_do_corte(pasta, corte))}
+
+    def conferir(dados: dict) -> list[str]:
+        if dados.get("nao_da"):
+            return []
+        try:
+            ajuste = ler_ajuste(dados, chaves)
+        except ErroAjuste as erro:
+            return [str(erro)]
+        return ["nenhuma mudança: preencha ao menos um campo, ou nao_da"] if ajuste.vazio else []
+
+    return ler_ajuste(motor.perguntar(pasta, pergunta_ajuste(pasta, corte, pedido), conferir), chaves)
+
+
+# --- aplicar ----------------------------------------------------------------------------------------------------
+
+
+def _corte(pasta: Path, numero: int) -> Corte:
+    corte = next((c for c in ler_aprovados(pasta) if c.numero == numero), None)
+    if corte is None:
+        raise ErroAjuste(f"corte {numero} não encontrado")
+    return corte
+
+
+def _momentos(destino: Path) -> list:
+    return ler_pedidos(destino / TRABALHO) if (destino / TRABALHO / PEDIDOS).is_file() else []
+
+
+def _exigir(resultado) -> list[str]:
+    if resultado.estado != "pronto":
+        raise ErroAjuste(resultado.mensagem)
+    return list(resultado.avisos)
+
+
+def _nomes() -> list[str]:
+    glossario = caminhos.CONTEXTO / "glossario.md"
+    return carregar_glossario(glossario) if glossario.is_file() else []
+
+
+def _trocar_o_trecho(r: Rodada, corte: Corte, ajuste: Ajuste, pasta_musicas: Path) -> list[str]:
+    minimo, maximo = config.atual().duracao_minima, config.atual().duracao_maxima
+    inicio = corte.inicio if ajuste.inicio is None else ajuste.inicio
+    fim = corte.fim if ajuste.fim is None else ajuste.fim
+    trecho = julgamento.encaixar(ler_palavras(r.pasta), inicio, fim, minimo, maximo)
+    if trecho is None:
+        raise ErroAjuste(f"não há frase inteira perto de {inicio:g} a {fim:g} s com {minimo:g} a {maximo:g} s de duração")
+    if trecho == (corte.inicio, corte.fim):
+        return ["o começo e o fim já estavam na frase mais próxima do pedido"]
+    trabalho = r.destino(corte) / TRABALHO
+    do_enquadramento = [trabalho / n for n in ("enquadramento.json", "rostos.json", "alertas-planos.json")]
+    # O enquadramento só é refeito se ninguém o ajustou à mão; senão a troca avisa quais segundos ficam no centro.
+    replanejar = autoria.e_nosso(r.destino(corte), ENQUADRAMENTO)
+    guardados = {a: a.read_bytes() for a in do_enquadramento if a.is_file()}
+
+    def preparar(pasta: Path, numero: int, nomes: list[str]) -> str:
+        if replanejar:
+            planos = r.deps.replanejar(pasta, {numero})
+            if planos.get(numero, "").startswith("erro"):
+                return planos[numero]
+        return r.deps.repreparar(pasta, numero, nomes)
+
+    versao = versao_dos_bytes((r.pasta / "aprovados.json").read_bytes())
+    resultado = trocar_trecho(r.pasta, corte.numero, *trecho, versao, preparar, r.deps.refazer_video, _nomes,
+                              base=r.pasta.parent, pasta_musicas=pasta_musicas)
+    if resultado.estado != "pronto":
+        for arquivo, conteudo in guardados.items():
+            arquivo.write_bytes(conteudo)
+    return _exigir(resultado)
+
+
+def _outra_faixa(corte: Corte, clima: str, atual: str, chave: str, duracao: float, pasta_musicas: Path) -> Faixa:
+    catalogo = [f for f in ler_catalogo(pasta_musicas) if Path(f.arquivo).name != Path(atual).name
+                and (pasta_musicas / f.arquivo).is_file()]
+    faixa = escolher_musica(clima, catalogo, ler_uso(pasta_musicas), duracao, chave)
+    if faixa is None:
+        raise ErroAjuste(f"não há outra música baixada para o clima {clima}")
+    return faixa
+
+
+def _trocar_a_musica(r: Rodada, corte: Corte, ajuste: Ajuste, pasta_musicas: Path) -> list[str]:
+    destino = r.destino(corte)
+    receita = ler_receita(destino / TRABALHO)
+    musica = receita.musica
+    if musica is None and not ajuste.clima:
+        raise ErroAjuste("este corte está sem música: peça uma pelo clima")
+    volume = ajuste.volume_db if ajuste.volume_db is not None else musica.volume_db if musica else -26.0
+    if ajuste.clima:
+        chave = f"{r.pasta.name}/{destino.name}"
+        faixa = _outra_faixa(corte, ajuste.clima, musica.arquivo if musica else "", chave, duracao_principal(receita), pasta_musicas)
+    else:
+        nome = Path(musica.arquivo).name
+        faixa = next((f for f in ler_catalogo(pasta_musicas) if Path(f.arquivo).name == nome), None)
+        if faixa is None:
+            raise ErroAjuste(f"a música {musica.titulo or nome} não está mais no catálogo")
+    avisos = _exigir(trocar_musica(r.pasta, corte.numero, faixa, volume, r.deps.refazer_video, base=r.pasta.parent,
+                                   pasta_musicas=pasta_musicas))
+    if ajuste.clima and ajuste.clima != corte.clima:
+        aprovados = caminhos.garantir_escrita(r.pasta / "aprovados.json", base_extra=r.pasta)
+        dados = json.loads(aprovados.read_text("utf-8"))
+        for c in dados["cortes"]:
+            if c.get("numero") == corte.numero:
+                c["clima"] = ajuste.clima
+        caminhos.gravar_atomico(aprovados, json.dumps(dados, ensure_ascii=False, indent=2) + "\n", newline="\n")
+    return avisos
+
+
+def _mudar_as_imagens(r: Rodada, corte: Corte, ajuste: Ajuste) -> None:
+    trabalho = r.destino(corte) / TRABALHO
+    momentos = _momentos(r.destino(corte))
+    for m in momentos:
+        chave = chave_momento(m)
+        if ajuste.sem_imagens or chave in ajuste.tirar_imagens:
+            m.descartar, m.motivo = True, TIRADA
+        elif chave in ajuste.trocar_fotos and m.busca != ajuste.trocar_fotos[chave]:
+            m.tipo, m.busca, m.descartar, m.motivo, m.no_video = "foto", ajuste.trocar_fotos[chave], False, "", ""
+            m.candidatas, m.escolhas, m.url, m.bytes, m.resumidas = [], [], [], [], []
+    gravar_pedidos(trabalho, momentos)
+    r.marcar(corte, f"{TRABALHO}/{PEDIDOS}")
+    if ajuste.trocar_fotos:
+        completar_imagens(r, corte)
+
+
+def _mudar_os_textos(r: Rodada, corte: Corte, ajuste: Ajuste) -> None:
+    arquivo = r.destino(corte) / "post.md"
+    musica = ler_receita(r.destino(corte) / TRABALHO).musica
+    credito = musica.credito if musica else ""
+    novos = {c: t if c == "youtube_titulo" else julgamento._com_credito(t, credito) for c, t in ajuste.textos.items()}
+    textos = replace(ler_post(arquivo), **novos)
+    problemas = conferir_textos(textos, credito or None, julgamento.REDES)
+    if problemas:
+        raise ErroAjuste("; ".join(problemas))
+    gravar_textos(arquivo, textos, base=r.pasta.parent)
+
+
+def aplicar(
+    pasta: Path, numero: int, ajuste: Ajuste | str, motor: Motor, deps: Dependencias | None = None, dono: bool = False,
+    pasta_musicas: Path = MUSICAS, avisar: Callable[[str], None] = lambda _: None,
+) -> Resultado:
+    """Muda um corte pronto. `ajuste` em texto passa antes pelo motor. `dono`: o pedido veio de um clique no painel;
+    sem ele, só mexe no que o automático fez e ninguém tocou."""
+    deps, pasta = deps or Dependencias(), Path(pasta).resolve()
+    andamento = Andamento(avisar, deps.agora)  # sem abrir(): o fazer.json continua contando a rodada do episódio
+    try:
+        corte = _corte(pasta, numero)
+        destino = pasta_do_corte(pasta, corte)
+        with trava(caminhos.garantir_escrita(pasta / TRAVA, base_extra=pasta), IDADE_DA_TRAVA):
+            motivo = autoria.por_que_nao_refazer(destino, numero)
+            if motivo and not dono:
+                raise ErroAjuste(f"o corte {numero} {motivo}. Para mudar assim mesmo, use o painel")
+            if isinstance(ajuste, str):
+                avisar("Entendendo o pedido")
+                ajuste = interpretar(pasta, numero, ajuste, motor)
+            if ajuste.vazio:
+                raise ErroAjuste("nada para mudar")
+            video = Path(json.loads((pasta / "episodio.json").read_text("utf-8"))["video"])
+            r = Rodada(pasta, video, motor, deps, andamento, Opcoes())
+            avisos = _aplicar(r, corte, ajuste, Path(pasta_musicas), avisar)
+            if motivo is None:
+                autoria.registrar(destino, *autoria.VIGIADOS, CORTE_MP4, base=pasta)
+    except Pendente as espera:
+        return Resultado("esperando", "1 pergunta espera a resposta do agente", pedidos=[espera])
+    except Ocupado:
+        return Resultado("erro", "Este episódio está sendo feito agora. Espere terminar.")
+    except (ErroAjuste, ErroAgente, caminhos.EscritaProibida, OSError, ValueError, KeyError, TypeError) as erro:
+        return Resultado("erro", str(erro) or type(erro).__name__)
+    avisos += [a for c in andamento.dados["cortes"].values() for a in c["avisos"]]
+    return Resultado("pronto", f"Corte {numero} refeito", list(dict.fromkeys(avisos)))
+
+
+def _aplicar(r: Rodada, corte: Corte, ajuste: Ajuste, pasta_musicas: Path, avisar) -> list[str]:
+    avisos: list[str] = []
+    if ajuste.textos:
+        avisar("Mudando os textos")
+        _mudar_os_textos(r, corte, ajuste)
+    if ajuste.sem_imagens or ajuste.tirar_imagens or ajuste.trocar_fotos:
+        avisar("Mudando as imagens")
+        _mudar_as_imagens(r, corte, ajuste)
+    muda_trecho = ajuste.inicio is not None or ajuste.fim is not None
+    muda_musica = bool(ajuste.clima) or ajuste.volume_db is not None
+    if muda_trecho:
+        avisar("Mudando o começo e o fim")
+        avisos += _trocar_o_trecho(r, corte, ajuste, pasta_musicas)
+    if muda_musica:
+        avisar("Trocando a música")
+        avisos += _trocar_a_musica(r, corte, ajuste, pasta_musicas)
+    if ajuste.muda_o_video and not muda_musica and not muda_trecho:
+        avisar("Montando o corte de novo")
+        resultado = r.deps.remontar(r.pasta, corte.numero)
+        if resultado.startswith("erro"):
+            raise ErroAjuste(resultado.removeprefix("erro: "))
+    return avisos

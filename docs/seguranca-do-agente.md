@@ -10,6 +10,9 @@ Este documento diz o que impede o pior e onde estão os limites.
 | Regras em texto | `CLAUDE.md`, skills em `.claude/skills/` | Orientação. O modelo costuma seguir, mas não é garantia. |
 | Travas determinísticas | `.claude/hooks/travas.py` (hook `PreToolUse`) | Nega `--confirmar`, `--forcar`, `--religar`, `publicar conectar/marcar/cancelar`, leitura de credenciais e tokens, escrita em `1 - Programas/`, `video-final/`, fila e travas. Falha fechada. |
 | Confirmação fora do terminal | Painel: blocos **Publicar**, **Imagens**, **Aprovar** | O sim é um clique humano sobre o resumo exato que foi mostrado (a marca do resumo vai junto). |
+| Autorização permanente | `[automatico]` no `clipline.toml` | O `fazer` só baixa de canal liberado pelo ID, só baixa fotos se ligado e só gasta até o teto. O arquivo é do dono: o agente não escreve nele. |
+| Motor do `fazer` | `esteira/motor.py` | O Claude roda com `--tools ""` e sem MCP; o Codex, em `read-only`. Os dois numa pasta vazia: leem a pergunta e devolvem JSON, que só vira arquivo depois da conferência. |
+| Autoria | `esteira/autoria.py` | O automático só refaz o que ele fez e ninguém tocou (marca de cada arquivo). |
 | Contrato dos arquivos | `esteira/contrato.py`, `docs/esquemas/` | Arquivo fora do formato é recusado com arquivo, campo e correção. |
 | Escrita confinada | `caminhos.garantir_escrita` | Nada grava fora de `2 - Cortes/` e da pasta do repositório. |
 | Painel | `esteira/painel/app.py` | `TrustedHostMiddleware`, recusa de pedidos de outra origem (`Sec-Fetch-Site`, `Origin`), CSP e cabeçalhos de segurança, código de acesso com trava por aparelho na rede local. |
@@ -24,6 +27,8 @@ confirma nada.
 
 ## Limites conhecidos
 
+- A cópia de `.claude/hooks/travas.py` anterior à 0.4.0 não via escrita no `clipline.toml` pelo terminal
+  (`echo x >> clipline.toml`). A fonte nova está em `travas/`; o `doctor` avisa enquanto o dono não a aplica.
 - O hook olha o texto do comando. Um script que monta o comando em partes passa. Por isso o caminho recomendado para
   confirmar é o painel, e não a CLI.
 - O filtro de pessoa real em imagens de IA é uma lista (nomes do glossário e cargos públicos). Descrição que identifica

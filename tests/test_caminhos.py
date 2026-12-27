@@ -242,3 +242,18 @@ def test_a_entrada_do_baixar_segue_a_configuracao():
     from esteira import entrada
 
     assert entrada.PASTA == caminhos.ENTRADA
+
+
+def test_gravar_atomico_insiste_quando_o_arquivo_esta_aberto(tmp_path, monkeypatch):
+    destino, tentativas, trocar = tmp_path / "a.json", [], caminhos.os.replace
+
+    def ocupado(origem, alvo):
+        tentativas.append(alvo)
+        if len(tentativas) < 3:
+            raise PermissionError("aberto em outro programa")
+        trocar(origem, alvo)
+
+    monkeypatch.setattr(caminhos.os, "replace", ocupado)
+    monkeypatch.setattr(caminhos.time, "sleep", lambda _: None)
+    caminhos.gravar_atomico(destino, "novo")
+    assert destino.read_text("utf-8") == "novo" and len(tentativas) == 3

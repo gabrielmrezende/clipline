@@ -20,6 +20,7 @@ PASTA = caminhos.ENTRADA  # [pastas] entrada no clipline.toml; padrão: "0 - Ent
 SUFIXO_ORIGEM = ".origem.json"
 # Até 1080p (o episódio vira 1080x1920; mais que isso só pesa), de preferência H.264 + AAC, que o ffmpeg lê rápido.
 FORMATO = "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b"
+EXTENSOES = (".mp4", ".mkv", ".webm", ".mov")
 LIMITE_TEXTO = 200
 LIMITE_NOME = 60
 AVISO_DIREITOS = (
@@ -46,6 +47,7 @@ class Origem:
     id: str
     duracao: float | None = None
     baixado_em: str = ""
+    canal_id: str = ""  # o ID do canal no site; "" num .origem.json antigo ou se o site não informa
 
 
 def _texto(valor: object, limite: int = LIMITE_TEXTO) -> str:
@@ -72,7 +74,44 @@ def origem_de(info: dict, url: str) -> Origem:
         site=_texto(info.get("extractor_key") or info.get("extractor"), 60),
         id=_texto(info.get("id"), 60),
         duracao=float(duracao) if isinstance(duracao, (int, float)) and not isinstance(duracao, bool) else None,
+        canal_id=_texto(info.get("channel_id"), 60),
     )
+
+
+def canal_autorizado(origem: Origem, canais: tuple[str, ...]) -> bool:
+    """O vídeo é de um canal que o dono autorizou em `[automatico] canais`? Vale o ID, nunca o nome.
+
+    Só YouTube: os IDs da lista são de lá, e outro site poderia informar um ID igual."""
+    return origem.site.casefold() == "youtube" and bool(origem.canal_id) and origem.canal_id in canais
+
+
+def _id_no_link(url: str) -> str:
+    """O ID do vídeo num link do YouTube (watch, youtu.be, shorts, live); "" se não der para saber."""
+    achado = re.search(r"(?:youtu\.be/|/shorts/|/live/|/embed/|[?&]v=)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])", url)
+    return achado.group(1) if achado else ""
+
+
+def ja_baixado(url: str, pasta: Path | None = None) -> Path | None:
+    """O vídeo deste link que já está na pasta de entrada (pelo .origem.json), sem consultar a rede."""
+    pasta = Path(pasta or PASTA)
+    if not pasta.is_dir():
+        return None
+    ident = _id_no_link(url)
+    for registro in sorted(pasta.glob(f"*{SUFIXO_ORIGEM}")):
+        try:
+            dados = json.loads(registro.read_text("utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(dados, dict):
+            continue
+        mesmo = dados.get("url") == url or (ident and dados.get("id") == ident and dados.get("site") == "Youtube")
+        if not mesmo:
+            continue
+        base = registro.name.removesuffix(SUFIXO_ORIGEM)
+        video = next((v for v in sorted(pasta.glob("*")) if v.stem == base and v.suffix.lower() in EXTENSOES), None)
+        if video is not None:
+            return video
+    return None
 
 
 def nome_do_video(origem: Origem) -> str:
@@ -160,11 +199,17 @@ def baixar(
     criar: CriarBaixador | None = None,
     forcar: bool = False,
     agora: Callable[[], datetime] = datetime.now,
+    conferir: Callable[[Origem], None] | None = None,
 ) -> tuple[Path, Origem]:
-    """Baixa o vídeo para a pasta de entrada e grava o .origem.json ao lado. Nada é sobrescrito sem `forcar`."""
+    """Baixa o vídeo para a pasta de entrada e grava o .origem.json ao lado. Nada é sobrescrito sem `forcar`.
+
+    `conferir` recebe a origem lida do site antes do download e levanta ErroEntrada para impedir (o `fazer` confere
+    ali o ID do canal)."""
     pasta = Path(pasta or PASTA)
     criar = criar or _criar_ydl
     origem, destino = consultar(url, pasta, criar)
+    if conferir is not None:
+        conferir(origem)
     destino = caminhos.garantir_escrita(destino, base_extra=pasta)
     if not forcar and (destino.exists() or arquivo_de_origem(destino).exists()):
         raise FileExistsError(f"Vídeo já baixado: {destino} (use --forcar para baixar de novo)")

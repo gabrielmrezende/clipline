@@ -11,6 +11,7 @@ delas) já nascem com o configurado.
 
 import os
 import re
+import time
 import tomllib
 import unicodedata
 from collections.abc import Mapping
@@ -198,13 +199,30 @@ def sobreposicao_do_canal(arroba: str, arroba_original: str) -> Path | None:
     return AUTOMACAO / "assets" / f"encerramento-{nome}.png"
 
 
+ESPERAS_POR_ARQUIVO_ABERTO = (0.05, 0.1, 0.2, 0.4, 0.8)  # segundos; o antivírus e o indexador soltam em bem menos
+
+
+def _trocar(temporario: Path, caminho: Path) -> None:
+    """os.replace que insiste: no Windows, outro programa com o arquivo aberto (antivírus, painel lendo) nega a troca
+    por um instante."""
+    for espera in ESPERAS_POR_ARQUIVO_ABERTO:
+        try:
+            os.replace(temporario, caminho)
+            return
+        except PermissionError:
+            if caminho.is_dir():  # não é arquivo aberto: esperar não resolve
+                raise
+            time.sleep(espera)
+    os.replace(temporario, caminho)
+
+
 def gravar_atomico(caminho: Path, texto: str, newline: str | None = None) -> None:
     """Grava num .tmp ao lado e troca de uma vez: uma queda no meio nunca deixa o arquivo pela metade."""
     caminho = Path(caminho)
     temporario = caminho.with_name(caminho.name + ".tmp")
     try:
         temporario.write_text(texto, "utf-8", newline=newline)
-        temporario.replace(caminho)
+        _trocar(temporario, caminho)
     finally:
         temporario.unlink(missing_ok=True)
 

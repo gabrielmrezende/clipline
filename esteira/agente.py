@@ -36,10 +36,11 @@ class ErroAgente(Exception):
 
 
 def _executar_claude(comando: list[str], entrada: str) -> str:
-    if shutil.which(comando[0]) is None:
+    programa = shutil.which(comando[0])  # o caminho completo: no Windows, o do npm é um .cmd que o Python não acha só pelo nome
+    if programa is None:
         raise ErroAgente("Claude Code não encontrado no PATH: instale-o ou faça a etapa 3 numa sessão interativa.")
     try:
-        r = subprocess.run(comando, input=entrada, capture_output=True, text=True, encoding="utf-8",
+        r = subprocess.run([programa, *comando[1:]], input=entrada, capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=TEMPO_LIMITE)
     except subprocess.TimeoutExpired:
         raise ErroAgente(f"o Claude não respondeu em {TEMPO_LIMITE // 60} min") from None

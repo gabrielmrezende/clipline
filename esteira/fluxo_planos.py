@@ -124,6 +124,8 @@ def _ligacao(
 
 
 def _alertas_de_ligacao(vozes: list[TrechoVoz], corte: Corte, ligacao: dict[str, str]) -> list[str]:
+    if not vozes:
+        return []  # `sem_vozes`: não há o que ligar
     if not ligacao:
         return ["nenhuma voz ligada a uma pessoa, confira pessoas.jpg"]
     faltando = sorted(v for v in _tempo_de_fala(vozes, [corte]) if v not in ligacao)
@@ -205,9 +207,11 @@ def _gravar_rostos(destino: Path, corte: Corte, limites: list[float], deteccoes:
 
 def planejar_episodio(
     pasta: Path, numeros: set[int] | None, forcar: bool = False, detectar=rostos.detectar,
-    religar: bool = False,
+    religar: bool = False, sem_vozes: bool = False,
 ) -> dict[int, str]:
-    """Rostos, ligação, pessoas.json e pessoas.jpg usam sempre todos os cortes de
+    """`sem_vozes`: segue sem vozes.json, enquadrando só pelo rosto (o `fazer` usa quando falta o token do pyannote).
+
+    Rostos, ligação, pessoas.json e pessoas.jpg usam sempre todos os cortes de
     aprovados.json; `numeros` filtra só o enquadramento e o planos.jpg. Detecções ficam
     em `trabalho/rostos.json`; `forcar` refaz as dos cortes pedidos (todos, sem `numeros`)
     e preserva a ligação de pessoas.json; `religar` (implica `forcar`) recalcula a ligação.
@@ -223,7 +227,9 @@ def planejar_episodio(
     try:
         vozes = ler_vozes(pasta)
     except ErroVozes as erro:
-        return {0: f"erro: {erro}"}
+        if not sem_vozes:
+            return {0: f"erro: {erro}"}
+        vozes = []
     try:
         existente = ler_pessoas(pasta)
     except (ValueError, KeyError, TypeError, OSError) as erro:

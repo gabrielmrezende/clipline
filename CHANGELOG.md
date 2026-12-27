@@ -4,6 +4,26 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## [Não lançado]
 
+### Fazer sozinho
+- `clipline fazer <link, arquivo ou pasta>`: do vídeo aos cortes prontos sem nenhuma pergunta no caminho. O Claude Code
+  ou o Codex escolhem os trechos, as imagens e os textos; a esteira confere cada resposta, ajusta as pontas para a
+  frase inteira e recusa trecho com risco de mudar o sentido. Rodar de novo continua de onde parou, e um corte com
+  erro não para os outros. Nada é publicado. Ver `docs/automatico.md`.
+- `clipline refazer`: muda um corte pronto pelo começo, fim, música, imagens ou textos, em opções ou em texto livre
+  ("mais curto e sem a foto do Senado"). Só mexe no que o automático fez e a pessoa não tocou.
+- Seção `[automatico]` no `clipline.toml`: o que o dono libera de uma vez (canais pelo ID, fotos livres, imagem de IA
+  com teto por episódio). Sem ela, nada muda para um canal já configurado.
+- Sem o token do pyannote, o enquadramento segue o rosto que aparece em vez de parar.
+
+### Segurança
+- `travas/travas.py`: a versão nova das travas nega também a escrita pelo terminal no `clipline.toml`, nas próprias
+  travas, na fila e na aprovação, e entende o `apply_patch` do Codex. A cópia do Claude Code só o dono atualiza:
+  `Copy-Item travas\travas.py .claude\hooks\travas.py` (o `doctor` avisa).
+
+### Consertos
+- `sugerir-cortes` no Windows: o `claude` instalado pelo npm é um `.cmd` e não era achado.
+- Gravação de arquivo no Windows insiste por até 1,5 s quando outro programa está com ele aberto.
+
 ### Dependências
 - `av` aceita a 18 (o teto era 17). O 18.1 decodifica wav e mp4 igual ao 17 pelo faster-whisper; o 19 quebra a
   transcrição (`metadata_errors`) e continua fora.

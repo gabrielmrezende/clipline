@@ -68,3 +68,12 @@ modelo_revisao = "claude-sonnet-5-5"  # revisao-visual
 [enquadramento]                    # ver docs/enquadramento.md; vale no próximo `planos` (ou `planos --forcar`)
 suave = false                      # true: dentro de cada plano, o recorte acompanha o rosto de quem fala
 tela_dividida = false              # true: diálogo rápido entre duas pessoas na mesma cena sai empilhado
+
+[automatico]                       # o que `clipline fazer` pode fazer sem perguntar; ver docs/automatico.md
+canais = []                        # IDs dos seus canais no YouTube (UC...): baixa os vídeos deles sem perguntar
+fotos_livres = false               # true: baixa as fotos do Wikimedia com licença aceita
+imagens_ia = false                 # true: gera imagem de IA sem você ler cada prompt (exige o teto e o classificador)
+teto_ia_usd = 0                    # máximo gasto com imagem de IA por episódio, em dólares
+quadro = "Episódio"                # nome do quadro quando o comando não diz
+motor = ""                         # "claude", "codex", "sessao" ou "" (o que houver)
+modelo = ""                        # modelo do motor; "" = o padrão dele

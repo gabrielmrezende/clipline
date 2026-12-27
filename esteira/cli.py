@@ -410,6 +410,85 @@ def _baixar(args) -> int:
     return 0
 
 
+CODIGOS_DO_FAZER = {"pronto": 0, "esperando": 3}
+
+
+def _fazer(args) -> int:
+    """Do link ao corte pronto. Não publica, não aprova e só baixa ou gasta o que o clipline.toml autorizou."""
+    from esteira import fazer, motor
+
+    ajustes = config.atual()
+    escolhido = motor.Motor(motor.escolher(args.motor or "", ajustes.auto_motor), args.modelo or ajustes.auto_modelo)
+    opcoes = fazer.Opcoes(args.quadro or "", args.numero, args.convidado or "", args.quantos, args.pessoas)
+    avisar = (lambda texto: print(texto, file=sys.stderr, flush=True)) if args.json else (lambda texto: print(texto, flush=True))
+    resultado = fazer.fazer(args.alvo, escolhido, opcoes, avisar=avisar)
+    if args.json:
+        print(json.dumps({
+            "estado": resultado.estado, "mensagem": resultado.mensagem,
+            "pasta": str(resultado.pasta) if resultado.pasta else None, "cortes": resultado.cortes,
+            "perguntas": [{"pedido": str(p.pedido), "resposta": str(p.resposta)} for p in resultado.pedidos],
+        }, ensure_ascii=False, indent=2))
+        return CODIGOS_DO_FAZER.get(resultado.estado, 1)
+    _mostrar_resultado(resultado)
+    return CODIGOS_DO_FAZER.get(resultado.estado, 1)
+
+
+def _refazer(args) -> int:
+    """Muda um corte que o `fazer` deixou pronto. O que a pessoa já mudou, aprovou ou agendou fica como está."""
+    from esteira import ajustes, motor
+    from esteira.cortar import pasta_do_corte
+    from esteira.fluxo_imagens import chave_momento
+
+    pasta = garantir_escrita(Path(args.pasta))
+    padrao = config.atual()
+    pedido = args.pedido
+    if pedido is None:
+        fotos = dict(par.split("=", 1) for par in args.foto or [] if "=" in par)
+        corte = next((c for c in ler_aprovados(pasta) if c.numero == args.numero), None)
+        momentos = ajustes._momentos(pasta_do_corte(pasta, corte)) if corte else []
+        try:
+            pedido = ajustes.ler_ajuste(
+                {"inicio": args.inicio, "fim": args.fim, "clima": args.clima, "volume_db": args.volume,
+                 "sem_imagens": args.sem_imagens, "tirar_imagens": args.tirar_imagem, "trocar_fotos": fotos},
+                {chave_momento(m) for m in momentos})
+        except ajustes.ErroAjuste as erro:
+            print(f"Erro: {erro}", file=sys.stderr)
+            return 1
+        escolhido = motor.Motor("sessao")  # sem texto livre, só a escolha de uma foto nova pergunta algo
+    if isinstance(pedido, str) or pedido.trocar_fotos:
+        escolhido = motor.Motor(motor.escolher(args.motor or "", padrao.auto_motor), args.modelo or padrao.auto_modelo)
+    resultado = ajustes.aplicar(pasta, args.numero, pedido, escolhido, avisar=print)
+    for aviso in resultado.avisos:
+        print(f"  {aviso}")
+    if resultado.estado == "erro":
+        print(f"Erro: {resultado.mensagem}", file=sys.stderr)
+        return 1
+    print(resultado.mensagem)
+    for p in resultado.pedidos:
+        print(f"  {p.pedido}\n    -> {p.resposta.name}\nDepois rode de novo o mesmo comando.")
+    return CODIGOS_DO_FAZER[resultado.estado]
+
+
+def _mostrar_resultado(resultado) -> None:
+    print()
+    for numero, corte in sorted(resultado.cortes.items()):
+        print(f"{numero:02d} {corte['titulo']}: {corte['estado']}")
+        for aviso in corte["avisos"]:
+            print(f"     {aviso}")
+    if resultado.estado not in CODIGOS_DO_FAZER:
+        print(resultado.mensagem, file=sys.stderr)
+        return
+    print(resultado.mensagem)
+    if resultado.pedidos:
+        print("Para cada pergunta, leia o pedido e grave só o JSON pedido no arquivo de resposta:")
+        for p in resultado.pedidos:
+            print(f"  {p.pedido}\n    -> {p.resposta.name}")
+        print(f'Depois rode de novo: esteira fazer "{resultado.pasta}"')
+        return
+    print(f"Pasta: {resultado.pasta}")
+    print("Nada foi publicado. Veja os cortes no painel: esteira painel")
+
+
 def _erro_de_configuracao() -> str | None:
     """clipline.toml quebrado: melhor parar do que rodar com as pastas ou a identidade erradas."""
     if caminhos.ERRO_CONFIG:
@@ -585,6 +664,34 @@ def principal(argv: list[str] | None = None) -> int:
     c.add_argument("--confirmar", action="store_true", help="baixa de fato (sem ele, só mostra o resumo)")
     c.add_argument("--forcar", action="store_true", help="baixa de novo um vídeo que já está na pasta")
     c.set_defaults(funcao=_baixar)
+
+    c = comandos.add_parser("fazer", help="do link (ou arquivo) aos cortes prontos, sem perguntar nada no caminho")
+    c.add_argument("alvo", help="link, arquivo de vídeo ou pasta de um episódio (continua de onde parou)")
+    c.add_argument("--quadro", help="nome do quadro (padrão: o de [automatico] quadro)")
+    c.add_argument("--numero", type=_positivo, help="número do episódio (padrão: o próximo do quadro)")
+    c.add_argument("--convidado", help="quem ou o que dá nome à pasta (padrão: o título do vídeo)")
+    c.add_argument("--quantos", type=_positivo, help="quantos cortes (padrão: 8 a 10)")
+    c.add_argument("--pessoas", type=_positivo, default=3, help="quantas pessoas falam no vídeo (padrão: 3)")
+    c.add_argument("--motor", choices=["claude", "codex", "sessao"],
+                   help="quem escolhe os trechos, as imagens e os textos (padrão: o que houver)")
+    c.add_argument("--modelo", help="modelo do motor")
+    c.add_argument("--json", action="store_true", help="resposta em JSON; o andamento vai para o stderr")
+    c.set_defaults(funcao=_fazer)
+
+    c = comandos.add_parser("refazer", help="muda um corte que o fazer deixou pronto (trecho, música, imagens, textos)")
+    c.add_argument("pasta")
+    c.add_argument("pedido", nargs="?", help='em texto livre: "mais curto e sem a foto do Senado"')
+    c.add_argument("--numero", type=_positivo, required=True)
+    c.add_argument("--inicio", type=float, help="novo começo, em segundos do episódio (vai para a frase mais próxima)")
+    c.add_argument("--fim", type=float)
+    c.add_argument("--clima", help="outra música, deste clima")
+    c.add_argument("--volume", type=float, help="volume da música em dB (-30 a -18)")
+    c.add_argument("--tirar-imagem", action="append", metavar="CHAVE", help="ex.: 0012-senado (ver imagens-sugeridas/)")
+    c.add_argument("--sem-imagens", action="store_true")
+    c.add_argument("--foto", action="append", metavar="CHAVE=BUSCA", help="procura outra foto para esse momento")
+    c.add_argument("--motor", choices=["claude", "codex", "sessao"])
+    c.add_argument("--modelo")
+    c.set_defaults(funcao=_refazer)
 
     publicar.registrar(comandos)
     canal.registrar(comandos)

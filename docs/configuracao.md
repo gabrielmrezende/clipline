@@ -98,6 +98,23 @@ configuração de hoje (pastas, encerramentos na mesma ordem, logo, sobreposiç�
 | `categoria` | texto | `"22"` | Categoria do vídeo no YouTube |
 | `limite_shorts` | número | `180` | Segundos. O `publicar agendar` recusa mandar para o YouTube um corte mais longo |
 
+### `[automatico]`
+
+O que o `clipline fazer` pode fazer sem perguntar. Tudo desligado sem a seção; só o dono escreve aqui. Explicação em
+[`automatico.md`](automatico.md).
+
+| Chave | Tipo | Padrão | O que faz |
+|---|---|---|---|
+| `canais` | lista | `[]` | IDs de canais do YouTube (`UC` + 22 caracteres) de onde pode baixar. Nome e arroba são recusados |
+| `fotos_livres` | sim/não | `false` | `true`: baixa sem pausa as fotos do Wikimedia com licença aceita |
+| `imagens_ia` | sim/não | `false` | `true`: gera imagem de IA sem aprovar cada prompt. Exige `teto_ia_usd` e `[ia] classificador = true` |
+| `teto_ia_usd` | número | `0` | Máximo por episódio, em dólares, contando as imagens que ele já tem |
+| `quadro` | texto | `"Episódio"` | Nome do quadro quando o comando não diz |
+| `motor` | texto | `""` | `"claude"`, `"codex"`, `"sessao"` ou vazio (o que houver) |
+| `modelo` | texto | `""` | Modelo do motor. Vazio: o padrão dele |
+
+Chave desconhecida nesta seção é erro: uma autorização com erro de digitação não pode passar calada.
+
 ### `[pastas]`
 
 | Chave | Tipo | Padrão | O que faz |
@@ -176,7 +193,8 @@ credenciais) e avisa quando a identidade ainda é a padrão do canal original, s
   outras pastas, troque `permissions.additionalDirectories` lá ou ponha as suas em `.claude/settings.local.json`. O
   `init` lembra disso nos próximos passos.
 - O hook `.claude/hooks/travas.py` também protege a pasta de programas de `[pastas] programas` e nega ao agente
-  editar o próprio `clipline.toml`, que decide onde a esteira grava.
+  editar o próprio `clipline.toml`, que decide onde a esteira grava e o que o automático pode baixar e gastar. A
+  versão nova, em `travas/`, fecha também a escrita pelo terminal: aplicar é um comando seu (`travas/LEIA.md`).
 
 ## O que ainda é do canal original fora do `clipline.toml`
 

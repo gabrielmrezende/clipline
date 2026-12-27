@@ -1,0 +1,150 @@
+"""Refazer um corte pronto: cada mudança, o pedido em texto livre e o que nunca pode ser tocado."""
+
+import json
+
+import pytest
+
+from esteira import ajustes, autoria
+from esteira.motor import Motor
+from esteira.musica import Faixa, credito, gravar_catalogo
+from esteira.publicar.post import ler_post
+from esteira.receita import ler_receita
+from tests.test_fazer import Agente, mundo, videos  # noqa: F401
+
+CHAVE = "0002-gripen"
+
+
+@pytest.fixture
+def pronto(mundo):  # noqa: F811
+    mundo.musicas.mkdir()
+    faixas = [("leve/A.mp3", "A", "leve"), ("leve/B.mp3", "B", "leve"), ("tenso/C.mp3", "C", "tenso")]
+    for arquivo, _, _ in faixas:
+        (mundo.musicas / arquivo).parent.mkdir(exist_ok=True)
+        (mundo.musicas / arquivo).write_bytes(b"mp3")
+    gravar_catalogo(mundo.musicas, [Faixa(arquivo=a, titulo=t, clima=c, duracao=90, credito=credito(t)) for a, t, c in faixas])
+    mundo.ajustar(auto_fotos_livres=True)
+    r = mundo.rodar()
+    assert r.estado == "pronto", r.mensagem
+    mundo.pasta, mundo.destino = r.pasta, r.pasta / "01-o-primeiro"
+
+    def aplicar(ajuste, resposta=None, **opcoes):
+        agente = Agente()
+        motor = Motor("claude", executar=(lambda *_: json.dumps(resposta)) if resposta else agente)
+        return ajustes.aplicar(mundo.pasta, 1, ajuste, motor, mundo.deps, pasta_musicas=mundo.musicas, **opcoes)
+
+    mundo.aplicar = aplicar
+    return mundo
+
+
+def _aprovado(m):
+    return json.loads((m.pasta / "aprovados.json").read_text("utf-8"))["cortes"][0]
+
+
+def test_novo_trecho_cai_na_frase_e_leva_enquadramento_e_imagem(pronto):
+    r = pronto.aplicar(ajustes.Ajuste(inicio=3.2, fim=12.4))
+    assert r.estado == "pronto", r.mensagem
+    assert (_aprovado(pronto)["inicio"], _aprovado(pronto)["fim"]) == (3.0, 12.9) or _aprovado(pronto)["fim"] == 11.9
+    planos = json.loads((pronto.destino / "trabalho" / "enquadramento.json").read_text("utf-8"))["planos"]
+    assert planos[0]["inicio"] <= 3.0 and planos[-1]["fim"] >= _aprovado(pronto)["fim"]
+    assert not any("ficam no centro" in a for a in r.avisos)
+    assert autoria.por_que_nao_refazer(pronto.destino, 1) is None  # dá para pedir outra mudança
+
+
+def test_trecho_que_falha_volta_ao_corte_de_antes(pronto):
+    antes = {a: a.read_bytes() for a in (pronto.destino / "trabalho").glob("*.json")}
+    aprovados = (pronto.pasta / "aprovados.json").read_bytes()
+    pronto.deps.refazer_video = lambda p, n: "erro: sem espaço"
+    r = pronto.aplicar(ajustes.Ajuste(inicio=4.0, fim=12.0))
+    assert r.estado == "erro" and "sem espaço" in r.mensagem and "voltou" in r.mensagem
+    assert (pronto.pasta / "aprovados.json").read_bytes() == aprovados
+    assert {a: a.read_bytes() for a in antes} == antes and (pronto.destino / "corte.mp4").is_file()
+
+
+def test_trecho_impossivel(pronto):
+    r = pronto.aplicar(ajustes.Ajuste(inicio=2.0, fim=50.0))
+    assert r.estado == "erro" and "não há frase inteira" in r.mensagem
+
+
+def test_outra_musica_troca_o_credito_do_post(pronto):
+    r = pronto.aplicar(ajustes.Ajuste(clima="tenso", volume_db=-22))
+    assert r.estado == "pronto", r.mensagem
+    musica = ler_receita(pronto.destino / "trabalho").musica
+    assert musica.titulo == "C" and musica.volume_db == -22 and _aprovado(pronto)["clima"] == "tenso"
+    textos = ler_post(pronto.destino / "post.md")
+    assert all(credito("C").rstrip(".") in t for t in (textos.youtube_descricao, textos.instagram, textos.tiktok))
+
+
+def test_mesmo_clima_escolhe_outra_faixa(pronto):
+    antes = ler_receita(pronto.destino / "trabalho").musica.titulo
+    assert pronto.aplicar(ajustes.Ajuste(clima="leve")).estado == "pronto"
+    assert ler_receita(pronto.destino / "trabalho").musica.titulo != antes
+
+
+def test_tirar_imagem(pronto):
+    r = pronto.aplicar(ajustes.Ajuste(tirar_imagens=(CHAVE,)))
+    assert r.estado == "pronto", r.mensagem
+    assert json.loads((pronto.destino / "trabalho" / "registro.json").read_text("utf-8"))["imagens"] == []
+
+
+def test_trocar_foto_busca_escolhe_e_baixa_de_novo(pronto):
+    pedidas = pronto.chamadas.count("fotos 1")
+    r = pronto.aplicar(ajustes.Ajuste(trocar_fotos={CHAVE: "Brasília"}), {"escolhas": {"1": [1]}})
+    assert r.estado == "pronto", r.mensagem
+    momento = json.loads((pronto.destino / "trabalho" / "pedidos.json").read_text("utf-8"))["momentos"][0]
+    assert momento["busca"] == "Brasília" and momento["escolhas"] == [1] and pronto.chamadas.count("fotos 1") == pedidas + 1
+
+
+def test_textos_sem_montar_de_novo(pronto):
+    montagens = len([c for c in pronto.chamadas if c.startswith("montar")])
+    r = pronto.aplicar(ajustes.Ajuste(textos={"youtube_titulo": "Outro título?", "tiktok": "Texto novo."}))
+    assert r.estado == "pronto", r.mensagem
+    textos = ler_post(pronto.destino / "post.md")
+    assert textos.youtube_titulo == "Outro título?" and textos.tiktok.startswith("Texto novo.")
+    assert credito("A")[:20] in textos.tiktok or credito("B")[:20] in textos.tiktok
+    assert len([c for c in pronto.chamadas if c.startswith("montar")]) == montagens
+
+
+def test_pedido_em_texto_livre(pronto):
+    r = pronto.aplicar("tira a foto do avião e muda o título", {"tirar_imagens": [CHAVE], "textos": {"youtube_titulo": "Novo?"}})
+    assert r.estado == "pronto", r.mensagem
+    assert ler_post(pronto.destino / "post.md").youtube_titulo == "Novo?"
+    pedido = (pronto.pasta / "agente" / "01-refazer.pedido.md").read_text("utf-8")
+    assert "tira a foto do avião" in pedido and CHAVE in pedido and "[" in pedido
+
+
+def test_pedido_que_nao_da_explica(pronto):
+    r = pronto.aplicar("troca a voz dele", {"nao_da": "Trocar a voz não é permitido."})
+    assert r.estado == "erro" and r.mensagem == "Trocar a voz não é permitido."
+
+
+@pytest.mark.parametrize("dados, trecho", [
+    ({"clima": "eufórico"}, "clima"), ({"volume_db": 0}, "volume_db"), ({"inicio": "2"}, "número"),
+    ({"tirar_imagens": ["9999-x"]}, "desconhecida"), ({"trocar_fotos": {CHAVE: " "}}, "busca"),
+    ({"textos": {"legenda": "x"}}, "textos"), ({"tirar_imagens": "x"}, "lista"),
+])
+def test_ajuste_mal_formado(dados, trecho):
+    with pytest.raises(ajustes.ErroAjuste, match=trecho):
+        ajustes.ler_ajuste(dados, {CHAVE})
+
+
+def test_nao_toca_no_que_a_pessoa_mudou_a_nao_ser_que_ela_peca(pronto):
+    (pronto.destino / "post.md").write_text(
+        (pronto.destino / "post.md").read_text("utf-8").replace("Um título?", "Meu título"), "utf-8")
+    r = pronto.aplicar(ajustes.Ajuste(tirar_imagens=(CHAVE,)))
+    assert r.estado == "erro" and "foi mudado depois de pronto (post.md)" in r.mensagem
+    r = pronto.aplicar(ajustes.Ajuste(tirar_imagens=(CHAVE,)), dono=True)
+    assert r.estado == "pronto", r.mensagem
+    assert ler_post(pronto.destino / "post.md").youtube_titulo == "Meu título"
+    assert "post.md" in autoria.por_que_nao_refazer(pronto.destino, 1)  # o clique não transforma o texto dela em nosso
+
+
+def test_pela_linha_de_comando(pronto, monkeypatch, capsys):
+    from esteira import cli
+
+    monkeypatch.setattr(cli, "garantir_escrita", lambda p, base_extra=None: p)
+    monkeypatch.setattr(ajustes, "Dependencias", lambda: pronto.deps)
+    assert cli.principal(["refazer", str(pronto.pasta), "--numero", "1", "--tirar-imagem", CHAVE]) == 0
+    assert "Corte 1 refeito" in capsys.readouterr().out
+    assert cli.principal(["refazer", str(pronto.pasta), "--numero", "1", "--tirar-imagem", "9999-nada"]) == 1
+    assert "desconhecida" in capsys.readouterr().err
+    assert cli.principal(["refazer", str(pronto.pasta), "--numero", "7", "--sem-imagens"]) == 1

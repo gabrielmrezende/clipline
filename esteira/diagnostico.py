@@ -214,6 +214,22 @@ OPCIONAIS = (
 )  # o pyannote (extra vozes) já tem item próprio, junto da GPU
 
 
+def _travas(raiz: Path | None = None) -> list[Item]:
+    """As travas que o Claude Code usa são uma cópia que só o dono atualiza (travas/LEIA.md)."""
+    raiz = raiz or caminhos.AUTOMACAO
+    fonte, copia = raiz / "travas" / "travas.py", raiz / ".claude" / "hooks" / "travas.py"
+    if not fonte.is_file():
+        return []
+    try:
+        iguais = fonte.read_bytes().replace(b"\r\n", b"\n") == copia.read_bytes().replace(b"\r\n", b"\n")
+    except OSError:
+        iguais = False
+    if iguais:
+        return [Item("travas do agente", "ok", "a cópia do Claude Code está em dia")]
+    return [Item("travas do agente", "aviso", "a cópia do Claude Code é antiga ou falta. Rode você mesmo: "
+                 "Copy-Item travas\\travas.py .claude\\hooks\\travas.py (explicação em travas/LEIA.md)")]
+
+
 def _opcionais() -> list[Item]:
     itens = []
     for modulo, extra, uso in OPCIONAIS:
@@ -271,7 +287,7 @@ def doctor(ler_credencial=None, executar_tarefa=None) -> list[Item]:
     testado = sys.version_info[:2] in ((3, 12), (3, 13))
     itens = [Item("Python", "ok" if testado else "aviso", f"{versao} (o projeto é testado no 3.12 e no 3.13)")]
     configuracao, ajustes = _configuracao()
-    return (itens + _ffmpeg() + _gpu() + configuracao + _pastas() + _identidade(ajustes) + _arquivos()
+    return (itens + _ffmpeg() + _gpu() + configuracao + _travas() + _pastas() + _identidade(ajustes) + _arquivos()
             + _credenciais(ler_credencial) + _tarefa_publicacao(executar_tarefa))
 
 
