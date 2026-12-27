@@ -419,9 +419,10 @@ linha do episódio. Cada remoção vai para `edicoes.md`, para revisão humana.
   pontuação natural e equilibrando as duas linhas. Sem pontuação no fim.
 - Grava `legenda.srt`. No render vira ASS: Montserrat 90, branca, contorno
   preto 3, posição `(540, 1530)`, cerca de 80% da altura.
-- Isso é a legenda `fixa`. Com outro estilo, `quebra.py` divide a fala inteira
-  de uma vez, a tela guarda a maiúscula e a pontuação (`originais`) e
-  `legenda_animada.py` desenha palavra por palavra no render.
+- Isso é a quebra simples, da `fixa` e da `palavra`. Na equilibrada
+  (`[legenda] quebra`, ou um estilo novo), `quebra.py` divide a fala inteira
+  de uma vez e a tela guarda a maiúscula e a pontuação (`originais`). Nos
+  estilos novos, `legenda_animada.py` desenha palavra por palavra no render.
 
 **3. Receita (`montagem.json`).** Junta faixas, planos do
 `enquadramento.json`, telas de legenda, música e `encerramento: true`.

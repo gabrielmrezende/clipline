@@ -116,7 +116,7 @@ Um corte só pode ter outra aparência: peça em Refazer ("muda o estilo para im
 | `tamanho` | inteiro | `100` | Por cento do tamanho do estilo, de 70 a 140. A palavra que não couber encolhe |
 | `enfase` | sim/não | `false` | `true`: destaca a palavra dita com mais força, medida no áudio contra a média de quem fala. No máximo uma a cada 8 segundos |
 | `sobre_imagens` | sim/não | `false` | `true`: a legenda continua por cima das fotos. Nos estilos novos já é assim; escreva `false` para desligar |
-| `quebra` | texto | sem a chave | `"simples"` enche cada tela até o limite. `"equilibrada"` não deixa palavra sozinha nem termina a linha em artigo, preposição ou conjunção quando dá para evitar. Sem a chave: simples na `"fixa"`, equilibrada nas outras |
+| `quebra` | texto | sem a chave | `"simples"` enche cada tela até o limite. `"equilibrada"` não deixa palavra sozinha nem termina a linha em artigo, preposição ou conjunção quando dá para evitar. Sem a chave: equilibrada nos estilos novos, simples na `"fixa"` e na `"palavra"` |
 | `cor_destaque` | texto | `"&H0000E5FF"` | Cor ASS no formato `&HAABBGGRR`. O padrão é amarelo |
 | `altura` | inteiro | `1530` | Onde a legenda começa, em pixels do topo (a tela tem 1920; duas linhas ocupam 180). Os aplicativos cobrem a partir de uns 1500: ver [`conferencia.md`](conferencia.md) |
 

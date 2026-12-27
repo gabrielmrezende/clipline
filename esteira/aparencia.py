@@ -161,7 +161,8 @@ def resolver(ajustes, do_corte: dict | None = None) -> Visual:
         valores["cor"], valores["cor_ass"] = _cor(ajustes)
     nova = bool(conjunto) or valores["legenda"] in LEGENDAS_NOVAS
     valores["sobre_imagens"] = ajustes.legenda_sobre_imagens if _escrita(ajustes, "legenda_sobre_imagens") else nova
-    valores["quebra"] = ajustes.legenda_quebra or ("simples" if valores["legenda"] == "fixa" else "equilibrada")
+    # Quem já usava "palavra" continua com a quebra de sempre até pedir a outra.
+    valores["quebra"] = ajustes.legenda_quebra or ("equilibrada" if nova and valores["legenda"] != "fixa" else "simples")
     return Visual(**valores)
 
 
