@@ -13,6 +13,7 @@ repos:
     hooks:
       - id: check-added-large-files # vídeo, música, modelo ou .whl esquecido
         args: ["--maxkb=1024"]
+        exclude: ^docs/midia/.*\.webp$ # as animações do README; o limite delas está em docs/midia/LEIA.md
       - id: check-case-conflict
       - id: check-illegal-windows-names
       - id: check-merge-conflict

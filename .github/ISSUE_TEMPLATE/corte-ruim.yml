@@ -1,0 +1,62 @@
+name: A clip that came out wrong / Um corte que saiu ruim
+description: "Bad cut, wrong face, wrong caption, wrong photo. Corte, rosto, legenda ou foto errada."
+title: "[clip] "
+labels: [bug, bad-clip]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not attach a video you do not have the right to share. A screenshot or the time is enough.
+
+        Não anexe vídeo que você não pode compartilhar. Uma imagem da tela ou o tempo já ajudam. Pode escrever em português.
+  - type: input
+    id: corte
+    attributes:
+      label: Which clip? / Qual corte?
+      description: "The episode link, if it is public, and the clip number. O link do episódio, se for público, e o número do corte."
+      placeholder: "https://www.youtube.com/watch?v=... , clip 3"
+    validations:
+      required: true
+  - type: input
+    id: segundo
+    attributes:
+      label: Which second of the clip? / Em que segundo do corte?
+      placeholder: "0:12 to 0:15"
+    validations:
+      required: true
+  - type: dropdown
+    id: parte
+    attributes:
+      label: What is wrong? / O que está errado?
+      multiple: true
+      options:
+        - Start or end of the clip / Começo ou fim do corte
+        - The meaning changed / O sentido mudou
+        - Framing or face / Enquadramento ou rosto
+        - Caption text or position / Texto ou posição da legenda
+        - Voice, music or volume / Voz, música ou volume
+        - Photo / Foto
+        - Post texts / Textos do post
+        - Something else / Outra coisa
+    validations:
+      required: true
+  - type: textarea
+    id: oque
+    attributes:
+      label: What did you see, and what should it be? / O que você viu, e como deveria ser?
+    validations:
+      required: true
+  - type: textarea
+    id: conferencia
+    attributes:
+      label: What did the check say? / O que a conferência disse?
+      description: 'Output of `clipline conferir-corte "<episode folder>" --numero 3`. Saída desse comando.'
+      render: text
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `clipline doctor` / Saída do `clipline doctor`
+      description: "Remove your user name from the paths. Apague o seu nome de usuário dos caminhos."
+      render: text
+    validations:
+      required: true
