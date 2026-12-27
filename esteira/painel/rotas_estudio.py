@@ -17,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 
 from esteira import caminhos, config, motor
 from esteira.agente import ErroAgente
+from esteira.aparencia import ESTILOS
 from esteira.estudio import conferir_linha, cor, entrega, letreiro, linha as modelo, operacoes, preferencias
 from esteira.estudio import projeto as projetos, proposta, registro, renderizar
 from esteira.estudio.linha import ErroLinha, como_dict
@@ -89,7 +90,14 @@ def opcoes() -> dict:
 
 @roteador.get("/skills")
 def skills() -> list[dict]:
-    return [skill_em_dict(s) | {"miniatura": _miniatura(s.id) is not None, "costume": preferencias.costume(s.id)} for s in registro.todas()]
+    return [skill_em_dict(s) | {"miniatura": _miniatura(s.id) is not None, "costume": preferencias.costume(s.id)}
+            | ({"estilos_dos_cortes": _estilos_dos_cortes(s)} if s.porta == "cortes" else {}) for s in registro.todas()]
+
+
+def _estilos_dos_cortes(skill: registro.Skill) -> dict[str, str]:
+    """{preset: estilo do `fazer --estilo`}: a Skill de cortes não abre projeto, o preset dela vira a aparência dos cortes."""
+    pares = ((p.id, str(p.valores.get("estilo") or p.id)) for p in skill.presets)
+    return {preset: estilo for preset, estilo in pares if estilo in ESTILOS}
 
 
 def _miniatura(skill: str) -> Path | None:

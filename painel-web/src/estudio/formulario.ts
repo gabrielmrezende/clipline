@@ -17,7 +17,6 @@ export function valorDoEstilo(skill: Skill, preset: string, ajuste: Ajuste): Val
 export const valorDe = (skill: Skill, preset: string, ajustes: Record<string, Valor>, ajuste: Ajuste): Valor =>
   ajustes[ajuste.id] ?? valorDoEstilo(skill, preset, ajuste);
 
-/** Guarda só o que a pessoa mudou: voltar ao valor do estilo tira o ajuste da lista, e trocar de estilo volta a valer. */
 /** "fala_na-universidade.mp4" vira "Fala na universidade"; de um texto digitado, a primeira linha. Sem letras, "". */
 export function nomePeloMaterial({ tipo, nome, texto }: Pick<Material, "tipo" | "nome" | "texto">): string {
   const cru = tipo === "texto" && texto ? texto.trim().split("\n")[0] : nome.replace(/\.[^.]+$/, "").replace(/[-_\s]+/g, " ");
@@ -43,6 +42,7 @@ export function coresDosEstilos(skill: Skill): Record<string, string> | null {
   return new Set(Object.values(cores)).size > 1 ? cores : null;
 }
 
+/** Guarda só o que a pessoa mudou: voltar ao valor do estilo tira o ajuste da lista, e trocar de estilo volta a valer. */
 export function comAjuste(skill: Skill, preset: string, ajustes: Record<string, Valor>, ajuste: Ajuste, valor: Valor): Record<string, Valor> {
   const novos = { ...ajustes };
   if (iguais(valor, valorDoEstilo(skill, preset, ajuste))) delete novos[ajuste.id];

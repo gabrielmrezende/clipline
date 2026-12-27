@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 
 from esteira import ajustes, assunto, capa as capas, caminhos, conferencia, config, entrada, motor, mudar_visual, tirar
 from esteira.agente import ErroAgente
+from esteira.aparencia import ESTILOS
 from esteira.aprovacao import DO_DONO, esta_aprovado, estado_aprovacao
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.fazer import ARQUIVO as ANDAMENTO
@@ -202,6 +203,7 @@ class PedidoFazer(Alvo):
     direito: bool = False  # "este vídeo é meu ou posso usar", marcado na tela
     fotos: bool = False  # "baixar as fotos livres que combinam", marcado na tela
     sobre: str | None = Field(None, max_length=assunto.LIMITE)  # só trechos sobre isto; vazio: os melhores
+    estilo: Literal["", *ESTILOS] = ""  # a aparência dos cortes deste episódio; vazio: a do canal
 
 
 def _exigir_pasta(requisicao: Request) -> None:
@@ -252,7 +254,7 @@ def fazer(corpo: PedidoFazer, requisicao: Request) -> dict:
             raise HTTPException(403, "Confirme que o vídeo é seu ou que você pode usá-lo.")
         titulo = dados["titulo"]
     return _pedir(requisicao.app.state.producao, alvo, titulo, corpo.quantos, e_link(alvo) and corpo.direito,
-                  fotos=corpo.fotos, sobre=None if corpo.sobre is None else assunto.limpar(corpo.sobre))
+                  fotos=corpo.fotos, sobre=None if corpo.sobre is None else assunto.limpar(corpo.sobre), estilo=corpo.estilo)
 
 
 def _pedir(producao: Producao, *pedido, **extra) -> dict:
@@ -292,7 +294,8 @@ def continuar(ep: str, corpo: Continuar, requisicao: Request) -> dict:
     fotos = corpo.fotos or any(i.fotos for i in antes)
     # Um pedido de mais cortes que parou continua sendo o mesmo pedido: o `fazer` sabe o que dele já entrou.
     mais = next((i.mais for i in antes if i.mais and i.estado not in (PRONTO, *ATIVOS)), None)
-    return _pedir(producao, str(pasta), pasta.name, episodio=pasta.name, fotos=fotos, mais=mais)
+    estilo = next((i.estilo for i in antes if i.estilo), "")
+    return _pedir(producao, str(pasta), pasta.name, episodio=pasta.name, fotos=fotos, mais=mais, estilo=estilo)
 
 
 class MaisCortes(Clique):

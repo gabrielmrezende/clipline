@@ -17,6 +17,7 @@ import { ParaVer, esperando } from "../componentes/ParaVer";
 import { ChamarProgramar } from "../componentes/ChamarProgramar";
 import { FotosEsperando } from "../componentes/FotosEsperando";
 import { ParaCriar } from "../estudio/ParaCriar";
+import { useEstiloDosCortes } from "../estudio/useEstiloDosCortes";
 import { frase } from "../frase";
 import { gravarFotos, lerFotos } from "../preferencias";
 import { textos } from "../textos";
@@ -36,6 +37,13 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
   const [erro, setErro] = useState<string | null>(null);
   const campo = useRef<HTMLInputElement>(null);
   const pergunta = useRef<HTMLDivElement>(null);
+  const daCriar = useEstiloDosCortes();
+  const escolhido = daCriar.skill !== null;
+
+  // Quem veio da página Criar já escolheu o estilo: falta só o vídeo.
+  useEffect(() => {
+    if (escolhido) campo.current?.focus();
+  }, [escolhido]);
 
   // A pergunta sobre o vídeo recebe o foco: quem usa teclado ou leitor de tela não fica no botão que sumiu.
   useEffect(() => {
@@ -53,7 +61,7 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
           return;
         }
       }
-      await pedirCortes(alvo, quantos ? Number(quantos) : null, direito, fotos, sobre.trim());
+      await pedirCortes(alvo, quantos ? Number(quantos) : null, direito, fotos, sobre.trim(), daCriar.estilo);
       setLido(null);
       setLink("");
       setSobre("");
@@ -67,7 +75,7 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
 
   function aoEnviar(e: FormEvent) {
     e.preventDefault();
-    if (link.trim() && !ocupado) void enviar(link.trim(), false);
+    if (link.trim() && !ocupado && !daCriar.lendo) void enviar(link.trim(), false);
   }
 
   const videos = dados?.videos ?? [];
@@ -127,7 +135,7 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
                 required
                 onChange={(e) => setLink(e.target.value)}
               />
-              <button type="submit" className="pedir-botao" disabled={ocupado}>
+              <button type="submit" className="pedir-botao" disabled={ocupado || daCriar.lendo}>
                 {ocupado ? t.olhando : t.fazer}
               </button>
             </div>
@@ -144,6 +152,19 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
               <small>{t.sobreTexto}</small>
             </label>
             <div className="pedir-opcoes">
+              {daCriar.skill ? (
+                <label>
+                  {t.estilo}
+                  <select value={daCriar.preset} onChange={(e) => daCriar.escolher(e.target.value)}>
+                    {daCriar.skill.opcoes.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.nome}
+                      </option>
+                    ))}
+                    <option value="">{t.estiloDoCanal}</option>
+                  </select>
+                </label>
+              ) : null}
               <label>
                 {t.quantos}
                 <select value={quantos} onChange={(e) => setQuantos(e.target.value)}>
@@ -158,7 +179,7 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
               {videos.length > 0 ? (
                 <label>
                   {t.pasta}
-                  <select value="" disabled={ocupado} onChange={(e) => void enviar(e.target.value, false)}>
+                  <select value="" disabled={ocupado || daCriar.lendo} onChange={(e) => void enviar(e.target.value, false)}>
                     <option value="">{t.escolha}</option>
                     {videos.map((v) => (
                       <option key={v} value={v}>
@@ -185,7 +206,7 @@ function Pedir({ dados, aoPedir }: { dados: DadosInicio | null; aoPedir: () => v
           </form>
         )}
         <p role="alert" className="pedir-erro">
-          {erro}
+          {erro ?? daCriar.erro}
         </p>
         <ParaCriar />
         </div>

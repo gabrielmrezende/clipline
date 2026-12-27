@@ -711,6 +711,8 @@ export interface PedidoFazer {
   sobre: string | null;
   /** Quantos cortes a mais, num episódio que já tinha os dele. */
   mais?: number | null;
+  /** A aparência escolhida na página Criar; vazia, a do canal. */
+  estilo?: string;
 }
 
 export interface Inicio {
@@ -736,8 +738,8 @@ export interface Conferencia {
 
 export const lerInicio = () => pedir<Inicio>("/api/inicio");
 export const consultarVideo = (alvo: string) => enviarJson<VideoLido>("/api/fazer/consultar", "POST", { alvo });
-export const pedirCortes = (alvo: string, quantos: number | null, direito: boolean, fotos: boolean, sobre: string) =>
-  enviarJson<PedidoFazer>("/api/fazer", "POST", { alvo, quantos, direito, fotos, sobre });
+export const pedirCortes = (alvo: string, quantos: number | null, direito: boolean, fotos: boolean, sobre: string, estilo = "") =>
+  enviarJson<PedidoFazer>("/api/fazer", "POST", { alvo, quantos, direito, fotos, sobre, ...(estilo ? { estilo } : {}) });
 export const pararFazer = (id: string) =>
   enviarJson<PedidoFazer>(`/api/fazer/${encodeURIComponent(id)}/parar`, "POST", { confirmado: true });
 export const continuarEpisodio = (ep: string, fotos = false) =>

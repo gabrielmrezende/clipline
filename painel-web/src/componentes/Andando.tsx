@@ -119,7 +119,7 @@ export function Andando({ trabalho, passos, aoMudar }: { trabalho: Trabalho; pas
   const continuar = episodio
     ? () => continuarEpisodio(episodio.nome)
     : pedido
-      ? () => pedirCortes(pedido.alvo, pedido.quantos, true, pedido.fotos, pedido.sobre ?? "")
+      ? () => pedirCortes(pedido.alvo, pedido.quantos, true, pedido.fotos, pedido.sobre ?? "", pedido.estilo)
       : null;
 
   return (
