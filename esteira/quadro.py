@@ -17,7 +17,7 @@ from dataclasses import dataclass, field, replace
 
 from esteira.acompanhar import Amostra, Janela, percurso_calmo
 from esteira.enquadrar import Cena, Rosto, enquadrar_rosto
-from esteira.planos import Plano
+from esteira.planos import Plano, centro_em
 
 LARGURA, ALTURA = 1080, 1920
 FAIXA, CHEIO, MEDIO, DUPLA, INTEIRO = "faixa", "cheio", "medio", "dupla", "inteiro"
@@ -56,6 +56,11 @@ MARGEM_DO_GRUPO = 1.1  # larguras de rosto de cada lado, para os ombros caberem
 LARGURA_DO_GRUPO = 0.78  # fração do quadro original; menos que isso cortaria o cenário sem ganhar tamanho
 EM_PE = 0.85  # largura / altura
 OLHAR_EM_PE = 0.38  # centro do que se vê de um vídeo em pé quando ele divide a tela com uma imagem
+# Câmera parada por muito tempo na mesma pessoa: no fim de uma frase, o recorte aproxima de uma vez; na seguinte, volta.
+APROXIMAR = 1.12
+CAMERA_PARADA = 8.0  # s
+ENTRE_TROCAS = 5.0  # s; nem mais que isso de pressa, nem um pedaço mais curto que PEDACO_MINIMO no fim
+PEDACO_MINIMO = 3.0
 CENA_CURTA = 1.0  # s; cena sem rosto mais curta que isso segue a disposição da vizinha
 
 Medir = Callable[[Cena, list[Rosto]], "Olhar"]
@@ -224,7 +229,7 @@ def plano_de_um(
         if rosto.y + rosto.altura / 2 > y - janela.altura / 2 + livre * janela.altura:
             continue  # o queixo ficaria debaixo da legenda
         x, y, trajeto = _seguir((LARGURA, altura), rosto, zoom, (rosto.x, y), fonte, amostras, inicio, fim)
-        painel = {"quadro": nome, "pessoa": rosto.pessoa, "rosto": _caixa(rosto)}
+        painel = {"quadro": nome, "pessoa": rosto.pessoa, "rosto": _caixa(rosto), "borda": round(borda, 2)}
         return Plano(inicio, fim, round(x, 4), round(y, 4), round(zoom, 3), trajeto, [painel])
     return None
 
@@ -438,6 +443,61 @@ def montar_quadros(
         dentro = {p: [a for a in lista if cena.inicio <= a.tempo < cena.fim] for p, lista in amostras.items()}
         resultado += _da_cena(da_cena, rostos, olhar, fonte, dentro, topo_da_legenda)
     return _juntar_inteiros(_emprestar(resultado, curtas))
+
+
+def _mais_perto(plano: Plano, fonte: Fonte, vistos: list[Amostra], topo_da_legenda: int) -> Plano | None:
+    """O plano APROXIMAR vezes mais perto, com os olhos na mesma altura da tela. None: a fonte não aguenta, ou o rosto
+    encostaria na borda ou na legenda."""
+    rosto, borda = rostos_do_plano(plano)[0], float(plano.divisao[0].get("borda") or BORDA_SUPOSTA)
+    zoom = plano.zoom * APROXIMAR
+    if zoom > ZOOM_MAXIMO or borda * ampliacao(zoom, fonte, LARGURA, ALTURA) > BORDA_MAXIMA:
+        return None
+    antes = tamanho_do_recorte(plano.zoom, fonte, LARGURA, ALTURA)
+    janela = tamanho_do_recorte(zoom, fonte, LARGURA, ALTURA)
+    acima = olhos_de(rosto) - plano.y  # os olhos em relação ao centro do recorte
+
+    def centro(x: float, y: float) -> tuple[float, float]:
+        return _preso(x, janela.largura), _preso(y + acima * (1 - janela.altura / antes.altura), janela.altura)
+
+    x, y = centro(plano.x, plano.y)
+    trajeto = [[t, *(round(v, 4) for v in centro(px, py))] for t, px, py in plano.trajeto] if plano.trajeto else None
+    novo = replace(plano, x=round(x, 4), y=round(y, 4), zoom=round(zoom, 3), trajeto=trajeto)
+    livre = (topo_da_legenda - FOLGA_DA_LEGENDA) / ALTURA
+    for a in vistos:
+        cx, cy = centro_em(novo, a.tempo)
+        topo = cy - janela.altura / 2
+        if (abs(a.x - cx) + rosto.largura / 2 > 0.47 * janela.largura or a.y - rosto.altura / 2 < topo
+                or a.y + rosto.altura / 2 > topo + livre * janela.altura):
+            return None
+    return novo
+
+
+def alternar_zoom(
+    planos: list[Plano], amostras: dict[str, list[Amostra]], fins_de_frase: list[float], fonte: Fonte, topo_da_legenda: int,
+) -> list[Plano]:
+    """Quebra o plano longo de uma pessoa só: a cada fim de frase, o recorte aproxima ou volta, em corte seco."""
+    prontos: list[Plano] = []
+    for plano in planos:
+        rostos = rostos_do_plano(plano)
+        if disposicao(plano) != CHEIO or not rostos or plano.fim - plano.inicio <= CAMERA_PARADA:
+            prontos.append(plano)
+            continue
+        cortes = [plano.inicio]
+        for fim in fins_de_frase:
+            if fim - cortes[-1] >= ENTRE_TROCAS and plano.fim - fim >= PEDACO_MINIMO:
+                cortes.append(fim)
+        pedacos: list[Plano] = []
+        for a, b in zip(cortes, [*cortes[1:], plano.fim]):
+            pedaco = replace(plano, inicio=a, fim=b)
+            if pedacos and pedacos[-1].zoom == plano.zoom:
+                vistos = [v for v in amostras.get(rostos[0].pessoa, []) if a <= v.tempo < b]
+                pedaco = _mais_perto(pedaco, fonte, vistos, topo_da_legenda) if vistos else None
+                if pedaco is None:  # não dá para aproximar aqui: continua como estava
+                    pedacos[-1] = replace(pedacos[-1], fim=b)
+                    continue
+            pedacos.append(pedaco)
+        prontos += pedacos
+    return prontos
 
 
 def seguir_na_faixa(planos: list[Plano], cenas: list[Cena], amostras: dict[str, list[Amostra]], fonte: Fonte) -> list[Plano]:
