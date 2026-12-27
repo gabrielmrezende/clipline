@@ -1,6 +1,7 @@
 """Muda a aparência de um corte pronto: grava o `visual` no montagem.json e, quando o estilo novo divide ou escreve a
 legenda de outro jeito, gera as telas de novo, com as correções que a pessoa já fez."""
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from esteira import caminhos, config, nomes as nomes_certos
@@ -10,7 +11,7 @@ from esteira.cortar import TRABALHO, _com_enfase, ler_aprovados, pasta_do_corte
 from esteira.legenda import escrever_srt
 from esteira.modelos import Corte, Cue
 from esteira.painel.troca_trecho import cues_da_receita, cues_geradas, correcoes_da_legenda, reaplicar_correcoes
-from esteira.pedidos_visuais import juntar
+from esteira.pedidos_visuais import do_botao, juntar
 from esteira.receita import NOME_ARQUIVO, Receita, gravar_receita, ler_receita, visual_guardado
 from esteira.transcrever import ler_palavras
 
@@ -28,6 +29,14 @@ def descrever(visual: Visual, gancho: str) -> list[str]:
     if visual.gancho and gancho:
         return [*linhas, f"Gancho escrito na tela no começo: \"{gancho}\""]
     return [*linhas, "Gancho escrito na tela: " + ("ligado, mas sem texto" if visual.gancho else "desligado")]
+
+
+def dos_botoes(botoes: Sequence[str], guardado: dict) -> dict:
+    """O que uma sequência de botões muda no `visual` guardado, cada um a partir do que o anterior deixou."""
+    mudancas: dict = {}
+    for botao in botoes:
+        mudancas |= do_botao(botao, resolver(config.atual(), juntar(guardado, mudancas)))
+    return mudancas
 
 
 def problemas(dados) -> list[str]:
@@ -56,6 +65,14 @@ def _telas_novas(pasta: Path, corte: Corte, receita: Receita, visual: dict, vide
     return None if perdidas else _com_enfase(novas, trecho, receita.faixas, video, visual)
 
 
+def legenda_nova(pasta: Path, corte: Corte, receita: Receita, visual: dict, video: Path, nomes: list[str]) -> list[Cue]:
+    """As telas do corte com a aparência `visual`: as mesmas, ou divididas de novo quando o estilo pede."""
+    velho, novo = resolver(config.atual(), receita.visual), resolver(config.atual(), visual)
+    if (velho.quebra, velho.frase, velho.enfase) == (novo.quebra, novo.frase, novo.enfase):
+        return receita.legenda
+    return _telas_novas(pasta, corte, receita, visual, video, nomes) or receita.legenda
+
+
 def mudar(pasta: Path, corte: Corte, mudancas: dict, video: Path, nomes: list[str]) -> dict[Path, bytes]:
     """Grava a aparência nova. Devolve os arquivos como estavam, para `desfazer` se a montagem falhar."""
     trabalho = caminhos.garantir_escrita(pasta_do_corte(pasta, corte) / TRABALHO, base_extra=pasta)
@@ -65,11 +82,10 @@ def mudar(pasta: Path, corte: Corte, mudancas: dict, video: Path, nomes: list[st
     velho, novo = resolver(config.atual(), receita.visual), resolver(config.atual(), visual)
     if velho == novo and receita.visual.get("gancho_texto") == visual.get("gancho_texto"):
         raise ValueError("o corte já está assim")
-    if (velho.quebra, velho.frase, velho.enfase) != (novo.quebra, novo.frase, novo.enfase):
-        telas = _telas_novas(pasta, corte, receita, visual, video, nomes)
-        if telas:
-            receita.legenda = telas
-            escrever_srt(telas, trabalho / "legenda.srt")
+    telas = legenda_nova(pasta, corte, receita, visual, video, nomes)
+    if telas is not receita.legenda:
+        receita.legenda = telas
+        escrever_srt(telas, trabalho / "legenda.srt")
     receita.visual = visual
     gravar_receita(trabalho, receita)
     return antes

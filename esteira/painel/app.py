@@ -26,6 +26,7 @@ from esteira.painel.leitura import CaminhoProibido, NaoEncontrado
 from esteira.painel.fila import ARQUIVO as ARQUIVO_FILA
 from esteira.painel.fila import Fila
 from esteira.painel.rotas import _TRAVA_GRAVACAO, roteador
+from esteira.painel.rotas_aparencia import roteador as roteador_aparencia
 from esteira.painel.rotas_editor import roteador as roteador_editor
 from esteira.painel.rotas_fazer import preparar_estado
 from esteira.painel.rotas_fazer import roteador as roteador_fazer
@@ -165,6 +166,7 @@ def criar_app(
     app.include_router(roteador_editor)
     app.include_router(roteador_revisao)
     app.include_router(roteador_fazer)
+    app.include_router(roteador_aparencia)
     app.include_router(roteador_vigia)
 
     if estatico is not None and (Path(estatico) / "index.html").is_file():

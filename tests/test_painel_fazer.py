@@ -409,7 +409,7 @@ def test_escolher_a_capa_pelo_painel(tela, monkeypatch):
             return imagem.convert("RGB").getpixel((100, 100))
 
     monkeypatch.setattr(capa, "gerar", gerar)
-    assert cliente.get(_url("/cortes/1/capas")).json() == {"prontas": False, "escolhida": None, "capas": []}
+    assert cliente.get(_url("/cortes/1/capas")).json() == {"prontas": False, "mudou": False, "escolhida": None, "capas": []}
     assert cliente.put(_url("/cortes/1/capas"), json={"numero": 1}).status_code == 409  # nada separado ainda
     assert cliente.post(_url("/cortes/1/capas")).status_code == 422  # sem o corpo do clique, nada começa
     assert cliente.post(_url("/cortes/1/capas"), json={"confirmado": True}).status_code == 202
@@ -424,7 +424,8 @@ def test_escolher_a_capa_pelo_painel(tela, monkeypatch):
     assert cliente.put(_url("/cortes/1/capas"), json={"numero": None}).json()["escolhida"] is None
     assert cliente.get(_url("/cortes/1/capas/9.jpg")).status_code == 404
     (destino / "corte.mp4").write_bytes(b"outra montagem")
-    assert cliente.get(_url("/cortes/1/capas")).json()["prontas"] is False
+    depois = cliente.get(_url("/cortes/1/capas")).json()
+    assert depois["prontas"] is False and depois["mudou"] is True
 
 
 def test_capa_de_video_ilegivel_e_404(tela):

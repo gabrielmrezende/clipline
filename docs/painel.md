@@ -247,15 +247,27 @@ recarregar.
 ## Capa
 
 A lista de cortes mostra a capa que você escolheu ou, sem escolha, o melhor quadro que a esteira achou. As três opções de
-cada corte e a escolha estão na API, que a tela do corte usa:
+cada corte e a escolha estão na API:
 
 | Pedido | O que faz |
 |---|---|
 | `GET /api/episodios/{ep}/cortes/{n}/capas` | `{"prontas": true, "escolhida": 2, "capas": [{"numero": 1, "tempo": 12.4, "nota": 0.91, "rosto": true, "olhos": "parecem abertos", "imagem": "/api/..."}]}` |
+| o mesmo, com `"prontas": false` | ninguém separou os quadros ainda ou, com `"mudou": true`, o vídeo mudou depois deles |
 | `POST` no mesmo endereço, com `{"confirmado": true}` | separa os quadros, na fila (uns 10 segundos por corte) |
 | `PUT` no mesmo endereço, com `{"numero": 2}` | guarda a escolha; `{"numero": null}` desfaz |
 
 O que cada rede recebe está em [`publicacao.md`](publicacao.md#capa).
+
+## Aparência
+
+A API mostra como a abertura do corte fica em cada estilo antes de montar de novo. Quem desenha são as funções da
+montagem, num quadro parado dos primeiros segundos; o corte não muda. As telas ainda não usam estas rotas.
+
+| Pedido | O que faz |
+|---|---|
+| `GET /api/episodios/{ep}/cortes/{n}/aparencia` | o estilo em uso e os quatro estilos, cada um com o endereço da amostra, se é igual ao vídeo (`igual`) e os ajustes que ainda mudam algo (`pode`) |
+| o mesmo, com `?ajuste=legenda-maior&ajuste=sem-gancho` | os quatro estilos com esses ajustes, na ordem |
+| `POST /api/episodios/{ep}/cortes/{n}/refazer`, com `{"botoes": ["estilo-podcast", "legenda-maior"]}` | monta uma vez só com tudo o que foi escolhido |
 
 ## Publicar
 

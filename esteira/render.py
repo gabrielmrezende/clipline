@@ -261,19 +261,25 @@ def gancho_do_corte(receita: Receita, visual: Visual) -> str:
     return str(receita.visual.get("gancho_texto") or receita.gancho or "").strip()
 
 
+def rostos_ou_livre(rostos: list | None, dividida: bool) -> list | None:
+    """Sem o modelo de rosto (`rostos` None), o cartão só entra no quadro que deixa a faixa de cima livre."""
+    if rostos is not None:
+        return rostos
+    tela_cheia = getattr(config.atual(), "enquadramento_quadro", "faixa") != "faixa"
+    return None if dividida or tela_cheia else []
+
+
 def _cartao_do_gancho(
     texto: str, visual: Visual, segmentos: list[tuple[float, float, Plano]], quadro: list[str], entrada: list[str],
     temporaria: Path,
 ) -> gancho.Cartao | None:
-    """O cartão desenhado e com lugar marcado. Sem o modelo de rosto, só vale o quadro que deixa a faixa de cima livre."""
+    """O cartão desenhado e com lugar marcado."""
     duracao = sum(ate - de for de, ate, _ in segmentos)
     dividida = any(a < gancho.DURACAO for a, _ in intervalos_na_saida(segmentos))
     rostos = gancho.rostos_do_comeco(quadro, entrada, duracao)
+    rostos = rostos_ou_livre(rostos, dividida)
     if rostos is None:
-        tela_cheia = getattr(config.atual(), "enquadramento_quadro", "faixa") != "faixa"
-        if dividida or tela_cheia:
-            return None
-        rostos = []
+        return None
     temporaria.mkdir(exist_ok=True)
     return gancho.preparar(
         texto, visual, fala.idioma(), rostos, dividida, duracao, temporaria / "gancho.png")
