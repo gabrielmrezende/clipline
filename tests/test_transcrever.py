@@ -289,6 +289,7 @@ def test_cli_transcrever_escolhe_dispositivo_e_idioma(tmp_path, monkeypatch, cap
     from esteira import cli, config
 
     chamada = {}
+    (tmp_path / "episodio.json").write_text('{"video": "v.mp4"}', "utf-8")
     monkeypatch.setattr(cli, "criar_episodio", lambda video, quadro, numero, convidado: tmp_path)
     monkeypatch.setattr(cli, "carregar_glossario", lambda caminho: [])
     monkeypatch.setattr(config, "atual", lambda: config.Config(transcricao_idioma="en"))

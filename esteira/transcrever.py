@@ -8,6 +8,7 @@ from dataclasses import asdict, replace
 from difflib import SequenceMatcher
 from pathlib import Path
 
+from esteira import fala
 from esteira.modelos import Palavra
 
 MODOS = [
@@ -207,9 +208,9 @@ def _com_nomes(modelo, video: Path, idioma: str, lotes: tuple[int, ...], nomes: 
 
 def transcrever(
     video: Path, pasta: Path, nomes: list[str], criar_modelo=criar_whisper, forcar: bool = False,
-    modos: list[tuple[str, str, str]] | None = None, idioma: str = "pt", progresso: Callable[[float], None] | None = None,
+    modos: list[tuple[str, str, str]] | None = None, idioma: str = fala.AUTO, progresso: Callable[[float], None] | None = None,
 ) -> list[Palavra]:
-    """`modos`: o que `escolher_modos` devolve (sem ele, os de CUDA, como sempre); `idioma`: o código do Whisper;
+    """`modos`: o que `escolher_modos` devolve (sem ele, os de CUDA, como sempre); `idioma`: o código do Whisper ou "auto";
     `progresso`: recebe de 0 a 1 conforme o áudio é ouvido."""
     modos = modos or MODOS
     saida = Path(pasta) / "transcricao"
@@ -225,6 +226,9 @@ def transcrever(
         gc.collect()
         try:
             modelo = criar_modelo(modo)
+            if idioma == fala.AUTO:
+                idioma, certeza = fala.descobrir(modelo, video)
+                fala.guardar(pasta, idioma, certeza)
             blocos = _escutar(modelo, video, idioma, LOTES[modo[1]], progresso)
             break
         except (RuntimeError, MemoryError) as erro:

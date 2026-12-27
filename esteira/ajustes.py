@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from esteira import autoria, caminhos, config, julgamento
+from esteira import autoria, caminhos, config, fala, julgamento
 from esteira.agente import ErroAgente
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.falantes import palavras_do_intervalo
@@ -121,6 +121,7 @@ def _estado_do_corte(pasta: Path, corte: Corte) -> str:
     return "\n".join(partes) + f"\n\nFala, com os segundos do episódio entre colchetes:\n{fala}"
 
 
+@fala.no_idioma_do_episodio
 def pergunta_ajuste(pasta: Path, corte: Corte, pedido: str, contexto: Path | None = None) -> Pergunta:
     minimo, maximo = config.atual().duracao_minima, config.atual().duracao_maxima
     tarefa = f"""O dono do canal viu o corte pronto e pediu, com as palavras dele:

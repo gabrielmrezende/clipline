@@ -44,7 +44,7 @@ class Canal:
     duracao_maxima: float = DURACAO_MAXIMA
     prefixo: str = ""  # credenciais; vazio: tirado do nome
     pastas: dict[str, str] = field(default_factory=lambda: dict(caminhos.PASTAS_PADRAO))
-    idioma: str = "pt"  # o que se fala nos vídeos
+    idioma: str = "auto"  # o que se fala nos vídeos
 
 
 @dataclass
@@ -89,8 +89,8 @@ def conferir(canal: Canal) -> list[str]:
         problemas.append("o nome do canal não pode ser vazio")
     if not re.fullmatch(r"@[^\s@]+", canal.arroba):
         problemas.append(f"arroba inválida: {canal.arroba!r} (use algo como @meucanal)")
-    if not re.fullmatch(r"[a-z]{2,3}", canal.idioma):
-        problemas.append(f"idioma inválido: {canal.idioma!r} (use o código, como pt, en ou es)")
+    if not re.fullmatch(r"auto|[a-z]{2,3}", canal.idioma):
+        problemas.append(f"idioma inválido: {canal.idioma!r} (use auto ou o código, como pt, en ou es)")
     if not 0 < canal.duracao_minima < canal.duracao_maxima:
         problemas.append("a duração mínima precisa ser positiva e menor que a máxima")
     for chave, nome in canal.pastas.items():
@@ -295,13 +295,13 @@ def montar_canal(args, raiz: Path, perguntar: Perguntar | None) -> Canal:
                  duracao_minima=DURACAO_MINIMA if minima is None else float(minima),
                  duracao_maxima=DURACAO_MAXIMA if maxima is None else float(maxima),
                  prefixo=(args.prefixo_credenciais or "").strip(), pastas=nomes_das_pastas(args),
-                 idioma=(args.idioma or (perguntar("Idioma dos vídeos (pt, en, es...)", "pt") if perguntar else "pt")).lower())
+                 idioma=(args.idioma or (perguntar("Idioma dos vídeos (auto descobre sozinho; ou pt, en, es...)", "auto") if perguntar else "auto")).lower())
 
 
 def modelo_de_contexto(exemplo: Path, idioma: str) -> Path:
     """As regras de exemplo no idioma do canal: em inglês para quem não é de português nem de espanhol."""
     ingles = exemplo.with_name(f"{exemplo.name}.en")
-    return exemplo if idioma in ("pt", "es") or not ingles.is_dir() else ingles
+    return exemplo if idioma in ("auto", "pt", "es") or not ingles.is_dir() else ingles
 
 
 def nomes_das_pastas(args) -> dict[str, str]:
@@ -395,7 +395,7 @@ def registrar(comandos) -> None:
     c.add_argument("--canal", help="nome do canal")
     c.add_argument("--arroba", help="arroba nas redes, como @meucanal")
     c.add_argument("--perfil-tiktok", help="endereço do perfil no TikTok")
-    c.add_argument("--idioma", help="código do idioma falado nos vídeos: pt, en, es... (padrão pt)")
+    c.add_argument("--idioma", help="idioma falado nos vídeos: pt, en, es... (padrão auto: descobre em cada episódio)")
     c.add_argument("--duracao-minima", type=float, help="segundos (padrão 60)")
     c.add_argument("--duracao-maxima", type=float, help="segundos (padrão 120)")
     for chave, nome in caminhos.PASTAS_PADRAO.items():

@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
-from esteira import config
+from esteira import fala
 from esteira.caminhos import MUSICAS, gravar_atomico
 from esteira.midia import duracao_audio, executar_ffmpeg
 from esteira.modelos import Corte
@@ -122,7 +122,7 @@ def ler_catalogo(pasta: Path, idioma: str | None = None) -> list[Faixa]:
     if not arquivo.exists():
         return []
     faixas = [Faixa(**item) for item in json.loads(arquivo.read_text("utf-8"))]
-    idioma = idioma or config.atual().transcricao_idioma
+    idioma = idioma or fala.idioma()
     return [replace(f, credito=credito(f.titulo, idioma)) if f.credito == credito(f.titulo) else f for f in faixas]
 
 

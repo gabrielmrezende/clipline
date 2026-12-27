@@ -62,9 +62,14 @@ O `doctor` já mostra a GPU como aviso, não como falta.
 
 ## Idioma do canal
 
+O padrão é descobrir. Em cada episódio, o Whisper ouve cinco trechos de 30 segundos, espalhados do começo ao fim, e soma o
+que achou em todos: uma vinheta ou uma citação em outra língua não decide sozinha. A resposta fica em
+`transcricao/idioma.json`, com a certeza de 0 a 1, e vale para a legenda, a limpeza, os títulos e os textos. Errou? Escreva o
+idioma no `clipline.toml` e transcreva de novo:
+
 ```toml
 [transcricao]
-idioma = "es"   # código do Whisper: "pt" (padrão), "en", "es"...
+idioma = "es"   # "auto" (padrão) ou o código do Whisper: "pt", "en", "es", "fr"...
 ```
 
 O código vai para o Whisper e escolhe as listas que dependem do idioma, em `esteira/idiomas.py`:

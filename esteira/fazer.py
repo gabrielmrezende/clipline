@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from esteira import autoria, caminhos, config, diagnostico, entrada, julgamento, motor as motores
+from esteira import autoria, caminhos, config, diagnostico, entrada, fala, julgamento, motor as motores
 from esteira.agente import ErroAgente
 from esteira.conferencia import Relatorio
 from esteira.consertos import conferir_e_consertar
@@ -480,7 +480,8 @@ def _em_lote(r: Rodada, tarefas: list[tuple[Corte, Callable[[], None]]], perda: 
     """Faz as perguntas de vários cortes, algumas ao mesmo tempo. A falha de um não para os outros."""
     def uma(tarefa: tuple[Corte, Callable[[], None]]) -> Exception | None:
         try:
-            tarefa[1]()
+            with fala.no_episodio(r.pasta):  # cada tarefa roda numa thread sua
+                tarefa[1]()
         except (Pendente, *ERROS_DE_UM_CORTE) as erro:
             return erro
         return None

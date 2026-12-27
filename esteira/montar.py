@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from esteira import caminhos, config
+from esteira import caminhos, config, fala
 from esteira.cartao import gerar_sobreposicao
 from esteira.cortar import (
     CORTE_MP4,
@@ -77,6 +77,7 @@ def _alertas_gravados(destino: Path) -> tuple[list[str], list[str] | None]:
         return [], None
 
 
+@fala.no_idioma_do_episodio
 def montar_episodio(
     pasta: Path,
     numeros: set[int] | None = None,

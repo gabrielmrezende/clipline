@@ -40,9 +40,9 @@ def test_idioma_e_licencas(tmp_path):
     assert (c.transcricao_idioma, c.imagens_licencas) == ("es", ("cc0", "cc-by"))
 
 
-def test_padrao_de_idioma_e_licencas_e_o_de_sempre(tmp_path):
+def test_padrao_de_idioma_e_licencas(tmp_path):
     c = config.ler(tmp_path / "nao-existe.toml")
-    assert c.transcricao_idioma == "pt"
+    assert c.transcricao_idioma == "auto"  # num canal em português a descoberta dá "pt", como sempre foi
     assert c.imagens_licencas == ("cc0", "dominio-publico", "cc-by", "cc-by-sa")
 
 

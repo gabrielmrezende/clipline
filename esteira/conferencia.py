@@ -20,7 +20,7 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
-from esteira import caminhos, config, idiomas
+from esteira import caminhos, config, fala, idiomas
 from esteira.caminhos import FONTES
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.dividida import intervalos_na_saida
@@ -453,7 +453,7 @@ def _ouvir(video: Path, duracao: float, com_tempos: bool = False) -> list | None
         executar_ffmpeg(["-t", f"{duracao:.3f}", "-i", str(video), "-vn", "-ac", "1", "-ar", "16000", str(audio)])
         nomes = carregar_glossario(glossario) if glossario.is_file() else []
         palavras = transcrever(audio, Path(pasta), nomes, _whisper, modos=escolher_modos("auto"),
-                               idioma=config.atual().transcricao_idioma)
+                               idioma=fala.idioma())
     return palavras if com_tempos else [p.texto for p in palavras]
 
 
@@ -484,6 +484,7 @@ def _registro(destino: Path) -> list[dict]:
     return [i for i in imagens or [] if isinstance(i, dict)]
 
 
+@fala.no_idioma_do_episodio
 def conferir_corte(
     pasta: Path, numero: int, rostos: Callable[[Path, float], list | None] | None = _rostos,
     ouvir: Callable[[Path, float], list[str] | None] | None = _ouvir, agora: Callable[[], datetime] = datetime.now,
@@ -537,7 +538,7 @@ def conferir_corte(
     _isolado(itens, "legenda", lambda: julgar_legenda(visiveis, divididos, caixas, ajustes.legenda_altura))
     _isolado(itens, "pontas", lambda: julgar_pontas(ler_palavras(pasta), corte))
     _isolado(itens, "palavras", das_palavras)
-    _isolado(itens, "gancho", lambda: julgar_gancho(receita.legenda, ajustes.transcricao_idioma))
+    _isolado(itens, "gancho", lambda: julgar_gancho(receita.legenda, fala.idioma()))
     _isolado(itens, "ritmo", lambda: julgar_ritmo(receita, cobertos, _maior_plano_do_canal()))
     _isolado(itens, "creditos", dos_creditos)
     trabalho = caminhos.garantir_escrita(destino / TRABALHO, base_extra=pasta)

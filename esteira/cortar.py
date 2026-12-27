@@ -5,6 +5,7 @@ from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 
+from esteira import fala
 from esteira.caminhos import CONTEXTO, ENCERRAMENTOS, MUSICAS, gravar_atomico
 from esteira.enquadrar import _mmss
 from esteira.episodio import slug
@@ -159,6 +160,7 @@ def _tem_som(medir: MedirSilencio | None, video: Path, corte: Corte, vozes) -> t
     return tem_som_pelos_silencios(intervalos, dentro), None
 
 
+@fala.no_idioma_do_episodio
 def preparar_episodio(
     pasta: Path,
     numeros: set[int] | None = None,

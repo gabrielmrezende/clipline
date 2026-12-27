@@ -4,7 +4,7 @@ import unicodedata
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from esteira import config, idiomas
+from esteira import fala, idiomas
 from esteira.receita import TOLERANCIA
 from esteira.caminhos import gravar_atomico
 
@@ -105,7 +105,7 @@ def _pessoa_citada(prompt: str, pessoas: list[str], cargos: tuple[str, ...] | No
     É uma lista, não um classificador: pega o óbvio. Descrição que identifica alguém sem nome nem cargo passa,
     e por isso o dono aprova cada prompt no painel antes de gerar. Sem `cargos`, os do idioma do canal."""
     if cargos is None:
-        cargos = idiomas.cargos(config.atual().transcricao_idioma)
+        cargos = idiomas.cargos(fala.idioma())
     texto = _normalizar(prompt)
     for pessoa in pessoas:
         nome = _normalizar(pessoa)

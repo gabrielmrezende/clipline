@@ -2,7 +2,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from esteira import config, idiomas
+from esteira import config, fala, idiomas
 from esteira.caminhos import FONTES, LOGO
 from esteira.midia import ErroMidia
 
@@ -17,7 +17,7 @@ ARQUIVO_FONTE = FONTES / "Montserrat-Bold.ttf"
 
 
 def linha_fonte(veiculo: str, data: str, idioma: str | None = None) -> str:
-    idioma = idioma or config.atual().transcricao_idioma
+    idioma = idioma or fala.idioma()
     return f"{idiomas.texto_fixo(idioma, 'fonte')}: {veiculo}, {data}"
 
 
@@ -60,7 +60,7 @@ def gerar_sobreposicao(saida: Path) -> Path:
         altura_da_logo = logo.height + 30
     if arroba:  # sem arroba no clipline.toml, só a logo
         desenho = ImageDraw.Draw(imagem)
-        siga = idiomas.texto_fixo(config.atual().transcricao_idioma, "siga") + " "
+        siga = idiomas.texto_fixo(fala.idioma(), "siga") + " "
         for tamanho in range(66, 29, -4):  # arroba comprida encolhe para caber
             fonte = ImageFont.truetype(str(ARQUIVO_FONTE), tamanho)
             largura = fonte.getlength(siga + arroba)

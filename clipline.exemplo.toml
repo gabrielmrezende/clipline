@@ -26,7 +26,7 @@ categoria = "22"
 limite_shorts = 180
 
 [transcricao]
-idioma = "pt"                      # código do Whisper ("pt", "en", "es"...); escolhe também as listas da limpeza
+idioma = "auto"                    # descobre em cada episódio, ou um código ("pt", "en", "es"...); escolhe as listas da limpeza
                                    # e do filtro de pessoa real (docs/entrada-e-idiomas.md)
 
 [imagens]

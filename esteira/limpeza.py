@@ -1,7 +1,7 @@
 import re
 from collections.abc import Callable
 
-from esteira import config, idiomas
+from esteira import config, fala, idiomas
 from esteira.modelos import Edicao, Palavra
 
 PAUSA_LONGA = 0.5
@@ -61,7 +61,7 @@ def planejar_limpeza(
     """Faixas mantidas e edições. Com `tem_som`, uma pausa só é cortada se o áudio confirmar o silêncio.
 
     `idioma` escolhe as hesitações e as repetições protegidas (sem ele, o `[transcricao] idioma` do clipline.toml)."""
-    idioma = idioma or config.atual().transcricao_idioma
+    idioma = idioma or fala.idioma()
     hesitacoes, protegidas = idiomas.hesitacoes(idioma), idiomas.protegidas(idioma)
     trecho = [p for p in palavras if p.inicio >= inicio - 0.01 and p.fim <= fim + 0.01]
     edicoes: list[Edicao] = []

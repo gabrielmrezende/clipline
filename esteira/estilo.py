@@ -22,7 +22,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
-from esteira import caminhos, config, idiomas
+from esteira import caminhos, config, fala, idiomas
 from esteira.conferencia import JANELA_DO_GANCHO, _ouvir, _rostos, medir_som
 from esteira.entrada import AVISO_DIREITOS, ErroEntrada, _criar_ydl, _texto, baixar, canal_autorizado, ja_baixado, ler_origem
 from esteira.legenda import _chave
@@ -210,7 +210,7 @@ def medir(video: Path, publicado: Publicado | None = None, rostos=_rostos, ouvir
         legenda = medir_legenda(_quadros(video, total, Path(pasta)))
     extra = {**legenda, **medir_rostos(rostos(video, total) if rostos else None, total)}
     if ouvir:
-        extra |= medir_fala(ouvir(video, total), total, config.atual().transcricao_idioma)
+        extra |= medir_fala(ouvir(video, total), total, fala.idioma())
     p = publicado or Publicado(video.stem)
     return Medidas(
         nome=p.id or video.stem, titulo=p.titulo, visualizacoes=p.visualizacoes, url=p.url, duracao=round(total, 1),

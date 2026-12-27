@@ -40,7 +40,7 @@ O que não vier por flag é perguntado no terminal, com o padrão entre colchete
 | `--canal` | Nome do canal | O nome da pasta |
 | `--arroba` | Arroba nas redes (o `@` é acrescentado se faltar) | Tirada do nome |
 | `--perfil-tiktok` | Endereço do perfil no TikTok | `https://www.tiktok.com/<arroba>` |
-| `--idioma` | O que se fala nos vídeos: `pt`, `en`, `es`... Os textos dos posts saem nele também | `pt` |
+| `--idioma` | O que se fala nos vídeos: `auto` descobre em cada episódio; ou `pt`, `en`, `es`... Os textos dos posts saem nele também | `auto` |
 | `--duracao-minima`, `--duracao-maxima` | Faixa de duração dos cortes, em segundos | 60 e 120 |
 | `--contexto`, `--programas`, `--cortes`, `--identidade` | Nome de cada pasta, relativo à pasta do canal | Os de sempre |
 | `--prefixo-credenciais` | Prefixo no Gerenciador de Credenciais | Tirado do nome (`Meu Canal` vira `meu-canal`) |

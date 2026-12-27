@@ -58,7 +58,7 @@ class Config:
     enquadramento_tela_dividida: bool = False
     extras: dict = field(default_factory=dict, compare=False)
     # Entrada e idiomas (docs/entrada-e-idiomas.md)
-    transcricao_idioma: str = "pt"  # código do Whisper; também escolhe as listas de esteira/idiomas.py
+    transcricao_idioma: str = "auto"  # ou um código do Whisper; também escolhe as listas de esteira/idiomas.py (ver fala.py)
     imagens_licencas: tuple = LICENCAS_WIKIMEDIA  # licenças aceitas na busca de fotos do Wikimedia
     # Automático ([automatico], docs/automatico.md): o que o dono autoriza de uma vez para o `clipline fazer`.
     # Tudo desligado sem a seção: nada é baixado nem gasto sem um clique.
@@ -152,7 +152,7 @@ def ler(caminho: Path = ARQUIVO) -> Config:
 
 
 def _validar_entrada_e_idiomas(config: Config) -> None:
-    if not re.fullmatch(r"[a-z]{2,3}", config.transcricao_idioma):
+    if not re.fullmatch(r"auto|[a-z]{2,3}", config.transcricao_idioma):
         raise ErroConfig('clipline.toml: [transcricao] idioma deve ser um código do Whisper, como "pt", "en" ou "es"')
     if not config.imagens_licencas or any(nome not in LICENCAS_WIKIMEDIA for nome in config.imagens_licencas):
         validas = ", ".join(LICENCAS_WIKIMEDIA)
