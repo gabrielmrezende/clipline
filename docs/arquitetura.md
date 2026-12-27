@@ -292,6 +292,7 @@ flowchart TB
 | `julgamento.py` | As perguntas do `clipline fazer` e a conferência das respostas. |
 | `leitura.py` | O que se vê e se ouve em cada corte: cortes de câmera, rostos, bocas e silêncios. E, disso, quem fala em cada momento. |
 | `mcp_base.py` | O que todas as ferramentas do servidor MCP usam: o aviso de dado de terceiros, o erro que vira frase e a trava. |
+| `mcp_estudio.py` | As ferramentas do Estúdio no servidor MCP: `tipos_de_video`, `criar_video`, `mudar_video`, `ver_video` e `exportar_video`. |
 | `mcp_producao.py` | As ferramentas do servidor MCP que levam um vídeo até os cortes prontos: `fazer`, `andamento`, `ler_pergunta`, `responder`, `refazer` e `ver_corte`. |
 | `mcp_servidor.py` | Servidor MCP (`clipline mcp`, stdio): a esteira como ferramentas tipadas para o agente, no lugar do shell. |
 | `motor.py` | Quem faz o julgamento (escolher trechos, imagens e textos) no `clipline fazer`. |
@@ -310,6 +311,7 @@ flowchart TB
 | `triagem.py` | O que sobra das fotos antes de alguém olhar: sem logotipo, mapa e documento, sem repetida, as melhores na frente. |
 | `vigia.py` | `clipline vigiar`: olha os canais liberados, acha o episódio novo e roda o mesmo caminho do `fazer`, um por vez. |
 | `vigia_comandos.py` | `clipline vigiar` (uma rodada agora, ou ligar e desligar a tarefa que roda sozinha de hora em hora) e `clipline aviso`. |
+| `estudio_comandos.py` | `skills` e `criar`: o Clipline Estúdio pelo terminal. O pacote `estudio/` está em [`estudio.md`](estudio.md) |
 
 ---
 

@@ -1,0 +1,394 @@
+/* Ajustar: o monitor com o tocador embaixo. */
+.mesa > .palco {
+  --pe: 3.75rem;
+}
+.tocador {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0 1rem;
+}
+.tocador button:not(.amarelo) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--monitor-texto);
+}
+.tocador button:not(.amarelo):hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+.tocador .tocador-tocar {
+  width: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+.tocador-tempo {
+  color: var(--monitor-suave);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tocador-tempo b {
+  color: #ffffff;
+  font-weight: 650;
+}
+.tocador-aviso {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0 0 0 auto;
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+.tocador-aviso span {
+  color: #c7d1e8;
+  text-align: right;
+  text-wrap: balance;
+}
+.tocador .amarelo {
+  flex: none;
+  min-height: 40px;
+}
+.projeto .tocador-agulha {
+  position: absolute;
+  inset: -12px 0 auto;
+  height: 24px;
+  min-height: 0;
+  accent-color: var(--momento);
+}
+@media (min-width: 760px) {
+  /* A fita faz este papel para o mouse; aqui ela só aparece para quem chega pelo teclado. */
+  .projeto .tocador-agulha:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+.caixa-no-video {
+  position: absolute;
+  z-index: 2;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  outline: 1.5px dashed rgba(255, 255, 255, 0.9);
+  outline-offset: 0;
+  box-shadow: 0 0 0 1.5px rgba(10, 18, 38, 0.55);
+  cursor: move;
+  touch-action: none;
+}
+.caixa-no-video:active:not(:disabled) {
+  transform: none;
+}
+.caixa-no-video:is(:focus-visible, [data-andando]) {
+  outline: 2px solid var(--momento);
+}
+/* No meio da tela, a guia. */
+.caixa-no-video[data-no-meio]::after {
+  content: "";
+  position: absolute;
+  top: -100vh;
+  bottom: -100vh;
+  left: calc(50% - 0.5px);
+  width: 1px;
+  background: var(--momento);
+}
+.palco-quadro:has(.caixa-no-video[data-andando]) {
+  overflow: hidden;
+}
+
+/* ---------- A folha: as escolhas ou os campos do item ---------- */
+.campos-do-item,
+.escolhas {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+.campos-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.campos-topo h2 span {
+  margin-left: 0.35rem;
+  color: var(--grafite);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.motivo {
+  display: block;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.motivo p {
+  margin: 0;
+  text-wrap: pretty;
+}
+.motivo blockquote {
+  margin: 0.2rem 0 0;
+  color: var(--grafite);
+}
+.motivo blockquote::before {
+  content: "“";
+}
+.motivo blockquote::after {
+  content: "”";
+}
+.campos-do-item > .motivo {
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--raio);
+  background: var(--nevoa);
+}
+.controle-volume {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.5rem;
+}
+.controle-volume .so-icone {
+  border-color: transparent;
+  background: transparent;
+}
+.escolhas h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+.escolhas .lateral-nota {
+  margin-top: -0.75rem;
+}
+.avisos {
+  padding: 0.75rem 1rem;
+  border-radius: var(--raio);
+  background: var(--alerta-fundo);
+  color: var(--alerta);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.avisos h3 {
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+}
+.avisos ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.25rem 0 0;
+  padding-left: 1.1rem;
+}
+.avisos button {
+  margin-top: 0.5rem;
+}
+.decisoes {
+  margin: 0 -0.6rem;
+  padding: 0;
+  list-style: none;
+}
+.decisoes button {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  align-items: baseline;
+  justify-content: stretch;
+  gap: 0 0.5rem;
+  width: 100%;
+  padding: 0.6rem;
+  border: 0;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+}
+.decisoes button:hover:not(:disabled) {
+  background: var(--nevoa);
+  color: var(--tinta);
+}
+.decisoes button:active:not(:disabled) {
+  transform: none;
+}
+.decisao-tempo {
+  grid-row: 1 / span 2;
+  color: var(--azul-texto);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.decisao-tipo {
+  color: var(--grafite);
+  font-size: 0.875rem;
+}
+.escolhas > .discreto {
+  justify-self: start;
+  margin: -0.5rem 0 0 -0.6rem;
+}
+.creditos {
+  padding-top: 1rem;
+  border-top: 1px solid var(--linha);
+}
+.creditos pre {
+  margin: 0.4rem 0 0.75rem;
+  color: var(--grafite);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.creditos [role="status"] {
+  margin-left: 0.6rem;
+  color: var(--ok);
+  font-size: 0.875rem;
+}
+.voltas {
+  display: flex;
+  gap: 0.25rem;
+  margin-left: -0.5rem;
+}
+.voltas .so-icone {
+  border-color: transparent;
+  background: transparent;
+}
+.voltas .so-icone:hover:not(:disabled) {
+  background: var(--nevoa);
+}
+
+/* ---------- No celular: as partes em lista ---------- */
+@media (max-width: 759px) {
+  .mesa > .palco {
+    --pe: 3.5rem;
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    height: 44svh;
+  }
+  .tocador {
+    min-height: 3.5rem;
+    padding: 0 0.5rem;
+  }
+  .tocador .amarelo {
+    min-height: 44px;
+  }
+  /* Não cabe: o botão já diz o que fazer, e o leitor de tela continua ouvindo a frase. */
+  .tocador-aviso span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+.partes {
+  margin-bottom: 1.75rem;
+}
+.partes-quais {
+  display: flex;
+  gap: 0.35rem;
+  overflow-x: auto;
+  min-width: 0;
+  margin: -0.25rem -1.25rem 0.5rem;
+  padding: 0.25rem 1.25rem;
+  border: 0;
+  scrollbar-width: none;
+}
+.partes-quais label {
+  position: relative;
+  flex: none;
+  cursor: pointer;
+}
+.partes-quais span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  background: var(--nevoa);
+  color: var(--grafite);
+}
+.partes-quais small {
+  font-size: 0.875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.partes-quais input:checked + span {
+  background: var(--tinta);
+  color: var(--papel);
+}
+.partes-quais input:focus-visible + span {
+  outline: 2px solid var(--azul);
+  outline-offset: 2px;
+}
+.partes ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.partes li {
+  border-bottom: 1px solid var(--linha);
+  scroll-margin-top: 44svh;
+}
+.parte {
+  justify-content: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 56px;
+  padding: 0.35rem 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+.parte:active:not(:disabled) {
+  transform: none;
+}
+.parte-foto {
+  flex: none;
+  width: 2.5rem;
+  height: 2.75rem;
+  border-radius: 6px;
+}
+.parte-tempo {
+  flex: none;
+  min-width: 2.9rem;
+  color: var(--grafite);
+  font-size: 0.875rem;
+}
+.parte-nome {
+  flex: 1;
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 1rem;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+li[data-agora] > .parte .parte-tempo {
+  color: var(--azul-texto);
+  font-weight: 700;
+}
+li[data-aberto] > .parte .parte-nome {
+  font-weight: 700;
+}
+.parte-aberta {
+  display: grid;
+  gap: 1rem;
+  padding: 0.25rem 0 1.5rem;
+}
+.parte-aberta .campos-topo {
+  display: none;
+}
+.parte-acoes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.item-seu {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--azul);
+}

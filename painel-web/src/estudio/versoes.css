@@ -1,0 +1,183 @@
+/* Comparar: as versões lado a lado no monitor. */
+.comparar {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.comparar-topo {
+  display: grid;
+  gap: 1rem 3rem;
+  padding: 1.25rem;
+}
+.comparar-topo h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.comparar-topo p {
+  max-width: 52ch;
+  margin: 0.35rem 0 0;
+  color: var(--grafite);
+  text-wrap: pretty;
+}
+.comparar fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.comparar legend {
+  padding: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+.comparar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.comparar input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+}
+.comparar label:has(input:disabled) {
+  color: var(--grafite);
+  opacity: 0.6;
+}
+.comparar-pedir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 0.25rem;
+}
+.comparar-pedir span {
+  color: var(--grafite);
+  font-size: 0.875rem;
+}
+.comparar-palco {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  min-height: 24rem;
+  padding: 1.25rem;
+  background: var(--monitor);
+  color: var(--monitor-texto);
+}
+.comparar-palco > .obra {
+  border-radius: 0;
+}
+.comparar-palco button:not(.amarelo) {
+  border-color: var(--monitor-linha);
+  background: transparent;
+  color: var(--monitor-texto);
+}
+.comparar-palco button:not(.amarelo):hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+.comparar-palco ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.5rem 2rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.comparar-palco li {
+  display: grid;
+  align-content: start;
+  width: min(calc((100% - 2rem * (var(--quantas) - 1)) / var(--quantas)), max(10rem, calc(var(--altura, 60svh) * var(--proporcao))));
+}
+.versao-lugar {
+  display: grid;
+  place-items: center;
+  aspect-ratio: var(--proporcao);
+  padding: 1.25rem;
+  border-radius: 6px;
+  outline: 2px dashed rgba(143, 155, 183, 0.5);
+  outline-offset: -2px;
+  color: #b4c0da;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+}
+.comparar-palco video {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--proporcao);
+  border-radius: 6px;
+  background: #000000;
+}
+.versao-pe {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 3rem;
+}
+.versao-pe h3 {
+  margin: 0;
+  color: #ffffff;
+}
+.comparar-palco .versao-pe .so-icone {
+  border-color: transparent;
+}
+.comparar-palco .versao-pe .so-icone[aria-pressed="true"] {
+  color: var(--momento);
+}
+.versao-atual {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  margin: 0;
+  color: #8fe3bf;
+  font-size: 0.9375rem;
+}
+@media (min-width: 900px) {
+  .comparar-topo {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+}
+@media (min-width: 1100px) {
+  .comparar {
+    overflow-y: auto;
+  }
+  .comparar-palco {
+    --altura: calc(100dvh - 26rem);
+  }
+}
+@media (max-width: 519px) {
+  /* Uma do lado da outra também no celular: a comparação é essa. */
+  .comparar-palco ul {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    width: calc(100% + 2.5rem);
+    margin: 0 -1.25rem;
+    padding: 0 1.25rem;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+  }
+  .comparar-palco li {
+    flex: 0 0 min(62vw, calc(60svh * var(--proporcao)));
+    width: auto;
+    scroll-snap-align: center;
+  }
+}

@@ -8,7 +8,8 @@ import time
 from pathlib import Path
 
 from esteira.argumentos import SemAbreviar
-from esteira import agente, canal, caminhos, certeza, config, contrato, diagnostico, entrada, falantes, preparar, vigia_comandos
+from esteira import agente, canal, caminhos, certeza, config, contrato, diagnostico, entrada, estudio_comandos, falantes, preparar
+from esteira import vigia_comandos
 
 from esteira.aparencia import ESTILOS
 from esteira.caminhos import CONTEXTO, CORTES, MUSICAS, EscritaProibida, garantir_escrita
@@ -998,6 +999,7 @@ def criar_parser() -> argparse.ArgumentParser:
     publicar.registrar(comandos)
     canal.registrar(comandos)
     vigia_comandos.registrar(comandos)
+    estudio_comandos.registrar(comandos)
     _registrar_agente(comandos)
     return parser
 

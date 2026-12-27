@@ -15,6 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from esteira import config, render, versao_anterior, wikimedia
 from esteira import rede as modulo_rede
 from esteira.caminhos import CONTEXTO, MUSICAS, EscritaProibida
+from esteira.estudio import projeto as projetos
 from esteira.fuso import ErroFuso
 from esteira.imagens_ia import chaves
 from esteira.imagens_ia import config as config_imagens
@@ -26,8 +27,10 @@ from esteira.painel.leitura import CaminhoProibido, NaoEncontrado
 from esteira.painel.fila import ARQUIVO as ARQUIVO_FILA
 from esteira.painel.fila import Fila
 from esteira.painel.rotas import _TRAVA_GRAVACAO, roteador
+from esteira.painel.estudio import Trabalhos
 from esteira.painel.rotas_aparencia import roteador as roteador_aparencia
 from esteira.painel.rotas_editor import roteador as roteador_editor
+from esteira.painel.rotas_estudio import roteador as roteador_estudio
 from esteira.painel.rotas_fazer import preparar_estado
 from esteira.painel.rotas_fazer import roteador as roteador_fazer
 from esteira.painel.rotas_imagens import roteador as roteador_imagens
@@ -86,6 +89,7 @@ def criar_app(
     tem_chave: Callable[[str], bool] = chaves.tem_chave,
     config_ia: Path = config_imagens.ARQUIVO,
     fazer: dict | None = None,
+    estudio: Trabalhos | None = None,
 ) -> FastAPI:
     for corte in versao_anterior.recuperar_todos(cortes):  # antes das trocas: a cópia inteira já as desfaz
         print(f"Conserto interrompido desfeito: {corte}")
@@ -105,6 +109,7 @@ def criar_app(
         if app.state.producao.ativo():
             print("Parando os cortes em andamento. O que já ficou pronto está guardado: o painel continua de onde parou.")
         await asyncio.to_thread(app.state.producao.fechar)
+        await asyncio.to_thread(app.state.estudio.fechar)
         await asyncio.to_thread(app.state.fila.parar, ESPERA_AO_DESLIGAR)
 
     app = FastAPI(title="Painel de revisão", docs_url=None, redoc_url=None, openapi_url=None, lifespan=_vida)
@@ -134,6 +139,7 @@ def criar_app(
         ), arquivo=app.state.cortes / ARQUIVO_FILA, base=app.state.cortes)
     app.state.fila = fila
     preparar_estado(app, app.state.cortes, **(fazer or {}))
+    app.state.estudio = estudio or Trabalhos(projetos.base)
     if rede:
         if cofre is None:
             raise ValueError("O painel na rede precisa de um cofre para o código de acesso.")
@@ -176,6 +182,7 @@ def criar_app(
     app.include_router(roteador_quadro)
     app.include_router(roteador_pacote)
     app.include_router(roteador_vigia)
+    app.include_router(roteador_estudio)
 
     if estatico is not None and (Path(estatico) / "index.html").is_file():
         _servir_estatico(app, Path(estatico).resolve())

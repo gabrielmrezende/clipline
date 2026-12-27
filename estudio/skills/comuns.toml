@@ -1,0 +1,106 @@
+# Ajustes usados por mais de uma Skill. Uma Skill os pede em `comuns` e pode mudar o padrão, os limites ou o texto.
+
+[parametros.duracao_maxima]
+tipo = "numero"
+minimo = 5
+maximo = 600
+padrao = 60
+passo = 5
+unidade = "s"
+grupo = "ritmo"
+nome = { pt = "Duração máxima", en = "Longest length" }
+ajuda = { pt = "O vídeo termina antes, no fim de uma frase.", en = "The video ends before this, at the end of a sentence." }
+
+[parametros.legenda]
+tipo = "escolha"
+padrao = "impacto"
+grupo = "texto"
+nome = { pt = "Legenda", en = "Captions" }
+opcoes = [
+  { id = "impacto", nome = { pt = "Impacto", en = "Impact" } },
+  { id = "caixa", nome = { pt = "Caixa que segue a palavra", en = "Box that follows the word" } },
+  { id = "limpo", nome = { pt = "Discreta", en = "Clean" } },
+  { id = "faixa", nome = { pt = "Faixa escura", en = "Dark strip" } },
+  { id = "nenhuma", nome = { pt = "Sem legenda", en = "No captions" } },
+]
+
+[parametros.legenda_modo]
+tipo = "escolha"
+padrao = "acesa"
+grupo = "texto"
+nome = { pt = "Como a legenda anda", en = "How captions move" }
+opcoes = [
+  { id = "acesa", nome = { pt = "Acende a palavra falada", en = "Lights the spoken word" } },
+  { id = "uma_a_uma", nome = { pt = "Uma palavra por vez", en = "One word at a time" } },
+  { id = "acumular", nome = { pt = "As palavras vão chegando", en = "Words pile up" } },
+  { id = "karaoke", nome = { pt = "Karaokê", en = "Karaoke" } },
+  { id = "fixo", nome = { pt = "Parada", en = "Still" } },
+]
+
+[parametros.palavras_por_tela]
+tipo = "numero"
+minimo = 1
+maximo = 8
+padrao = 4
+grupo = "texto"
+nome = { pt = "Palavras por tela", en = "Words per screen" }
+
+[parametros.cor_de_destaque]
+tipo = "cor"
+padrao = "#FFE500"
+grupo = "texto"
+nome = { pt = "Cor de destaque", en = "Accent color" }
+
+[parametros.cor]
+tipo = "escolha"
+padrao = "natural"
+grupo = "imagem"
+nome = { pt = "Tratamento de cor", en = "Color look" }
+opcoes = [
+  { id = "original", nome = { pt = "Como foi gravado", en = "As recorded" } },
+  { id = "natural", nome = { pt = "Natural", en = "Natural" } },
+  { id = "cinema", nome = { pt = "Cinema", en = "Cinema" } },
+  { id = "quente", nome = { pt = "Quente", en = "Warm" } },
+  { id = "frio", nome = { pt = "Frio", en = "Cool" } },
+  { id = "vibrante", nome = { pt = "Vibrante", en = "Vivid" } },
+  { id = "claro", nome = { pt = "Claro", en = "Bright" } },
+  { id = "filme", nome = { pt = "Filme antigo", en = "Vintage film" } },
+  { id = "noite", nome = { pt = "Noite", en = "Night" } },
+  { id = "preto_e_branco", nome = { pt = "Preto e branco", en = "Black and white" } },
+]
+
+[parametros.musica]
+tipo = "escolha"
+padrao = "nenhuma"
+grupo = "som"
+nome = { pt = "Música do catálogo", en = "Catalog music" }
+ajuda = { pt = "Se você enviar uma música, é ela que toca.", en = "If you upload a track, it plays instead." }
+opcoes = [
+  { id = "nenhuma", nome = { pt = "Nenhuma", en = "None" } },
+  { id = "leve", nome = { pt = "Leve", en = "Light" } },
+  { id = "inspirador", nome = { pt = "Inspiradora", en = "Uplifting" } },
+  { id = "reflexivo", nome = { pt = "Reflexiva", en = "Thoughtful" } },
+  { id = "tenso", nome = { pt = "Tensa", en = "Tense" } },
+]
+
+[parametros.volume_da_musica]
+tipo = "numero"
+minimo = -18
+maximo = 9
+padrao = 0
+unidade = "dB"
+grupo = "som"
+nome = { pt = "Volume da música", en = "Music volume" }
+ajuda = { pt = "Zero é o volume de costume. Ela já baixa sozinha quando alguém fala.", en = "Zero is the usual level. It already ducks under speech." }
+
+[parametros.efeitos]
+tipo = "sim_nao"
+padrao = true
+grupo = "som"
+nome = { pt = "Efeitos de som", en = "Sound effects" }
+
+[parametros.barra]
+tipo = "sim_nao"
+padrao = false
+grupo = "imagem"
+nome = { pt = "Barra de andamento", en = "Progress bar" }

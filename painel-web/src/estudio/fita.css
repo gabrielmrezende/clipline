@@ -1,0 +1,325 @@
+/* A fita: as trilhas em escala, no mesmo escuro do monitor. Cada família tem a sua cor: letra, imagem e som. */
+.fita-do-video {
+  --regua: 1.75rem;
+  --vao: 3px;
+  min-width: 0;
+  border-top: 1px solid var(--monitor-linha);
+  background: var(--monitor);
+  color: var(--monitor-texto);
+}
+.fita-do-video :focus-visible {
+  outline-color: #ffffff;
+}
+.fita-ferramentas {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  min-height: 3rem;
+  padding: 0 0.75rem;
+}
+.fita-ferramentas button {
+  min-height: 40px;
+  padding: 0 0.65rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--monitor-texto);
+  font-size: 0.875rem;
+}
+.fita-ferramentas button:not(.amarelo):hover:not(:disabled) {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+.fita-ferramentas button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+.fita-zoom {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+.projeto .fita-zoom input {
+  width: 8rem;
+  min-height: 40px;
+  accent-color: var(--monitor-texto);
+}
+.fita-corpo {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  max-height: 38vh;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+.fita-nomes {
+  display: grid;
+  align-content: start;
+  gap: var(--vao);
+  padding: var(--regua) 0.5rem 0 1.4rem;
+}
+.fita-nomes span {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  height: 1.875rem;
+  color: var(--monitor-suave);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.fita-nomes span[data-papel="principal"],
+.trilha[data-papel="principal"] {
+  height: 2.75rem;
+}
+.fita-janela {
+  position: relative;
+  overflow: auto hidden;
+  margin-right: 1.25rem;
+  scrollbar-color: rgba(143, 155, 183, 0.5) transparent;
+  scrollbar-width: thin;
+}
+.fita-janela:focus-visible {
+  outline: none;
+}
+.pista {
+  position: relative;
+  min-width: 100%;
+  padding-bottom: 0.5rem;
+}
+.regua {
+  position: relative;
+  height: var(--regua);
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+.regua span {
+  position: absolute;
+  bottom: 0.3rem;
+  left: 0;
+  padding-left: 0.35rem;
+  border-left: 1px solid rgba(143, 155, 183, 0.55);
+  color: var(--monitor-suave);
+  font-size: 0.75rem;
+  line-height: 1.1;
+}
+.trilha {
+  position: relative;
+  height: 1.875rem;
+  margin-bottom: var(--vao);
+  border-radius: 4px;
+  background: rgba(223, 230, 245, 0.05);
+}
+.trilha .item {
+  --fundo: #24407c;
+  --letra: #dce7ff;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  padding-right: 1px;
+}
+.trilha[data-tipo="visual"] .item {
+  --fundo: #5a4614;
+  --letra: #ffe6ad;
+}
+.trilha[data-papel="principal"] .item {
+  --fundo: #1c2949;
+}
+.trilha[data-tipo="som"] .item {
+  --fundo: #17503d;
+  --letra: #c3f1dd;
+}
+.item > button {
+  position: relative;
+  justify-content: flex-start;
+  gap: 0.25rem;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0 0.4rem;
+  border: 0;
+  border-radius: 4px;
+  background: var(--fundo);
+  color: var(--letra);
+  font-size: 0.8125rem;
+  font-weight: 560;
+  text-align: left;
+  touch-action: pan-x;
+}
+.item > button:hover:not(:disabled) {
+  color: #ffffff;
+}
+.item > button:active:not(:disabled) {
+  transform: none;
+}
+.item > button:focus-visible {
+  outline-offset: -2px;
+}
+.item[data-curto] > button {
+  padding: 0;
+}
+.item[data-curto] .item-nome {
+  visibility: hidden;
+}
+.item[data-marcado] {
+  z-index: 2;
+}
+.item[data-marcado] > button {
+  color: #ffffff;
+  box-shadow: inset 0 0 0 2px var(--momento);
+}
+.item:not([data-preso]) > button {
+  cursor: grab;
+}
+.item-nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.item-cor {
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+.item > button svg {
+  position: relative;
+  flex: none;
+  z-index: 1;
+}
+.item .item-seu {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  background: #ffffff;
+}
+.item-imagens {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.item-imagens > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.item > button .item-imagens svg {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 45%;
+  background: linear-gradient(to top, rgba(7, 13, 27, 0.75), transparent);
+}
+.item-imagens path {
+  fill: rgba(255, 255, 255, 0.7);
+}
+.item[data-marcado] .item-imagens {
+  inset: 2px;
+  border-radius: 2px;
+}
+.alca {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 10px;
+  background: var(--momento);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.alca::after {
+  content: "";
+  position: absolute;
+  top: 28%;
+  bottom: 28%;
+  left: 4px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--sobre-momento);
+}
+.alca[data-ponta="inicio"] {
+  left: 0;
+  border-radius: 4px 0 0 4px;
+}
+.alca[data-ponta="fim"] {
+  right: 1px;
+  border-radius: 0 4px 4px 0;
+}
+.item[data-curto] .alca {
+  width: 6px;
+}
+.item[data-curto] .alca::after {
+  left: 2px;
+}
+.agulha {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1px;
+  z-index: 5;
+  width: 2px;
+  background: #ffffff;
+  pointer-events: none;
+}
+.agulha::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -5px;
+  width: 12px;
+  height: 14px;
+  background: #ffffff;
+  clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%);
+}
+.trecho {
+  position: absolute;
+  top: var(--regua);
+  bottom: 0.5rem;
+  left: 0;
+  z-index: 4;
+  border-radius: 4px;
+  background: rgba(255, 112, 96, 0.34);
+  box-shadow: inset 0 0 0 2px #ff7a6b;
+}
+.trecho-alca {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 12px;
+  background: #ff7a6b;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.trecho-alca::before {
+  content: "";
+  position: absolute;
+  inset: 0 -8px;
+}
+.trecho-alca[data-ponta="inicio"] {
+  left: 0;
+  border-radius: 4px 0 0 4px;
+}
+.trecho-alca[data-ponta="fim"] {
+  right: 0;
+  border-radius: 0 4px 4px 0;
+}
+.fita-ajuda {
+  margin: 0;
+  padding: 0.35rem 1.25rem 0.75rem 6rem;
+  color: var(--monitor-suave);
+  font-size: 0.8125rem;
+}
+@media (pointer: coarse) {
+  .fita-ajuda {
+    display: none;
+  }
+  .fita-ferramentas button {
+    min-height: 44px;
+  }
+}

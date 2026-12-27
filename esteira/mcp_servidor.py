@@ -37,6 +37,7 @@ from esteira.episodio import slug
 from esteira.fluxo_imagens import chave_momento
 from esteira.fluxo_planos import planejar_episodio
 from esteira.mcp_base import AVISO_DADOS, ErroFerramenta, dados as _dados, protegida as _protegida
+from esteira.mcp_estudio import FERRAMENTAS_DO_ESTUDIO, Estudio
 from esteira.mcp_producao import FERRAMENTAS_DE_PRODUCAO, Producao, Trabalhos
 from esteira.midia import ErroMidia
 from esteira.modelos import Corte
@@ -62,7 +63,11 @@ antes (ler_aprovados, ler_pedidos, ler_post) e mande a versao que veio na leitur
 Para levar um vídeo até os cortes prontos: chame fazer com o link ou o arquivo e acompanhe com andamento. Quando o estado
 for "esperando", leia cada pergunta com ler_pergunta (olhe as imagens que vêm junto) e mande a resposta com responder; o
 trabalho segue sozinho. Quando for "pronto", olhe cada corte com ver_corte antes de dizer que ficou bom, e conte o que a
-conferência achou."""
+conferência achou.
+
+Para fazer um vídeo novo com os arquivos da pessoa (uma fala, fotos de um produto, antes e depois, um roteiro): veja
+tipos_de_video, comece com criar_video, responda à pergunta como acima, olhe com ver_video, ajuste com mudar_video e
+termine com exportar_video."""
 
 Episodio = Annotated[str, Field(description="Nome da pasta do episódio em 2 - Cortes (veja listar_episodios).")]
 Numero = Annotated[int, Field(description="Número do corte no aprovados.json.")]
@@ -82,7 +87,7 @@ def _da_cli(funcao: Callable, **campos) -> tuple[int, Any]:
     return codigo, json.loads(saida.getvalue())
 
 
-class Ferramentas(Producao):
+class Ferramentas(Producao, Estudio):
     """As ferramentas do servidor, sem o SDK `mcp`. Dependências pesadas (ffmpeg, rostos) são injetáveis."""
 
     def __init__(
@@ -461,6 +466,7 @@ FERRAMENTAS = (
     ("resumo_publicacao", True, False),
     ("resumo_revisao_visual", True, False),
     *FERRAMENTAS_DE_PRODUCAO,
+    *FERRAMENTAS_DO_ESTUDIO,
 )
 
 

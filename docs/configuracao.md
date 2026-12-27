@@ -248,6 +248,7 @@ Onde a pessoa fica na tela. Explicação, medidas e limites em [`enquadramento.m
 | `cortes` | caminho | `"2 - Cortes"` | Saída: uma pasta por episódio. Relativa à raiz |
 | `identidade` | caminho | `"3 - Identidade"` | Logo e vídeos de encerramento. Relativa à raiz |
 | `entrada` | caminho | `"0 - Entrada"` | Vídeos baixados por link com `baixar` (`docs/entrada-e-idiomas.md`). Relativa à raiz; só é criada quando você baixa |
+| `estudio` | caminho | `"4 - Estudio"` | Projetos do Clipline Estúdio, um por pasta (`docs/estudio.md`). Relativa à raiz; só é criada no primeiro vídeo |
 
 Todos aceitam caminho absoluto e `~`. Prefira a barra normal (`D:/Canais/Meu Canal`), que funciona no Windows; no
 TOML, a barra invertida precisa ir dobrada.

@@ -1,0 +1,303 @@
+import "./preparar.css";
+import { useEffect, useId, useRef, useState } from "react";
+import { Andamento } from "./Andamento";
+import { Arquivos, BotaoDeArquivo } from "./Arquivos";
+import { CampoDoAjuste } from "./CampoDoAjuste";
+import { Escrita, Icone } from "./campos";
+import { aceita, comAjuste, coresDosEstilos, doPapel, faltando, grupos, letraSobre, valorDe, valorDoEstilo } from "./formulario";
+import { proporcao } from "./MeusVideos";
+import { no, textosDoEstudio } from "./textos";
+import type { Material, Skill } from "./tipos";
+import type { Envios } from "./useEnvios";
+import type { Estado } from "./useProjeto";
+
+interface Props {
+  estado: Estado;
+  skill: Skill | null;
+  envios: Envios;
+  /** O agente que decide as propostas; "" quando não há, nulo enquanto não se sabe. */
+  agente: string | null;
+}
+
+/** Os arquivos, o estilo e os ajustes: tudo o que a proposta usa. */
+export function Preparar({ estado, skill, envios, agente }: Props) {
+  const t = textosDoEstudio();
+  const projeto = estado.projeto!;
+  const solto = useSoltar(!!skill && !estado.ocupado, (arquivos) => skill && envios.enviar(arquivos, skill.entradas, projeto.materiais));
+  const faltas = skill ? faltando(skill, projeto.materiais) : [];
+  const enviando = envios.envios.some((e) => e.fase !== "recusado");
+  const deFora = faltas.length === 0 ? projeto.faltas : [];
+  const pode = !!skill && faltas.length === 0 && deFora.length === 0 && !enviando && !estado.ocupado;
+  const montar = () => void estado.fazer("previa");
+  const recado = () => {
+    if (estado.ocupado || enviando) return "";
+    const nomes = faltas.length > 0 ? faltas.map(({ entrada }) => no(entrada.nome)) : deFora;
+    if (nomes.length > 0) return `${t.preparo.falta} ${nomes.join(", ")}`;
+    if (!projeto.linha) return t.preparo.tudoPronto;
+    return projeto.em_dia ? "" : t.preparo.atrasada;
+  };
+
+  return (
+    <div className="preparar" data-solto={solto || undefined}>
+      <section className="palco" aria-label={t.arquivos.titulo}>
+        <Vitrine estado={estado} skill={skill} envios={envios} />
+        <Andamento estado={estado} acao={pode ? montar : undefined} />
+      </section>
+      <div className="lateral">
+        <fieldset className="lateral-corpo" disabled={estado.ocupado}>
+          <legend className="so-leitor">{t.projeto.passos.arquivos}</legend>
+          {estado.ocupado ? <p className="lateral-nota">{t.preparo.trancado}</p> : null}
+          {skill ? (
+            <>
+              <section>
+                <h2>{t.arquivos.titulo}</h2>
+                <Arquivos estado={estado} skill={skill} envios={envios} />
+              </section>
+              <Estilos estado={estado} skill={skill} />
+              <Formatos estado={estado} skill={skill} />
+              <section>
+                <Escrita
+                  nome={t.preparo.pedido}
+                  ajuda={agente === null ? undefined : agente ? t.preparo.pedidoComAgente : t.preparo.pedidoSemAgente}
+                  exemplo={t.preparo.pedidoExemplo}
+                  linhas={3}
+                  limite={2000}
+                  valor={projeto.pedido}
+                  aoMudar={(pedido) => estado.preferir({ pedido })}
+                />
+              </section>
+              <Ajustes estado={estado} skill={skill} />
+            </>
+          ) : null}
+        </fieldset>
+        {skill ? (
+          <div className="lateral-pe">
+            <p role="status">
+              {recado()}
+            </p>
+            <button type="button" className={projeto.linha && projeto.em_dia ? "" : "primario"} disabled={!pode} onClick={montar}>
+              {projeto.linha ? t.preparo.remontar : t.preparo.montar}
+            </button>
+          </div>
+        ) : null}
+      </div>
+      {solto ? (
+        <div className="soltar" aria-hidden="true">
+          <p>{t.arquivos.soltar}</p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Arquivos soltos em qualquer lugar da janela. Devolve se há algo sendo arrastado agora. */
+function useSoltar(ligado: boolean, aoSoltar: (arquivos: File[]) => void): boolean {
+  const [dentro, setDentro] = useState(false);
+  const acao = useRef(aoSoltar);
+  acao.current = aoSoltar;
+  useEffect(() => {
+    if (!ligado) {
+      setDentro(false);
+      return;
+    }
+    let quantos = 0; // entra e sai de cada elemento por onde o arquivo passa
+    const temArquivo = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
+    const entrou = (e: DragEvent) => {
+      if (!temArquivo(e)) return;
+      quantos += 1;
+      setDentro(true);
+    };
+    const saiu = (e: DragEvent) => {
+      if (!temArquivo(e)) return;
+      quantos = Math.max(0, quantos - 1);
+      if (quantos === 0) setDentro(false);
+    };
+    const porCima = (e: DragEvent) => temArquivo(e) && e.preventDefault();
+    const soltou = (e: DragEvent) => {
+      if (!temArquivo(e)) return;
+      e.preventDefault();
+      quantos = 0;
+      setDentro(false);
+      const arquivos = Array.from(e.dataTransfer?.files ?? []);
+      if (arquivos.length > 0) acao.current(arquivos);
+    };
+    window.addEventListener("dragenter", entrou);
+    window.addEventListener("dragleave", saiu);
+    window.addEventListener("dragover", porCima);
+    window.addEventListener("drop", soltou);
+    return () => {
+      window.removeEventListener("dragenter", entrou);
+      window.removeEventListener("dragleave", saiu);
+      window.removeEventListener("dragover", porCima);
+      window.removeEventListener("drop", soltou);
+    };
+  }, [ligado]);
+  return dentro;
+}
+
+/** O que está no monitor antes de haver proposta: o arquivo principal ou, sem ele, o lugar de soltar. */
+function Vitrine({ estado, skill, envios }: { estado: Estado; skill: Skill | null; envios: Envios }) {
+  const t = textosDoEstudio().arquivos;
+  const projeto = estado.projeto!;
+  const formato = proporcao(projeto.formato);
+  const [medida, setMedida] = useState<{ url: string; proporcao: number } | null>(null);
+  const principal = skill?.entradas.find((e) => e.minimo > 0) ?? skill?.entradas[0];
+  const mostrar: Material | undefined =
+    skill?.entradas.flatMap((e) => doPapel(projeto.materiais, e.papel)).find((m) => m.tipo === "video" || m.tipo === "imagem") ??
+    projeto.materiais.find((m) => m.tipo === "texto" || m.tipo === "audio");
+  const indo = envios.envios.find((e) => e.fase === "enviando" || e.fase === "conferindo");
+  const daMidia = mostrar && medida?.url === mostrar.url ? medida.proporcao : formato;
+
+  if (mostrar) {
+    const { url, tipo, nome, texto } = mostrar;
+    const visual = tipo === "video" || tipo === "imagem";
+    return (
+      <div className="palco-quadro" style={{ "--proporcao": visual ? daMidia : formato } as React.CSSProperties}>
+        {tipo === "video" ? (
+          <video
+            key={url}
+            src={`${url}#t=0.1`}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={nome}
+            onLoadedMetadata={(e) => {
+              const { videoWidth: w, videoHeight: h } = e.currentTarget;
+              if (w && h) setMedida({ url, proporcao: w / h });
+            }}
+          />
+        ) : tipo === "imagem" ? (
+          <img src={url} alt={nome} onLoad={(e) => setMedida({ url, proporcao: e.currentTarget.naturalWidth / e.currentTarget.naturalHeight })} />
+        ) : tipo === "texto" ? (
+          <p className="palco-texto">{texto?.trim()}</p>
+        ) : (
+          <div className="palco-som">
+            <p>{nome}</p>
+            <audio src={url} controls preload="metadata" aria-label={nome} />
+          </div>
+        )}
+      </div>
+    );
+  }
+  const deArquivo = principal?.tipos.filter((tipo) => tipo !== "texto") ?? [];
+  return (
+    <div className="palco-quadro palco-vazio" style={{ "--proporcao": formato } as React.CSSProperties}>
+      {indo ? (
+        <div className="palco-convite">
+          <strong className="palco-parte">{Math.round(indo.parte * 100)}%</strong>
+          <p>{indo.fase === "conferindo" ? t.conferindo : indo.nome}</p>
+        </div>
+      ) : principal && skill ? (
+        <div className="palco-convite">
+          {deArquivo.length > 0 ? <Icone nome="enviar" tamanho={36} /> : null}
+          <strong>{deArquivo.length > 0 ? t.solte(no(principal.nome)) : no(principal.nome)}</strong>
+          <p>{no(principal.ajuda)}</p>
+          {deArquivo.length > 0 ? (
+            <BotaoDeArquivo
+              rotulo={principal.maximo > 1 ? t.escolherVarios : t.escolher}
+              aceita={aceita(deArquivo)}
+              varios={principal.maximo > 1}
+              className="amarelo"
+              desligado={estado.ocupado}
+              aoEscolher={(novos) => envios.enviar(novos, skill.entradas, projeto.materiais, { papel: principal.papel })}
+            />
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Estilos({ estado, skill }: { estado: Estado; skill: Skill }) {
+  const t = textosDoEstudio().preparo;
+  const id = useId();
+  const projeto = estado.projeto!;
+  const atual = projeto.preset || skill.presets[0]?.id;
+  const cores = coresDosEstilos(skill);
+  if (skill.presets.length === 0) return null;
+  return (
+    <fieldset className="estilos">
+      <legend>{t.estilo}</legend>
+      {skill.presets.map((p) => (
+        <label key={p.id}>
+          <input type="radio" name={id} checked={p.id === atual} onChange={() => estado.preferir({ preset: p.id })} />
+          {cores ? (
+            <span className="estilo-amostra" aria-hidden="true" style={{ background: cores[p.id], color: letraSobre(cores[p.id]) }}>
+              Aa
+            </span>
+          ) : null}
+          <span>
+            <strong>{no(p.nome)}</strong>
+            <span>{no(p.descricao)}</span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function Formatos({ estado, skill }: { estado: Estado; skill: Skill }) {
+  const t = textosDoEstudio().preparo;
+  const id = useId();
+  const projeto = estado.projeto!;
+  if (skill.formatos.length < 2) return null;
+  return (
+    <fieldset className="formatos">
+      <legend>{t.formato}</legend>
+      {skill.formatos.map((f) => {
+        const [nome, onde] = t.formatos[f] ?? [f, ""];
+        return (
+          <label key={f}>
+            <input type="radio" name={id} checked={f === projeto.formato} onChange={() => estado.preferir({ formato: f })} />
+            <span className="formato-desenho" aria-hidden="true" style={{ "--proporcao": proporcao(f) } as React.CSSProperties} />
+            <span>
+              <strong>{nome}</strong> <span>{onde}</span>
+            </span>
+          </label>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+function Ajustes({ estado, skill }: { estado: Estado; skill: Skill }) {
+  const t = textosDoEstudio().preparo;
+  const projeto = estado.projeto!;
+  const { preset, ajustes } = projeto;
+  const mudados = Object.keys(ajustes).filter((id) => skill.ajustes.some((a) => a.id === id));
+  return (
+    <section className="ajustes">
+      <div className="ajustes-topo">
+        <h2>{t.ajustes}</h2>
+        {mudados.length > 0 ? (
+          <button type="button" className="discreto" onClick={() => estado.preferir({ ajustes: {} })}>
+            {t.voltarTodos}
+          </button>
+        ) : null}
+      </div>
+      <p className="lateral-nota">{t.ajustesTexto}</p>
+      {grupos(skill).map((grupo) => {
+        const quantos = grupo.ajustes.filter((a) => mudados.includes(a.id)).length;
+        return (
+          <details key={grupo.id} name="ajustes-do-video">
+            <summary>
+              <span>{t.grupos[grupo.id] ?? grupo.id}</span>
+              {quantos > 0 ? <span className="ajustes-conta">{t.mudados(quantos)}</span> : null}
+            </summary>
+            <div className="ajustes-corpo">
+              {grupo.ajustes.map((a) => (
+                <CampoDoAjuste
+                  key={a.id}
+                  ajuste={a}
+                  valor={valorDe(skill, preset, ajustes, a)}
+                  doEstilo={valorDoEstilo(skill, preset, a)}
+                  aoMudar={(valor) => estado.preferir({ ajustes: comAjuste(skill, preset, ajustes, a, valor) })}
+                />
+              ))}
+            </div>
+          </details>
+        );
+      })}
+    </section>
+  );
+}

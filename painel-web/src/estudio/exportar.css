@@ -1,0 +1,91 @@
+/* Exportar: o vídeo final, o que a conferência achou e o que baixar. */
+.exportar .lateral-corpo {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+.exportar-titulo {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.lateral-corpo .exportar-titulo {
+  font-size: 1.5rem;
+  letter-spacing: -0.02em;
+}
+.exportar-titulo[data-tom="certo"] {
+  color: var(--ok);
+}
+.exportar-titulo[data-tom="aviso"] {
+  color: var(--alerta);
+}
+.exportar-titulo[data-tom="erro"] {
+  color: var(--erro);
+}
+.exportar-texto {
+  margin: 0;
+  color: var(--grafite);
+  text-wrap: pretty;
+}
+.exportar .exportar-botao {
+  min-height: 3.25rem;
+  font-size: 1.0625rem;
+}
+.exportar .recado {
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--raio);
+}
+.exportar-acoes {
+  display: grid;
+  gap: 0.5rem;
+}
+.exportar-acoes > .primario {
+  min-height: 3.25rem;
+  font-size: 1.0625rem;
+}
+.achados {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.achados li {
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--raio);
+  background: var(--alerta-fundo);
+  color: var(--alerta);
+}
+.achados li[data-nivel="erro"] {
+  background: var(--erro-fundo);
+  color: var(--erro);
+}
+.exportar-dados {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+.exportar-dados dt {
+  color: var(--grafite);
+}
+.exportar-dados dd {
+  margin: 0;
+  text-align: right;
+}
+.seguir {
+  padding-top: 1rem;
+  border-top: 1px solid var(--linha);
+}
+.seguir button {
+  margin-top: 0.75rem;
+}
+.exportar .creditos h3,
+.seguir h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
