@@ -753,6 +753,30 @@ export const refazerCorte = (ep: string, n: number | string, pedido: { botao: st
 export const urlDoPacote = (ep: string, n: number | string, versao: string) =>
   `${caminhoCorte(ep, n)}/pacote.zip?v=${encodeURIComponent(versao)}`;
 
+/** Uma legenda já traduzida: o .srt sempre, e o segundo vídeo quando foi pedido. */
+export interface TraducaoPronta {
+  /** "en" */
+  idioma: string;
+  video: boolean;
+  /** O corte mudou depois dela. */
+  antiga: boolean;
+}
+export interface Traducoes {
+  /** O idioma falado no episódio. */
+  de: string;
+  /** Os que dá para pedir. */
+  idiomas: string[];
+  /** Só os cortes que já têm vídeo. */
+  cortes: { numero: number; titulo: string; prontas: TraducaoPronta[] }[];
+}
+/** Sem `n`, o episódio inteiro. */
+const caminhoDaTraducao = (ep: string, n?: number | string) => (n === undefined ? caminhoEpisodio(ep) : caminhoCorte(ep, n));
+export const lerTraducoes = (ep: string, n?: number | string) => pedir<Traducoes>(`${caminhoDaTraducao(ep, n)}/traducoes`);
+export const pedirTraducao = (ep: string, n: number | string | undefined, para: string, video: boolean) =>
+  enviarJson<Pedido>(`${caminhoDaTraducao(ep, n)}/traduzir`, "POST", { confirmado: true, para, video });
+export const urlDaTraducao = (ep: string, n: number | string, idioma: string, tipo: "srt" | "mp4") =>
+  `${caminhoCorte(ep, n)}/traducoes/${idioma}.${tipo}`;
+
 /** Um quadro separado para servir de capa. */
 export interface QuadroDaCapa {
   numero: number;

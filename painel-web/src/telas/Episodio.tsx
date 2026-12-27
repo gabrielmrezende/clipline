@@ -14,6 +14,7 @@ import { MaisCortes } from "../componentes/MaisCortes";
 import { Markdown } from "../componentes/Markdown";
 import { mensagem } from "../componentes/imagensComum";
 import { Selo } from "../componentes/Selo";
+import { TraduzirLegenda } from "../componentes/TraduzirLegenda";
 import { NOMES } from "../motivos";
 import { quandoCurto } from "../quando";
 import { doServidor } from "../servidor";
@@ -171,7 +172,10 @@ export function Episodio() {
           detalhe ? (
             <>
               {detalhe.cortes.length > 0 ? (
-                <MaisCortes key={ep} ep={ep} montando={detalhe.cortes.some((c) => c.montando)} aoMudar={() => void ler()} />
+                <div className="acoes-do-episodio">
+                  <MaisCortes key={ep} ep={ep} montando={detalhe.cortes.some((c) => c.montando)} aoMudar={() => void ler()} />
+                  <TraduzirLegenda key={`${ep}-traduzir`} ep={ep} />
+                </div>
               ) : null}
               <Cortes ep={ep} cortes={detalhe.cortes} />
             </>

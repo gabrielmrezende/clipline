@@ -1,0 +1,109 @@
+.traduzir {
+  margin: 1rem 0 0;
+}
+.traduzir-corpo {
+  max-width: 44rem;
+  margin-top: 0.75rem;
+}
+.traduzir-corpo h3 {
+  margin: 1.25rem 0 0.25rem;
+}
+.traduzir-corpo form {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  max-width: 34rem;
+}
+.traduzir-nota {
+  max-width: 62ch;
+  margin: 0 0 1rem;
+  color: var(--grafite);
+  font-size: 0.9375rem;
+}
+.traduzir-para {
+  width: min(100%, 14rem);
+}
+.traduzir-opcao {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  min-height: 44px;
+  font-weight: 500;
+}
+.traduzir-opcao input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.1rem 0 0;
+}
+.traduzir-opcao small,
+.traduzir-idioma small {
+  display: block;
+  color: var(--grafite);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.traduzir-avisos,
+.traduzir-prontas {
+  max-width: 62ch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.traduzir-avisos li {
+  padding: 0.2rem 0;
+}
+.traduzir-prontas > li {
+  padding: 0.5rem 0;
+}
+.traduzir-prontas > li + li {
+  border-top: 1px solid var(--linha);
+}
+.traduzir-prontas p {
+  margin: 0;
+  font-weight: 620;
+}
+.traduzir-idioma {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.25rem;
+}
+.traduzir-idioma > span {
+  min-width: 5.5rem;
+}
+.traduzir-idioma a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 620;
+}
+.traduzir-idioma small {
+  flex-basis: 100%;
+}
+
+/* Na tela do episódio, "Mais cortes" e "Traduzir a legenda" ficam lado a lado, e o que cada um abre vem embaixo. */
+.acoes-do-episodio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 0.75rem;
+  margin: 0 0 1.5rem;
+}
+.acoes-do-episodio > section {
+  display: contents;
+}
+.acoes-do-episodio > section > * {
+  flex: 0 0 100%;
+  order: 3;
+  min-width: 0;
+}
+.acoes-do-episodio > section > .trabalhos,
+.acoes-do-episodio > section > .mais-feito {
+  order: 1;
+}
+.acoes-do-episodio > section > button {
+  flex: none;
+  order: 2;
+}
