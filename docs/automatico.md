@@ -82,6 +82,9 @@ as esperas. O momento que não teve resposta fica marcado como `pendente` no `pe
 deles, e o corte sai pronto sem a que faltou. O aviso diz quantas ficaram para depois e por quê (`fotos_para_depois`, no
 `fazer.json`).
 
+As perguntas a cada serviço saem uma por vez. Se ele pede para diminuir o ritmo (resposta 429), nenhuma outra pergunta vai
+para ele antes da hora que ele marcou. Se essa hora passa do prazo do corte, o corte sai sem essas fotos.
+
 Rode `fazer` de novo na pasta do episódio: ele procura só o que faltou, pergunta só dessas fotos e monta de novo só os
 cortes que mudaram. Isso é diferente de "nenhuma foto livre encontrada", que quer dizer que os serviços responderam e
 nada serviu. As respostas ficam guardadas por 7 dias em `.cache/fotos`, dentro do repositório; pode apagar quando quiser.
