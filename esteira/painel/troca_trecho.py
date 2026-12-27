@@ -51,7 +51,7 @@ from esteira.pedidos import ARQUIVO as PEDIDOS, Momento, ajustar_tempos, pedidos
 from esteira.publicar.post import trocar_credito, versao_dos_bytes
 from esteira.receita import NOME_ARQUIVO, Musica, Receita, gravar_receita, ler_receita
 from esteira.transcrever import ler_palavras
-from esteira.validar import INTERVALO_DE_FRASE, _termina_frase, validar_trecho
+from esteira.validar import acaba_frase, validar_trecho
 
 MARCADOR = "trecho-em-andamento.json"
 VIDEO_GUARDADO = "corte-antes-do-trecho.mp4"
@@ -100,17 +100,12 @@ def alinhar(palavras: list[Palavra], inicio: float, fim: float) -> tuple[float, 
 
 def pode_iniciar(palavras: list[Palavra], i: int) -> bool:
     """A palavra começa frase (pela regra do `validar`): o corte pode começar nela."""
-    if i == 0:
-        return True
-    anterior = palavras[i - 1]
-    return _termina_frase(anterior) or palavras[i].inicio - anterior.fim > INTERVALO_DE_FRASE
+    return i == 0 or acaba_frase(palavras, i - 1)
 
 
 def pode_terminar(palavras: list[Palavra], i: int) -> bool:
     """A palavra fecha frase (pela regra do `validar`): o corte pode terminar nela."""
-    if _termina_frase(palavras[i]):
-        return True
-    return i + 1 == len(palavras) or palavras[i + 1].inicio - palavras[i].fim > INTERVALO_DE_FRASE
+    return acaba_frase(palavras, i)
 
 
 def no_episodio(t: float, faixas: list[tuple[float, float]]) -> float | None:
