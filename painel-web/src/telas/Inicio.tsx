@@ -17,6 +17,7 @@ import { Capa } from "../componentes/Capa";
 import { EsqueletoEpisodios } from "../componentes/Esqueleto";
 import { Fita } from "../componentes/Fita";
 import { ParaVer, esperando } from "../componentes/ParaVer";
+import { ChamarProgramar } from "../componentes/ChamarProgramar";
 import { FotosEsperando } from "../componentes/FotosEsperando";
 import { frase } from "../frase";
 import { gravarFotos, lerFotos } from "../preferencias";
@@ -368,6 +369,7 @@ function Episodio({ episodio, aoMudar }: { episodio: EpisodioDaTela; aoMudar: ()
         <p>{episodio.aviso ?? (resumo.join(", ") || t.semCortes)}</p>
       </div>
       <FotosEsperando ep={episodio.nome} quantas={episodio.fotos_esperando} aoPedir={aoMudar} />
+      <ChamarProgramar episodio={episodio} />
       {episodio.cortes.length > 0 ? (
         <>
           <Fita duracao={episodio.duracao} cortes={episodio.cortes} aceso={aceso} />

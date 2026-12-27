@@ -1,12 +1,13 @@
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from functools import lru_cache
 from pathlib import Path
 
 from esteira import config, fuso
 from esteira.aprovacao import imagens_aprovadas
 from esteira.cortar import TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.fluxo_imagens import ler_creditos, ler_ia
-from esteira.midia import ErroMidia, sondar
+from esteira.midia import ErroMidia, Midia, sondar
 from esteira.publicar.envio import assinatura, enviar
 from esteira.publicar.fila import INATIVOS, Item, gravar_fila, ler_fila
 from esteira.publicar.post import (
@@ -145,6 +146,12 @@ def _creditos_das_fotos(pasta_corte: Path, imagens: list[dict]) -> list[str]:
     return linhas
 
 
+@lru_cache(maxsize=256)
+def _medidas(video: Path, modificado: int, tamanho: int) -> Midia:
+    """O ffprobe de cada vídeo, uma vez por versão do arquivo: a proposta do lote é refeita a cada mudança de data."""
+    return sondar(video)
+
+
 def preparar_pedido(pasta_episodio: Path, numero: int, data: str, redes: list[str], agora: datetime) -> Pedido:
     pasta_episodio = Path(pasta_episodio)
     for rede in redes:
@@ -168,7 +175,8 @@ def preparar_pedido(pasta_episodio: Path, numero: int, data: str, redes: list[st
     else:
         video = videos[0]
         try:
-            midia = sondar(video)
+            versao = video.stat()
+            midia = _medidas(video, versao.st_mtime_ns, versao.st_size)
         except ErroMidia as erro:
             problemas.append(f"vídeo ilegível: {erro}")
         else:

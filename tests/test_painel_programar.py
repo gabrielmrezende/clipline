@@ -126,7 +126,14 @@ def test_so_as_redes_com_conta_e_o_que_falta_em_cada_corte(cenario):
     post.write_text(post.read_text("utf-8").replace("Kevin MacLeod", "alguém"), "utf-8")
     um, dois, _ = cenario.get(BASE).json()["itens"]
     assert um["redes"] == um["livres"] == ["youtube"] and um["problemas"] == ["youtube: falta o crédito da música"]
-    assert dois["problemas"] == []
+    assert dois["problemas"] == [] and dois["sem_conta"] == ["tiktok", "instagram"]
+
+
+def test_corte_com_algo_a_corrigir_nao_deixa_dia_vazio(cenario):
+    (cenario.pasta / "01-um" / "post.md").unlink()
+    um, dois, _ = cenario.get(BASE).json()["itens"]
+    assert um["problemas"][0].startswith("post.md não encontrado")
+    assert (dois["data"], um["data"]) == ("2026-11-02T18:00", "2026-11-03T18:00")
 
 
 def test_sem_conta_nenhuma(cenario):

@@ -182,6 +182,18 @@ describe("Tela inicial", () => {
     expect(screen.queryByRole("button", { name: "Colocar nos cortes" })).toBeNull();
   });
 
+  it("aprovados sem data: o convite para programar, sem aparecer à toa", async () => {
+    const marcados = (nome: string, para_programar: number, programados: number) => episodio({ nome, para_programar, programados });
+    inicio = dados({ episodios: [marcados("Ep 1", 6, 0), marcados("Ep 2", 2, 4), marcados("Ep 3", 0, 1), marcados("Ep 4", 0, 0)] });
+    await abrir();
+    const convites = screen.getAllByRole("link", { name: /^Programar|programado/ });
+    expect(convites.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Programar os 6 aprovados", "/episodios/Ep%201/programar"],
+      ["Programar os 2 que faltam", "/episodios/Ep%202/programar"],
+      ["Ver o programado", "/episodios/Ep%203/programar"],
+    ]);
+  });
+
   it("episódio: fita com o resumo, capas com o estado e o link", async () => {
     inicio = dados({ episodios: [episodio()] });
     await abrir();

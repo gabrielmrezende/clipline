@@ -1,0 +1,353 @@
+/* Programar os cortes: um calendário em lista. Só linhas finas entre os cortes; o azul fica para o botão que decide. */
+.programar {
+  padding-bottom: 3rem;
+}
+.programar h1:focus {
+  outline: none;
+}
+.programar h1 {
+  margin-bottom: 0.5rem;
+}
+.prog-sub,
+.prog-nota {
+  max-width: 62ch;
+  margin: 0 0 1.5rem;
+  color: var(--grafite);
+}
+.prog-nota:focus {
+  outline: none;
+}
+.prog-nota {
+  margin: 0.75rem 0 0;
+  font-size: 0.9375rem;
+}
+.prog-controles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+  align-items: end;
+}
+.prog-controles > div:nth-child(3),
+.prog-fuso,
+.prog-calendario {
+  grid-column: 1 / -1;
+}
+.prog-fuso {
+  margin: 0;
+  color: var(--grafite);
+  font-size: 0.9375rem;
+}
+.prog-calendario {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 500;
+}
+.programar input[type="checkbox"] {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+}
+.programar input:not([type="checkbox"]),
+.programar select {
+  min-width: 0;
+  height: 46px; /* o campo de data e o de escolha têm alturas próprias em cada navegador */
+}
+
+.prog-lista {
+  margin: 1.25rem 0 0;
+  padding: 0;
+  border-top: 1px solid var(--linha);
+  list-style: none;
+}
+.prog-linha {
+  display: grid;
+  grid-template: auto 1fr / 3.5rem minmax(0, 1fr);
+  gap: 0.5rem 1rem;
+  align-items: start;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--linha);
+}
+.prog-linha > :not(.prog-capa) {
+  grid-column: 2;
+}
+.prog-linha > .prog-capa {
+  grid-row: 1 / span 2;
+}
+.prog-capa {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--nevoa);
+  color: var(--grafite);
+  font-weight: 700;
+  transition: opacity 0.2s ease;
+}
+.prog-capa img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.programar .prog-linha h2,
+.programar .prog-linha h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.prog-dia {
+  margin: 0.15rem 0 0;
+  color: var(--grafite);
+}
+/* O dia da semana ajuda a ler a data; o botão ao lado tem o alvo inteiro sem afastar as linhas. */
+.prog-dia:has(> button) {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 1.5rem;
+}
+.prog-dia > button {
+  margin: -0.35rem 0;
+  text-decoration: underline;
+  text-decoration-color: var(--linha-forte);
+  text-underline-offset: 0.2em;
+}
+.prog-dia > button:first-child {
+  margin-left: -0.6rem;
+}
+.prog-linha input[type="datetime-local"] {
+  margin: 0;
+}
+.prog-motivo {
+  margin: 0.35rem 0 0;
+  color: var(--erro);
+}
+.prog-motivo p {
+  margin: 0;
+}
+.prog-lista:has(+ .prog-barra) > :last-child {
+  border-bottom: 0;
+}
+.prog-linha[data-quieta] .prog-capa {
+  opacity: 0.45;
+}
+.prog-linha[data-quieta] h2 {
+  color: var(--grafite);
+}
+.prog-linha > .prog-redes {
+  grid-column: 1 / -1;
+}
+.prog-redes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.prog-redes label {
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.prog-simples > button {
+  justify-self: start;
+  margin-left: -0.6rem;
+}
+.prog-abrir {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+  font-weight: 560;
+}
+
+/* O total e o botão ficam à vista: a lista pode ter vinte cortes. */
+.prog-barra {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  display: flex;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -1.25rem;
+  padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--linha);
+  background: var(--papel);
+}
+.prog-barra p {
+  margin: 0;
+  font-weight: 560;
+}
+.prog-barra .primario {
+  flex: none;
+  min-width: 11rem;
+  min-height: 3.25rem;
+  padding: 0 1.5rem;
+  border-radius: 12px;
+  font-size: 1.0625rem;
+  font-weight: 680;
+}
+.prog-barra .discreto {
+  margin-left: -0.6rem;
+}
+
+.prog-avisos {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 70ch;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.prog-abrir-tudo {
+  margin: 0.75rem 0 0 -0.6rem;
+}
+.prog-abrir-tudo + .prog-lista {
+  margin-top: 0.5rem;
+}
+.prog-alto,
+.prog-corpo {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.prog-alto {
+  margin: 0.15rem 0 0;
+  color: var(--grafite);
+}
+.prog-lido {
+  grid-template-rows: auto;
+}
+.programar .prog-lido h3 {
+  margin: 0;
+  color: var(--grafite);
+  font-size: 0.9375rem;
+  font-weight: 560;
+}
+.prog-lido summary {
+  display: list-item;
+  width: fit-content;
+  padding: 0.6rem 0;
+  font-weight: 560;
+  cursor: pointer;
+}
+.prog-lido summary:hover {
+  color: var(--azul-texto);
+}
+.prog-corpo {
+  max-width: 70ch;
+  margin: 0.15rem 0 1.25rem;
+}
+
+.prog-trilho {
+  height: 6px;
+  margin: 1.25rem 0 0.75rem;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--nevoa);
+}
+.prog-trilho span {
+  display: block;
+  height: 100%;
+  background: var(--azul);
+  transform-origin: left;
+  transition: transform 0.28s var(--ease-out);
+}
+.prog-falhas ul {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem 1rem;
+  border-radius: var(--raio);
+  background: var(--erro-fundo);
+  color: var(--erro);
+  list-style: none;
+}
+.prog-falhas strong {
+  display: block;
+}
+.prog-falhas li + li {
+  margin-top: 0.5rem;
+}
+.prog-ja {
+  margin-top: 2.5rem;
+}
+.prog-ja:has(> .so-leitor) {
+  margin-top: 1rem;
+}
+.prog-ja > h2 {
+  margin: 0;
+}
+.prog-estados {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  font-size: 0.9375rem;
+  list-style: none;
+}
+.prog-estados [data-ruim] {
+  color: var(--erro);
+}
+.prog-fim {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  align-items: center;
+  margin-top: 1.5rem;
+}
+
+@media (min-width: 720px) {
+  .prog-barra {
+    margin: 0;
+    padding-right: 0;
+    padding-left: 0;
+  }
+  .prog-controles {
+    grid-template-columns: 12rem 9rem 14rem minmax(0, 1fr);
+  }
+  .prog-controles > div:nth-child(3),
+  .prog-fuso {
+    grid-column: auto;
+  }
+  .prog-fuso {
+    padding-bottom: 0.6rem;
+  }
+  .prog-simples {
+    grid-template: auto / 3.5rem minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .prog-simples > :last-child:not(.prog-nome) {
+    grid-column: 3;
+  }
+  .prog-simples > .prog-capa {
+    grid-row: auto;
+  }
+}
+@media (min-width: 960px) {
+  .prog-linha:not(.prog-simples, .prog-lido) {
+    grid-template: auto / 3.5rem minmax(0, 1fr) 16rem auto;
+    gap: 0 1.5rem;
+    align-items: center;
+  }
+  .prog-linha > .prog-redes,
+  .prog-linha:not(.prog-simples, .prog-lido) > input {
+    grid-column: auto;
+  }
+  .prog-linha:not(.prog-simples, .prog-lido) > .prog-capa {
+    grid-row: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prog-trilho span,
+  .prog-capa {
+    transition: none;
+  }
+}

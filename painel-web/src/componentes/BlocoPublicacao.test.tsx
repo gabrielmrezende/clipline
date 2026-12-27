@@ -83,6 +83,13 @@ describe("BlocoPublicacao", () => {
     expect(screen.queryByRole("button", { name: "Confirmar o agendamento" })).toBeNull();
   });
 
+  it("diz de que cidade é o horário", async () => {
+    fuso = "Nova York";
+    render(<BlocoPublicacao ep="Ep 1" n={2} />);
+    await esperar();
+    expect(screen.getByLabelText("Data e hora (Nova York)")).toBeTruthy();
+  });
+
   it("mudar a rede esconde o resumo antigo", async () => {
     render(<BlocoPublicacao ep="Ep 1" n={2} />);
     await esperar();

@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from esteira import config
-from esteira.cortar import ler_aprovados
+from esteira.cortar import CORTE_MP4, ler_aprovados, pasta_do_corte
 from esteira.painel.fila import PedidoAtivo
 from esteira.painel.leitura import resolver_episodio
 from esteira.painel.rotas_publicar import RESUMO_MUDOU, Sim, _agora, _itens, _modos, _redes_api
@@ -65,13 +65,19 @@ def _numeros(texto: str) -> set[int]:
     return {int(n) for n in texto.split(",") if n.strip().isdecimal()}
 
 
-def _programados(pasta: Path) -> list[dict]:
+def _videos(pasta: Path) -> dict[int, str]:
+    """A versão do corte.mp4 de cada corte: a capa muda quando ele é refeito."""
+    videos = {c.numero: pasta_do_corte(pasta, c) / CORTE_MP4 for c in ler_aprovados(pasta)}
+    return {numero: str(v.stat().st_mtime_ns) for numero, v in videos.items() if v.is_file()}
+
+
+def _programados(pasta: Path, videos: dict[int, str]) -> list[dict]:
     """Os cortes que têm algo valendo na fila, com o estado de cada rede."""
     achados = []
     for corte in sorted(ler_aprovados(pasta), key=lambda c: c.numero):
         itens = _itens(pasta, corte.numero)
         if any(i["estado"] not in INATIVOS for i in itens):
-            achados.append({"numero": corte.numero, "titulo": corte.titulo, "itens": itens})
+            achados.append({"numero": corte.numero, "titulo": corte.titulo, "video": videos.get(corte.numero), "itens": itens})
     return achados
 
 
@@ -86,15 +92,17 @@ def proposta(ep: str, requisicao: Request, inicio: date | None = None, hora: tim
     if problema := lote.conferir_ritmo(ritmo, agora, zona):
         raise HTTPException(422, f"{problema[0].upper()}{problema[1:]}.")
     linhas = _ler(programar.propor, pasta, Path(estado.cortes), contas, ritmo, agora, zona, _numeros(fora))
+    videos = _ler(_videos, pasta)
     return {
-        "fuso": config.cidade_do_canal(), "hoje": hoje.isoformat(), "inicio": ritmo.inicio.isoformat(),
+        "fuso": config.cidade_do_canal(), "fuso_id": config.atual().fuso, "hoje": hoje.isoformat(), "inicio": ritmo.inicio.isoformat(),
         "hora": f"{ritmo.hora:%H:%M}", "intervalo": ritmo.intervalo, "contas": contas, "modos": _modos(requisicao),
         "itens": [{
-            "numero": l.numero, "titulo": l.titulo, "data": _na_tela(l.data), "do_calendario": l.do_calendario,
-            "redes": l.redes, "livres": l.livres, "problemas": l.problemas,
+            "numero": l.numero, "titulo": l.titulo, "video": videos.get(l.numero), "data": _na_tela(l.data),
+            "do_calendario": l.do_calendario, "redes": l.redes, "livres": l.livres, "sem_conta": l.sem_conta,
+            "problemas": l.problemas,
             "falhas": [{"rede": i.rede, "erro": i.erro} for i in l.falhas],
         } for l in linhas],
-        "programados": _ler(_programados, pasta),
+        "programados": _ler(_programados, pasta, videos),
     }
 
 

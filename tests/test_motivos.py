@@ -30,6 +30,7 @@ def test_motivos_do_video_e_da_data(episodio):
     assert _problemas(pasta, numero=7) == ["corte 7 não está no aprovados.json"]
     assert _problemas(pasta, "2026-11-01 18:00") == ["data no passado"]
     assert _problemas(pasta, "amanhã") == ["data inválida: use AAAA-MM-DD HH:MM"]
+    (corte / "video-final" / "Corte 1.mp4").write_bytes(b"OUTRO VIDEO")  # outro arquivo: as medidas são lidas de novo
     midia["valor"] = Midia(200, 1920, 1080, True)
     vistos = _problemas(pasta)
     assert vistos == ["vídeo 1920x1080, esperado 1080x1920", "youtube: vídeo com 3:20; o Shorts aceita até 3:00"]

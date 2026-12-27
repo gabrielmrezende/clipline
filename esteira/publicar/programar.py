@@ -41,6 +41,7 @@ class Linha:
     do_calendario: bool
     redes: list[str]  # as marcadas
     livres: list[str]  # as que dá para marcar: com conta e ainda fora da fila
+    sem_conta: list[str]  # as que o corte pede e não têm conta neste computador
     problemas: list[str] = field(default_factory=list)  # de todas as livres; os de uma rede começam com o nome dela
     falhas: list[Item] = field(default_factory=list)  # a última tentativa, quando deu erro
 
@@ -90,28 +91,38 @@ def itens_de_todos(cortes: Path) -> list[Item]:
 
 def propor(pasta: Path, cortes: Path, contas: list[str], ritmo: lote.Ritmo, agora: datetime, zona: tzinfo,
            fora: set[int] = frozenset()) -> list[Linha]:
-    """A data, as redes e o que falta em cada corte. Os `fora` ficam com o lugar depois dos outros."""
+    """A data, as redes e o que falta em cada corte.
+
+    Os `fora` e os que ainda têm algo para corrigir ficam com o lugar depois dos outros, para não deixar dia vazio."""
     achados = por_programar(pasta)
     ocupados = lote.dias_ocupados(itens_de_todos(cortes), zona)
     candidatos = [lote.Corte(c.numero, c.data or "") for c, _ in achados]
-    vagas = lote.propor([c for c in candidatos if c.numero not in fora], ritmo, ocupados, agora, zona)
-    ocupados |= {v.data.date() for v in vagas}
-    vagas += lote.propor([c for c in candidatos if c.numero in fora], ritmo, ocupados, agora, zona)
-    por_numero = {v.numero: v for v in vagas}
     linhas = []
-    for corte, itens in achados:
-        vaga = por_numero[corte.numero]
+    for (corte, itens), vaga in zip(achados, lote.propor(candidatos, ritmo, ocupados, agora, zona), strict=True):
         livres = [r for r in REDES if r in contas and r not in lote.redes_ativas(itens)]
         querem = lote.redes_por_agendar(redes_do_corte(corte), itens)
         linha = Linha(corte.numero, corte.titulo, vaga.data, vaga.do_calendario, [r for r in livres if r in querem],
-                      livres, falhas=[i for i in itens if i.estado == "erro"])
+                      livres, [r for r in querem if r not in contas], falhas=[i for i in itens if i.estado == "erro"])
         if livres:
             try:
                 preparar_pedido(pasta, corte.numero, para_escrever(vaga.data), livres, agora)
             except ErroAgendar as erro:
                 linha.problemas = str(erro).splitlines()
         linhas.append(linha)
+    depois = set(fora) | {l.numero for l in linhas if _impedem(l.problemas, l.redes)}
+    vagas = lote.propor([c for c in candidatos if c.numero not in depois], ritmo, ocupados, agora, zona)
+    ocupados |= {v.data.date() for v in vagas}
+    vagas += lote.propor([c for c in candidatos if c.numero in depois], ritmo, ocupados, agora, zona)
+    datas = {v.numero: v.data for v in vagas}
+    for linha in linhas:
+        linha.data = datas[linha.numero]
     return linhas
+
+
+def _impedem(problemas: list[str], redes: list[str]) -> bool:
+    """Algum problema é do corte inteiro ou de uma das redes marcadas?"""
+    das_outras = tuple(f"{r}: " for r in REDES if r not in redes)
+    return any(not p.startswith(das_outras) for p in problemas)
 
 
 def para_escrever(data: datetime) -> str:

@@ -431,6 +431,80 @@ export const cancelarPublicacao = (ep: string, n: number | string, redes: string
     confirmado: true,
   });
 
+// --- programar todos os aprovados de uma vez ------------------------------------------------------------------------
+
+export interface Ritmo {
+  /** "2026-11-02" */
+  inicio: string;
+  /** "18:00" */
+  hora: string;
+  /** Dias entre um corte e o seguinte. */
+  intervalo: number;
+  /** Respeitar a data que o corte já tem no calendário. */
+  calendario: boolean;
+}
+
+export interface CorteAProgramar {
+  numero: number;
+  titulo: string;
+  video: string | null;
+  /** "2026-11-02T18:00", no relógio do canal. */
+  data: string;
+  do_calendario: boolean;
+  redes: string[];
+  /** As redes que dá para marcar. */
+  livres: string[];
+  /** As que o corte pede e não têm conta neste computador. */
+  sem_conta: string[];
+  problemas: string[];
+  falhas: { rede: string; erro: string }[];
+}
+
+export interface CorteProgramado {
+  numero: number;
+  titulo: string;
+  video: string | null;
+  itens: ItemPublicacao[];
+}
+
+export interface Programacao extends Omit<Ritmo, "calendario"> {
+  /** A cidade em português ("Nova York") e o nome da base de fusos ("America/New_York"). */
+  fuso: string;
+  fuso_id: string;
+  hoje: string;
+  contas: string[];
+  modos: Record<string, string>;
+  itens: CorteAProgramar[];
+  programados: CorteProgramado[];
+}
+
+export interface EscolhaDoLote {
+  numero: number;
+  data: string;
+  redes: string[];
+}
+
+export interface ResumoDoLote {
+  marca: string;
+  modos: Record<string, string>;
+  itens: (EscolhaDoLote & { titulo: string; resumo: string })[];
+}
+
+export function lerProgramacao(ep: string, ritmo?: Ritmo, fora: number[] = []): Promise<Programacao> {
+  const parametros = new URLSearchParams(
+    ritmo ? { inicio: ritmo.inicio, hora: ritmo.hora, intervalo: String(ritmo.intervalo), calendario: String(ritmo.calendario) } : {},
+  );
+  if (fora.length) parametros.set("fora", fora.join(","));
+  const busca = parametros.toString();
+  return pedir<Programacao>(`${caminhoEpisodio(ep)}/programar${busca ? `?${busca}` : ""}`);
+}
+
+export const resumoDoLote = (ep: string, itens: EscolhaDoLote[]) =>
+  enviarJson<ResumoDoLote>(`${caminhoEpisodio(ep)}/programar/resumo`, "POST", { itens });
+
+export const confirmarLote = (ep: string, itens: EscolhaDoLote[], marca: string) =>
+  enviarJson<Pedido>(`${caminhoEpisodio(ep)}/programar`, "POST", { itens, marca, confirmado: true });
+
 // --- legenda ------------------------------------------------------------------------------------
 
 export interface TelaLegenda {
@@ -567,6 +641,9 @@ export interface EpisodioDaTela {
   aviso: string | null;
   /** Fotos já escolhidas pelo agente que ainda não foram baixadas: falta o ok do dono. */
   fotos_esperando: number;
+  /** Cortes aprovados que esperam uma data, e cortes que já têm algo na fila de publicação. */
+  para_programar: number;
+  programados: number;
   andamento: {
     estado: EstadoDoFazer;
     passo: string;

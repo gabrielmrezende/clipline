@@ -61,7 +61,8 @@ def tarefa(id: str, requisicao: Request) -> dict:
 
 @roteador.post("/tarefas/{id}/cancelar")
 def cancelar(id: str, corpo: Cancelamento, requisicao: Request):
-    """Na fila: sai sem rodar. Interrompido: descartado. Montando: só a IA, que para antes da próxima imagem."""
+    """Na fila: sai sem rodar. Interrompido: descartado. Montando: só a IA e o programar, que param
+    antes da próxima imagem ou do próximo corte."""
     try:
         pedido = requisicao.app.state.fila.cancelar(id)
     except KeyError:
