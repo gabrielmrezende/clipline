@@ -118,7 +118,7 @@ def mundo(tmp_path, monkeypatch, videos):
         planejar=lambda p, ns: planejar_episodio(p, ns, detectar=detectar, sem_vozes=True),
         preparar=lambda p, n: preparar_episodio(p, {n}, nomes=[], pasta_musicas=musicas)[n],
         buscar=lambda p, n, pessoas: buscar_episodio(p, {n}, pessoas, wikimedia_falso, baixar_foto)[n],
-        baixar_fotos=baixar_fotos, montar=montar, conferir=None, pasta_musicas=musicas,
+        baixar_fotos=baixar_fotos, montar=montar, conferir=None, olhar=None, pasta_musicas=musicas,
         remontar=lambda p, n: fazer._remontar(p, n, lambda ep, k: montar(ep, k, True)),
         refazer_video=lambda p, n: montar(p, n, True),
         replanejar=lambda p, ns: planejar_episodio(p, ns, forcar=True, detectar=detectar, sem_vozes=True),

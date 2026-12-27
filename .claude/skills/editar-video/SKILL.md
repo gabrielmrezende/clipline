@@ -22,7 +22,7 @@ esteira fazer "<link, arquivo ou pasta do episódio>" --motor sessao
 
 | Código | O que fazer |
 |---|---|
-| 3 | Há perguntas em `<episódio>/agente/`. Para cada uma, leia `<nome>.pedido.md`, grave **só o JSON pedido** em `<nome>.resposta.json` e rode o mesmo comando de novo. São três paradas |
+| 3 | Há perguntas em `<episódio>/agente/`. Para cada uma, leia `<nome>.pedido.md`, grave **só o JSON pedido** em `<nome>.resposta.json` e rode o mesmo comando de novo. São quatro paradas; a última é olhar a folha do corte pronto e tirar a imagem que não combina com a fala |
 | 0 | Pronto. Vá para o relatório |
 | 1 | A mensagem diz o que falta. Conserte o que for de ambiente (`preparar-ambiente`) e rode de novo: ele continua de onde parou |
 

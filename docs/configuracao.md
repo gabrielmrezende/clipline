@@ -109,6 +109,7 @@ O que o `clipline fazer` pode fazer sem perguntar. Tudo desligado sem a seção;
 | `fotos_livres` | sim/não | `false` | `true`: baixa sem pausa as fotos do Wikimedia com licença aceita |
 | `imagens_ia` | sim/não | `false` | `true`: gera imagem de IA sem aprovar cada prompt. Exige `teto_ia_usd` e `[ia] classificador = true` |
 | `teto_ia_usd` | número | `0` | Máximo por episódio, em dólares, contando as imagens que ele já tem |
+| `olhar` | sim/não | `true` | O agente olha cada corte pronto e tira a imagem que não combina com a fala. `false`: ninguém olha antes de você |
 | `quadro` | texto | `"Episódio"` | Nome do quadro quando o comando não diz |
 | `motor` | texto | `""` | `"claude"`, `"codex"`, `"sessao"` ou vazio (o que houver) |
 | `modelo` | texto | `""` | Modelo do motor. Vazio: o padrão dele |
