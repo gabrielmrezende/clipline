@@ -265,7 +265,8 @@ def _arquivos() -> list[Item]:
             itens.append(Item(nome, "falta", f"{motivo}: {COM_O_PREPARAR} (modelos/LEIA.md)"))
     itens += _musicas(caminhos.MUSICAS)
     estatico = Path(__file__).parent / "painel" / "estatico" / "index.html"
-    itens.append(Item("build do painel", "ok" if estatico.is_file() else "aviso", "rode o instalador de novo, ou npm run build em painel-web/"))
+    itens.append(Item("build do painel", "ok", "pronto") if estatico.is_file() else
+                 Item("build do painel", "aviso", "rode o instalador de novo, ou npm run build em painel-web/"))
     itens.append(Item("fastapi e uvicorn", "ok" if _tem_modulo("fastapi") and _tem_modulo("uvicorn") else "aviso", "painel"))
     return itens + _opcionais()
 

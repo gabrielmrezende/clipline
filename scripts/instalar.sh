@@ -139,7 +139,7 @@ trazer_python() {
   sha="${pacote#* }"
   echo "O clipline precisa do Python 3.12 ou 3.13 completo, e não achei nenhum dos dois neste computador."
   echo "Posso baixar o Python 3.13 só para o clipline, dentro desta pasta. Nada muda no resto do computador."
-  echo "  - uv, que busca o Python: github.com/astral-sh/uv, 18 MB, licença MIT ou Apache 2.0"
+  echo "  - uv, que busca o Python: github.com/astral-sh/uv, 17 MB, licença MIT ou Apache 2.0"
   echo "  - Python 3.13: github.com/astral-sh/python-build-standalone, 35 MB, licença PSF"
   autorizado "Posso baixar?" ||
     erro "sem o Python não dá para continuar. Rode de novo e responda sim (ou use --sim), ou instale o Python 3.13."

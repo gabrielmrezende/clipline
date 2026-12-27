@@ -153,8 +153,8 @@ function Python-Guardado {
 function Trazer-Python {
     Write-Host 'O clipline precisa do Python 3.12 ou 3.13, e não achei nenhum dos dois neste computador.'
     Write-Host 'Posso baixar o Python 3.13 só para o clipline, dentro desta pasta. Nada muda no resto do computador.'
-    Write-Host '  - uv, que busca o Python: github.com/astral-sh/uv, 18 MB, licença MIT ou Apache 2.0'
-    Write-Host '  - Python 3.13: github.com/astral-sh/python-build-standalone, 25 MB, licença PSF'
+    Write-Host '  - uv, que busca o Python: github.com/astral-sh/uv, 17 MB, licença MIT ou Apache 2.0'
+    Write-Host '  - Python 3.13: github.com/astral-sh/python-build-standalone, 22 MB, licença PSF'
     if (-not (Autorizado 'Posso baixar?')) {
         Falhar ('sem o Python não dá para continuar. Rode de novo e responda sim (ou use -Sim), ou instale o Python 3.13 ' +
             'pelo python.org.')
