@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from esteira import autoria, caminhos, config, fala, julgamento, mudar_visual, pedidos_visuais, tiradas, tirar
-from esteira.aparencia import ALTURA_MAXIMA, ALTURA_MINIMA, ESTILOS, LEGENDAS, TAMANHO_MAXIMO, TAMANHO_MINIMO, resolver
+from esteira.aparencia import ALTURA_MAXIMA, ALTURA_MINIMA, ESTILOS, LEGENDAS, QUEIMADAS, TAMANHO_MAXIMO, TAMANHO_MINIMO, resolver
 from esteira.agente import ErroAgente
 from esteira.cartao import GANCHO_MAXIMO
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
@@ -167,10 +167,12 @@ terminar em frase inteira e não mudar o sentido da fala. Se o pedido não coube
  "sem_imagens": false, "tirar_imagens": ["0012-senado"], "trocar_fotos": {{"0012-senado": "novo termo de busca"}},
  "textos": {{"youtube_titulo": "...", "youtube_descricao": "...", "instagram": "...", "tiktok": "..."}},
  "visual": {{"estilo": "{'|'.join(ESTILOS)}", "legenda": "{'|'.join(LEGENDAS)}", "tamanho": 115, "altura": 1120,
-  "gancho": true, "gancho_texto": "até {GANCHO_MAXIMO} caracteres"}}}}
+  "gancho": true, "gancho_texto": "até {GANCHO_MAXIMO} caracteres", "queimada": "{'|'.join(QUEIMADAS)}"}}}}
 Ponha só os campos que mudam. "inicio" e "fim" são segundos do episódio; "clima" troca a música por outra desse clima.
 "visual" é a aparência: "tamanho" da legenda em por cento ({TAMANHO_MINIMO} a {TAMANHO_MAXIMO}), "altura" em pixels do topo ({ALTURA_MINIMA} a
-{ALTURA_MAXIMA}; menor sobe) e "gancho" liga ou desliga a frase escrita nos primeiros segundos, que tem de ser fiel à fala."""
+{ALTURA_MAXIMA}; menor sobe) e "gancho" liga ou desliga a frase escrita nos primeiros segundos, que tem de ser fiel à fala.
+"queimada" é o que fazer com a legenda que já vinha desenhada no vídeo: "cobrir" desfoca e põe a do canal no lugar, "desviar"
+deixa as duas, "original" deixa só a que já vinha."""
     resposta += FRASES
     return Pergunta(f"{corte.numero:02d}-refazer", julgamento._pedido(tarefa, resposta, (), _estado_do_corte(pasta, corte), contexto))
 

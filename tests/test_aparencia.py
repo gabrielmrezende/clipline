@@ -33,6 +33,21 @@ def test_cada_estilo_liga_o_conjunto_e_fica_na_area_livre(tmp_path, nome):
     assert v.altura + 200 <= 1440  # duas linhas acabam antes do texto do post do TikTok
 
 
+@pytest.mark.parametrize("legenda", aparencia.LEGENDAS_NOVAS)
+@pytest.mark.parametrize("tamanho", [100, 115, 140])
+def test_a_legenda_nova_termina_antes_do_texto_dos_aplicativos(tmp_path, legenda, tamanho):
+    """Letra maior desce mais; e, sem altura escrita, a legenda escolhida para um corte não vai para o lugar da "fixa"."""
+    from esteira import legenda_animada
+
+    for texto, do_corte in ((f'[visual]\nestilo = "podcast"\n[legenda]\nestilo = "{legenda}"\n', {"tamanho": tamanho}),
+                            ("", {"legenda": legenda, "tamanho": tamanho})):
+        v = resolver(_ler(tmp_path, texto), do_corte)
+        assert v.legenda == legenda and v.altura + legenda_animada.descida(v) <= 1440
+        assert v.altura >= 1080
+    escrita = resolver(_ler(tmp_path, "[legenda]\naltura = 1500\n"), {"legenda": legenda, "tamanho": tamanho})
+    assert escrita.altura == 1500  # a pessoa pediu: fica, e a conferência avisa
+
+
 def test_a_chave_escrita_vale_mais_que_o_estilo(tmp_path):
     v = resolver(_ler(tmp_path, '[visual]\nestilo = "impacto"\n[legenda]\ntamanho = 90\naltura = 1000\nsobre_imagens = false\n[gancho]\n'
                                 'ligado = false\ncartao = "vidro"\n'))

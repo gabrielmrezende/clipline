@@ -84,8 +84,9 @@ De oito a dez cortes por episódio, se você não pedir outro número. Cada um t
   recomeçadas e palavras repetidas saem, e tudo o que saiu fica numa lista.
 - **Quem fala, na tela inteira.** O Clipline ouve de quem é a voz, acha o rosto dessa pessoa e a segue. Numa conversa de
   dois, o quadro troca junto com a fala.
-- **Legenda no vídeo**, em quatro estilos (`podcast`, `impacto`, `sobrio` e `classico`), com a palavra falada em destaque, e
-  uma cópia `.srt` que você pode editar. Um gancho curto aparece na tela nos primeiros segundos.
+- **Legenda no vídeo**, em sete estilos (`podcast`, `impacto`, `sobrio`, `gigante`, `karaoke`, `placa` e `classico`), com a
+  palavra falada em destaque, e uma cópia `.srt` que você pode editar. Se o vídeo já vem com legenda, tarja ou logotipo na
+  imagem, a sua não fica por cima. Um gancho curto aparece na tela nos primeiros segundos.
 - **Música** no clima do trecho, de uma lista de 40 faixas livres. O crédito entra sozinho nos textos do post.
 - **Fotos** que combinam com a fala, do Wikimedia Commons e, quando o assunto é espaço, da NASA, só com licença que permite.
   A Wikidata confirma quem é a pessoa citada, o seu agente olha cada foto antes de ela entrar, e o momento fica sem foto
@@ -176,7 +177,7 @@ quando:
 - **Para o YouTube, o Instagram ou o TikTok:** o corte e os textos, só depois de você confirmar.
 - **Para o ntfy:** o nome do episódio e quantos cortes ficaram prontos, só se você ligar o aviso no celular.
 
-Os downloads vêm do site do link que você cola, do Hugging Face (modelo de fala), do GitHub (modelos de rosto e de voz) e do
+Os downloads vêm do site do link que você cola, do Hugging Face (modelo de fala), do GitHub (modelos de rosto, texto e voz) e do
 incompetech.com (músicas). As chaves das contas ficam no cofre de credenciais do sistema, e o Clipline nunca grava uma
 delas em arquivo.
 

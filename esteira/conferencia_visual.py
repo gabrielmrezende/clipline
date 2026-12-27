@@ -2,33 +2,40 @@
 
 A legenda é montada de novo com as mesmas contas do render e procurada nos quadros do corte.mp4: contraste de cada
 palavra com o que está em volta dela, lugar dentro da área livre dos aplicativos, hora de cada palavra contra a
-transcrição e fala que ficou sem legenda. O cartão do gancho é procurado no vídeo e comparado com os rostos.
+transcrição e fala que ficou sem legenda. O cartão do gancho é procurado no vídeo e comparado com os rostos. O texto que
+não é nosso (legenda queimada, tarja, logotipo) é procurado em um quadro por segundo: nenhum pode ficar misturado com a
+legenda nem atrás do cartão.
 """
 
 import difflib
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from esteira import cartao, gancho, legenda_animada, letras, quebra
-from esteira.aparencia import CONTRASTE_MINIMO, Visual
+from esteira import cartao, gancho, legenda_animada, letras, lugar_da_legenda, quebra, texto_na_imagem
+from esteira.aparencia import CONTRASTE_MINIMO, FIM_DA_AREA_LIVRE, Visual
 from esteira.conferencia import AVISO, COBERTURA_DO_ROSTO, FALHA, OK, Caixa, Item, _cobertura, _dentro, _tempo, _trechos
-from esteira.dividida import partir_legenda
-from esteira.legenda import FONTSIZE_PADRAO, _chave, _no_corte, ocultar_durante, tamanho_que_cabe
+from esteira.cortar import TRABALHO
+from esteira.legenda import FONTSIZE_PADRAO, _chave, _no_corte, tamanho_que_cabe
 from esteira.midia import executar_ffmpeg
 from esteira.modelos import Cue, Palavra
+from esteira.quadro import Fonte
 from esteira.receita import Receita
-from esteira.render import ALTURA_PAINEL, gancho_do_corte
+from esteira.render import ALTURA_PAINEL, gancho_do_corte, telas_do_corte
 
 LARGURA, ALTURA, FPS = 1080, 1920, 30
-AREA_LIVRE = (192, 220, 888, 1440)  # sem as abas em cima, os botões à direita e o texto do post embaixo
+AREA_LIVRE = (192, 220, 888, FIM_DA_AREA_LIVRE)  # sem as abas em cima, os botões à direita e o texto do post embaixo
 CONTRASTE_FALHA = 3.0  # abaixo disso nem letra grande se lê (WCAG); entre um e outro, vale olhar
 SEM_LEGENDA_MINIMO = 0.25  # s; menos que isso é a troca de uma tela para a outra
 FORA_DE_HORA = 0.35  # s entre a palavra falada e a tela em que ela está escrita
 MUITAS_FORA_DE_HORA = 3
 CONTORNO_ANTIGO = 3  # o do CABECALHO_ASS da legenda.py
 JUNTAR_FALA = 0.3  # s entre duas palavras sem legenda que contam como um trecho só
+NOSSO, FOLGA_DO_BLOCO = 0.8, 24  # fração de uma região de texto dentro do nosso bloco, com a folga em pixels
+ENTRA = 6  # px que um texto alheio entra na legenda para estar misturado com ela
+PALAVRA_LIDA = 0.2  # s que uma palavra sozinha e grande precisa ficar na tela
+DEPOIS_DO_CARTAO = 2.5  # s: o que aparece assim que ele sai estava atrás dele
 SEMELHANCA_DO_CARTAO = 18.0  # diferença média de tom, de 0 a 255, para dizer que o cartão está ali
 
 
@@ -86,16 +93,29 @@ def _vista_antiga(cue: Cue, visual: Visual, emenda: float | None) -> Vista:
                  (cue.inicio + cue.fim) / 2, escritos)
 
 
+def como_foi_montado(
+    receita: Receita, visual: Visual, idioma: str, cobertos: list[tuple[float, float]], divididos: Sequence[tuple[float, float]],
+    segmentos: Sequence[lugar_da_legenda.Segmento], fonte: Callable[[], Fonte], pasta: Path,
+) -> lugar_da_legenda.Arranjo:
+    """Onde o render pôs cada tela de legenda. Um corte montado antes de a esteira olhar o texto da imagem não tem o
+    `texto-na-imagem.json`, e vale a altura de sempre."""
+    telas = telas_do_corte(receita, visual, idioma, cobertos, list(divididos))
+    if not segmentos or not texto_na_imagem.guardadas(pasta / TRABALHO, segmentos[0][0], segmentos[-1][1]):
+        return lugar_da_legenda.Arranjo(telas, [visual.altura] * len(telas), [], [], [])
+    return lugar_da_legenda.do_corte(telas, visual, None, segmentos, fonte(), divididos, cobertos, pasta)
+
+
 def vistas(
-    receita: Receita, visual: Visual, idioma: str, cobertos: list[tuple[float, float]], divididos: Sequence[tuple[float, float]]
+    receita: Receita, visual: Visual, idioma: str, cobertos: list[tuple[float, float]], divididos: Sequence[tuple[float, float]],
+    arranjo: lugar_da_legenda.Arranjo | None = None,
 ) -> list[Vista]:
-    telas = legenda_animada.telas(receita.legenda, visual, idioma)
-    if not visual.sobre_imagens:
-        telas = ocultar_durante(telas, cobertos)
-    telas = partir_legenda(telas, list(divididos)) if divididos else telas
+    """`arranjo`: onde a montagem pôs cada tela, quando há texto na imagem do episódio; sem ele, todas na mesma altura."""
+    telas = arranjo.telas if arranjo else telas_do_corte(receita, visual, idioma, cobertos, list(divididos))
+    alturas = arranjo.alturas if arranjo else [visual.altura] * len(telas)
     emendas = [(d[0], d[1], getattr(d, "y", ALTURA_PAINEL)) for d in divididos]
     montar = _vista_nova if visual.nova else _vista_antiga
-    return [montar(c, visual, legenda_animada.emenda_da_tela(c, emendas)) for c in telas if c.linhas]
+    return [montar(c, replace(visual, altura=y), legenda_animada.emenda_da_tela(c, emendas))
+            for c, y in zip(telas, alturas) if c.linhas]
 
 
 # --- contraste ------------------------------------------------------------------------------------------------------
@@ -213,6 +233,56 @@ def julgar_lugar(telas: list[Vista], rostos: dict[float, list[Caixa]], *, conser
     return itens or [Item("legenda", OK, f"{len(telas)} telas de legenda, fora do rosto e na área livre dos aplicativos")]
 
 
+# --- o texto que não é nosso ----------------------------------------------------------------------------------------
+
+
+def _fora_do_bloco(regiao: Caixa, bloco: Caixa) -> bool:
+    """A região de texto que não é a nossa legenda: passa do bloco dela."""
+    f = FOLGA_DO_BLOCO
+    largura = min(regiao[2], bloco[2] + f) - max(regiao[0], bloco[0] - f)
+    altura = min(regiao[3], bloco[3] + f) - max(regiao[1], bloco[1] - f)
+    tamanho = (regiao[2] - regiao[0]) * (regiao[3] - regiao[1])
+    return max(0.0, largura) * max(0.0, altura) < NOSSO * tamanho
+
+
+def julgar_textos(
+    quadros: Sequence[texto_na_imagem.Quadro], telas: list[Vista], fotos: Sequence[tuple[float, float]] = (), *,
+    consertavel: bool = False,
+) -> list[Item]:
+    """A nossa legenda por cima de outro texto. `quadros`: o que `texto_na_imagem.olhar` viu no corte pronto. `fotos`: os
+    tempos das imagens que a esteira pôs: a legenda passa por cima delas de propósito, com uma mancha escura atrás.
+
+    Onde a legenda está sozinha, o detector devolve o bloco dela; onde ela cobre uma legenda queimada ou uma tarja, a
+    região que ele acha passa do bloco."""
+    misturas = []
+    for t, regioes in quadros:
+        if any(a <= t <= b for a, b in fotos):
+            continue
+        vista = next((v for v in telas if v.cue.inicio + 0.1 <= t < v.cue.fim - 0.05), None)
+        for x0, y0, x1, y1 in regioes if vista else []:
+            regiao = x0 * LARGURA, y0 * ALTURA, x1 * LARGURA, y1 * ALTURA
+            if _fora_do_bloco(regiao, vista.caixa) and lugar_da_legenda.encosta(vista.caixa, regiao, -ENTRA):
+                misturas.append((t, vista))
+                break
+    if not misturas:
+        return [Item("texto-na-imagem", OK, "a legenda não fica por cima de nenhum outro texto")]
+    t, vista = misturas[0]
+    return [Item("texto-na-imagem", FALHA,
+                 f"a legenda fica por cima de um texto que já vem na imagem em {len(misturas)} momentos, o primeiro em {_tempo(t)}: "
+                 f"\"{' '.join(vista.cue.linhas)}\"",
+                 "monte o corte de novo, e a legenda sai de cima do outro texto" if consertavel else
+                 "peça \"legenda mais para cima\" ou \"legenda mais para baixo\" em Refazer", t, "remontar" if consertavel else "")]
+
+
+def atras_do_cartao(quadros: Sequence[texto_na_imagem.Quadro], lugar: Caixa, mostra: float, trocas: Sequence[float]) -> bool:
+    """O cartão do gancho tapava um texto da imagem: ele aparece no mesmo lugar assim que o cartão sai. Só vale antes da
+    primeira troca de enquadramento."""
+    ate = min([mostra + DEPOIS_DO_CARTAO, *trocas])
+    return any(
+        lugar_da_legenda.encosta(lugar, (x0 * LARGURA, y0 * ALTURA, x1 * LARGURA, y1 * ALTURA), -ENTRA)
+        for t, regioes in quadros if mostra < t < ate for x0, y0, x1, y1 in regioes)
+
+
 # --- hora e falta de legenda ----------------------------------------------------------------------------------------
 
 
@@ -277,11 +347,13 @@ def julgar_hora(faladas: list[quebra.Falada], telas: list[Cue]) -> list[Item]:
                  "acerte o tempo dessa tela no painel, em edição avançada", palavra.inicio)]
 
 
-def julgar_leitura(telas: list[Cue]) -> list[Item]:
-    piscam = [c for c in telas if c.fim - c.inicio < quebra.TELA_MINIMA - 0.005]
+def julgar_leitura(telas: list[Cue], legenda: str = "") -> list[Item]:
+    """`legenda`: no "gigante", que troca de tela a cada palavra, basta menos tempo para ler."""
+    minimo = PALAVRA_LIDA if legenda == "gigante" else quebra.TELA_MINIMA
+    piscam = [c for c in telas if c.fim - c.inicio < minimo - 0.005]
     if not piscam:
         return []
-    return [Item("leitura", AVISO, f"{len(piscam)} tela(s) de legenda ficam menos de {quebra.TELA_MINIMA:g} s, sem tempo de ler: "
+    return [Item("leitura", AVISO, f"{len(piscam)} tela(s) de legenda ficam menos de {minimo:g} s, sem tempo de ler: "
                  f"\"{' '.join(piscam[0].linhas)}\" em {_tempo(piscam[0].inicio)}", "junte essa tela com a vizinha no painel, em edição avançada",
                  piscam[0].inicio)]
 
@@ -310,7 +382,11 @@ def achar_cartao(quadro, imagem) -> tuple[Caixa, float] | None:
     return melhor
 
 
-def julgar_cartao(video: Path, receita: Receita, visual: Visual, idioma: str, rostos: dict[float, list[Caixa]], duracao: float) -> list[Item]:
+def julgar_cartao(
+    video: Path, receita: Receita, visual: Visual, idioma: str, rostos: dict[float, list[Caixa]], duracao: float,
+    textos: Sequence[texto_na_imagem.Quadro] = (), trocas: Sequence[float] = (),
+) -> list[Item]:
+    """`textos`: o que `texto_na_imagem.olhar` viu no corte pronto; `trocas`: os instantes em que o enquadramento muda."""
     from PIL import Image
 
     texto = gancho_do_corte(receita, visual)
@@ -326,12 +402,15 @@ def julgar_cartao(video: Path, receita: Receita, visual: Visual, idioma: str, ro
                for largura in (gancho.LARGURA_NO_ALTO, gancho.LARGURA_EMBAIXO)]
     lugar, diferenca = min((a for a in achados if a), key=lambda a: a[1], default=((0, 0, 0, 0), 255.0))
     if diferenca > SEMELHANCA_DO_CARTAO:
-        return [Item("gancho-na-tela", AVISO, "o gancho escrito não apareceu: o rosto ocupa o lugar dele",
+        return [Item("gancho-na-tela", AVISO, "o gancho escrito não apareceu: o rosto ou o texto da imagem ocupa o lugar dele",
                      "peça \"sem gancho\" em Refazer ou ajuste o enquadramento do começo", 0.0)]
     # Logo depois que o cartão sai, os rostos que ele poderia estar tapando voltam a aparecer.
     faces = [f for t, caixas in rostos.items() if t <= mostra + 0.5 for f in caixas]
     if any(_cobertura(face, lugar) > 0 for face in faces):
         return [Item("gancho-na-tela", FALHA, "o gancho escrito passa por cima do rosto", "peça \"sem gancho\" em Refazer", 0.0)]
+    if atras_do_cartao(textos, lugar, mostra, trocas):
+        return [Item("gancho-na-tela", FALHA, "o gancho escrito tapa um texto ou um logotipo que já vem na imagem",
+                     "monte o corte de novo, e o cartão muda de lugar; ou peça \"sem gancho\" em Refazer", 0.0)]
     return [Item("gancho-na-tela", OK, f"o gancho está escrito nos {mostra:.1f} primeiros segundos, fora do rosto")]
 
 

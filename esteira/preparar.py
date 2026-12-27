@@ -24,6 +24,8 @@ from esteira.caminhos import AUTOMACAO, MUSICAS
 from esteira.downloads import Arquivo, por_extenso
 from esteira.midia import ErroMidia
 from esteira.rostos import MODELO_DETECTOR, MODELO_RECONHECEDOR, MODELOS
+from esteira.texto_na_imagem import BYTES as TAMANHO_DO_MODELO_DE_TEXTO
+from esteira.texto_na_imagem import MODELO as MODELO_DE_TEXTO
 from esteira.vozes import ErroVozes
 
 ZOO = ("https://media.githubusercontent.com/media/opencv/opencv_zoo/"
@@ -34,6 +36,8 @@ ROSTOS = (
     (Arquivo(f"{ZOO}/face_recognition_sface/{MODELO_RECONHECEDOR}", MODELOS / MODELO_RECONHECEDOR,
              "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79", 38_696_353), "Apache 2.0"),
 )
+TEXTO = (Arquivo(f"{ZOO}/text_detection_ppocr/{MODELO_DE_TEXTO}", MODELOS / MODELO_DE_TEXTO,
+                 "03f550c6b406fda8bf54bd8327815f6c7e2edd98cea02348c93d879254366587", TAMANHO_DO_MODELO_DE_TEXTO), "Apache 2.0")
 # Tamanhos medidos em dezembro de 2026. Servem para a pessoa decidir e para conferir o disco, não para validar.
 TAMANHO_FFMPEG_WINDOWS = 264_000_000
 TAMANHO_YTDLP = 3_000_000
@@ -98,6 +102,7 @@ class Computador:
     livre: Callable[[Path], int] = downloads.livre
     musicas: Path = MUSICAS
     rostos: tuple = ROSTOS
+    texto: tuple = TEXTO
     vozes_faltando: Callable[[], list[str]] = vozes_locais.faltando
     baixar_vozes: Callable[..., object] = vozes_locais.garantir_modelos
     raiz: bool = field(default_factory=lambda: hasattr(os, "geteuid") and os.geteuid() == 0)
@@ -172,6 +177,16 @@ def _rostos(c: Computador) -> list[Tarefa]:
     return [Tarefa("modelos de rosto", "acham o rosto de quem fala, para o zoom", "github.com/opencv/opencv_zoo",
                    " e ".join(licenca for _, licenca in faltam), sum(a.bytes for a, _ in faltam),
                    faltam[0][0].destino.parent, fazer)]
+
+
+def _texto(c: Computador) -> list[Tarefa]:
+    """Opcional: sem ele os cortes saem, mas a legenda não sabe do texto que já vem na imagem."""
+    arquivo, licenca = c.texto
+    if diagnostico.modelo_inteiro(arquivo.destino, arquivo.bytes):
+        return []
+    return [Tarefa("modelo de texto na imagem", "acha a legenda, a tarja e o logotipo que já vêm no vídeo, para a legenda nova não cobrir",
+                   "github.com/opencv/opencv_zoo", licenca, arquivo.bytes, arquivo.destino.parent,
+                   lambda: c.baixar(arquivo, _progresso(c, arquivo.destino.name)), essencial=False)]
 
 
 def requisitos(extra: str) -> list[str]:
@@ -332,7 +347,8 @@ def _musicas(c: Computador) -> list[Tarefa]:
 def planejar(c: Computador, so_essencial: bool = False) -> list[Tarefa]:
     """Só o que falta, na ordem em que precisa ser feito (a música usa o ffmpeg; o modelo depende da placa)."""
     placa = _gpu(c) if not so_essencial else []
-    tarefas = [*_ffmpeg(c), *_rostos(c), *_ytdlp(c), *_vozes(c), *placa, *_pesos(c, bool(placa) or c.tem_cuda()), *_musicas(c)]
+    tarefas = [*_ffmpeg(c), *_rostos(c), *_texto(c), *_ytdlp(c), *_vozes(c), *placa, *_pesos(c, bool(placa) or c.tem_cuda()),
+               *_musicas(c)]
     return [t for t in tarefas if t.essencial or not so_essencial]
 
 

@@ -1,8 +1,9 @@
 """O gancho escrito na tela nos primeiros segundos: onde o cartão fica e como ele entra e sai.
 
 O desenho do cartão é do cartao.py. O lugar preferido é logo abaixo das abas dos aplicativos. Os rostos são procurados
-nos quadros já enquadrados (os mesmos filtros do render), e o cartão nunca fica por cima de um deles: num rosto muito
-próximo, ele desce para o peito, acima da legenda; se nem ali couber, o corte sai sem cartão e com um aviso.
+nos quadros já enquadrados (os mesmos filtros do render), e o cartão nunca fica por cima de um deles, nem do logotipo ou
+da tarja que já vem na imagem (texto_na_imagem.py): num rosto muito próximo, ele desce para o peito, acima da legenda; se
+nem ali couber, o corte sai sem cartão e com um aviso.
 """
 
 import tempfile
@@ -24,8 +25,9 @@ TOPO, BASE = 230, 450  # onde ele cabe sem as abas em cima e sem descer sobre o 
 LARGURA_NO_ALTO = 900
 LARGURA_EMBAIXO = 696  # ao lado da coluna de botões, como a legenda
 FOLGA_DO_ROSTO = 24
+FOLGA_DO_TEXTO = 16  # px a mais, até um logotipo ou uma tarja que já vem na imagem
 INSTANTES = (0.2, 1.4, 2.6)
-SEM_LUGAR = "gancho sem cartão na tela: o rosto ocupa o lugar dele"
+SEM_LUGAR = "gancho sem cartão na tela: o rosto ou o texto da imagem ocupa o lugar dele"
 
 Caixa = tuple[float, float, float, float]
 

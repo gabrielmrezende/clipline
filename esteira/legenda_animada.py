@@ -1,4 +1,4 @@
-"""As legendas "impacto", "caixa" e "limpa": cada palavra tem o seu lugar na tela e a sua animação.
+"""As legendas novas, de `aparencia.LEGENDAS_NOVAS`: cada palavra tem o seu lugar na tela e a sua animação.
 
 A fala é dividida em telas pelo tamanho da letra de cada estilo, já no `preparar` (`dividir_fala`), e o montagem.json
 guarda as telas como elas aparecem. Se o estilo mudou desde então, elas viram de novo uma fala só, dividida outra vez.
@@ -10,6 +10,7 @@ ver THIRD_PARTY_NOTICES.md), escrita de novo para o libass.
 """
 
 import difflib
+import math
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
@@ -18,7 +19,7 @@ from pathlib import Path
 
 from esteira import letras
 from esteira import quebra as quebras
-from esteira.aparencia import Visual, cor_acesa, cor_do_texto, para_ass
+from esteira.aparencia import PRETO, Visual, cor_acesa, cor_do_texto, para_ass
 from esteira.caminhos import FONTES
 from esteira.legenda import PONTUACAO_FINAL, _caixa, _chave, _escapar_ass, _tempo_ass
 from esteira.modelos import Cue
@@ -32,8 +33,10 @@ MANCHA_MAXIMA = 0.88
 DETALHE_CALMO, DETALHE_CHEIO = 5.0, 11.0  # tons de cinza entre pixels vizinhos
 ENTRADA = 0.067  # a tela aparece dois quadros antes da primeira palavra
 MINIMO_ACESA = 0.067
-ESCALA_MINIMA = 0.36
+ESCALA_MINIMA = 0.24  # só a palavra de 27 letras chega perto, na maior das letras
 DESTAQUE_MAIOR = 1.08  # a palavra de ênfase, no impacto
+EM_MAIUSCULAS = ("impacto", "gigante")
+ENCHE_ATE = 0.7  # s: na última palavra antes de uma pausa, a cor não se arrasta pelo silêncio
 
 
 @dataclass(frozen=True)
@@ -68,6 +71,9 @@ ESTILOS = {
     "impacto": Estilo(ANTON, 124, 1.15, 1.6, 9, 9, 1, 3, 540, 0.6, encolhe=0.72, cresce=0.12, pausa_quebra=True),
     "caixa": Estilo(MONTSERRAT, 64, 1.4, 1.35, 6, 16, 2, 7, 880, 0.8, encolhe=0.9),
     "limpa": Estilo(INTER, 64, 1.28, 1.0, 1.5, 4, 2, 8, 940, 0.9),
+    "gigante": Estilo(ANTON, 186, 1.1, 1.1, 13, 13, 1, 2, 420, 0.8, encolhe=0.62, pausa_quebra=True),
+    "karaoke": Estilo(MONTSERRAT, 72, 1.3, 1.2, 7, 7, 2, 7, 880, 0.8, encolhe=0.88),
+    "placa": Estilo(INTER, 60, 1.36, 1.1, 0, 34, 2, 7, 900, 0.8, encolhe=0.92),
 }
 
 
@@ -92,7 +98,7 @@ def _na_tela(texto: str, legenda: str, ultima: bool = False) -> str:
     if legenda == "limpa":
         return texto
     limpo = re.sub(r"(?:\.\.+|…)(?=[\"”’')\]]*$)", "", texto) or texto
-    return limpo.upper() if legenda == "impacto" else limpo
+    return limpo.upper() if legenda in EM_MAIUSCULAS else limpo
 
 
 def _igual(escrita: str, original: str, inicio_de_frase: bool) -> bool:
@@ -180,10 +186,10 @@ def _medida(visual: Visual) -> quebras.Medida:
 
 
 def dividir_fala(faladas: Sequence[Falada], visual: Visual, idioma: str, nomes: Sequence[str] = ()) -> list[Cue]:
-    """A fala em telas, com o texto que vai aparecer (o "impacto" só fica em maiúsculas ao desenhar)."""
+    """A fala em telas, com o texto que vai aparecer (as maiúsculas de EM_MAIUSCULAS só entram ao desenhar)."""
     if not faladas:
         return []
-    escrita = "caixa" if visual.legenda == "impacto" else visual.legenda
+    escrita = "caixa" if visual.legenda in EM_MAIUSCULAS else visual.legenda
     medida, q = _medida(visual), quebras.Quebra(faladas, idioma, nomes)
     divisao = quebras.dividir(q, medida)
     saida = []
@@ -216,7 +222,7 @@ def telas(cues: list[Cue], visual: Visual, idioma: str) -> list[Cue]:
 
 
 def _ao_desenhar(texto: str, visual: Visual) -> str:
-    return texto.upper() if visual.legenda == "impacto" else texto
+    return texto.upper() if visual.legenda in EM_MAIUSCULAS else texto
 
 
 def _cabe(cue: Cue, visual: Visual) -> bool:
@@ -292,12 +298,19 @@ def montar_tela(cue: Cue, visual: Visual, emenda: float | None = None) -> Montad
             tela.palavras.append(NaTela(texto, x + largura / 2, topo + maiuscula + passo * n, largura, n, *tempos[k], destaque))
             x, k = x + largura + _espaco(estilo) * corpo, k + 1
     meias = [p.largura / 2 * _escala(p.destaque, estilo) * (1 + estilo.cresce) for p in tela.palavras]
-    folga, cresce, descida = estilo.folga, estilo.cresce / 2 * maiuscula, 0.22 * corpo
+    folga, cresce = estilo.folga, estilo.cresce / 2 * maiuscula
+    acento, cauda = (0.22, 0.31) if visual.legenda in EM_MAIUSCULAS else (0.12, 0.22)  # o til e a cedilha, em corpos
     tela.caixa = (
-        min(p.x - m for p, m in zip(tela.palavras, meias)) - folga, topo - 0.12 * corpo - cresce - folga,
-        max(p.x + m for p, m in zip(tela.palavras, meias)) + folga, topo + altura + descida + cresce + folga,
+        min(p.x - m for p, m in zip(tela.palavras, meias)) - folga, topo - acento * corpo - cresce - folga,
+        max(p.x + m for p, m in zip(tela.palavras, meias)) + folga, topo + altura + cauda * corpo + cresce + folga,
     )
     return tela
+
+
+def descida(visual: Visual) -> int:
+    """Quantos pixels abaixo de `visual.altura` vai a tela mais cheia do estilo."""
+    cheia = Cue(0.0, 1.0, ["Ég"] * ESTILOS[visual.legenda].linhas)
+    return math.ceil(montar_tela(cheia, replace(visual, altura=0)).caixa[3])
 
 
 def _largura_no_pico(linha: str, estilo: Estilo, marcada: str) -> float:
@@ -432,7 +445,53 @@ def _eventos_limpa(tela: Montada, estilo: Estilo, visual: Visual) -> list[str]:
     return eventos
 
 
-_DESENHAR = {"impacto": _eventos_impacto, "caixa": _eventos_caixa, "limpa": _eventos_limpa}
+def _eventos_gigante(tela: Montada, estilo: Estilo, visual: Visual) -> list[str]:
+    """Uma palavra por vez, que entra crescendo. A dita com mais força sai na cor do canal."""
+    acesa = para_ass(cor_acesa(visual.cor))
+    eventos = []
+    for p in tela.palavras:
+        y = _meio(p.base, tela.corpo, estilo.letra.arquivo)
+        tags = rf"\pos({p.x:.1f},{y:.1f})\fs{letras.fontsize_do_corpo(tela.corpo, estilo.letra.arquivo):.2f}"
+        tags += r"\fscx82\fscy82\t(0,90,0.6,\fscx100\fscy100)" + (rf"\c{acesa}" if p.destaque else "")
+        eventos.append(_evento(1, tela.inicio, tela.fim, "{" + tags + "}" + _escapar_ass(p.texto)))
+    return eventos
+
+
+def _eventos_karaoke(tela: Montada, estilo: Estilo, visual: Visual) -> list[str]:
+    """A frase branca que se enche com a cor do canal, da esquerda para a direita, junto com a voz."""
+    acesa, corpo, folga = para_ass(cor_acesa(visual.cor)), tela.corpo, estilo.contorno
+    eventos = []
+    for p in tela.palavras:
+        y = _meio(p.base, corpo, estilo.letra.arquivo)
+        lugar = rf"\pos({p.x:.1f},{y:.1f})\fs{letras.fontsize_do_corpo(corpo, estilo.letra.arquivo):.2f}"
+        texto = _escapar_ass(p.texto)
+        eventos.append(_evento(1, tela.inicio, tela.fim, "{" + lugar + "}" + texto))
+        x, topo, altura = p.x - p.largura / 2 - folga, p.base - 1.2 * corpo, 1.6 * corpo
+        enche = max(1, round(1000 * min(p.fim - p.inicio, ENCHE_ATE)))
+        corte = _recorte(x, topo, 0, altura) + rf"\t(0,{enche},{_recorte(x, topo, p.largura + 2 * folga, altura)})"
+        eventos.append(_evento(2, p.inicio, tela.fim, "{" + lugar + corte + rf"\bord0\shad0\c{acesa}" + "}" + texto))
+    return eventos
+
+
+def _eventos_placa(tela: Montada, estilo: Estilo, visual: Visual) -> list[str]:
+    """A frase numa placa escura de cantos redondos, com a palavra falada na cor do canal."""
+    acesa, corpo = para_ass(cor_acesa(visual.cor, PRETO)), tela.corpo
+    x0, y0, x1, y1 = tela.caixa
+    eventos = [_evento(0, tela.inicio, tela.fim, rf"{{\an7\pos({x0:.1f},{y0:.1f})\bord0\shad0\c{para_ass(PRETO)}\1a&H26&\p1}}"
+                       + _retangulo(x1 - x0, y1 - y0, 0.42 * corpo))]
+    for p in tela.palavras:
+        y = _meio(p.base, corpo, estilo.letra.arquivo)
+        a, b = _ms(p.inicio, tela), _ms(p.fim, tela)
+        tags = rf"\pos({p.x:.1f},{y:.1f})\fs{letras.fontsize_do_corpo(corpo, estilo.letra.arquivo):.2f}\bord0\shad0"
+        tags += rf"\t({a},{a + 60},\c{acesa})" + (rf"\t({b},{b + 90},\c&HFFFFFF&)" if p.fim < tela.fim - 0.001 else "")
+        eventos.append(_evento(1, tela.inicio, tela.fim, "{" + tags + "}" + _escapar_ass(p.texto)))
+    return eventos
+
+
+_DESENHAR = {
+    "impacto": _eventos_impacto, "caixa": _eventos_caixa, "limpa": _eventos_limpa, "gigante": _eventos_gigante,
+    "karaoke": _eventos_karaoke, "placa": _eventos_placa,
+}
 
 
 def emenda_da_tela(cue: Cue, emendas: Sequence[tuple[float, float, float]]) -> float | None:
@@ -480,16 +539,18 @@ def _detalhe_da_foto(arquivo: str, y0: int, y1: int, data: int = 0) -> float:
 
 def escrever(
     cues: list[Cue], caminho: Path, visual: Visual, emendas: Sequence[tuple[float, float, float]] = (),
-    fotos: Sequence[tuple[float, float, Path]] = (),
+    fotos: Sequence[tuple[float, float, Path]] = (), alturas: Sequence[int] = (),
 ) -> None:
     """`cues`: as de `telas`. `emendas`: (de, até, y) dos trechos de tela dividida, para a legenda ficar entre as
-    metades. `fotos`: (de, até, arquivo) das imagens que ficam por baixo da legenda."""
+    metades. `fotos`: (de, até, arquivo) das imagens que ficam por baixo da legenda. `alturas`: a de cada tela, quando
+    não é a mesma para todas (lugar_da_legenda.py)."""
     estilo = ESTILOS[visual.legenda]
     eventos: list[str] = []
-    for cue in cues:
+    for n, cue in enumerate(cues):
         if cue.fim - cue.inicio < 0.02:
             continue
-        tela = montar_tela(cue, visual, emenda_da_tela(cue, emendas))
+        do_lugar = replace(visual, altura=alturas[n]) if alturas else visual
+        tela = montar_tela(cue, do_lugar, emenda_da_tela(cue, emendas))
         eventos += _fundo_da_foto(tela, fotos) + _DESENHAR[visual.legenda](tela, estilo, visual)
     cabecalho = CABECALHO.format(familia=estilo.letra.familia, corpo=letras.fontsize_do_corpo(_corpo(visual), estilo.letra.arquivo),
                                  contorno=estilo.contorno)

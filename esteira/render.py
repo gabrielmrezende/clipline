@@ -3,7 +3,7 @@ import shutil
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from esteira import config, fala, foto_em_cima, gancho, legenda_animada
+from esteira import config, fala, foto_em_cima, gancho, legenda_animada, lugar_da_legenda
 from esteira.aparencia import Visual, resolver
 from esteira.caminhos import FONTES
 from esteira.enquadrar import TrechoVoz
@@ -11,6 +11,7 @@ from esteira.dividida import intervalos_na_saida, legenda_no_meio, partir_legend
 from esteira.legenda import escrever_ass, ocultar_durante
 from esteira.microfones import juntar_lados
 from esteira.midia import ErroMidia, executar_ffmpeg, pico_de_audio, quadro_parado, sondar, versao_ffmpeg
+from esteira.modelos import Cue
 from esteira.planos import PROPORCAO_PAINEL, Plano, dividir_em_segmentos, paineis, recorte_no_tempo
 from esteira.quadro import Fonte
 from esteira.quadro_filtros import filtro_do_quadro, so_no_quadro
@@ -234,22 +235,28 @@ def _codificar(
         temporario.unlink(missing_ok=True)
 
 
-def escrever_legenda(
-    receita: Receita, visual: Visual, idioma: str, imagens: Sequence[ImagemNoVideo],
-    divididos: list[tuple[float, float]], ass: Path, fotos: Sequence[tuple[float, float, Path]] = (),
-) -> None:
-    """O .ass do corte, no estilo de `visual` e na emenda da tela dividida. Por cima das imagens (`fotos`, com o
-    arquivo de cada uma) ou, no jeito de sempre, sem o que elas cobrem."""
+def telas_do_corte(
+    receita: Receita, visual: Visual, idioma: str, cobertos: Sequence[tuple[float, float]], divididos: list[tuple[float, float]],
+) -> list[Cue]:
+    """As telas de legenda como o corte as mostra. `cobertos`: os tempos das imagens que escondem a legenda no jeito de
+    sempre."""
     legenda = legenda_animada.telas(receita.legenda, visual, idioma)
     if not visual.sobre_imagens:
-        legenda = ocultar_durante(legenda, [(i.inicio, i.fim) for i in imagens])
-    if divididos:
-        legenda = partir_legenda(legenda, divididos)
+        legenda = ocultar_durante(legenda, list(cobertos))
+    return partir_legenda(legenda, divididos) if divididos else legenda
+
+
+def escrever_legenda(
+    arranjo: lugar_da_legenda.Arranjo, visual: Visual, divididos: list[tuple[float, float]], ass: Path,
+    fotos: Sequence[tuple[float, float, Path]] = (),
+) -> None:
+    """O .ass do corte, no estilo de `visual`, com cada tela na altura dela e na emenda da tela dividida. `fotos`: as
+    imagens que ficam por baixo da legenda, com o arquivo de cada uma."""
     if visual.nova:
         emendas = [(d[0], d[1], getattr(d, "y", ALTURA_PAINEL)) for d in divididos]
-        legenda_animada.escrever(legenda, ass, visual, emendas, fotos)
+        legenda_animada.escrever(arranjo.telas, ass, visual, emendas, fotos, arranjo.alturas)
         return
-    escrever_ass(legenda, ass, visual.legenda, visual.cor_ass, visual.altura, visual.tamanho)
+    escrever_ass(arranjo.telas, ass, visual.legenda, visual.cor_ass, arranjo.alturas, visual.tamanho)
     if divididos:
         ass.write_text(legenda_no_meio(ass.read_text("utf-8"), divididos), "utf-8", newline="\n")
 
@@ -263,9 +270,10 @@ def gancho_do_corte(receita: Receita, visual: Visual) -> str:
 
 def _cartao_do_gancho(
     texto: str, visual: Visual, segmentos: list[tuple[float, float, Plano]], quadro: list[str], entrada: list[str],
-    temporaria: Path,
+    temporaria: Path, arranjo: lugar_da_legenda.Arranjo,
 ) -> gancho.Cartao | None:
-    """O cartão desenhado e com lugar marcado. Sem o modelo de rosto, só vale o quadro que deixa a faixa de cima livre."""
+    """O cartão desenhado e com lugar marcado, longe dos rostos, do que já vem escrito na imagem e da legenda que subiu
+    (`arranjo`). Sem o modelo de rosto, só vale o quadro que deixa a faixa de cima livre."""
     duracao = sum(ate - de for de, ate, _ in segmentos)
     dividida = any(a < gancho.DURACAO for a, _ in intervalos_na_saida(segmentos))
     rostos = gancho.rostos_do_comeco(quadro, entrada, duracao)
@@ -275,8 +283,12 @@ def _cartao_do_gancho(
             return None
         rostos = []
     temporaria.mkdir(exist_ok=True)
+    f = gancho.FOLGA_DO_TEXTO
+    caixas = [t.caixa for t in arranjo.textos if t.inicio < gancho.DURACAO]
+    caixas += lugar_da_legenda.fora_do_lugar(arranjo, visual, gancho.DURACAO)
+    escritos = [(x0 - f, y0 - f, x1 + f, y1 + f) for x0, y0, x1, y1 in caixas]
     return gancho.preparar(
-        texto, visual, fala.idioma(), rostos, dividida, duracao, temporaria / "gancho.png")
+        texto, visual, fala.idioma(), [*rostos, *escritos], dividida, duracao, temporaria / "gancho.png")
 
 
 def renderizar_final(
@@ -326,6 +338,16 @@ def renderizar_final(
     quadro = list(partes)  # só o vídeo enquadrado, sem legenda nem imagem: é onde o cartão do gancho procura os rostos
     temporaria = saida.parent / ".legenda_tmp"
     rotulo_video = "vprin"
+    divididos = intervalos_na_saida(segmentos)
+    texto_do_gancho = gancho_do_corte(receita, visual)
+    cobertos = [(i.inicio, i.fim) for i in imagens if not foto_em_cima.e_dividida(i)]
+    arranjo = lugar_da_legenda.do_corte(
+        telas_do_corte(receita, visual, fala.idioma(), cobertos, divididos), visual, video, segmentos,
+        Fonte(origem.largura, origem.altura), divididos, cobertos, Path(pasta), bool(texto_do_gancho))
+    if arranjo.coberturas:
+        partes += lugar_da_legenda.filtro_da_cobertura(
+            rotulo_video, "vcoberto", ".legenda_tmp/cobertura.ass", duracao_principal(receita))
+        rotulo_video = "vcoberto"
     for ordem, imagem in enumerate(divididas):  # antes da legenda, que fica por cima da emenda
         temporaria.mkdir(exist_ok=True)
         foto = foto_em_cima.compor(Path(pasta) / imagem.arquivo, imagem.tipo, temporaria / f"foto{ordem}.png")
@@ -349,10 +371,9 @@ def renderizar_final(
     if visual.sobre_imagens:
         partes.append(FILTRO_DA_LEGENDA.format(entrada=rotulo_video))
         rotulo_video = "vass"
-    alertas: list[str] = []
-    texto_do_gancho = gancho_do_corte(receita, visual)
+    alertas = list(arranjo.alertas)
     if texto_do_gancho:
-        feito = _cartao_do_gancho(texto_do_gancho, visual, segmentos, quadro, entradas[0], temporaria)
+        feito = _cartao_do_gancho(texto_do_gancho, visual, segmentos, quadro, entradas[0], temporaria, arranjo)
         if feito:
             entradas.append(["-loop", "1", "-framerate", "30", "-t", f"{feito.duracao:.3f}", "-i", str(feito.arquivo)])
             partes += gancho.filtros(len(entradas) - 1, rotulo_video, "vgancho", feito)
@@ -400,7 +421,6 @@ def renderizar_final(
     else:
         args += ["-filter_complex", grafo]
     args += ["-map", f"[{rotulo_video}]", "-map", f"[{rotulo_audio}]"]
-    divididos = intervalos_na_saida(segmentos)
     temporaria.mkdir(exist_ok=True)
     pico = 0.0
 
@@ -410,8 +430,8 @@ def renderizar_final(
 
     try:
         fotos = [(i.inicio, i.fim, Path(pasta) / i.arquivo) for i in cheias]
-        escrever_legenda(
-            receita, visual, fala.idioma(), cheias, divididos, temporaria / "legenda.ass", fotos)
+        escrever_legenda(arranjo, visual, divididos, temporaria / "legenda.ass", fotos)
+        lugar_da_legenda.escrever_mascara(arranjo.coberturas, temporaria / "cobertura.ass")
         if em_arquivo:
             (temporaria / "filtro.txt").write_text(grafo, "utf-8")
         for fonte in legenda_animada.arquivos_de_fonte(visual):

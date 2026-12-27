@@ -50,7 +50,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ### Legenda e aparência
 - `[visual] estilo`: `podcast`, `impacto`, `sobrio` ou `classico`, com a palavra falada em destaque, linhas quebradas pelo
-  sentido e um gancho escrito nos primeiros segundos. `clipline estilos --amostra` desenha os quatro no seu vídeo.
+  sentido e um gancho escrito nos primeiros segundos. `clipline estilos --amostra` desenha todos no seu vídeo.
 - `refazer --estilo`, `--legenda-tamanho`, `--legenda-altura`, `--gancho` e `--sem-gancho` mudam um corte só.
 - `clipline capa`: três quadros bons de cada corte para a capa, e você escolhe.
 - A legenda não junta mais o fim de uma ideia com o começo de outra na mesma tela ("muestran tu portafolio hablan"), não
@@ -59,6 +59,16 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - Nos estilos animados, a vírgula aparece no meio da tela ("para ele, ele joga"). O `legenda.srt` e a legenda do painel
   mostram as telas exatamente como elas saem no vídeo. Um corte já pronto só muda quando você o monta de novo.
 - Na tela dividida, a legenda de uma linha fica em cima do traço que separa as duas pessoas, e não riscada por ele.
+- Vídeo que já vem com legenda desenhada na imagem não sai mais com duas: a original fica desfocada e a do canal entra no
+  lugar dela, com um aviso no corte. `[legenda] queimada` muda isso para todos os cortes, e "deixa a legenda original", em
+  Refazer, para um só.
+- A legenda sai de cima da tarja com o nome da pessoa, e o cartão do gancho não tapa mais o logotipo do programa. Para achar
+  esse texto, rode `clipline preparar`: ele baixa um modelo de 2,4 MB. Sem ele, os cortes saem como antes.
+- A conferência reprova legenda por cima de outro texto e cartão do gancho por cima de um logotipo.
+- Três estilos novos: `gigante` (uma palavra por vez), `karaoke` (a frase se enche com a cor do canal, junto com a voz) e
+  `placa` (fundo escuro atrás da frase). `clipline estilos --amostra` mostra todos no seu vídeo.
+- Nos estilos novos, a legenda maior sobe o bastante para não ficar atrás do texto dos aplicativos, e a escolhida só para um
+  corte também sai na área livre. A do `classico` continua a 1530 px, onde a conferência avisa.
 
 ### Imagens
 - `[imagens] busca = "conferida"`: confirma na Wikidata quem é a pessoa citada, procura também na NASA quando o assunto é

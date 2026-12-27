@@ -94,7 +94,7 @@ instalar as dependências de novo; o `esteira doctor` diz se falta.
 
 | Chave | Tipo | Padrão | O que faz |
 |---|---|---|---|
-| `estilo` | texto | sem a chave | A cara dos cortes num nome só: `"podcast"`, `"impacto"`, `"sobrio"` ou `"classico"`. Sem a chave, a de sempre |
+| `estilo` | texto | sem a chave | A cara dos cortes num nome só: `"podcast"`, `"impacto"`, `"sobrio"`, `"gigante"`, `"karaoke"`, `"placa"` ou `"classico"`. Sem a chave, a de sempre |
 
 | Estilo | Legenda | Gancho na tela | Palavra em destaque |
 |---|---|---|---|
@@ -102,22 +102,26 @@ instalar as dependências de novo; o `esteira doctor` diz se falta.
 | `podcast` | a palavra falada fica numa caixa da cor do canal, que anda de uma para a outra | cartão branco | sim |
 | `impacto` | até 3 palavras por vez, em maiúsculas; a falada cresce e acende | blocos da cor do canal | sim |
 | `sobrio` | frase inteira, com maiúscula e ponto, letra média e sombra leve | cartão escuro com um fio da cor do canal | não |
+| `gigante` | uma palavra por vez, a maior letra que cabe, em maiúsculas; duas quando são curtas | blocos da cor do canal | sim |
+| `karaoke` | a frase começa branca e se enche com a cor do canal, da esquerda para a direita, junto com a voz | cartão branco | não |
+| `placa` | a frase numa placa escura de cantos redondos, e a falada acende na cor do canal | cartão escuro com um fio da cor do canal | não |
 
-Os três novos põem a legenda a 1240 px do topo (duas linhas terminam antes de 1440, onde o TikTok começa a cobrir) e a
-mantêm por cima das fotos. O `init` escreve `estilo = "podcast"` e `altura = 1240` para canal novo. A cor é a de
+Fora o `classico`, todos põem a legenda a 1240 px do topo (duas linhas terminam antes de 1440, onde o TikTok começa a cobrir) e a
+mantêm por cima das fotos. A `placa` é a que se lê melhor em cima de imagem muito clara ou cheia de detalhe; o `gigante` pede
+fala rápida e animada, e cansa em conversa longa. O `init` escreve `estilo = "podcast"` e `altura = 1240` para canal novo. A cor é a de
 `[canal] cor`, se ela estiver escrita, ou a de `[legenda] cor_destaque`; sem nenhuma, amarelo. A esteira escolhe sozinha
 letra clara ou escura para a cor que você usar.
 
 Uma chave escrita em `[legenda]` ou `[gancho]` vale mais que o estilo. Se o seu `clipline.toml` veio do exemplo antigo, ele
 tem `estilo = "fixa"` e `altura = 1530` escritos: apague essas linhas para ver o estilo inteiro (`esteira estilos` avisa).
 
-Para ver os quatro no seu vídeo, antes de escolher:
+Para ver todos no seu vídeo, antes de escolher:
 
 ```powershell
 .venv\Scripts\python.exe -m esteira estilos --amostra "..\2 - Cortes\Meu Podcast 12 - Nome"
 ```
 
-Sai uma folha com o mesmo quadro nos quatro estilos e um vídeo de 4 segundos de cada um, em `trabalho/estilos/` do
+Sai uma folha com o mesmo quadro em cada estilo e um vídeo de 4 segundos de cada um, em `trabalho/estilos/` do
 primeiro corte preparado. `--numero 3` escolhe outro corte e `--estilo impacto` faz só um. O corte não muda.
 
 Um corte só pode ter outra aparência: peça em Refazer ("muda o estilo para impacto", "legenda maior", "sem gancho").
@@ -126,10 +130,11 @@ Um corte só pode ter outra aparência: peça em Refazer ("muda o estilo para im
 
 | Chave | Tipo | Padrão | O que faz |
 |---|---|---|---|
-| `estilo` | texto | `"fixa"` | `"fixa"` (bloco branco), `"palavra"` (a falada acende na cor de destaque), `"impacto"`, `"caixa"` ou `"limpa"` |
+| `estilo` | texto | `"fixa"` | `"fixa"` (bloco branco), `"palavra"` (a falada acende na cor de destaque), `"impacto"`, `"caixa"` (a do `podcast`), `"limpa"` (a do `sobrio`), `"gigante"`, `"karaoke"` ou `"placa"` |
 | `tamanho` | inteiro | `100` | Por cento do tamanho do estilo, de 70 a 140. A palavra que não couber encolhe |
 | `enfase` | sim/não | `false` | `true`: destaca a palavra dita com mais força, medida no áudio contra a média de quem fala. No máximo uma a cada 8 segundos |
 | `sobre_imagens` | sim/não | `false` | `true`: a legenda continua por cima das fotos. Nos estilos novos já é assim; escreva `false` para desligar |
+| `queimada` | texto | `"cobrir"` | O que fazer quando o vídeo já vem com legenda desenhada na imagem. `"cobrir"`: a original fica desfocada, e a do canal entra no lugar dela. `"desviar"`: as duas aparecem, uma longe da outra. `"original"`: só a que já vinha. Ver [`conferencia.md`](conferencia.md#texto-que-já-vem-na-imagem) |
 | `quebra` | texto | sem a chave | `"simples"` enche cada tela até o limite. `"equilibrada"` não deixa palavra sozinha nem termina a linha em artigo, preposição ou conjunção quando dá para evitar. Sem a chave: equilibrada nos estilos novos, simples na `"fixa"` e na `"palavra"` |
 | `cor_destaque` | texto | `"&H0000E5FF"` | Cor ASS no formato `&HAABBGGRR`. O padrão é amarelo |
 | `altura` | inteiro | `1530` | Onde a legenda começa, em pixels do topo (a tela tem 1920; duas linhas ocupam 180). Os aplicativos cobrem a partir de uns 1500: ver [`conferencia.md`](conferencia.md) |
@@ -139,12 +144,13 @@ Um corte só pode ter outra aparência: peça em Refazer ("muda o estilo para im
 
 | Chave | Tipo | Padrão | O que faz |
 |---|---|---|---|
-| `ligado` | sim/não | `false` | `true`: escreve a frase do gancho na tela nos primeiros 2,8 segundos. Ligado nos estilos `podcast`, `impacto` e `sobrio` |
+| `ligado` | sim/não | `false` | `true`: escreve a frase do gancho na tela nos primeiros 2,8 segundos. Ligado em todos os estilos, menos no `classico` |
 | `cartao` | texto | `"papel"` | `"papel"` (branco), `"bloco"` (cor do canal) ou `"vidro"` (escuro). Sem a chave, o do estilo |
 
 A frase vem da escolha dos trechos (`gancho`, no `aprovados.json`) ou do que você pedir em Refazer. Sem frase, não há
-cartão. Ele fica no alto, abaixo das abas dos aplicativos, e nunca por cima de um rosto: se o rosto ocupa o alto da tela, o
-cartão desce para o peito, acima da legenda; se nem ali couber, o corte sai sem ele e com um aviso.
+cartão. Ele fica no alto, abaixo das abas dos aplicativos, e nunca por cima de um rosto, de um logotipo ou de uma tarja: se
+o alto da tela está ocupado, o cartão desce para o peito, acima da legenda; se nem ali couber, o corte sai sem ele e com um
+aviso.
 
 ### `[voz]`
 

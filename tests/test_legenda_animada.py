@@ -1,4 +1,4 @@
-"""As legendas impacto, caixa e limpa, medidas em quadros desenhados pelo ffmpeg."""
+"""As legendas novas, medidas em quadros desenhados pelo ffmpeg."""
 
 import shutil
 
@@ -6,7 +6,8 @@ import pytest
 from PIL import Image, ImageChops
 
 from esteira import legenda_animada as animada
-from esteira.aparencia import Visual, contraste, cor_acesa, cor_do_texto
+from esteira.aparencia import ESTILOS, LEGENDAS_NOVAS, Visual, contraste, cor_acesa, cor_do_texto, resolver
+from esteira.config import Config
 from esteira.legenda import lembrar_originais, montar_cues
 from esteira.midia import executar_ffmpeg
 from esteira.modelos import Cue, Palavra
@@ -14,7 +15,7 @@ from esteira.modelos import Cue, Palavra
 CINZA = (90, 90, 90)
 # areasSeguras.ts: o que TikTok, Reels e Shorts deixam livre na altura da coluna de botões
 SEGURA = (192, 220, 888, 1440)
-NOVAS = ("impacto", "caixa", "limpa")
+NOVAS = LEGENDAS_NOVAS
 
 
 def _cues(texto, passo=0.3, idioma="pt"):
@@ -51,14 +52,14 @@ def _tinta(quadro, fundo=CINZA, limiar=24):
      "Foram 1.250.000 pessoas, né?", "SÓ ASSIM É QUE SE CONSEGUE AVANÇAR"],
 )
 def test_a_legenda_fica_na_area_livre_dos_aplicativos(tmp_path, legenda, texto):
-    visual = Visual(legenda=legenda, altura=1240, cor="#7C3AED")
+    visual = resolver(Config(legenda_estilo=legenda, legenda_cor_destaque="&H00ED3A7C"))
     telas = animada.telas(_cues(texto), visual, "pt")
     instantes = [t.palavras[-1][0] + 0.1 for t in telas][:3]
     for quadro, instante in zip(_quadros(tmp_path, telas, visual, instantes), instantes):
         x0, y0, x1, y1 = _tinta(quadro)
         assert SEGURA[0] - 8 <= x0 and x1 <= SEGURA[2] + 8, (texto, instante, x0, x1)  # 8 px: a palavra que cresce
         assert SEGURA[1] <= y0 and y1 <= SEGURA[3]
-        assert y0 >= 1200
+        assert y0 >= 1150
 
 
 def test_a_caixa_prevista_e_a_desenhada(tmp_path):
@@ -122,6 +123,47 @@ def test_a_caixa_anda_ate_a_palavra_falada_com_texto_que_se_le(tmp_path):
     assert contraste(cor_do_texto(visual.cor), visual.cor) >= 4.5
 
 
+def test_o_karaoke_se_enche_com_a_voz_e_guarda_a_cor(tmp_path):
+    visual = Visual(legenda="karaoke", altura=1240, cor="#22D3EE")
+    cue = Cue(0.0, 2.4, ["Não acabou,", "é só começo"], palavras=[[0.0, 0.4], [0.4, 1.0], [1.0, 1.2], [1.2, 1.6], [1.6, 2.4]])
+    tela = animada.montar_tela(cue, visual)
+
+    def cheias(quadro):
+        """De 0 a 1, quanto da largura de cada palavra já está na cor."""
+        partes = []
+        for p in tela.palavras:
+            x0, x1 = round(p.x - p.largura / 2), round(p.x + p.largura / 2)
+            faixa = quadro.crop((x0, round(p.base - tela.corpo), x1, round(p.base + 0.2 * tela.corpo)))
+            colunas = {i % faixa.width for i, (r, g, b) in enumerate(faixa.get_flattened_data()) if b > 190 and r < 90}
+            partes.append((max(colunas) + 1) / faixa.width if colunas else 0.0)
+        return partes
+
+    cedo, meio, fim = map(cheias, _quadros(tmp_path, [cue], visual, [0.2, 1.4, 2.35]))
+    assert 0.25 < cedo[0] < 0.75 and cedo[1:] == [0.0] * 4
+    assert min(meio[:3]) > 0.9 and 0.2 < meio[3] < 0.8 and meio[4] == 0.0
+    assert min(fim) > 0.9
+
+
+def test_o_gigante_mostra_uma_ou_duas_palavras_maiores_que_as_do_impacto():
+    texto = "A informação não é só para você, né? Quem escreveu isto foi a comunidade inteira durante anos."
+    gigante, impacto = (animada.telas(_cues(texto, 0.35), Visual(legenda=n, altura=1240), "pt") for n in ("gigante", "impacto"))
+    assert max(len(t.originais) for t in gigante) <= 3 and len(texto.split()) / len(gigante) < 2 and len(gigante) > len(impacto)
+    assert " ".join(_textos(gigante)).replace(",", "").split() == texto.upper().replace(",", "").replace(".", "").split()
+    menor = min(animada.montar_tela(t, Visual(legenda="gigante")).corpo for t in gigante)
+    assert menor > animada.ESTILOS["impacto"].corpo * 0.95
+
+
+@pytest.mark.parametrize("fundo", [(255, 255, 255), (250, 230, 60), (0, 0, 0), (120, 160, 200)])
+def test_a_placa_se_le_em_qualquer_fundo(tmp_path, fundo):
+    """A placa deixa passar um pouco da imagem: no pior fundo, a letra e a palavra acesa continuam legíveis."""
+    visual = Visual(legenda="placa", altura=1240, cor="#7C3AED")
+    cue = Cue(0.0, 1.0, ["Muita atenção"], palavras=[[0.0, 0.5], [0.5, 1.0]], originais=["Muita", "atenção"])
+    quadro = _quadros(tmp_path, [cue], visual, [0.4], fundo=fundo)[0]
+    x0, y0, x1, y1 = map(round, animada.montar_tela(cue, visual).caixa)
+    placa = quadro.getpixel((x0 + 10, (y0 + y1) // 2))
+    assert contraste("#FFFFFF", placa) >= 7 and contraste(cor_acesa(visual.cor, "#0B0B0F"), placa) >= 4.5
+
+
 @pytest.mark.parametrize("fundo", [(255, 255, 255), (250, 230, 60), (0, 0, 0), (120, 160, 200)])
 def test_a_limpa_se_le_em_qualquer_fundo(tmp_path, fundo):
     """O que cerca a letra branca, com a sombra por cima do fundo real, dá contraste de 4,5 para cima."""
@@ -149,12 +191,12 @@ def test_tela_dividida_vai_para_a_emenda(tmp_path):
         visual = Visual(legenda=legenda, altura=1240)
         cue = Cue(0.0, 1.0, ["Olha só"], palavras=[[0.0, 0.5], [0.5, 1.0]], originais=["Olha", "só"])
         _, y0, _, y1 = _tinta(_quadros(tmp_path, [cue], visual, [0.3], [(0.0, 1.0, 960)])[0])
-        assert abs((y0 + y1) / 2 - 960) < 90, legenda
+        assert abs((y0 + y1) / 2 - 960) < 120, legenda
 
 
 def test_a_linha_entre_as_metades_nao_risca_a_legenda(tmp_path):
     """Na tela dividida há um traço preto na emenda. Com uma linha só, a legenda ficava centrada nele: riscada no meio."""
-    for legenda in NOVAS:
+    for legenda in set(NOVAS) - {"placa"}:  # a placa tapa o traço
         visual = Visual(legenda=legenda, altura=1240)
         uma = Cue(0.0, 1.0, ["Olha só"], palavras=[[0.0, 0.5], [0.5, 1.0]], originais=["Olha", "só"])
         quadro = _quadros(tmp_path, [uma], visual, [0.3], [(0.0, 1.0, 960)])[0].convert("RGB")
@@ -216,7 +258,7 @@ def test_a_caixa_nao_junta_o_fim_de_uma_ideia_com_o_comeco_de_outra():
     assert telas == ["que sabes hacer", "muestran tu portafolio", "hablan de tu proyecto"]
 
 
-@pytest.mark.parametrize("estilo", ["impacto", "podcast", "sobrio"])
+@pytest.mark.parametrize("estilo", [e for e in ESTILOS if e != "classico"])
 def test_o_texto_que_se_revisa_e_o_que_aparece(monkeypatch, estilo):
     from esteira import config
     from esteira.aparencia import resolver

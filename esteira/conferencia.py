@@ -21,7 +21,7 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
-from esteira import caminhos, certeza, conferir_quadro, config, fala, foto_em_cima, idiomas, som
+from esteira import caminhos, certeza, conferir_quadro, config, fala, foto_em_cima, idiomas, lugar_da_legenda, som, texto_na_imagem
 from esteira.aparencia import resolver
 from esteira.caminhos import FONTES
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
@@ -544,6 +544,11 @@ def _rostos(video: Path, duracao: float) -> list | None:
     return detectar(video, 0.0, duracao, _detector_opencv(reconhecer=False))
 
 
+def _textos(video: Path, duracao: float) -> list | None:
+    """O que se vê escrito no corte pronto, um quadro por segundo. None: o modelo não está no computador."""
+    return texto_na_imagem.olhar(video, 0.0, duracao) if texto_na_imagem.ha_modelo() else None
+
+
 @lru_cache(maxsize=1)
 def _modos_da_escuta() -> tuple:
     """Uma vez por programa: o próprio modelo carregado ocupa a placa, e a conta seguinte mandaria trocar por um menor."""
@@ -631,10 +636,10 @@ def conferir_corte(
     pasta: Path, numero: int, rostos: Callable[[Path, float], list | None] | None = _rostos,
     ouvir: Callable[[Path, float], list[str] | None] | None = _ouvir,
     quem_fala: Callable[[Path, Corte], QuemOnde | None] | None = falas_do_corte, agora: Callable[[], datetime] = datetime.now,
-    folha: bool = True,
+    folha: bool = True, textos: Callable[[Path, float], list | None] | None = _textos,
 ) -> Relatorio:
-    """Confere o corte.mp4 e grava trabalho/conferencia.json (e a folha de quadros). `rostos`, `ouvir` ou
-    `quem_fala` None: pula."""
+    """Confere o corte.mp4 e grava trabalho/conferencia.json (e a folha de quadros). `rostos`, `ouvir`, `quem_fala` ou
+    `textos` None: pula."""
     from esteira import conferencia_visual as na_tela
 
     pasta = Path(pasta)
@@ -660,10 +665,12 @@ def conferir_corte(
     except (OSError, ValueError, KeyError, TypeError):
         palavras = []
     com_a_fala = na_tela.com_a_fala(receita, palavras, visual)
-    vistas = na_tela.vistas(com_a_fala, visual, idioma, cobertos, divididos)
+    arranjo = na_tela.como_foi_montado(com_a_fala, visual, idioma, cobertos, divididos, segmentos,
+                                       lambda: _fonte_do_episodio(pasta), destino)
+    vistas = na_tela.vistas(com_a_fala, visual, idioma, cobertos, divididos, arranjo)
     telas = [v.cue for v in vistas]
     relatorio = Relatorio(numero, video=marca_do_video(video), data=agora().isoformat(timespec="seconds"))
-    itens, caixas, vistos = relatorio.itens, {}, []
+    itens, caixas, vistos, lidos = relatorio.itens, {}, [], []
 
     def do_som() -> list[Item]:
         relatorio.medidas.update(medir_som(video, duracao))
@@ -721,7 +728,20 @@ def conferir_corte(
             raise ValueError("a transcrição do episódio não está na pasta")
         ditas = na_tela.faladas_do_corte(palavras, receita, idioma)
         todas = na_tela.vistas(com_a_fala, visual, idioma, [], [])
-        return na_tela.julgar_cobertura(ditas, telas, cobertos, visual) + na_tela.julgar_hora(ditas, [v.cue for v in todas])
+        escritas = telas + [Cue(de, ate, []) for de, ate in arranjo.da_imagem]
+        return na_tela.julgar_cobertura(ditas, escritas, cobertos, visual) + na_tela.julgar_hora(ditas, [v.cue for v in todas])
+
+    def dos_textos() -> list[Item]:
+        achados = textos(video, duracao) if textos else None
+        if achados is None:
+            motivo = "falta o modelo (clipline preparar)" if textos else "não foi pedido"
+            return [Item("texto-na-imagem", PULADO, f"se a legenda cobre outro texto: {motivo}")]
+        lidos.extend(achados)
+        novo = texto_na_imagem.guardadas(destino / TRABALHO, segmentos[0][0], segmentos[-1][1]) is None
+        return na_tela.julgar_textos(lidos, vistas, das_imagens, consertavel=novo)
+
+    def do_cartao() -> list[Item]:
+        return na_tela.julgar_cartao(video, receita, visual, idioma, caixas, duracao, lidos, lugar_da_legenda.trocas_de(segmentos))
 
     def dos_creditos() -> list[Item]:
         post = destino / "post.md"
@@ -735,11 +755,13 @@ def conferir_corte(
     _isolado(itens, "quadro", do_quadro)
     _isolado(itens, "legenda", da_legenda)
     _isolado(itens, "contraste", lambda: na_tela.julgar_contraste(na_tela.medir_contraste(video, vistas)))
-    if telas:
+    if telas or arranjo.da_imagem:
         _isolado(itens, "sem-legenda", da_fala_escrita)
+    if telas:
+        _isolado(itens, "texto-na-imagem", dos_textos)
     if visual.quebra == "equilibrada":
-        _isolado(itens, "leitura", lambda: na_tela.julgar_leitura(telas))
-    _isolado(itens, "gancho-na-tela", lambda: na_tela.julgar_cartao(video, receita, visual, idioma, caixas, duracao))
+        _isolado(itens, "leitura", lambda: na_tela.julgar_leitura(telas, visual.legenda))
+    _isolado(itens, "gancho-na-tela", do_cartao)
     _isolado(itens, "pontas", lambda: julgar_pontas(ler_palavras(pasta), corte))
     _isolado(itens, "palavras", das_palavras)
     _isolado(itens, "duvidas", lambda: julgar_duvidas(ler_palavras(pasta), receita))

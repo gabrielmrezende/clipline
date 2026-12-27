@@ -817,7 +817,7 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--numero", type=int, action="append")
     c.add_argument("--forcar", action="store_true")
     c.add_argument("--sim", action="store_true", help="computador: baixa sem perguntar")
-    c.add_argument("--essencial", action="store_true", help="computador: sem as músicas e sem as bibliotecas da placa")
+    c.add_argument("--essencial", action="store_true", help="computador: sem os opcionais (músicas, bibliotecas da placa e modelo de texto)")
     c.add_argument("--faltas", action="store_true", help="computador: só diz, numa frase, o que ainda falta baixar")
     c.set_defaults(funcao=_preparar)
 
