@@ -5,6 +5,7 @@ import pytest
 from PIL import Image, ImageDraw, ImageFilter
 
 from esteira import nitidez
+from esteira.enquadrar import Cena
 from esteira.midia import executar_ffmpeg
 
 
@@ -46,11 +47,26 @@ def test_tela_de_computador_e_desenho_e_camera_nao():
     ruido = np.random.default_rng(1).normal(0, 12, (720, 1280, 3))
     degrade = np.linspace(40, 200, 1280)[None, :, None] * np.array([1.0, 0.8, 0.6])
     camera = Image.fromarray(np.clip(degrade + ruido, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1))
-    assert nitidez.e_grafica(_tela()) and not nitidez.e_grafica(camera)
+    tela, da_camera = nitidez.cores_e_tracos(_tela()), nitidez.cores_e_tracos(camera)
+    assert nitidez.e_grafica([tela]) and not nitidez.e_grafica([da_camera]) and not nitidez.e_grafica([])
+    assert nitidez.e_grafica([(0.95, 0.008), (0.75, 0.036)])  # o desenho no começo ainda quase não tem traços
+    assert not nitidez.e_grafica([(0.7, 0.005), (0.7, 0.005)])  # câmera em fundo escuro e liso
+
+
+def test_area_do_desenho_conta_o_que_aparece_no_fim(tmp_path):
+    """O traço da direita só entra nos últimos 20% da cena: a área não pode cortá-lo."""
+    video = tmp_path / "desenho.mp4"
+    caixas = ",".join(f"drawbox=x={150 + 22 * k}:y={120 + 9 * k}:w=10:h=300:color=black:t=fill" for k in range(20))
+    executar_ffmpeg([
+        "-y", "-f", "lavfi", "-i", "color=c=white:s=1280x720:r=25:d=10", "-vf",
+        f"{caixas},drawbox=x=1150:y=200:w=12:h=200:color=black:t=fill:enable='gt(t,8)'",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(video)])
+    olhar = nitidez.olhar_cena(video, {}, Cena(0, 10, []), [])
+    assert olhar.grafica and olhar.area[2] >= 1162 / 1280 and olhar.area[0] > 0.05
 
 
 def test_area_com_conteudo_tira_so_as_margens():
-    x0, y0, x1, y1 = nitidez.area_com_conteudo(np.asarray(_tela().convert("L")))
+    x0, y0, x1, y1 = nitidez.area_com_conteudo([np.asarray(_tela().convert("L"))])
     assert x0 <= 160 / 1280 and x1 >= 1100 / 1280 and y0 <= 120 / 720 and y1 >= 610 / 720  # o texto inteiro
     assert x0 > 0.05 and x1 < 0.95
 
