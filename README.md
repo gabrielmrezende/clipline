@@ -149,7 +149,8 @@ Times we have measured, on a computer with an RTX 4070 and 16 cores:
 - Rendering a 60-second clip: 14.5 seconds with the card, 20.6 seconds without it.
 - Transcribing 10 minutes on the RTX 4070: 13 seconds, plus 15 seconds when the channel has a list of names.
 - Transcribing 97 seconds of English on the processor alone: 65 seconds.
-@@EPISODIO@@
+- A 66-minute episode with two people, from the file to the point where the agent picks the moments: 10 minutes, with the
+  same computer busy with other work. It covers the transcription and working out who speaks.
 
 ## What it does not do well yet
 

@@ -38,7 +38,7 @@ Fatos para o primeiro comentário:
 - a trava que impede o agente de publicar ou gastar, e até onde ela vai ([os limites](../seguranca-do-agente.md));
 - o que sai do computador: a transcrição, para o agente da pessoa; as palavras da busca de fotos;
 - os limites: precisa de conta no Claude ou no Codex, lento sem placa, macOS sem teste, código e documentação em português;
-- o tempo de um episódio de uma hora na sua placa: `TODO-MEDIR`.
+- o tempo de um episódio de 66 minutos numa RTX 4070: 10 minutos até a escolha dos trechos, com o computador ocupado.
 
 Perguntas que vão aparecer, com a resposta honesta:
 

@@ -148,7 +148,8 @@ Tempos que medimos, num computador com RTX 4070 e 16 núcleos:
 - Montar um corte de 60 segundos: 14,5 segundos com a placa, 20,6 segundos sem ela.
 - Transcrever 10 minutos na RTX 4070: 13 segundos, mais 15 segundos quando o canal tem uma lista de nomes.
 - Transcrever 97 segundos em inglês só com o processador: 65 segundos.
-@@EPISODIO@@
+- Um episódio de 66 minutos com duas pessoas, do arquivo até a hora de o agente escolher os trechos: 10 minutos, com o
+  mesmo computador ocupado em outras tarefas. Entram a transcrição e a separação de quem fala.
 
 ## O que ele ainda não faz bem
 
