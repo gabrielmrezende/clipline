@@ -101,7 +101,7 @@ Conferido e ajustado:
 - **Glossário** (`Contexto/glossario.md`): os nomes valem em qualquer idioma. Os títulos das seções que contam como
   pessoas reais (`## Apresentadores`, `## Convidados`, `## Pessoas`, `## Apelidos`, `## Cargos`) são parte do formato
   do arquivo e continuam em português.
-- **Legenda**: na `fixa`, a quebra em blocos é a mesma em qualquer idioma; na quebra equilibrada ela usa a lista do
+- **Legenda**: na quebra simples, a divisão em blocos é a mesma em qualquer idioma; na quebra equilibrada ela usa a lista do
   idioma, e um idioma sem lista quebra só por pontuação, pausa e tamanho. O início de frase vai para minúscula (estilo do
   canal), menos o pronome "I" do inglês e as contrações dele ("I'm", "I'll"), que ficam maiúsculos.
 - **Cartões de notícia e encerramento**: os textos fixos seguem o idioma do canal: "Fonte:"/"Source:"/"Fuente:" no

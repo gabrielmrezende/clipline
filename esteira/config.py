@@ -50,7 +50,7 @@ class Config:
     legenda_tamanho: int = 100  # por cento do tamanho do estilo
     legenda_enfase: bool = False  # destacar a palavra dita com mais força, no máximo uma a cada 8 s
     legenda_sobre_imagens: bool = False  # a legenda continua por cima das fotos; sem a chave, some como sempre
-    legenda_quebra: str = ""  # "simples" (como sempre) ou "equilibrada"; "" = simples só na legenda "fixa"
+    legenda_quebra: str = ""  # "simples" (como sempre) ou "equilibrada"; "" = equilibrada só nos estilos novos
     # Gancho escrito na tela nos primeiros segundos (cartao.py)
     gancho_ligado: bool = False
     gancho_cartao: str = "papel"

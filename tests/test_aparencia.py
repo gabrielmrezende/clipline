@@ -18,7 +18,9 @@ def _ler(tmp_path, texto):
 def test_sem_a_chave_e_a_aparencia_de_sempre(tmp_path):
     antigo = _ler(tmp_path, '[canal]\ncor = "#7C3AED"\n[legenda]\nestilo = "palavra"\ncor_destaque = "&H0000FF00"\naltura = 1250\n')
     v = resolver(antigo)
-    assert (v.legenda, v.altura, v.cor_ass, v.tamanho) == ("palavra", 1250, "&H0000FF00", 100)
+    assert (v.legenda, v.altura, v.cor_ass, v.tamanho, v.quebra) == ("palavra", 1250, "&H0000FF00", 100, "simples")
+    pediu = _ler(tmp_path, '[legenda]\nestilo = "palavra"\nquebra = "equilibrada"\n')
+    assert resolver(pediu).quebra == "equilibrada" and not resolver(pediu).nova
     assert not (v.gancho or v.enfase or v.sobre_imagens or v.nova)
     padrao = resolver(Config())
     assert padrao == Visual() and padrao.quebra == "simples"
