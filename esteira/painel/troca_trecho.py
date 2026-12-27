@@ -28,11 +28,12 @@ from datetime import datetime
 from pathlib import Path
 
 from esteira.aprovacao import EXTENSOES_VIDEO, da_esteira
+from esteira import config
 from esteira.caminhos import EscritaProibida, garantir_escrita, gravar_atomico
 from esteira.cortar import CORTE_MP4, IMAGENS_SUGERIDAS, TRABALHO, VIDEO_FINAL, ler_aprovados, pasta_do_corte
 from esteira.enquadrar import _mmss
 from esteira.fluxo_imagens import CREDITOS, GUIA, IA, SUGERIDAS, _ler_sugeridas, chave_momento, escrever_guia, ler_ia
-from esteira.legenda import corrigir_palavras, escrever_srt, montar_cues
+from esteira.legenda import corrigir_palavras, cues_do_canal, escrever_srt, montar_cues
 from esteira.limpeza import planejar_limpeza
 from esteira.modelos import Corte, Cue, Palavra
 from esteira.musica import MUSICAS, gravar_uso, ler_uso
@@ -166,11 +167,25 @@ def remapear_momentos(
 
 
 def cues_geradas(
-    palavras: list[Palavra], inicio: float, fim: float, faixas: list[tuple[float, float]], nomes: list[str]
+    palavras: list[Palavra], inicio: float, fim: float, faixas: list[tuple[float, float]], nomes: list[str],
+    visual: dict | None = None,
 ) -> list[Cue]:
     """As telas que o preparar gera para o trecho (o mesmo cálculo do `_preparar_um`)."""
     trecho = [p for p in palavras if p.fim > inicio and p.inicio < fim]
-    return montar_cues(corrigir_palavras(trecho, nomes), faixas, nomes)
+    return cues_do_canal(trecho, faixas, nomes, visual)
+
+
+def cues_da_receita(palavras: list[Palavra], corte: Corte, receita: Receita, nomes: list[str]) -> list[Cue]:
+    """As telas que o preparar gerou para esta receita. O jeito de quebrar pode ter mudado no clipline.toml desde
+    então: vale o que dá mais telas iguais às guardadas, senão tudo pareceria corrigido à mão."""
+    trecho = corrigir_palavras([p for p in palavras if p.fim > corte.inicio and p.inicio < corte.fim], nomes)
+    idioma = config.atual().transcricao_idioma
+    guardadas = {(*_tempos(c), *c.linhas) for c in receita.legenda}
+    opcoes = [
+        montar_cues(trecho, receita.faixas, nomes, quebra, frase, idioma)
+        for quebra, frase in (("simples", False), ("equilibrada", False), ("equilibrada", True))
+    ]
+    return max(opcoes, key=lambda cues: sum((*_tempos(c), *c.linhas) in guardadas for c in cues))
 
 
 def _tempos(cue: Cue) -> tuple[float, float]:
@@ -405,12 +420,12 @@ def _prever_legenda(palavras, corte, receita, faixas_novas, inicio, fim, nomes, 
     if nomes is None:
         previsao.avisos.append("Glossário ilegível: as correções da legenda não puderam ser conferidas.")
         return
-    geradas = cues_geradas(palavras, corte.inicio, corte.fim, receita.faixas, nomes)
+    geradas = cues_da_receita(palavras, corte, receita, nomes)
     correcoes = correcoes_da_legenda(receita.legenda, geradas)
     if not correcoes:
         previsao.resumo.append("A legenda é gerada de novo (não há telas corrigidas no painel).")
         return
-    _, perdidas = reaplicar_correcoes(cues_geradas(palavras, inicio, fim, faixas_novas, nomes), correcoes)
+    _, perdidas = reaplicar_correcoes(cues_geradas(palavras, inicio, fim, faixas_novas, nomes, receita.visual), correcoes)
     mantidas = len(correcoes) - len(perdidas)
     if mantidas:
         verbo = "volta" if mantidas == 1 else "voltam"
@@ -851,8 +866,7 @@ class _Troca:
 
     def _correcoes(self) -> list[tuple[list[str], list[str]]]:
         antiga = self.receita_antiga
-        geradas = cues_geradas(self.palavras, self.corte.inicio, self.corte.fim, antiga.faixas, self.nomes)
-        return correcoes_da_legenda(antiga.legenda, geradas)
+        return correcoes_da_legenda(antiga.legenda, cues_da_receita(self.palavras, self.corte, antiga, self.nomes))
 
     def _momentos(self, guarda: _Guarda, faixas_novas: list[tuple[float, float]]) -> list[str]:
         arquivo = self.trabalho / PEDIDOS

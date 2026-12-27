@@ -2,6 +2,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from esteira.aparencia import conferir_do_corte
 from esteira.legenda import _chave
 from esteira.modelos import Cue
 from esteira.planos import Plano, plano_em_dict
@@ -44,6 +45,8 @@ class Receita:
     encerramento: bool = True
     versao: int = 1
     lufs: float | None = None  # volume alvo da voz só deste corte; None: vale o [voz] do clipline.toml
+    visual: dict = field(default_factory=dict)  # a aparência só deste corte (aparencia.CAMPOS_DO_CORTE)
+    gancho: str = ""  # o texto do cartão dos primeiros segundos, vindo do aprovados.json
 
 
 def duracao_principal(receita: Receita) -> float:
@@ -55,6 +58,13 @@ def gravar_receita(pasta: Path, receita: Receita) -> None:
     dados["planos"] = [plano_em_dict(p) for p in receita.planos]  # sem trajeto/divisao vazios: o arquivo de sempre
     if receita.lufs is None:
         del dados["lufs"]  # sem o ajuste do corte, o arquivo de sempre
+    for campo in ("visual", "gancho"):
+        if not dados[campo]:
+            del dados[campo]
+    for cue in dados["legenda"]:
+        for campo in ("originais", "vozes"):
+            if cue[campo] is None:
+                del cue[campo]
     texto = json.dumps(dados, ensure_ascii=False, indent=2)
     gravar_atomico(Path(pasta) / NOME_ARQUIVO, texto)
 
@@ -70,11 +80,22 @@ def ler_receita(pasta: Path) -> Receita:
         encerramento=dados.get("encerramento", True),
         versao=dados.get("versao", 1),
         lufs=dados.get("lufs"),
+        visual=dados.get("visual") or {},
+        gancho=dados.get("gancho") or "",
     )
 
 
+def visual_guardado(pasta: Path) -> dict:
+    """A aparência pedida para o corte, que sobrevive a um novo `preparar`."""
+    try:
+        visual = json.loads((Path(pasta) / NOME_ARQUIVO).read_text("utf-8")).get("visual")
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return visual if isinstance(visual, dict) else {}
+
+
 def validar_receita(receita: Receita, pasta: Path) -> list[str]:
-    problemas: list[str] = []
+    problemas: list[str] = conferir_do_corte(receita.visual)
     duracao = duracao_principal(receita)
     if receita.musica:
         if not Path(receita.musica.arquivo).exists():

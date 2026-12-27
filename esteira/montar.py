@@ -4,6 +4,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 from esteira import caminhos, config
+from esteira.aparencia import resolver
 from esteira.cartao import gerar_sobreposicao
 from esteira.cortar import (
     CORTE_MP4,
@@ -16,10 +17,13 @@ from esteira.cortar import (
     registrar,
 )
 from esteira.imagens_no_video import imagens_do_corte
+from esteira.legenda import lembrar_originais
 from esteira.midia import ErroMidia
+from esteira.modelos import Cue
 from esteira.planos import Plano, ler_planos
 from esteira.receita import NOME_ARQUIVO, ImagemNoVideo, Receita, ler_receita, validar_receita
 from esteira.render import renderizar_final
+from esteira.transcrever import ler_palavras
 
 ERROS_DA_RECEITA = (ErroMidia, OSError, ValueError, KeyError, TypeError)
 ZOOM_MINIMO = 1.0
@@ -33,6 +37,17 @@ def _planos_do_corte(destino: Path, receita: Receita) -> list[Plano]:
         if not ZOOM_MINIMO <= plano.zoom <= ZOOM_MAXIMO:
             raise ErroMidia(f"enquadramento.json: zoom fora de 1,0 a 2,0 no plano {numero}")
     return planos
+
+
+def _legenda_com_a_fala(pasta: Path, receita: Receita) -> list[Cue]:
+    """Um corte preparado antes de o montagem.json guardar a caixa e a pontuação da fala as busca na transcrição, para
+    um estilo novo escrever "Reid Wiseman." e não "reid wiseman". A receita gravada não muda."""
+    if not resolver(config.atual(), receita.visual).nova:
+        return receita.legenda
+    try:
+        return lembrar_originais(receita.legenda, ler_palavras(pasta), receita.faixas)
+    except (OSError, ValueError, KeyError, TypeError):
+        return receita.legenda
 
 
 def _sobreposicao() -> Path | None:
@@ -108,6 +123,7 @@ def montar_episodio(
             receita = ler_receita(destino / TRABALHO)
             faixas = receita.faixas
             receita.planos = _planos_do_corte(destino, receita)
+            receita.legenda = _legenda_com_a_fala(pasta, receita)
             escolhidas, das_imagens = ([], []) if sem_imagens else imagens_do_corte(destino)
             do_render = _renderizar(receita, destino, video, corte.numero, cartao, escolhidas)
             if any(a.startswith("sem música") for a in anteriores):
