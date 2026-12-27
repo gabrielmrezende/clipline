@@ -53,12 +53,14 @@ def test_build_sem_npm_ou_com_falha_nao_grava_a_marca(script, monkeypatch, paine
     monkeypatch.setattr(web.shutil, "which", lambda nome: "npm")
     rodados = []
 
-    def rodar(argumentos, cwd):
+    def rodar(argumentos, **opcoes):
         rodados.append(argumentos[1])
-        return subprocess.CompletedProcess(argumentos, 1 if argumentos[1] == "run" else 0)
+        return subprocess.CompletedProcess(argumentos, 1 if argumentos[1] == "run" else 0, f"saída do {argumentos[1]}")
 
     assert not web.construir(rodar) and rodados == ["ci", "run"] and not (estatico / web.MARCA).exists()
-    assert web.construir(lambda argumentos, cwd: subprocess.CompletedProcess(argumentos, 0))
+    erro = capsys.readouterr().err
+    assert "saída do run" in erro and "saída do ci" not in erro  # só mostra o npm quando ele falha
+    assert web.construir(lambda argumentos, **opcoes: subprocess.CompletedProcess(argumentos, 0, ""))
     assert (estatico / web.MARCA).read_text("utf-8").strip() == web.resumo(fonte)
 
 

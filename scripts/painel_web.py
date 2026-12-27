@@ -49,9 +49,13 @@ def construir(rodar=subprocess.run) -> bool:
     if npm is None:
         print("Falta o npm, que vem com o Node.js 22.12 ou mais novo (nodejs.org).", file=sys.stderr)
         return False
+    print("Montando o painel: leva cerca de um minuto, sem mostrar nada.", flush=True)
     for argumentos in (["ci", "--no-audit", "--no-fund"], ["run", "build"]):
-        if rodar([npm, *argumentos], cwd=FONTE).returncode != 0:
-            print(f"Falhou: npm {' '.join(argumentos)}", file=sys.stderr)
+        # O npm enche a tela de avisos em inglês: o que ele disse só interessa se falhar.
+        feito = rodar([npm, *argumentos], cwd=FONTE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                      encoding="utf-8", errors="replace")
+        if feito.returncode != 0:
+            print(f"{feito.stdout}\nFalhou: npm {' '.join(argumentos)}", file=sys.stderr)
             return False
     (ESTATICO / MARCA).write_text(resumo(FONTE) + "\n", "utf-8", newline="\n")
     return True

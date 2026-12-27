@@ -233,9 +233,12 @@ fi
 EXTRAS="painel,entrada"
 [ "$DEV" = 0 ] || EXTRAS="$EXTRAS,dev"
 passo "Pacotes do clipline ($EXTRAS), do pypi.org"
-"$VENV_PY" -m pip install --quiet --disable-pip-version-check --upgrade pip || erro "falhou a atualização do pip."
-"$VENV_PY" -m pip install --quiet -e ".[$EXTRAS]" ||
-  erro "falhou a instalação do pacote. Confira a internet e rode de novo."
+echo "Leva alguns minutos, sem mostrar nada."
+# O pip enche a tela de avisos em inglês: o que ele disse só aparece se falhar.
+SAIDA="$("$VENV_PY" -m pip install --quiet --disable-pip-version-check --upgrade pip 2>&1)" ||
+  { printf '%s\n' "$SAIDA" >&2; erro "falhou a atualização do pip."; }
+SAIDA="$("$VENV_PY" -m pip install --quiet -e ".[$EXTRAS]" 2>&1)" ||
+  { printf '%s\n' "$SAIDA" >&2; erro "falhou a instalação do pacote. Confira a internet e rode de novo."; }
 echo "instalados"
 
 if [ "$PAINEL" = construir ]; then

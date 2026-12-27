@@ -93,6 +93,16 @@ function Exigir {
     if ($LASTEXITCODE -ne 0) { Falhar "$Mensagem (código $LASTEXITCODE)" }
 }
 
+# Para o pip, que enche a tela de avisos em inglês: o que ele disse só aparece se falhar.
+function Exigir-Calado {
+    param([string]$Programa, [string[]]$Argumentos, [string]$Mensagem)
+    $saida = Rodar $Programa $Argumentos 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host $saida
+        Falhar "$Mensagem (código $LASTEXITCODE)"
+    }
+}
+
 # Roda calado e diz só se deu certo.
 function Funciona {
     param([string]$Programa, [string[]]$Argumentos = @())
@@ -264,11 +274,12 @@ if (Test-Path -LiteralPath $VenvPy) {
 
 $Extras = if ($Dev) { 'painel,entrada,dev' } else { 'painel,entrada' }
 Passo "Pacotes do clipline ($Extras), do pypi.org"
+Write-Host 'Leva alguns minutos, sem mostrar nada.'
 Push-Location $Repo
 try {
-    Exigir $VenvPy @('-m', 'pip', 'install', '--quiet', '--disable-pip-version-check', '--upgrade', 'pip') `
+    Exigir-Calado $VenvPy @('-m', 'pip', 'install', '--quiet', '--disable-pip-version-check', '--upgrade', 'pip') `
         'falhou a atualização do pip'
-    Exigir $VenvPy @('-m', 'pip', 'install', '--quiet', '-e', ".[$Extras]") `
+    Exigir-Calado $VenvPy @('-m', 'pip', 'install', '--quiet', '-e', ".[$Extras]") `
         'falhou a instalação do pacote; confira a internet e rode de novo'
 } finally {
     Pop-Location
