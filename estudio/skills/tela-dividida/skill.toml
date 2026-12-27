@@ -1,0 +1,258 @@
+id = "tela-dividida"
+versao = 1
+categoria = "conversa"
+montagem = "dividida"
+formatos = ["9:16", "1:1", "4:5", "16:9"]
+combina_com = ["fala-com-legenda"]
+nome = { pt = "Tela dividida", en = "Split screen" }
+descricao = { pt = "Dois vídeos na mesma tela, cada rosto enquadrado, no mesmo instante e com quem fala na frente.", en = "Two videos on one screen, each face framed, in sync, with whoever is speaking up front." }
+resultado = { pt = "Uma reação, uma conversa, um jogo com fala ou uma comparação, em um vídeo só.", en = "A reaction, a conversation, gameplay with speech or a comparison, in a single video." }
+regras = "Os dois vídeos dividem a atenção: só dê a tela inteira a um quando o outro não acrescenta nada. Numa conversa, a pergunta fica com a resposta."
+comuns = ["duracao_maxima", "legenda", "legenda_modo", "palavras_por_tela", "cor_de_destaque", "cor", "musica", "volume_da_musica", "efeitos", "barra"]
+
+[[entradas]]
+papel = "principal"
+tipos = ["video"]
+medir = ["fala", "silencios", "rostos", "volume"]
+nome = { pt = "Primeiro vídeo", en = "First video" }
+ajuda = { pt = "Quem fala, reage ou pergunta.", en = "Whoever speaks, reacts or asks." }
+
+[[entradas]]
+papel = "segundo"
+tipos = ["video"]
+medir = ["fala", "silencios", "rostos", "volume"]
+nome = { pt = "Segundo vídeo", en = "Second video" }
+ajuda = { pt = "O outro lado da conversa, o jogo, o vídeo comentado. Pode ser mudo ou mais curto.", en = "The other side of the conversation, the gameplay, the video being reacted to. It can be silent or shorter." }
+
+[[entradas]]
+papel = "musica"
+tipos = ["audio"]
+minimo = 0
+medir = ["ritmo", "volume"]
+nome = { pt = "Música", en = "Music" }
+ajuda = { pt = "Opcional. Use só música que você pode usar.", en = "Optional. Only use music you have the rights to." }
+
+[parametros.arranjo]
+tipo = "escolha"
+padrao = "metades"
+grupo = "imagem"
+nome = { pt = "Arranjo", en = "Layout" }
+opcoes = [
+  { id = "metades", nome = { pt = "Metade para cada um", en = "Half each" } },
+  { id = "maior", nome = { pt = "Um maior: 60 e 40", en = "One larger: 60 and 40" } },
+  { id = "circulo", nome = { pt = "Um na tela, o outro num círculo", en = "One full, the other in a circle" } },
+  { id = "retangulo", nome = { pt = "Um na tela, o outro num retângulo", en = "One full, the other in a rectangle" } },
+]
+
+[parametros.em_cima]
+tipo = "escolha"
+padrao = "principal"
+grupo = "imagem"
+nome = { pt = "Quem fica em cima, à esquerda ou na tela", en = "Who goes on top, on the left or full screen" }
+opcoes = [
+  { id = "principal", nome = { pt = "O primeiro vídeo", en = "The first video" } },
+  { id = "segundo", nome = { pt = "O segundo vídeo", en = "The second video" } },
+]
+
+[parametros.divisao]
+tipo = "escolha"
+padrao = "auto"
+grupo = "imagem"
+nome = { pt = "Direção da divisão", en = "Split direction" }
+opcoes = [
+  { id = "auto", nome = { pt = "Pelo formato", en = "From the format" } },
+  { id = "cima_e_baixo", nome = { pt = "Em cima e embaixo", en = "Top and bottom" } },
+  { id = "lado_a_lado", nome = { pt = "Lado a lado", en = "Side by side" } },
+]
+
+[parametros.divisoria]
+tipo = "escolha"
+padrao = "linha"
+grupo = "imagem"
+nome = { pt = "Divisória", en = "Divider" }
+opcoes = [
+  { id = "linha", nome = { pt = "Linha fina", en = "Thin line" } },
+  { id = "respiro", nome = { pt = "Espaço e cantos redondos", en = "Gap and round corners" } },
+  { id = "nenhuma", nome = { pt = "Nenhuma", en = "None" } },
+]
+
+[parametros.canto]
+tipo = "escolha"
+padrao = "auto"
+grupo = "imagem"
+nome = { pt = "Canto do vídeo menor", en = "Corner of the small video" }
+opcoes = [
+  { id = "auto", nome = { pt = "O que não tampa rosto", en = "The one that covers no face" } },
+  { id = "cima_esquerda", nome = { pt = "Em cima, à esquerda", en = "Top left" } },
+  { id = "cima_direita", nome = { pt = "Em cima, à direita", en = "Top right" } },
+  { id = "baixo_esquerda", nome = { pt = "Embaixo, à esquerda", en = "Bottom left" } },
+  { id = "baixo_direita", nome = { pt = "Embaixo, à direita", en = "Bottom right" } },
+]
+
+[parametros.tamanho_do_canto]
+tipo = "numero"
+minimo = 0.22
+maximo = 0.55
+passo = 0.01
+padrao = 0.4
+grupo = "imagem"
+nome = { pt = "Tamanho do vídeo menor", en = "Size of the small video" }
+
+[parametros.aproxima_rosto]
+tipo = "sim_nao"
+padrao = true
+grupo = "imagem"
+nome = { pt = "Aproximar de quem está longe da câmera", en = "Move in on faces far from the camera" }
+
+[parametros.corte]
+tipo = "escolha"
+padrao = "auto"
+grupo = "imagem"
+nome = { pt = "Vídeo sem rosto", en = "Video without a face" }
+ajuda = { pt = "Um jogo ou uma tela cortada demais perde o que importa.", en = "Gameplay or a screen cropped too much loses what matters." }
+opcoes = [
+  { id = "auto", nome = { pt = "Preenche, se não perder muito", en = "Fill, unless it loses too much" } },
+  { id = "cheio", nome = { pt = "Sempre preenche", en = "Always fill" } },
+  { id = "inteiro", nome = { pt = "Sempre inteiro", en = "Always whole" } },
+]
+
+[parametros.cor_do_fundo]
+tipo = "cor"
+padrao = "#101014"
+grupo = "imagem"
+nome = { pt = "Cor atrás dos vídeos e do título", en = "Color behind the videos and the title" }
+
+[parametros.tela_cheia]
+tipo = "sim_nao"
+padrao = true
+grupo = "movimento"
+nome = { pt = "A proposta pode dar a tela a um só", en = "The proposal may give one of them the full screen" }
+
+[parametros.sincronia]
+tipo = "escolha"
+padrao = "som"
+grupo = "ritmo"
+nome = { pt = "Como os dois se acertam", en = "How the two line up" }
+opcoes = [
+  { id = "som", nome = { pt = "Pelo som, se gravaram o mesmo momento", en = "By sound, if they recorded the same moment" } },
+  { id = "juntos", nome = { pt = "Os dois do começo, sempre no mesmo passo", en = "Both from the start, always in step" } },
+  { id = "soltos", nome = { pt = "O segundo corre sozinho", en = "The second runs on its own" } },
+]
+
+[parametros.deslocamento]
+tipo = "numero"
+minimo = -120
+maximo = 120
+passo = 0.05
+padrao = 0
+unidade = "s"
+grupo = "ritmo"
+nome = { pt = "Atrasar o segundo vídeo", en = "Delay the second video" }
+ajuda = { pt = "Soma-se ao que o som encontrou. Negativo: o segundo vídeo adianta.", en = "Added to what the sound found. Negative: the second video moves ahead." }
+
+[parametros.quando_acaba]
+tipo = "escolha"
+padrao = "repete"
+grupo = "ritmo"
+nome = { pt = "Se o outro vídeo acabar antes", en = "If the other video ends first" }
+opcoes = [
+  { id = "repete", nome = { pt = "Começa de novo", en = "It starts over" } },
+  { id = "congela", nome = { pt = "Para no último quadro", en = "It holds the last frame" } },
+  { id = "some", nome = { pt = "Sai, e quem ficou ocupa a tela", en = "It leaves, and the other fills the screen" } },
+  { id = "encerra", nome = { pt = "O vídeo termina ali", en = "The video ends there" } },
+]
+
+[parametros.corta_pausas]
+tipo = "sim_nao"
+padrao = true
+grupo = "ritmo"
+nome = { pt = "Cortar pausas e hesitações", en = "Cut pauses and fillers" }
+
+[parametros.titulo]
+tipo = "texto"
+padrao = ""
+grupo = "texto"
+nome = { pt = "Título fixo no alto", en = "Fixed title at the top" }
+
+[parametros.sugere_titulo]
+tipo = "sim_nao"
+padrao = false
+grupo = "texto"
+nome = { pt = "Sem título, a proposta escreve um", en = "With no title, the proposal writes one" }
+
+[parametros.nome_do_principal]
+tipo = "texto"
+padrao = ""
+grupo = "texto"
+nome = { pt = "Nome no primeiro vídeo", en = "Name on the first video" }
+
+[parametros.nome_do_segundo]
+tipo = "texto"
+padrao = ""
+grupo = "texto"
+nome = { pt = "Nome no segundo vídeo", en = "Name on the second video" }
+
+[parametros.legenda_de]
+tipo = "escolha"
+padrao = "os_dois"
+grupo = "texto"
+nome = { pt = "Legenda de quem", en = "Whose captions" }
+opcoes = [
+  { id = "os_dois", nome = { pt = "Dos dois", en = "Both" } },
+  { id = "quem_conduz", nome = { pt = "Só de quem conduz", en = "Only the leading video" } },
+]
+
+[parametros.cor_do_segundo]
+tipo = "cor"
+padrao = "#7DE2FF"
+grupo = "texto"
+nome = { pt = "Cor do segundo vídeo", en = "Color of the second video" }
+ajuda = { pt = "Na legenda e no nome. A de destaque é a do primeiro.", en = "For its captions and name. The accent color is the first video's." }
+
+[parametros.volume_do_principal]
+tipo = "numero"
+minimo = -40
+maximo = 9
+padrao = 0
+unidade = "dB"
+grupo = "som"
+nome = { pt = "Volume do primeiro vídeo", en = "First video volume" }
+ajuda = { pt = "Zero já deixa a fala no volume certo. Em -40, fica mudo.", en = "Zero already sets speech at the right level. At -40, it is muted." }
+
+[parametros.volume_do_segundo]
+tipo = "numero"
+minimo = -40
+maximo = 9
+padrao = 0
+unidade = "dB"
+grupo = "som"
+nome = { pt = "Volume do segundo vídeo", en = "Second video volume" }
+
+[parametros.abaixa_o_outro]
+tipo = "numero"
+minimo = 0
+maximo = 30
+padrao = 12
+unidade = "dB"
+grupo = "som"
+nome = { pt = "Quanto baixa quem não está falando", en = "How much the one not speaking is lowered" }
+
+[presets.reacao]
+nome = { pt = "Reação", en = "Reaction" }
+descricao = { pt = "O vídeo comentado ocupa a tela, e quem reage fica num círculo no canto. As pausas ficam: a cara também é a reação.", en = "The video being watched fills the screen, and whoever reacts sits in a circle in the corner. Pauses stay: the face is part of the reaction." }
+valores = { arranjo = "circulo", em_cima = "segundo", tamanho_do_canto = 0.42, corta_pausas = false, legenda = "caixa", palavras_por_tela = 4, abaixa_o_outro = 14, quando_acaba = "some", cor = "natural", cor_de_destaque = "#FFE500", sugere_titulo = false, efeitos = false }
+
+[presets.jogo]
+nome = { pt = "Fala com jogo", en = "Speech over gameplay" }
+descricao = { pt = "Quem fala em cima, o jogo correndo embaixo, e uma palavra enorme por vez na emenda.", en = "The speaker on top, gameplay running below, and one huge word at a time on the seam." }
+valores = { arranjo = "metades", divisao = "cima_e_baixo", divisoria = "nenhuma", sincronia = "soltos", quando_acaba = "repete", corta_pausas = true, tela_cheia = false, legenda = "impacto", legenda_modo = "uma_a_uma", palavras_por_tela = 1, legenda_de = "quem_conduz", abaixa_o_outro = 18, cor = "vibrante", cor_de_destaque = "#39FF88", barra = true }
+
+[presets.entrevista]
+nome = { pt = "Entrevista", en = "Interview" }
+descricao = { pt = "Os dois em quadros de cantos redondos, com título fixo e legenda discreta na cor de cada um.", en = "Both in round-cornered frames, with a fixed title and quiet captions in each one's color." }
+valores = { arranjo = "metades", divisoria = "respiro", sincronia = "som", corta_pausas = true, legenda = "limpo", palavras_por_tela = 6, sugere_titulo = true, cor = "cinema", cor_de_destaque = "#FFC46B", cor_do_segundo = "#8FD3FF", cor_do_fundo = "#14181F", abaixa_o_outro = 12, quando_acaba = "encerra" }
+
+[presets.comparacao]
+nome = { pt = "Comparação", en = "Comparison" }
+descricao = { pt = "Os dois inteiros e no mesmo passo, sem cortes, com uma linha fina no meio. O que acabar primeiro espera parado.", en = "Both whole and in step, uncut, with a thin line between them. The one that ends first waits on its last frame." }
+valores = { arranjo = "metades", divisoria = "linha", sincronia = "juntos", corta_pausas = false, tela_cheia = false, aproxima_rosto = false, corte = "inteiro", quando_acaba = "congela", legenda = "nenhuma", cor = "original", abaixa_o_outro = 0, efeitos = false, cor_do_fundo = "#F4F1EA", cor_de_destaque = "#111111", cor_do_segundo = "#D7263D" }
