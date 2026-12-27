@@ -22,16 +22,19 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from esteira.aparencia import cor_do_texto, rgb
 from esteira.caminhos import FONTES
 from esteira.estudio.linha import PalavraNaTela, Texto
-from esteira.estudio.movimento import andamento
+from esteira.estudio.movimento import Olhar, andamento, olhar
 from esteira.midia import binario
 from esteira.quebra import Falada, Quebra
 
-ENTRADA_S = {"fusao": 0.22, "subir": 0.34, "pulo": 0.30, "mola": 0.55, "revelar": 0.42, "carimbo": 0.22, "desfoque": 0.36}
+ENTRADA_S = {"fusao": 0.22, "subir": 0.34, "pulo": 0.30, "mola": 0.55, "revelar": 0.42, "surgir": 0.46, "crescer": 0.36, "carimbo": 0.22,
+             "desfoque": 0.36}
 ATRASO_ENTRE_PALAVRAS = 0.045  # s: entram em fila, e não todas juntas
 SAIDA_S = 0.16
+SAIDA_POR_CIMA_S = 0.24  # "surgir": a linha sobe e some
 LETRAS_POR_SEGUNDO = 32  # "digitar"
 ACENDE_S = 0.09
 APAGADA = 0.42  # opacidade da palavra ainda não dita, no karaokê
+TRACO_DO_VAZADO = 0.02  # em corpos
 FOLGA = 1.18  # a peça é desenhada maior que o normal: crescer nunca borra a letra
 
 
@@ -67,6 +70,13 @@ ESTILOS: dict[str, Estilo] = {
                      descricao="título grande, sem contorno"),
     "cartaz": Estilo("Anton-Regular.ttf", 0.17, 1.02, 0, 0.22, True, sombra=0.0, linhas=5,
                      descricao="as palavras são a imagem: letra gigante"),
+    "chapado": Estilo("Montserrat-ExtraBold.ttf", 0.16, 0.98, -0.035, 0.24, linhas=5,
+                      descricao="letra larga e lisa, sem sombra, para fundo de uma cor"),
+    "miudo": Estilo("Inter-SemiBold.ttf", 0.06, 1.18, -0.01, linhas=4, descricao="o texto pequeno ao lado da letra gigante"),
+    "serifa": Estilo("InstrumentSerif-Regular.ttf", 0.16, 0.98, -0.01, 0.22, linhas=5,
+                     descricao="letra de revista, alta e fina, para frase e citação"),
+    "serifa_italica": Estilo("InstrumentSerif-Italic.ttf", 0.16, 0.98, -0.01, 0.22, linhas=5,
+                             descricao="a inclinada da mesma família, para a palavra que importa"),
     "etiqueta": Estilo("Inter-SemiBold.ttf", 0.036, 1.40, 0.01, fundo="faixa", linhas=2, descricao="nome, preço, data"),
 }
 
@@ -183,6 +193,7 @@ class Disposicao:
     corpo: int
     linhas: tuple[tuple[float, float, float], ...]  # (x inicial, linha de base, largura) de cada linha
     centro: tuple[float, float]
+    subida: float  # da linha de base ao alto da maiúscula, já esticada
 
 
 def _palavras_do_texto(texto: str) -> list[list[str]]:
@@ -216,6 +227,34 @@ def _donas(item: Texto) -> list[int] | None:
 def _medir(texto: str, arquivo: str, corpo: int, entre_letras: float) -> float:
     fonte = _fonte(fonte_para(texto, arquivo), corpo)
     return fonte.getlength(texto) + entre_letras * corpo * max(0, len(texto) - 1)
+
+
+@dataclass(frozen=True)
+class Tamanho:
+    """O que uma linha de texto ocupa com a letra de altura 1: é só multiplicar pelo corpo."""
+
+    largura: float
+    sobe: float  # da linha de base até o ponto mais alto (com acento)
+    desce: float  # e até o mais baixo
+
+
+@lru_cache(maxsize=4096)
+def medir_linha(texto: str, estilo: str, maiusculas: bool | None = None) -> Tamanho:
+    """Para quem monta uma composição com letras de tamanhos diferentes: o tamanho que faz a linha caber num espaço."""
+    e, corpo = ESTILOS[estilo], 400
+    if e.maiusculas if maiusculas is None else maiusculas:
+        texto = texto.upper()
+    palavras = [p for paragrafo in _palavras_do_texto(texto) for p in paragrafo]
+    if not palavras:
+        return Tamanho(0.0, 0.0, 0.0)
+    espaco = 0.0 if any(_SEM_ESPACO.search(p) for p in palavras) else e.entre_palavras * corpo
+    largura = sum(_medir(p, e.fonte, corpo, e.entre_letras) for p in palavras) + espaco * (len(palavras) - 1)
+    caixas = [_fonte(fonte_para(p, e.fonte), corpo).getbbox(p, anchor="ls") for p in palavras]
+    return Tamanho(largura / corpo, max(0.0, -min(c[1] for c in caixas)) / corpo, max(0.0, max(c[3] for c in caixas)) / corpo)
+
+
+def altura_da_maiuscula(estilo: str) -> float:
+    return _altura_da_maiuscula(ESTILOS[estilo].fonte, 400) / 400
 
 
 def _quebrar(larguras: list[float], espaco: float, limite: float, q: Quebra | None, desde: int) -> list[tuple[int, int]] | None:
@@ -279,11 +318,11 @@ def dispor(item: Texto, largura: int, altura: int, idioma: str = "pt") -> Dispos
             for i, j in partes:
                 linhas.append((paragrafo[i:j], larguras[i:j]))
             desde += len(paragrafo)
-        if coube and len(linhas) <= max(estilo.linhas, len(paragrafos)) and len(linhas) * estilo.entrelinha * corpo <= h * 1.02:
+        if coube and len(linhas) <= max(estilo.linhas, len(paragrafos)) and len(linhas) * estilo.entrelinha * corpo * item.esticada <= h * 1.02:
             break
     espaco = 0.0 if sem_espaco else estilo.entre_palavras * corpo
-    passo = estilo.entrelinha * corpo
-    subida = _altura_da_maiuscula(estilo.fonte, corpo)
+    passo = estilo.entrelinha * corpo * item.esticada
+    subida = _altura_da_maiuscula(estilo.fonte, corpo) * item.esticada
     alto = passo * (len(linhas) - 1) + subida
     base = y + (h - alto) / 2 + subida
     saida, medidas, indice, donas = [], [], 0, _donas(item)
@@ -295,7 +334,7 @@ def dispor(item: Texto, largura: int, altura: int, idioma: str = "pt") -> Dispos
             saida.append(Palavra(palavra, inicio + tamanho / 2, base + n * passo, tamanho, n, donas[indice] if donas else indice))
             inicio += tamanho + espaco
             indice += 1
-    return Disposicao(tuple(saida), corpo, tuple(medidas), (x + w / 2, y + h / 2))
+    return Disposicao(tuple(saida), corpo, tuple(medidas), (x + w / 2, y + h / 2), subida)
 
 
 def _folga_da_caixa(estilo: Estilo, corpo: int) -> float:
@@ -340,7 +379,7 @@ def _escrever(desenho: ImageDraw.ImageDraw, x: float, base: float, texto: str, f
 @lru_cache(maxsize=1024)
 def _peca(texto: str, arquivo: str, corpo: int, cor: str, contorno: float, cor_do_contorno: str, sombra: float,
           entre_letras: float, camada: str) -> Peca:
-    """`camada`: "base" (sombra e contorno) ou "cara" (a letra)."""
+    """`camada`: "base" (sombra e contorno), "cara" (a letra) ou "vazada" (só o contorno dela, na cor da letra)."""
     grande = max(8, round(corpo * FOLGA))
     if liga_as_letras(texto):
         mascara = _mascara_do_libass(texto, grande)
@@ -365,6 +404,14 @@ def _peca(texto: str, arquivo: str, corpo: int, cor: str, contorno: float, cor_d
     if camada == "cara":
         imagem = Image.merge("RGBA", [Image.new("L", tela, c) for c in _luz(cor)] + [letra])
         return Peca(_pre_multiplicar(imagem), *centro, grande / corpo)
+    if camada == "vazada":
+        import cv2
+
+        lado = 2 * max(1, round(max(contorno, TRACO_DO_VAZADO) * grande / 2)) + 1
+        ponta, cheia = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (lado, lado)), np.asarray(letra)
+        anel = Image.fromarray(cv2.subtract(cv2.dilate(cheia, ponta), cv2.erode(cheia, ponta)))
+        imagem = Image.merge("RGBA", [Image.new("L", tela, c) for c in _luz(cor)] + [anel])
+        return Peca(_pre_multiplicar(imagem), *centro, grande / corpo)
     grossa = letra
     traco = round(contorno * grande)
     if traco:
@@ -384,6 +431,20 @@ def _peca(texto: str, arquivo: str, corpo: int, cor: str, contorno: float, cor_d
         tinta = Image.merge("RGBA", [Image.new("L", tela, c) for c in _luz(cor_do_contorno)] + [grossa])
         imagem = Image.alpha_composite(imagem, tinta)
     return Peca(_pre_multiplicar(imagem), *centro, grande / corpo)
+
+
+@lru_cache(maxsize=512)
+def _peca_esticada(esticada: float, texto: str, arquivo: str, corpo: int, *resto) -> Peca:
+    """Desenhada na altura final e apertada na largura: esticar a imagem pronta borraria a letra."""
+    if esticada == 1:
+        return _peca(texto, arquivo, corpo, *resto)
+    import cv2
+
+    alta = _peca(texto, arquivo, max(8, round(corpo * esticada)), *resto)
+    h, w = alta.imagem.shape[:2]
+    largura = max(1, round(w / esticada))
+    jeito = cv2.INTER_AREA if esticada > 1 else cv2.INTER_LINEAR
+    return Peca(cv2.resize(alta.imagem, (largura, h), interpolation=jeito), alta.cx * largura / w, alta.cy, alta.escala)
 
 
 def _mascara_do_libass(texto: str, corpo: int) -> Image.Image:
@@ -420,11 +481,13 @@ class Estado:
 
     opacidade: float = 1.0
     escala: float = 1.0
+    alto: float = 1.0  # só a altura, a partir da linha de base
     dx: float = 0.0
     dy: float = 0.0
     giro: float = 0.0
     desfoque: float = 0.0
     corte: float = 1.0  # quanto da palavra aparece, da esquerda para a direita
+    passa: float = 0.0  # 1: ainda atrás da linha, embaixo; 0: no lugar; -1: já saiu por cima
     acesa: float = 0.0
 
 
@@ -444,6 +507,11 @@ def _entrada(tipo: str, t: float, corpo: int) -> Estado:
         return Estado(opacidade=min(1.0, t * 5), escala=0.6 + 0.4 * mola)
     if tipo == "revelar":
         return Estado(corte=solta)
+    if tipo == "surgir":
+        return Estado(passa=1 - solta)
+    if tipo == "crescer":
+        passa_do_ponto = 1 + 0.10 * math.sin(math.pi * min(1.0, t * 1.2)) * t
+        return Estado(alto=max(0.02, solta * passa_do_ponto))
     if tipo == "carimbo":
         return Estado(opacidade=min(1.0, t * 3), escala=1.65 - 0.65 * solta, giro=-4 * (1 - solta))
     if tipo == "desfoque":
@@ -455,11 +523,13 @@ def estados(item: Texto, disposicao: Disposicao, quadro: int, fps: int) -> list[
     """O estado de cada palavra da disposição no quadro `quadro` do item."""
     estilo = ESTILOS[item.estilo]
     corpo = disposicao.corpo
-    saida_dura = max(1, round(SAIDA_S * fps))
+    saida_dura = max(1, round((SAIDA_POR_CIMA_S if item.saida == "surgir" else SAIDA_S) * fps))
     resto = item.duracao - 1 - quadro
-    apaga = 1.0
+    apaga, por_cima = 1.0, 0.0
     if item.saida != "nenhuma" and item.duracao > 3 * saida_dura and resto < saida_dura:
         apaga = (resto + 1) / (saida_dura + 1)
+        if item.saida == "surgir":
+            apaga, por_cima = 1.0, (1 - apaga) ** 3
     saida = []
     escritas = 0
     for p in disposicao.palavras:
@@ -492,7 +562,7 @@ def estados(item: Texto, disposicao: Disposicao, quadro: int, fps: int) -> list[
                 estado = replace(estado, acesa=forca, escala=estado.escala * (1 + estilo.cresce * forca))
         elif falada is not None and falada.destaque:
             estado = replace(estado, acesa=1.0)
-        saida.append(replace(estado, opacidade=estado.opacidade * apaga))
+        saida.append(replace(estado, opacidade=estado.opacidade * apaga, passa=-por_cima if por_cima else estado.passa))
     return saida
 
 
@@ -505,9 +575,11 @@ def _colar(tela: np.ndarray, peca: Peca, x: float, y: float, estado: Estado, gir
     import cv2
 
     opacidade = estado.opacidade
-    if opacidade <= 0.004 or estado.corte <= 0:
+    if opacidade <= 0.004 or estado.corte <= 0 or abs(estado.passa) >= 0.999:
         return
     imagem = peca.imagem
+    if estado.passa:
+        imagem = _atras_da_linha(imagem, estado.passa)
     if estado.corte < 1:
         imagem = imagem.copy()
         imagem[:, round(imagem.shape[1] * estado.corte):] = 0
@@ -517,20 +589,37 @@ def _colar(tela: np.ndarray, peca: Peca, x: float, y: float, estado: Estado, gir
     h, w = imagem.shape[:2]
     angulo = math.radians(estado.giro + giro)
     a, b = escala * math.cos(angulo), escala * math.sin(angulo)
+    c, d = a * estado.alto, b * estado.alto  # o eixo da altura
     x, y = x + estado.dx, y + estado.dy
-    cantos = [(a * (u - peca.cx) - b * (v - peca.cy) + x, b * (u - peca.cx) + a * (v - peca.cy) + y)
+    cantos = [(a * (u - peca.cx) - d * (v - peca.cy) + x, b * (u - peca.cx) + c * (v - peca.cy) + y)
               for u, v in ((0, 0), (w, 0), (0, h), (w, h))]
-    x0 = max(0, math.floor(min(c[0] for c in cantos)))
-    y0 = max(0, math.floor(min(c[1] for c in cantos)))
-    x1 = min(tela.shape[1], math.ceil(max(c[0] for c in cantos)) + 1)
-    y1 = min(tela.shape[0], math.ceil(max(c[1] for c in cantos)) + 1)
+    x0 = max(0, math.floor(min(p[0] for p in cantos)))
+    y0 = max(0, math.floor(min(p[1] for p in cantos)))
+    x1 = min(tela.shape[1], math.ceil(max(p[0] for p in cantos)) + 1)
+    y1 = min(tela.shape[0], math.ceil(max(p[1] for p in cantos)) + 1)
     if x1 <= x0 or y1 <= y0:
         return
-    matriz = np.float32([[a, -b, x - a * peca.cx + b * peca.cy - x0], [b, a, y - b * peca.cx - a * peca.cy - y0]])
+    matriz = np.float32([[a, -d, x - a * peca.cx + d * peca.cy - x0], [b, c, y - b * peca.cx - c * peca.cy - y0]])
     movida = cv2.warpAffine(
         imagem, matriz, (x1 - x0, y1 - y0), flags=cv2.INTER_AREA if escala < 0.6 else cv2.INTER_LINEAR,
         borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
     misturar(tela[y0:y1, x0:x1], movida, opacidade)
+
+
+def _atras_da_linha(imagem: np.ndarray, passa: float) -> np.ndarray:
+    """A palavra subindo de trás de uma linha (ou saindo por cima dela): anda dentro do próprio espaço, e o que passa
+    da borda não aparece. Feito na peça, e não na tela, vale também para o texto girado."""
+    cheias = np.nonzero(imagem[..., 3].any(axis=1))[0]
+    if not len(cheias):
+        return imagem
+    topo, pe = int(cheias[0]), int(cheias[-1]) + 1
+    anda = round(abs(passa) * (pe - topo))
+    saida = np.zeros_like(imagem)
+    if passa > 0:
+        saida[topo + anda:pe] = imagem[topo:pe - anda]
+    else:
+        saida[topo:pe - anda] = imagem[topo + anda:pe]
+    return saida
 
 
 def misturar(alvo: np.ndarray, peca: np.ndarray, opacidade: float = 1.0) -> None:
@@ -569,35 +658,54 @@ class Letreiro:
         self.cor = item.cor or self.estilo.cor
         self.destaque = item.cor_de_destaque or self.estilo.destaque
         self.fundo = item.fundo or (self.destaque if self.estilo.fundo == "palavra" else self.estilo.cor_do_fundo)
+        x, y = item.ancora or (item.caixa.x + item.caixa.w / 2, item.caixa.y + item.caixa.h / 2)
+        self.ancora, self.tela = (x * largura, y * altura), (largura, altura)
+
+    def _andar(self, quadro: int) -> Olhar:
+        """O movimento do bloco. Para os lados, ele só anda: a folga que uma imagem precisa ter não faz sentido aqui."""
+        agora = olhar(self.item.movimento, quadro, self.item.duracao, self.fps)
+        return replace(agora, zoom=1.0) if self.item.movimento.tipo in ("esquerda", "direita", "subir", "descer") else agora
 
     def _pecas(self, palavra: Palavra, acesa: float) -> tuple[Peca | None, Peca, Peca | None, float]:
         e, corpo = self.estilo, self.disposicao.corpo
-        comum = (e.contorno, e.cor_do_contorno, e.sombra, e.entre_letras)
-        base = _peca(palavra.texto, e.fonte, corpo, self.cor, *comum, "base") if e.contorno or e.sombra else None
-        cara = _peca(palavra.texto, e.fonte, corpo, self.cor, *comum, "cara")
+
+        def desenhada(cor: str, camada: str) -> Peca:
+            return _peca_esticada(self.item.esticada, palavra.texto, e.fonte, corpo, cor, e.contorno, e.cor_do_contorno, e.sombra,
+                                  e.entre_letras, camada)
+
+        if self.item.vazado:
+            return None, desenhada(self.destaque if acesa > 0.5 else self.cor, "vazada"), None, acesa
+        base = desenhada(self.cor, "base") if e.contorno or e.sombra else None
+        cara = desenhada(self.cor, "cara")
         viva = cor_do_texto(self.fundo) if e.fundo == "palavra" else self.destaque
-        outra = _peca(palavra.texto, e.fonte, corpo, viva, *comum, "cara") if acesa > 0.01 else None
+        outra = desenhada(viva, "cara") if acesa > 0.01 else None
         return base, cara, outra, acesa
 
     def desenhar(self, tela: np.ndarray, quadro: int) -> None:
         agora = estados(self.item, self.disposicao, quadro, self.fps)
-        corpo, estilo, giro = self.disposicao.corpo, self.estilo, self.item.giro
-        subida = _altura_da_maiuscula(estilo.fonte, corpo)
+        anda = self._andar(quadro)
+        corpo, estilo, giro = self.disposicao.corpo, self.estilo, self.item.giro + anda.giro
+        subida = self.disposicao.subida
+        (ax, ay), zoom = self.ancora, anda.zoom
+        mx, my = anda.dx * self.tela[0], anda.dy * self.tela[1]
+
+        def retangulo(x0: float, y0: float, x1: float, y1: float, raio: float, opacidade: float) -> None:
+            _retangulo(tela, ax + (x0 - ax) * zoom + mx, ay + (y0 - ay) * zoom + my, ax + (x1 - ax) * zoom + mx,
+                       ay + (y1 - ay) * zoom + my, raio * zoom, self.fundo, opacidade)
+
         if estilo.fundo == "faixa":
             for n, (x, base, largura) in enumerate(self.disposicao.linhas):
                 da_linha = [e.opacidade for e, p in zip(agora, self.disposicao.palavras) if p.linha == n]
                 forca = max(da_linha, default=0.0)
                 sobra, alto = corpo * 0.34, corpo * 0.36
-                _retangulo(tela, x - sobra, base - subida - alto, x + largura + sobra, base + alto, corpo * 0.24,
-                           self.fundo, forca * 0.88)
+                retangulo(x - sobra, base - subida - alto, x + largura + sobra, base + alto, corpo * 0.24, forca * 0.88)
         elif estilo.fundo == "palavra":
             for e, p in zip(agora, self.disposicao.palavras):
                 if e.acesa > 0.02 and e.opacidade > 0:
                     sobra, alto = corpo * 0.18, corpo * 0.24
                     cresce = 0.9 + 0.1 * e.acesa
-                    _retangulo(
-                        tela, p.x - (p.largura / 2 + sobra) * cresce, p.base - subida - alto,
-                        p.x + (p.largura / 2 + sobra) * cresce, p.base + alto, corpo * 0.2, self.fundo, e.acesa * e.opacidade)
+                    retangulo(p.x - (p.largura / 2 + sobra) * cresce, p.base - subida - alto,
+                              p.x + (p.largura / 2 + sobra) * cresce, p.base + alto, corpo * 0.2, e.acesa * e.opacidade)
         cx, cy = self.disposicao.centro
         cosseno, seno = math.cos(math.radians(giro)), math.sin(math.radians(giro))
         lugares = []
@@ -606,7 +714,9 @@ class Letreiro:
             x, y = cx + dx * cosseno - dy * seno, cy + dx * seno + dy * cosseno
             if e.escala != 1:  # cresce a partir do meio da letra, e não da linha de base
                 y += (e.escala - 1) * subida / 2
-            lugares.append((x, y))
+            lugares.append((ax + (x - ax) * zoom + mx, ay + (y - ay) * zoom + my))
+        if zoom != 1:
+            agora = [replace(e, escala=e.escala * zoom) for e in agora]
         pecas = [self._pecas(p, e.acesa) if e.opacidade > 0 else None for e, p in zip(agora, self.disposicao.palavras)]
         for feito, e, (x, y) in zip(pecas, agora, lugares):
             if feito and feito[0] is not None and not (estilo.fundo == "palavra" and e.acesa > 0.5):
@@ -620,7 +730,7 @@ class Letreiro:
     def caixa_do_texto(self) -> tuple[float, float, float, float]:
         """O retângulo que as letras ocupam, em pixels: (x0, y0, x1, y1)."""
         corpo = self.disposicao.corpo
-        subida = _altura_da_maiuscula(self.estilo.fonte, corpo)
+        subida = self.disposicao.subida
         folga = _folga_da_caixa(self.estilo, corpo)
         linhas = self.disposicao.linhas
         return (min(x for x, _, _ in linhas) - folga, linhas[0][1] - subida - folga,

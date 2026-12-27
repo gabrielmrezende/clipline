@@ -129,9 +129,10 @@ License 2.0), the optional extra `vozes-locais`.
 
 - **rea-video**: also optional as a tool, installed by the owner in its own environment and called from the command line.
   Its BandIt v2 weights are CC BY-SA 4.0.
-- **Montserrat** (Bold and ExtraBold), **Anton** and **Inter** (SemiBold): caption fonts in `assets/fonts/`, under the
-  SIL Open Font License 1.1 (`assets/fonts/OFL.txt`). Montserrat ExtraBold and Inter SemiBold are fixed-weight
-  instances made from the variable fonts with fontTools; the letter shapes were not changed.
+- **Montserrat** (Bold and ExtraBold), **Anton**, **Inter** (SemiBold) and **Instrument Serif** (Regular and Italic): caption
+  and title fonts in `assets/fonts/`, under the SIL Open Font License 1.1 (`assets/fonts/OFL.txt`). Montserrat ExtraBold
+  and Inter SemiBold are fixed-weight instances made from the variable fonts with fontTools; the letter shapes were not
+  changed.
 
 ## Read for ideas only / Só lidos
 

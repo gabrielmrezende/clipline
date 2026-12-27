@@ -12,6 +12,7 @@ from pathlib import Path
 from esteira.caminhos import gravar_atomico
 from esteira.estudio.linha import (
     TIPOS, ErroLinha, Item, Linha, Som, Texto, Trilha, Visual, como_dict, montar_item)
+from esteira.estudio.movimento import caixa_no_quadro
 
 ARQUIVO = "mudancas.json"
 MINIMO_DE_QUADROS = 3
@@ -65,6 +66,12 @@ def aparar(item: Item, de: int, ate: int, fps: int) -> Item | None:
             novo["entrada"] = replace(item.entrada, duracao=item.entrada.duracao - corte)
         if ate < item.fim:
             novo["saida"] = replace(item.saida, tipo="corte", duracao=0)
+        if item.vem_de and corte:
+            novo["vem_de"] = caixa_no_quadro(item, corte) if corte < item.vem_em else None
+            novo["vem_em"] = max(0, item.vem_em - corte)
+    if isinstance(item, Texto) and item.movimento.tipo != "parado":
+        novo["movimento"] = replace(
+            item.movimento, fase=item.movimento.fase + corte, inteiro=item.movimento.inteiro or item.duracao)
     if isinstance(item, Texto) and item.palavras:
         ficam = [p for p in item.palavras if corte <= p.quadro < corte + ate - de]
         if not ficam:

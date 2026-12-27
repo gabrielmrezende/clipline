@@ -3,7 +3,7 @@
 import math
 from dataclasses import dataclass
 
-from esteira.estudio.linha import Movimento
+from esteira.estudio.linha import Caixa, Movimento, Visual
 
 
 def _mola(t: float) -> float:
@@ -69,6 +69,14 @@ def olhar(movimento: Movimento, quadro: int, duracao: int, fps: int = 30) -> Olh
         return Olhar(
             zoom=1 + forca * 0.5, dx=forca * 0.3 * resto * math.sin(segundos * 71), dy=forca * 0.3 * resto * math.cos(segundos * 57))
     return PARADO
+
+
+def caixa_no_quadro(item: Visual, quadro: int) -> Caixa:
+    """Onde a imagem está na tela: parada, ou a caminho do lugar novo quando o arranjo muda."""
+    if item.vem_de is None or quadro >= item.vem_em:
+        return item.caixa
+    t = andamento(quadro + 1, 0, item.vem_em + 1, "chega_suave")
+    return Caixa(*(getattr(item.vem_de, lado) + (getattr(item.caixa, lado) - getattr(item.vem_de, lado)) * t for lado in "xywh"))
 
 
 def foco_no_quadro(pontos: tuple[tuple[int, float, float], ...], quadro: int) -> tuple[float, float]:

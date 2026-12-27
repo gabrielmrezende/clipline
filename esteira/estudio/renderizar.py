@@ -115,9 +115,15 @@ def assinatura(linha: Linha, de: int, ate: int, pasta: Path, qualidade: Qualidad
 # --- um pedaço, num processo à parte ------------------------------------------------------------------------------
 
 
+def _maior_caixa(item: Visual, largura: int, altura: int) -> tuple[int, int]:
+    """O maior tamanho que a imagem tem na tela, contando o caminho de um arranjo para o outro."""
+    caixas = [c.pixels(largura, altura) for c in (item.caixa, item.vem_de) if c is not None]
+    return max(c[2] for c in caixas), max(c[3] for c in caixas)
+
+
 def _tamanho_de_leitura(item: Visual, medidas, largura: int, altura: int) -> tuple[int, int]:
     """O tamanho em que o vídeo é lido: o que a tela pede com a aproximação, nunca mais que o original."""
-    _, _, w, h = item.caixa.pixels(largura, altura)
+    w, h = _maior_caixa(item, largura, altura)
     escala = (min if item.encaixe != "cobrir" else max)(w / medidas.largura, h / medidas.altura)
     escala *= item.zoom * (1 + item.movimento.forca * (item.movimento.tipo != "parado")) * SOBRA_DE_DEFINICAO
     escala = min(1.0, escala)
@@ -140,7 +146,7 @@ class _Imagens:
         medidas = quadros.medir(arquivo)
         if medidas.parada:
             if item.id not in self.paradas:
-                _, _, w, h = item.caixa.pixels(self.largura, self.altura)
+                w, h = _maior_caixa(item, self.largura, self.altura)
                 lado = max(w, h) * item.zoom * 1.35 * max(1.0, max(medidas.largura, medidas.altura) / min(medidas.largura, medidas.altura))
                 self.paradas[item.id] = quadros.ler_imagem(arquivo, round(lado), item.cor, item.forca_da_cor)
             return self.paradas[item.id]
