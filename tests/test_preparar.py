@@ -255,6 +255,33 @@ def test_biblioteca_de_musicas_nao_suja_o_catalogo_do_git(tmp_path, monkeypatch)
     assert preparar.musicas_que_faltam(m.c.musicas) == (0, 2)
 
 
+def test_musicas_vem_varias_de_uma_vez_e_uma_que_falha_nao_para_as_outras(tmp_path, monkeypatch):
+    import threading
+
+    monkeypatch.undo()
+    pasta = tmp_path / "musicas"
+    nomes = [f"M{n}" for n in range(6)]
+    gravar_catalogo(pasta, [Faixa(n, "leve", 200.0, f"leve/{n}.mp3", credito(n)) for n in nomes])
+    (pasta / "aprovadas.json").write_text(json.dumps({"leve": [f"{n}.mp3" for n in nomes]}), "utf-8")
+    monkeypatch.setattr("esteira.musica.executar_ffmpeg",
+                        lambda args: Path(args[-1]).write_bytes(Path(args[args.index("-i") + 1]).read_bytes()))
+    monkeypatch.setattr("esteira.musica.duracao_audio", lambda arquivo: 200.0)
+    juntas = threading.Barrier(preparar.MUSICAS_JUNTAS, timeout=10)  # só abre com todas as conexões ao mesmo tempo
+
+    def baixar(url, destino):
+        if int(url[-5]) < preparar.MUSICAS_JUNTAS:
+            juntas.wait()
+        if url.endswith("M2.mp3"):
+            raise OSError("caiu")
+        destino.write_text(url, "utf-8")
+
+    erros = preparar.baixar_biblioteca(pasta, lambda *v: None, lambda: [{"filename": f"{n}.mp3", "title": n} for n in nomes], baixar)
+    assert erros == ["falha em M2.mp3: caiu"]
+    for n in set(nomes) - {"M2"}:
+        assert (pasta / "leve" / f"{n}.mp3").read_text("utf-8").endswith(f"/{n}.mp3")  # cada nome com o seu conteúdo
+    assert preparar.musicas_que_faltam(pasta) == (1, 6)
+
+
 # --- os pesos do Whisper ------------------------------------------------------------------------------------------
 
 

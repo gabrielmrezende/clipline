@@ -7,10 +7,14 @@ queda no meio continua de onde parou. O `fazer` usa a mesma lista para avisar no
 import importlib
 import os
 import platform
+import queue
 import shutil
 import subprocess
 import sys
+import tempfile
+import threading
 import tomllib
+import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -34,6 +38,8 @@ TAMANHO_FFMPEG_WINDOWS = 264_000_000
 TAMANHO_YTDLP = 3_000_000
 TAMANHO_GPU = 1_280_000_000
 TAMANHO_POR_MUSICA = 8_000_000
+# O incompetech.com entrega uns 130 KB por segundo em cada conexão: uma música por vez, a biblioteca leva 45 minutos.
+MUSICAS_JUNTAS = 4
 MINIMO_LIVRE = 2_000_000_000  # os cortes prontos e os arquivos de trabalho
 MINIMO_COM_VIDEO = 5_000_000_000  # mais o episódio que vem do link
 
@@ -219,21 +225,66 @@ def musicas_que_faltam(pasta: Path) -> tuple[int, int]:
     return sum(not (pasta / f.arquivo).is_file() for f in faixas), len(faixas)
 
 
+def _adiantar(urls: list[str], baixar: Callable[[str, Path], None], pasta: Path) -> Callable[[str, Path], None]:
+    """Começa a baixar todas, algumas por vez, e devolve quem entrega cada uma a quem pede, na ordem que for."""
+    a_fazer: queue.SimpleQueue = queue.SimpleQueue()
+    prontos: dict[str, queue.SimpleQueue] = {url: queue.SimpleQueue() for url in urls}
+    for posicao, url in enumerate(prontos):
+        a_fazer.put((url, pasta / str(posicao)))
+
+    def trabalhar() -> None:
+        while True:
+            try:
+                url, arquivo = a_fazer.get_nowait()
+            except queue.Empty:
+                return
+            try:
+                baixar(url, arquivo)
+                prontos[url].put(arquivo)
+            except Exception as erro:  # vai para quem pediu esta música; as outras continuam
+                prontos[url].put(erro)
+
+    for _ in range(MUSICAS_JUNTAS):
+        threading.Thread(target=trabalhar, daemon=True).start()
+    entregues: set[str] = set()
+
+    def entregar(url: str, destino: Path) -> None:
+        if url not in prontos or url in entregues:
+            return baixar(url, destino)
+        entregues.add(url)
+        while True:
+            try:
+                veio = prontos[url].get(timeout=0.5)  # espera curta: no Windows, a longa não ouve o Ctrl+C
+                break
+            except queue.Empty:
+                continue
+        if isinstance(veio, Exception):
+            raise veio
+        shutil.move(veio, destino)
+
+    return entregar
+
+
 def baixar_biblioteca(pasta: Path, avisar: Callable[[int, int], None], buscar=None, baixar=None) -> list[str]:
     """Traz os .mp3 que faltam. O catalogo.json, que é do git, volta como estava: senão o próximo git pull reclama."""
-    from esteira.musica import baixar_catalogo, baixar_musicas, baixar_url
+    from esteira.musica import ARQUIVOS_URL, baixar_catalogo, baixar_musicas, baixar_url, ler_catalogo
 
     catalogo = pasta / "catalogo.json"
-    antes, (faltavam, _) = catalogo.read_bytes(), musicas_que_faltam(pasta)
+    antes = catalogo.read_bytes()
+    faltam = [f.arquivo for f in ler_catalogo(pasta) if not (pasta / f.arquivo).is_file()]
+    pecas = (buscar or baixar_catalogo)()
     feitas = 0
+    with tempfile.TemporaryDirectory(prefix="clipline-musicas-", ignore_cleanup_errors=True) as temporaria:
+        entregar = _adiantar([ARQUIVOS_URL + urllib.parse.quote(Path(arquivo).name) for arquivo in faltam],
+                             baixar or baixar_url, Path(temporaria))
 
-    def uma(url: str, destino: Path) -> None:
-        nonlocal feitas
-        (baixar or baixar_url)(url, destino)
-        feitas += 1
-        avisar(min(feitas, faltavam), faltavam)
+        def uma(url: str, destino: Path) -> None:
+            nonlocal feitas
+            entregar(url, destino)
+            feitas += 1
+            avisar(min(feitas, len(faltam)), len(faltam))
 
-    erros = baixar_musicas(pasta, (buscar or baixar_catalogo)(), uma)
+        erros = baixar_musicas(pasta, pecas, uma)
     catalogo.write_bytes(antes)
     return erros
 
@@ -248,7 +299,7 @@ def _musicas(c: Computador) -> list[Tarefa]:
         if erros:
             raise ErroMidia(f"{len(erros)} de {faltam} músicas não vieram ({erros[0]})")
 
-    return [Tarefa("música de fundo" if faltam == 1 else f"{faltam} músicas de fundo", "sem elas, os cortes saem sem música", "incompetech.com (Kevin MacLeod)",
+    return [Tarefa("música de fundo" if faltam == 1 else f"{faltam} músicas de fundo", "sem elas, os cortes saem sem música. O site é lento: conte uns 15 minutos", "incompetech.com (Kevin MacLeod)",
                    "CC BY 4.0, com crédito no texto do post", TAMANHO_POR_MUSICA * faltam, c.musicas, fazer,
                    essencial=False)]
 
