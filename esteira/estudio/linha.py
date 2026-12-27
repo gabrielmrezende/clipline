@@ -33,7 +33,7 @@ TRANSICOES = (
 CURVAS = ("reta", "suave", "sai_rapido", "chega_suave", "mola")
 QUEM = ("esteira", "pessoa")
 MODOS_DO_TEXTO = ("fixo", "acesa", "uma_a_uma", "acumular", "karaoke")
-ANIMACOES_DO_TEXTO = ("nenhuma", "fusao", "subir", "pulo", "mola", "digitar", "revelar", "carimbo", "desfoque")
+ANIMACOES_DO_TEXTO = ("nenhuma", "fusao", "subir", "pulo", "mola", "digitar", "revelar", "surgir", "crescer", "carimbo", "desfoque")
 ALINHAMENTOS = ("centro", "esquerda", "direita")
 
 
@@ -135,6 +135,8 @@ class Visual(Item):
     velocidade: float = 1.0
     repetir: bool = False
     caixa: Caixa = TELA
+    vem_de: Caixa | None = None  # a caixa em que ele estava: anda dela até `caixa` nos primeiros `vem_em` quadros
+    vem_em: int = 0
     encaixe: str = "cobrir"
     foco: tuple[tuple[int, float, float], ...] = ((0, 0.5, 0.5),)  # (quadro do item, x, y); negativo: antes dele
     zoom: float = 1.0
@@ -168,6 +170,10 @@ class Texto(Item):
     entrada: str = "fusao"
     saida: str = "fusao"
     giro: float = 0.0
+    esticada: float = 1.0  # a altura da letra vezes isto, com a mesma largura
+    vazado: bool = False  # só o contorno da letra
+    movimento: Movimento = Movimento()
+    ancora: tuple[float, ...] = ()  # o ponto da tela que fica parado no movimento; vazio: o meio da caixa
 
 
 @dataclass(frozen=True)
@@ -291,14 +297,16 @@ _LIMITES: dict[str, tuple[bool, float | None, float | None]] = {
     "inicio": (True, 0, None), "duracao": (True, 0, None), "entrada_us": (True, 0, None), "velocidade": (False, 0.1, 8),
     "zoom": (False, 0.2, 8), "giro": (False, -360, 360), "forca": (False, 0, 1), "forca_da_cor": (False, 0, 1),
     "opacidade": (False, 0, 1), "raio": (False, 0, 0.5), "sombra": (False, 0, 1), "tamanho": (False, 0, 1),
+    "esticada": (False, 0.3, 4),
     "volume_db": (False, -60, 24), "sobe": (True, 0, None), "desce": (True, 0, None), "abaixa_na_fala": (False, 0, 40),
-    "fase": (True, 0, None), "inteiro": (True, 0, None), "de": (False, 0, 1), "ate": (False, 0, None), "quadro": (True, 0, None), "de_us": (True, 0, None),
+    "fase": (True, 0, None), "inteiro": (True, 0, None), "vem_em": (True, 0, None), "de": (False, 0, 1), "ate": (False, 0, None),
+    "quadro": (True, 0, None), "de_us": (True, 0, None),
     "ate_us": (True, 0, None), "x": (False, -2, 3), "y": (False, -2, 3), "w": (False, 0.001, 4), "h": (False, 0.001, 4),
 }
 _ESCOLHAS = {
     "encaixe": ENCAIXES, "curva": CURVAS, "quem": QUEM, "alinhar": ALINHAMENTOS, "modo": MODOS_DO_TEXTO, "eixo": ("x", "y"),
 }
-_COMPOSTOS = {"caixa": Caixa, "movimento": Movimento, "mascara": Mascara, "prova": Prova}
+_COMPOSTOS = {"caixa": Caixa, "vem_de": Caixa, "movimento": Movimento, "mascara": Mascara, "prova": Prova}
 
 
 def _campo(classe, nome: str, valor, onde: str):
@@ -332,6 +340,10 @@ def _campo(classe, nome: str, valor, onde: str):
         if [p[0] for p in pontos] != sorted({p[0] for p in pontos}):
             raise ErroLinha(f"{onde}: os quadros precisam estar em ordem, sem repetir")
         return pontos
+    if nome == "ancora":
+        if not isinstance(valor, (list, tuple)) or len(valor) not in (0, 2):
+            raise ErroLinha(f"{onde}: precisa ser [x, y] ou []")
+        return tuple(_numero(v, onde, False, -2, 3) for v in valor)
     if nome == "cresce_na_batida":
         if not isinstance(valor, (list, tuple)):
             raise ErroLinha(f"{onde}: precisa ser uma lista de quadros")
@@ -340,7 +352,7 @@ def _campo(classe, nome: str, valor, onde: str):
         if not isinstance(valor, (list, tuple)):
             raise ErroLinha(f"{onde}: precisa ser uma lista")
         return tuple(_montar(PalavraNaTela, p, f"{onde}[{i}]") for i, p in enumerate(valor))
-    if nome in ("trava", "repetir", "destaque", "maiusculas"):
+    if nome in ("trava", "repetir", "destaque", "maiusculas", "vazado"):
         if not isinstance(valor, bool):
             raise ErroLinha(f"{onde}: precisa ser true ou false")
         return valor

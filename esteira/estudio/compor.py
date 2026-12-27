@@ -10,7 +10,7 @@ from esteira.aparencia import rgb
 from esteira.estudio import cor
 from esteira.estudio.letreiro import misturar
 from esteira.estudio.linha import Linha, Mascara, Transicao, Visual
-from esteira.estudio.movimento import andamento, foco_no_quadro, olhar, pulso_na_batida
+from esteira.estudio.movimento import andamento, caixa_no_quadro, foco_no_quadro, olhar, pulso_na_batida
 
 DESFOQUE_DO_FUNDO = 0.035  # do fundo desfocado, em fração da largura
 ESCURO_DO_FUNDO = 0.62  # o fundo desfocado escurece: quem manda é a imagem inteira, no meio
@@ -197,7 +197,7 @@ def desenhar_visual(tela: np.ndarray, item: Visual, imagem: np.ndarray | None, q
     import cv2
 
     altura, largura = tela.shape[:2]
-    x, y, w, h = item.caixa.pixels(largura, altura)
+    x, y, w, h = caixa_no_quadro(item, quadro).pixels(largura, altura)
     opacidade, dx, dy, crescer, borrao = item.opacidade, 0.0, 0.0, 1.0, 0.0
     flash, circulo = 0.0, None
     cortina = 1.0

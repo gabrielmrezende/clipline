@@ -1,11 +1,12 @@
 """O que uma timeline tem de errado, antes de gastar tempo montando: arquivo que falta, trecho além do fim da gravação,
 itens que se atropelam, texto fora da área livre e pedaço sem imagem. Cada problema diz o item e o que fazer."""
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from esteira.estudio.linha import Linha, Som, Texto, Trilha, Visual
+from esteira.estudio.linha import Caixa, Linha, Som, Texto, Trilha, Visual
 
 ERRO, AVISO = "erro", "aviso"
 FOLGA_DO_FIM_US = 60_000  # um quadro e pouco: a duração escrita no arquivo passa um pouco da do último quadro
@@ -84,6 +85,15 @@ def _atropelos(trilha: Trilha) -> list[Problema]:
     return problemas
 
 
+def _caixa_na_tela(item: Texto, linha: Linha) -> Caixa:
+    """A caixa do texto como ela aparece: um texto em pé (girado um quarto de volta) troca largura por altura."""
+    if abs(math.sin(math.radians(item.giro))) < 0.7:
+        return item.caixa
+    c, proporcao = item.caixa, linha.largura / linha.altura
+    w, h = c.h / proporcao, c.w * proporcao
+    return Caixa(c.x + (c.w - w) / 2, c.y + (c.h - h) / 2, w, h)
+
+
 def buracos(linha: Linha) -> list[tuple[int, int]]:
     """Os pedaços da timeline em que não há imagem nenhuma nem texto: a tela fica só na cor do fundo."""
     ocupados = sorted((i.inicio, i.fim) for t, i in linha.itens() if t.tipo != "som")
@@ -116,7 +126,7 @@ def conferir(linha: Linha, pasta: Path, duracoes: Mapping[str, float] | None = N
         problemas += _atropelos(trilha)
     x0, y0, x1, y1 = area_livre(linha)
     for trilha, item in linha.itens("texto"):
-        caixa = item.caixa
+        caixa = _caixa_na_tela(item, linha)
         if caixa.x < 0 or caixa.y < 0 or caixa.x + caixa.w > 1.0001 or caixa.y + caixa.h > 1.0001:
             problemas.append(Problema(ERRO, item.id, "o texto sai da tela"))
         elif trilha.papel != "detalhe" and (caixa.x < x0 - 0.001 or caixa.y < y0 - 0.001

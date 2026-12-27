@@ -1,0 +1,207 @@
+id = "tipografia-animada"
+versao = 1
+categoria = "texto"
+montagem = "tipografia"
+formatos = ["9:16", "1:1", "4:5", "16:9"]
+combina_com = ["fala-com-legenda"]
+nome = { pt = "Tipografia animada", en = "Kinetic typography" }
+descricao = { pt = "As palavras são o vídeo: enormes, no tempo da fala ou da música, com a cor que vira junto com a ideia.", en = "The words are the video: huge, in time with the speech or the music, with a color that turns when the idea turns." }
+resultado = { pt = "Um vídeo só de texto, com o seu texto exato, pronto para postar.", en = "A text-only video with your exact words, ready to post." }
+regras = "O texto é da pessoa: nenhuma palavra muda. Pense em cartaz, e não em slide: uma ideia por tela, contraste de tamanho e silêncio antes do que importa."
+comuns = ["duracao_maxima", "palavras_por_tela", "cor_de_destaque", "cor", "musica", "volume_da_musica", "efeitos"]
+
+[[entradas]]
+papel = "roteiro"
+tipos = ["texto"]
+minimo = 0
+nome = { pt = "Texto", en = "Text" }
+ajuda = { pt = "O texto do vídeo. *Asteriscos* marcam a palavra forte, e uma linha em branco marca a virada. Com uma fala, serve para corrigir a escrita.", en = "The text of the video. *Asterisks* mark the strong word, and an empty line marks the turn. With speech, it fixes the spelling." }
+
+[[entradas]]
+papel = "principal"
+tipos = ["audio", "video"]
+minimo = 0
+medir = ["fala", "silencios", "volume", "ritmo"]
+nome = { pt = "Fala", en = "Speech" }
+ajuda = { pt = "Um áudio ou vídeo com alguém falando: as palavras aparecem na hora em que são ditas. Do vídeo, só o som é usado.", en = "Audio or video of someone speaking: the words appear as they are said. From a video, only the sound is used." }
+
+[[entradas]]
+papel = "musica"
+tipos = ["audio"]
+minimo = 0
+medir = ["ritmo", "volume"]
+nome = { pt = "Música", en = "Music" }
+ajuda = { pt = "Opcional. Sem fala, as telas trocam na batida dela. Use só música que você pode usar.", en = "Optional. Without speech, the screens change on its beat. Only use music you have the rights to." }
+
+[[entradas]]
+papel = "fundo"
+tipos = ["imagem", "video"]
+minimo = 0
+nome = { pt = "Imagem de fundo", en = "Background image" }
+ajuda = { pt = "Opcional. Fica atrás da cor, sem competir com o texto.", en = "Optional. It sits behind the color, without competing with the text." }
+
+[parametros.duracao_maxima]
+ajuda = { pt = "Se o texto não couber, ficam as frases que cabem.", en = "If the text does not fit, only the sentences that fit stay." }
+
+[parametros.palavras_por_tela]
+padrao = 4
+
+[parametros.cor_de_destaque]
+padrao = ""
+ajuda = { pt = "Da palavra forte. Vazio: a da paleta.", en = "For the strong word. Empty: the palette's own." }
+
+[parametros.cor]
+padrao = "preto_e_branco"
+nome = { pt = "Cor da imagem de fundo", en = "Background image look" }
+
+[parametros.leitura]
+tipo = "numero"
+minimo = 1.4
+maximo = 5
+passo = 0.2
+padrao = 2.8
+unidade = "palavras/s"
+grupo = "ritmo"
+nome = { pt = "Velocidade de leitura", en = "Reading speed" }
+ajuda = { pt = "Vale quando não há fala.", en = "Used when there is no speech." }
+
+[parametros.corta_pausas]
+tipo = "sim_nao"
+padrao = true
+grupo = "ritmo"
+nome = { pt = "Cortar pausas e hesitações da fala", en = "Cut pauses and fillers from the speech" }
+
+[parametros.letra]
+tipo = "escolha"
+padrao = "cartaz"
+grupo = "texto"
+nome = { pt = "Letra", en = "Typeface" }
+opcoes = [
+  { id = "cartaz", nome = { pt = "Cartaz: alta e pesada", en = "Poster: tall and heavy" } },
+  { id = "revista", nome = { pt = "Revista: com serifa", en = "Magazine: with serifs" } },
+  { id = "moderna", nome = { pt = "Moderna: larga e lisa", en = "Modern: wide and plain" } },
+  { id = "discreta", nome = { pt = "Discreta: pequena, com respiro", en = "Quiet: small, with room to breathe" } },
+]
+
+[parametros.tamanho_da_forte]
+tipo = "numero"
+minimo = 0.4
+maximo = 1
+passo = 0.05
+padrao = 1
+grupo = "texto"
+nome = { pt = "Tamanho da palavra forte", en = "Strong word size" }
+ajuda = { pt = "Em 1, ela vai de margem a margem.", en = "At 1, it runs from margin to margin." }
+
+[parametros.alinhamento]
+tipo = "escolha"
+padrao = "alterna"
+grupo = "texto"
+nome = { pt = "Alinhamento", en = "Alignment" }
+opcoes = [
+  { id = "alterna", nome = { pt = "Troca de lado na virada", en = "Changes side at the turn" } },
+  { id = "esquerda", nome = { pt = "Esquerda", en = "Left" } },
+  { id = "centro", nome = { pt = "Centro", en = "Center" } },
+  { id = "direita", nome = { pt = "Direita", en = "Right" } },
+]
+
+[parametros.entrada_das_palavras]
+tipo = "escolha"
+padrao = "crescer"
+grupo = "movimento"
+nome = { pt = "Como as palavras entram", en = "How the words come in" }
+opcoes = [
+  { id = "crescer", nome = { pt = "A forte cresce do chão", en = "The strong word grows from the ground" } },
+  { id = "carimbo", nome = { pt = "A forte bate na tela", en = "The strong word is stamped" } },
+  { id = "surgir", nome = { pt = "Sobem de trás de uma linha", en = "Rise from behind a line" } },
+  { id = "pulo", nome = { pt = "Pulam", en = "Pop" } },
+  { id = "desfoque", nome = { pt = "Entram em foco", en = "Come into focus" } },
+  { id = "digitar", nome = { pt = "São digitadas", en = "Typed" } },
+]
+
+[parametros.movimento_da_tela]
+tipo = "escolha"
+padrao = "impacto"
+grupo = "movimento"
+nome = { pt = "Movimento da tela", en = "Screen movement" }
+opcoes = [
+  { id = "impacto", nome = { pt = "Aproxima e treme na virada", en = "Pushes in and shakes at the turn" } },
+  { id = "suave", nome = { pt = "Aproxima devagar", en = "Slow push in" } },
+  { id = "nenhum", nome = { pt = "Parada", en = "Still" } },
+]
+
+[parametros.eco]
+tipo = "sim_nao"
+padrao = false
+grupo = "movimento"
+nome = { pt = "Repetir em contorno a palavra que fica sozinha", en = "Echo in outline a word that stands alone" }
+
+[parametros.paleta]
+tipo = "escolha"
+padrao = "brasa"
+grupo = "imagem"
+nome = { pt = "Cores", en = "Colors" }
+opcoes = [
+  { id = "brasa", nome = { pt = "Brasa: preto e laranja vivo", en = "Ember: black and vivid orange" } },
+  { id = "jardim", nome = { pt = "Jardim: verde-escuro e rosa", en = "Garden: deep green and pink" } },
+  { id = "eletrica", nome = { pt = "Elétrica: azul e limão", en = "Electric: blue and lime" } },
+  { id = "noite", nome = { pt = "Noite: azul quase preto", en = "Night: almost black blue" } },
+  { id = "sol", nome = { pt = "Sol: amarelo, preto e vermelho", en = "Sun: yellow, black and red" } },
+  { id = "giz", nome = { pt = "Giz: branco, grafite e azul", en = "Chalk: white, graphite and blue" } },
+]
+
+[parametros.cor_do_fundo]
+tipo = "cor"
+padrao = ""
+grupo = "imagem"
+nome = { pt = "Cor do fundo", en = "Background color" }
+ajuda = { pt = "Vazio: a da paleta. Com a sua cor, as viradas usam ela e a de destaque.", en = "Empty: the palette's own. With your color, the turns use it and the accent." }
+
+[parametros.troca_de_cor]
+tipo = "escolha"
+padrao = "corte"
+grupo = "imagem"
+nome = { pt = "Como a cor vira", en = "How the color turns" }
+opcoes = [
+  { id = "corte", nome = { pt = "De uma vez", en = "At once" } },
+  { id = "subir", nome = { pt = "Sobe pela tela", en = "Slides up" } },
+  { id = "cortina", nome = { pt = "Atravessa a tela", en = "Wipes across" } },
+  { id = "circulo", nome = { pt = "Abre do centro", en = "Opens from the center" } },
+  { id = "fusao", nome = { pt = "Devagar", en = "Slowly" } },
+]
+
+[parametros.tinta_sobre_a_imagem]
+tipo = "numero"
+minimo = 0.5
+maximo = 0.95
+passo = 0.05
+padrao = 0.8
+grupo = "imagem"
+nome = { pt = "Cor por cima da imagem de fundo", en = "Color over the background image" }
+
+[parametros.assinatura]
+tipo = "texto"
+padrao = ""
+grupo = "texto"
+nome = { pt = "Assinatura", en = "Signature" }
+ajuda = { pt = "Seu @ ou o autor da frase, pequeno no pé da tela.", en = "Your @ or the author of the quote, small at the bottom." }
+
+[presets.cartaz]
+nome = { pt = "Cartaz", en = "Poster" }
+descricao = { pt = "A palavra forte cresce até ocupar a tela, de margem a margem. Preto e laranja.", en = "The strong word grows until it fills the screen, margin to margin. Black and orange." }
+valores = { letra = "cartaz", paleta = "brasa", entrada_das_palavras = "crescer", leitura = 3.2, palavras_por_tela = 4, eco = true, movimento_da_tela = "impacto", troca_de_cor = "corte" }
+
+[presets.revista]
+nome = { pt = "Revista", en = "Magazine" }
+descricao = { pt = "Letra com serifa que sobe linha por linha, sem pressa. Verde e rosa.", en = "Serif letters that rise line by line, unhurried. Green and pink." }
+valores = { letra = "revista", paleta = "jardim", entrada_das_palavras = "surgir", leitura = 2.2, palavras_por_tela = 6, eco = false, movimento_da_tela = "suave", troca_de_cor = "subir", musica = "inspirador" }
+
+[presets.pulso]
+nome = { pt = "Pulso", en = "Pulse" }
+descricao = { pt = "Poucas palavras por vez, no centro, trocando na batida, com eco em contorno. Azul e limão.", en = "A few words at a time, centered, changing on the beat, with an outlined echo. Blue and lime." }
+valores = { letra = "moderna", paleta = "eletrica", entrada_das_palavras = "pulo", leitura = 4.2, palavras_por_tela = 3, alinhamento = "centro", eco = true, movimento_da_tela = "impacto", troca_de_cor = "circulo", musica = "leve" }
+
+[presets.silencio]
+nome = { pt = "Silêncio", en = "Silence" }
+descricao = { pt = "Letra pequena que entra em foco, com muito espaço vazio. Para poema e reflexão.", en = "Small letters that come into focus, with plenty of empty space. For poems and reflections." }
+valores = { letra = "discreta", paleta = "noite", entrada_das_palavras = "desfoque", leitura = 1.8, palavras_por_tela = 7, tamanho_da_forte = 0.55, alinhamento = "esquerda", eco = false, movimento_da_tela = "suave", troca_de_cor = "fusao", musica = "reflexivo", tinta_sobre_a_imagem = 0.6 }
