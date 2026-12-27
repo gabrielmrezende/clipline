@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from esteira import autoria, caminhos, config, diagnostico, entrada, fala, julgamento, motor as motores, nomes, preparar
+from esteira import autoria, caminhos, config, diagnostico, entrada, escolha, fala, julgamento, motor as motores, nomes, preparar
 from esteira.agente import ErroAgente
 from esteira.citacoes import ASPAS_DUPLAS
 from esteira.conferencia import Relatorio
@@ -26,12 +26,16 @@ from esteira.consertos import conferir_e_consertar
 from esteira.contrato import LIMITE_DO_GANCHO
 from esteira.cortar import CORTE_MP4, IMAGENS_SUGERIDAS, TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.creditos import atualizar as atualizar_creditos
-from esteira.fluxo_imagens import ErroBusca, _ler_sugeridas, chave_momento, ler_creditos
+from esteira.fluxo_imagens import (
+    ErroBusca, _ler_sugeridas, chave_momento, falta_buscar, ler_creditos, montar_ultimo_olhar,
+)
 from esteira.imagens_no_video import fotos_prontas, montagem_desatualizada, no_corte
 from esteira.midia import ErroMidia
 from esteira.modelos import Corte
 from esteira.motor import Motor, Pendente
-from esteira.pedidos import ARQUIVO as PEDIDOS, gravar_pedidos, ler_pedidos, pessoas_do_glossario
+from esteira.pedidos import (
+    ARQUIVO as PEDIDOS, Momento, gravar_pedidos, ler_pedidos, pessoas_do_glossario, tempo_texto,
+)
 from esteira.publicar.fila import trava
 from esteira.receita import NOME_ARQUIVO, Receita, duracao_principal, ler_receita
 from esteira.revisao import juntar_nomes_suspeitos
@@ -61,6 +65,7 @@ FAZENDO, ESPERANDO, PRONTO, PARADO, ERRO = "fazendo", "esperando", "pronto", "pa
 ERROS_DE_UM_CORTE = (ErroMidia, ErroAgente, ErroBusca, OSError, ValueError, KeyError, TypeError)
 OUTRA_JANELA = "Este vídeo já está sendo feito em outra janela. Espere terminar."
 FALTA_PREPARAR = "Falta preparar o computador"
+FOTO_PARA_DEPOIS = "a foto nova ficou para depois: o serviço de fotos não respondeu agora. Peça a troca de novo daqui a pouco"
 SEM_VOZES = "Sem separar quem fala: o enquadramento segue o rosto que aparece"
 
 
@@ -205,14 +210,18 @@ def _exigir_montagem(resultado: str) -> None:
 def _buscar(pasta: Path, numero: int, pessoas: list[str]) -> str:
     from esteira.fluxo_imagens import buscar_episodio
 
-    return buscar_episodio(pasta, {numero}, pessoas).get(numero, "ok")
+    return buscar_episodio(pasta, {numero}, pessoas, so_faltam=True).get(numero, "ok")
 
 
 def _baixar_fotos(pasta: Path, numero: int, pessoas: list[str]) -> str:
     from esteira.fluxo_imagens import resumir_episodio, sugerir_episodio
+    from esteira.servicos import PRAZO_DOS_DOWNLOADS, do_corte
 
-    resumo = resumir_episodio(pasta, {numero}, pessoas=pessoas)[2].get(numero, "ok")
-    return resumo if resumo.startswith("erro") else sugerir_episodio(pasta, {numero}, pessoas).get(numero, "ok")
+    meus = do_corte(PRAZO_DOS_DOWNLOADS)
+    resumo = resumir_episodio(pasta, {numero}, meus.commons, pessoas=pessoas)[2].get(numero, "ok")
+    if resumo.startswith("erro"):
+        return resumo
+    return sugerir_episodio(pasta, {numero}, pessoas, meus.commons, meus.baixar).get(numero, "ok")
 
 
 def _gerar_ia(destino: Path, pessoas: list[str], chaves: set[str]) -> list[str]:
@@ -237,9 +246,10 @@ def _resultados(base: Path, canais: tuple, agora: datetime) -> None:
 
 
 def _wikipedia(idioma: str, parametros: dict) -> dict:
+    from esteira.servicos import Servico
     from esteira.wikimedia import consultar
 
-    return consultar(parametros, f"https://{idioma}.wikipedia.org/w/api.php")
+    return consultar(parametros, Servico("a Wikipédia", f"https://{idioma}.wikipedia.org/w/api.php"))
 
 
 def _capas(destino: Path) -> None:
@@ -329,6 +339,11 @@ class Andamento:
 
     def conferencia(self, corte: Corte, passou: bool) -> None:
         self.dados["cortes"][str(corte.numero)]["conferencia"] = "passou" if passou else "não passou"
+        self.gravar()
+
+    def fotos_para_depois(self, corte: Corte, quantas: int) -> None:
+        """Fotos que faltam porque um serviço estava ocupado, e não porque não existe foto boa."""
+        self.dados["cortes"][str(corte.numero)]["fotos_para_depois"] = quantas
         self.gravar()
 
     def fim(self, estado: str, mensagem: str) -> None:
@@ -647,15 +662,15 @@ def _imagens_e_textos(r: Rodada, corte: Corte) -> None:
 def _buscar_fotos(r: Rodada, corte: Corte) -> None:
     trabalho = r.destino(corte) / TRABALHO
     momentos = ler_pedidos(trabalho)
-    if not any(m.tipo == "foto" and not m.descartar and not m.candidatas for m in momentos):
+    if not any(falta_buscar(m) for m in momentos):
         return
     resultado = r.deps.buscar(r.pasta, corte.numero, r.pessoas())
     if resultado.startswith("erro"):
         raise ErroBusca(resultado.removeprefix("erro: "))
     momentos = ler_pedidos(trabalho)
     for m in momentos:
-        if m.tipo == "foto" and not m.descartar and not m.candidatas:
-            m.descartar, m.motivo = True, "nenhuma foto livre encontrada"
+        if falta_buscar(m) and not m.pendente:
+            m.descartar, m.motivo = True, m.motivo or "nenhuma foto livre encontrada"
     gravar_pedidos(trabalho, momentos)
     r.marcar(corte, MOMENTOS)
 
@@ -673,7 +688,22 @@ def _escolher_fotos(r: Rodada, corte: Corte) -> None:
     r.marcar(corte, MOMENTOS)
 
 
-def fotos_por_baixar(destino: Path) -> list:
+def _olhar_quadros(r: Rodada, corte: Corte) -> None:
+    """O último olhar da busca conferida: as fotos escolhidas já como vão aparecer na tela."""
+    trabalho = r.destino(corte) / TRABALHO
+    momentos = ler_pedidos(trabalho)
+    ativos = escolha.por_olhar(momentos)
+    if not ativos:
+        return
+    folhas = montar_ultimo_olhar(r.destino(corte), corte.numero, ativos)
+    pergunta = julgamento.pergunta_quadros(corte.numero, corte.titulo, momentos, folhas)
+    dados = r.motor.perguntar(r.pasta, pergunta, lambda d: escolha.conferir_quadros(d, ativos))
+    escolha.aplicar_quadros(dados, ativos)
+    gravar_pedidos(trabalho, momentos)
+    r.marcar(corte, MOMENTOS)
+
+
+def fotos_por_baixar(destino: Path) -> list[Momento]:
     """Os momentos do corte que já têm foto escolhida e ainda não têm o arquivo."""
     trabalho, imagens = destino / TRABALHO, destino / IMAGENS_SUGERIDAS
     sugeridas, creditos = set(_ler_sugeridas(trabalho)), ler_creditos(trabalho)
@@ -739,11 +769,55 @@ def _gerar_ia(r: Rodada, corte: Corte) -> None:
     r.andamento.corte(corte, FAZENDO, [f"imagem de IA não gerada: {a}" for a in avisos])
 
 
+def _avisar_fotos_para_depois(r: Rodada, corte: Corte) -> None:
+    """O corte sai mesmo assim; rodar o `fazer` de novo procura só o que ficou faltando."""
+    trabalho, pendentes = r.destino(corte) / TRABALHO, []
+    if (trabalho / PEDIDOS).is_file():
+        pendentes = [m.pendente for m in ler_pedidos(trabalho) if falta_buscar(m)]
+        if config.atual().auto_fotos_livres:
+            pendentes += ["o download não terminou" for _ in fotos_por_baixar(r.destino(corte))]
+    if pendentes:
+        quantas = "1 foto ficou" if len(pendentes) == 1 else f"{len(pendentes)} fotos ficaram"
+        motivo = next((p for p in pendentes if p), "a busca não terminou")
+        r.andamento.corte(corte, FAZENDO, [f"{quantas} para depois: {motivo}. Rode de novo para completar"])
+    r.andamento.fotos_para_depois(corte, len(pendentes))
+
+
 def completar_imagens(r: Rodada, corte: Corte) -> None:
     """Busca, escolha e download das fotos que faltam num corte só (o `refazer` usa depois de trocar uma busca)."""
     _buscar_fotos(r, corte)
     _escolher_fotos(r, corte)
+    if config.atual().imagens_busca == "conferida":
+        if _tem_busca_nova(r, corte):
+            _buscar_fotos(r, corte)
+            _escolher_fotos(r, corte)
+        _olhar_quadros(r, corte)
+    _avisar_do_que_saiu(r, corte)
     _trazer_fotos(r, corte)
+    if any(m.pendente and falta_buscar(m) for m in ler_pedidos(r.destino(corte) / TRABALHO)):
+        r.andamento.corte(corte, FAZENDO, [FOTO_PARA_DEPOIS])
+
+
+def _achar_fotos(r: Rodada, cortes: list[Corte]) -> None:
+    for c in cortes:
+        try:
+            _buscar_fotos(r, c)
+        except ERROS_DE_UM_CORTE as erro:
+            r.andamento.corte(c, FAZENDO, [f"fotos não encontradas: {erro}"])
+    _em_lote(r, [(c, lambda c=c: _escolher_fotos(r, c)) for c in cortes], "fotos não escolhidas")
+
+
+def _avisar_do_que_saiu(r: Rodada, corte: Corte) -> None:
+    """Na busca conferida, o nome que a transcrição errou e o motivo de cada momento ter ficado sem foto."""
+    momentos = ler_pedidos(r.destino(corte) / TRABALHO)
+    avisos = [m.aviso for m in momentos if m.aviso and not m.descartar]
+    avisos += [f"{tempo_texto(m.inicio)} {m.nome}: {m.motivo}" for m in momentos
+               if m.descartar and m.motivo.startswith(escolha.SEM_IMAGEM)]
+    r.andamento.corte(corte, FAZENDO, avisos)
+
+
+def _tem_busca_nova(r: Rodada, corte: Corte) -> bool:
+    return any(falta_buscar(m) and m.rodada for m in ler_pedidos(r.destino(corte) / TRABALHO))
 
 
 def _imagens(r: Rodada, cortes: list[Corte]) -> None:
@@ -752,18 +826,23 @@ def _imagens(r: Rodada, cortes: list[Corte]) -> None:
     juntar_nomes_suspeitos(r.pasta, {n: lista for n, lista in r.suspeitos.items() if lista})
     _nomes_nos_ganchos(r, cortes)
     nossos = [c for c in cortes if autoria.e_nosso(r.destino(c), MOMENTOS)]  # os que a pessoa mudou ficam como estão
-    for c in nossos:
-        try:
-            _buscar_fotos(r, c)
-        except ERROS_DE_UM_CORTE as erro:
-            r.andamento.corte(c, FAZENDO, [f"fotos não encontradas: {erro}"])
-    _em_lote(r, [(c, lambda c=c: _escolher_fotos(r, c)) for c in nossos], "fotos não escolhidas")
+    conferida = config.atual().imagens_busca == "conferida"
+    _achar_fotos(r, nossos)
+    if conferida:
+        # O que não serviu é procurado mais uma vez, com termos novos.
+        _achar_fotos(r, [c for c in nossos if _tem_busca_nova(r, c)])
+        _em_lote(r, [(c, lambda c=c: _olhar_quadros(r, c)) for c in nossos], "as fotos não passaram pelo último olhar")
+        # Sem o último olhar, a foto não é baixada.
+        nossos = [c for c in nossos if not escolha.por_olhar(ler_pedidos(r.destino(c) / TRABALHO))]
+        for c in nossos:
+            _avisar_do_que_saiu(r, c)
     for c in nossos:
         for trazer, perda in ((_trazer_fotos, "fotos não baixadas"), (_gerar_ia, "imagem de IA não gerada")):
             try:
                 trazer(r, c)
             except ERROS_DE_UM_CORTE as erro:
                 r.andamento.corte(c, FAZENDO, [f"{perda}: {erro}"])
+        _avisar_fotos_para_depois(r, c)
 
 
 def separar_capas(r: Rodada, corte: Corte) -> None:
@@ -866,6 +945,8 @@ def _rodar(r: Rodada) -> Resultado:
     if olhar_antes:
         mensagem += f"; {olhar_antes} não {'passou' if olhar_antes == 1 else 'passaram'} na conferência (o motivo está em cada um)"
     mensagem += f"; {erros} com erro" if erros else ""
+    depois = sum(c.get("fotos_para_depois", 0) for c in r.andamento.dados["cortes"].values())
+    mensagem += f"; {depois} {'foto ficou' if depois == 1 else 'fotos ficaram'} para depois, rode de novo para completar" if depois else ""
     return Resultado(PRONTO if prontos else ERRO, mensagem, r.pasta)
 
 

@@ -15,11 +15,38 @@ description: Chooses when an image appears in a clip and which one (free Wikimed
 - De 3 a 6 momentos por corte, cada um de 2 a 5 s, sem sobreposição. Se nada na fala pede imagem, nenhum: imagem fora do
   assunto é pior do que ficar sem.
 - Um momento ilustra o que está sendo dito naquele instante. Não ilustre o óbvio (o rosto de quem já está na tela).
+- Pergunte: quem assiste precisa **ver** isto para entender? Só então entra imagem, e na palavra em que a coisa é dita.
+  Nada no corte pede imagem? `momentos: []` é resposta certa.
+- Nunca nos 3 primeiros segundos (o gancho é o rosto), nos 3 últimos, em cima da frase de efeito nem de riso, choro ou
+  espanto. Entre uma imagem e outra, pelo menos 3 s de vídeo.
 - `tipo`:
   - `foto`: lugar, objeto, evento ou pessoa pública com foto livre. `busca` em inglês costuma render mais no Commons.
   - `noticia`: só com manchete, veículo e data **conferidos na fonte original**. A esteira gera o cartão do canal;
     nunca imite a página de um veículo.
   - `ia`: só para conceito abstrato ou cena genérica.
+
+| Fala | O que fazer |
+|---|---|
+| "metade disso sai pelo porto de Santos" | Foto do porto, na hora do nome |
+| "Kjell Lindgren was up there with me" | Foto dele, só na primeira vez que o nome aparece |
+| "são 200 quilômetros de fila de caminhão" | Foto da fila: o número fica visível |
+| "eu achei que ia morrer ali" / "and I just started crying" | Sem imagem: a emoção está no rosto |
+| "a economia anda complicada" / "it was a huge opportunity" | Sem imagem: ideia não tem foto |
+| "meu tio João" / "my old boss" | Sem imagem: não é pessoa pública, ninguém confirma quem é |
+| "e foi aí que tudo mudou" / "and that's the whole point" | Sem imagem: frase de efeito |
+
+## Dizer o que a foto mostra
+
+- `quem`: pessoa pública, pelo nome completo. A transcrição erra nome próprio ("Chell Lindgren" por Kjell Lindgren):
+  corrija se você sabe quem é. Se não sabe, não peça foto dela.
+- `o_que`: coisa com nome próprio, como na Wikipédia ("Porto de Santos"). Use `quem` ou `o_que`, não os dois.
+- `contexto`: o que separa dois xarás. "prefeito do Recife, PSB" serve; "político importante" não. Obrigatório com `quem`.
+- `buscas`: até 3 termos, do mais exato ao mais amplo. Descreva a cena, não a ideia: "fila de caminhões rodovia", não
+  "caos logístico". Lugar e fato do Brasil acham mais em português; o resto, em inglês.
+- `busca`: preencha sempre com o melhor termo. É a única que vale com `[imagens] busca = "simples"`.
+
+**Foto da pessoa errada é pior que nenhuma foto.** Quem é se confirma pela fonte (título, descrição, categoria,
+Wikidata), nunca pela aparência. Olhe a data: foto antiga não ilustra o cargo de hoje.
 
 ## Regras da IA
 
@@ -35,7 +62,8 @@ description: Chooses when an image appears in a clip and which one (free Wikimed
 {
   "origem": {"modelo": "<modelo>", "data": "2026-11-11T10:00", "regras": "<esteira status --regras>"},
   "momentos": [
-    {"inicio": 12.4, "fim": 15.8, "fala": "...", "tipo": "foto", "nome": "Yas Marina", "busca": "Yas Marina Circuit"},
+    {"inicio": 12.4, "fim": 15.8, "fala": "...", "tipo": "foto", "nome": "Porto de Santos", "o_que": "Porto de Santos",
+     "contexto": "porto de carga em São Paulo", "buscas": ["Porto de Santos navio contêiner"], "busca": "Porto de Santos"},
     {"inicio": 40.0, "fim": 43.0, "fala": "...", "tipo": "noticia", "nome": "Manchete", "titulo": "...", "veiculo": "...", "data": "..."},
     {"inicio": 61.2, "fim": 64.0, "fala": "...", "tipo": "ia", "nome": "Chuva", "prompt": "vertical 9:16 photo of ..."}
   ]

@@ -4,21 +4,24 @@ import os
 import shutil
 import tempfile
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
-from esteira import caminhos, fala, rede, wikimedia
+from esteira import caminhos, config, fala, rede, servicos as modulo_servicos, wikimedia
 from esteira.cartao import gerar_cartao, linha_fonte
 from esteira.cortar import IMAGENS_SUGERIDAS, TRABALHO, ler_aprovados, pasta_de_trabalho, pasta_do_corte
 from esteira.episodio import slug
-from esteira.folhas import montar_folha
-from esteira.imagens import prefixo_tempo, preparar_foto
+from esteira.escolha import SEM_IMAGEM
+from esteira.folhas import montar_folha, montar_quadros
+from esteira.imagens import MAIOR_DOWNLOAD, Caixa, prefixo_tempo, preparar_foto, recorte_do_assunto
 from esteira.modelos import Corte
 from esteira.pedidos import (
     ARQUIVO, Momento, ajustar_tempos, gravar_pedidos, ler_pedidos, rotulo_momento, tempo_texto, validar_escolhas,
     validar_pedidos,
 )
+from esteira.procura import Achado, ProcuraConferida, detector_de_rostos, em_rodadas, procurar_pelo_texto
 from esteira.receita import NOME_ARQUIVO, duracao_principal, ler_receita
+from esteira.servicos import PRAZO_CONFERIDA, Servicos
 from esteira.wikimedia import Consulta
 
 SUGERIDAS = "sugeridas.json"
@@ -26,6 +29,7 @@ CREDITOS = "creditos.json"
 CAMPOS_CREDITO = ("autor", "licenca", "pagina", "titulo")
 GUIA = "guia.md"
 IA = "ia.json"
+LARGURA_DO_RECORTE = 1000  # com menos pixels que isto no recorte, baixa a versão maior da foto
 EXTENSOES_GERADAS = {".jpg", ".png"}
 TIPOS_GUIA = {"foto": "foto", "noticia": "notícia", "ia": "IA"}
 ERRO_SEM_MONTAGEM = f"erro: {NOME_ARQUIVO} não encontrado, rode preparar"
@@ -77,54 +81,126 @@ def _resultado(alertas: list[str]) -> str:
     return f"ok com alertas: {'; '.join(alertas)}" if alertas else "ok"
 
 
+def falta_buscar(m: Momento) -> bool:
+    return m.tipo == "foto" and not m.descartar and not m.candidatas
+
+
 @fala.no_idioma_do_episodio
 def buscar_episodio(
     pasta: Path,
     numeros: set[int] | None,
     pessoas: list[str],
-    consultar: Consulta = wikimedia.consultar,
-    baixar: Callable[[str, Path], None] = rede.baixar_url,
+    consultar: Consulta | None = None,
+    baixar: Callable[[str, Path], None] | None = None,
+    so_faltam: bool = False,
+    servicos: Servicos | None = None,
 ) -> dict[int, str]:
+    """Procura as fotos de cada momento e monta as folhas. Um serviço ocupado só deixa `pendente` o momento que
+    dependia dele. `so_faltam`: não mexe nos momentos que já têm candidatas (nem nas escolhas deles)."""
     resultados: dict[int, str] = {}
-    achadas: list[tuple[Corte, Path, list[Momento], dict[int, list]]] = []
     for corte, destino in cortes_com_pedidos(Path(pasta), numeros):
         carregado = _carregar(destino, pessoas)
         if isinstance(carregado, str):
             resultados[corte.numero] = carregado
             continue
         momentos = carregado[0]
-        candidatas = {}
-        for posicao, m in enumerate(momentos, 1):
-            if m.tipo != "foto" or m.descartar:
-                continue
-            try:
-                candidatas[posicao] = wikimedia.buscar_candidatas(m.busca, consultar)
-            except (OSError, ValueError) as erro:
-                raise ErroBusca(f"Wikimedia indisponível: {erro}") from erro
-        achadas.append((corte, destino, momentos, candidatas))
-
-    for corte, destino, momentos, candidatas in achadas:
-        alertas = []
+        posicoes = [i for i, m in _fotos_ativas(momentos) if not so_faltam or falta_buscar(m)]
         with tempfile.TemporaryDirectory() as temporaria:
-            for posicao, lista in candidatas.items():
-                m = momentos[posicao - 1]
-                miniaturas: list[Path | None] = []
-                for i, c in enumerate(lista, 1):
-                    caminho = Path(temporaria) / f"{posicao}-{i}.jpg"
-                    try:
-                        baixar(c.miniatura, caminho)
-                        miniaturas.append(caminho)
-                    except Exception:
-                        miniaturas.append(None)
-                titulo = f"Corte {corte.numero:02d} · momento {posicao} · {m.nome}"
-                montar_folha(titulo, lista, miniaturas, pasta_de_trabalho(destino) / "candidatas" / f"{corte.numero:02d}-{posicao}.jpg")
-                m.candidatas = [asdict(c) for c in lista]
-                m.escolhas, m.url, m.bytes, m.resumidas, m.motivo = [], [], [], [], ""
-                if not lista:
-                    alertas.append(f"momento {posicao} sem candidata")
-        gravar_pedidos(pasta_de_trabalho(destino), momentos)
-        resultados[corte.numero] = _resultado(alertas)
+            if consultar is None and config.atual().imagens_busca == "conferida":
+                do_corte = servicos or modulo_servicos.do_corte(PRAZO_CONFERIDA)
+                conferida = ProcuraConferida(do_corte, config.atual().imagens_licencas, detector_de_rostos())
+                conferida.preparar([momentos[p - 1] for p in posicoes])
+
+                def procurar(p: int) -> Achado:
+                    return conferida(_com_o_que_procurar(momentos[p - 1]), str(p), Path(temporaria))
+            else:
+                do_corte = servicos or (modulo_servicos.do_corte() if consultar is None else None)
+                perguntar, trazer = consultar or do_corte.commons, baixar or do_corte.baixar
+
+                def procurar(p: int) -> Achado:
+                    return procurar_pelo_texto(momentos[p - 1], str(p), perguntar, trazer, Path(temporaria))
+
+            achados = em_rodadas(posicoes, procurar, do_corte)
+            resultados[corte.numero] = _guardar_achados(corte, destino, momentos, achados)
     return resultados
+
+
+def _com_o_que_procurar(m: Momento) -> Momento:
+    """Um pedido escrito para a busca simples só tem `busca`: vale como o único termo."""
+    return m if m.quem or m.o_que or m.buscas else replace(m, buscas=[m.busca])
+
+
+def _guardar_achados(corte: Corte, destino: Path, momentos: list[Momento], achados: dict[int, Achado]) -> str:
+    alertas = []
+    for posicao, achado in achados.items():
+        m = momentos[posicao - 1]
+        folha = pasta_de_trabalho(destino) / "candidatas" / f"{corte.numero:02d}-{posicao}.jpg"
+        montar_folha(f"Corte {corte.numero:02d} · momento {posicao} · {m.nome}", achado.candidatas, achado.miniaturas, folha)
+        m.candidatas = [asdict(replace(c, descricao_inteira="")) for c in achado.candidatas]
+        m.escolhas, m.url, m.bytes, m.resumidas, m.motivo = [], [], [], [], ""
+        m.pendente, m.vejo, m.olhada = achado.pendente, "", False
+        m.faltou = achado.incompleta if achado.candidatas and config.atual().imagens_busca == "conferida" else ""
+        if quem := achado.identidade:
+            m.identidade, m.aviso = f"{quem.nome}{f' ({quem.descricao})' if quem.descricao else ''}", quem.aviso
+            m.quem = m.quem or (quem.nome if quem.pessoa else "")
+            if quem.aviso:
+                alertas.append(quem.aviso)
+        if config.atual().imagens_busca == "conferida":
+            _guardar_miniaturas(folha.parent, folha.stem, achado.miniaturas)
+        if m.pendente:
+            alertas.append(f"momento {posicao} ficou para depois ({m.pendente})")
+        elif not achado.candidatas:
+            m.motivo = f"{SEM_IMAGEM}{achado.motivo}" if achado.identidade or m.quem or m.o_que or m.buscas else ""
+            alertas.append(f"momento {posicao} sem candidata" + (f" ({achado.motivo})" if m.motivo else ""))
+    gravar_pedidos(pasta_de_trabalho(destino), momentos)
+    return _resultado(alertas)
+
+
+MINIATURAS = "miniaturas"
+
+
+def _guardar_miniaturas(pasta: Path, prefixo: str, miniaturas: list[Path | None]) -> None:
+    """Ficam para o último olhar: com elas o quadro pronto aparece antes de qualquer download grande."""
+    guardadas = pasta / MINIATURAS
+    guardadas.mkdir(parents=True, exist_ok=True)
+    for velha in guardadas.glob(f"{prefixo}-*.jpg"):
+        velha.unlink(missing_ok=True)
+    for k, mini in enumerate(miniaturas, 1):
+        if mini is not None:
+            shutil.copyfile(mini, guardadas / f"{prefixo}-{k}.jpg")
+
+
+def recorte_da_foto(m: Momento, candidata: dict) -> Caixa | None:
+    """A parte da foto que vai para a tela, com `[imagens] recorte = "assunto"`; None: como sempre."""
+    if config.atual().imagens_recorte != "assunto":
+        return None
+    rostos = [tuple(r) for r in candidata.get("rostos") or []]
+    onde = tuple(candidata.get("onde") or ()) or None
+    return recorte_do_assunto(candidata.get("largura") or 0, candidata.get("altura") or 0, rostos, onde, bool(m.quem))
+
+
+def montar_ultimo_olhar(destino: Path, numero: int, momentos: dict[int, Momento]) -> dict[int, Path]:
+    """Uma folha por momento com as fotos escolhidas do jeito que vão aparecer, feitas das miniaturas."""
+    candidatas, folhas = pasta_de_trabalho(destino) / "candidatas", {}
+    with tempfile.TemporaryDirectory() as temporaria:
+        for p, m in momentos.items():
+            quadros = []
+            for escolha in m.escolhas:
+                mini = candidatas / MINIATURAS / f"{numero:02d}-{p}-{escolha}.jpg"
+                recorte = recorte_da_foto(m, m.candidatas[escolha - 1])
+                quadros.append(preparar_foto(mini, Path(temporaria) / f"{p}-{escolha}.jpg", recorte))
+            folhas[p] = candidatas / f"{numero:02d}-{p}-quadros.jpg"
+            montar_quadros(f"Corte {numero:02d} · momento {p} · {m.nome}", quadros, folhas[p])
+    return folhas
+
+
+def _link_final(m: Momento, candidata: dict, consultar: Consulta) -> str:
+    if candidata.get("grande"):
+        return str(candidata["grande"])
+    largura = wikimedia.LARGURA_FINAL
+    if (recorte := recorte_da_foto(m, candidata)) and (recorte[2] - recorte[0]) * largura < LARGURA_DO_RECORTE:
+        largura = min(MAIOR_DOWNLOAD, max(largura, int(candidata.get("largura") or 0)))
+    return wikimedia.url_final(candidata["titulo"], consultar, largura) or ""
 
 
 def _gravar_texto(caminho: Path, texto: str) -> None:
@@ -180,21 +256,25 @@ def resumir_episodio(
         rotulos = _rotulos(momentos, painel)
         copia, alertas = _ajustados(momentos, duracao, painel)
         resolvidos: dict[int, tuple[list[str], list[int | None]]] = {}
-        try:
-            for posicao, m in _fotos_ativas(copia):
-                urls, tamanhos = [], []
-                for k, escolha in enumerate(m.escolhas, 1):
-                    url = wikimedia.url_final(m.candidatas[escolha - 1]["titulo"], consultar) or ""
-                    tamanho = medir(url) if url else None
-                    if not url:
-                        alertas.append(f"{rotulos[posicao - 1]}: opção {k} sem link de download")
-                    elif tamanho is None:
-                        alertas.append(f"{rotulos[posicao - 1]}: opção {k} com tamanho desconhecido")
-                    urls.append(url)
-                    tamanhos.append(tamanho)
-                resolvidos[posicao] = (urls, tamanhos)
-        except (OSError, ValueError) as erro:
-            resultados[corte.numero] = f"erro: Wikimedia indisponível: {erro}"
+        falhas: list[Exception] = []
+        for posicao, m in _fotos_ativas(copia):
+            urls, tamanhos = [], []
+            for k, escolha in enumerate(m.escolhas, 1):
+                try:
+                    url = _link_final(m, m.candidatas[escolha - 1], consultar)
+                except (OSError, ValueError) as erro:  # uma foto sem resposta não tira as outras
+                    falhas.append(erro)
+                    url = ""
+                tamanho = medir(url) if url else None
+                if not url:
+                    alertas.append(f"{rotulos[posicao - 1]}: opção {k} sem link de download")
+                elif tamanho is None:
+                    alertas.append(f"{rotulos[posicao - 1]}: opção {k} com tamanho desconhecido")
+                urls.append(url)
+                tamanhos.append(tamanho)
+            resolvidos[posicao] = (urls, tamanhos)
+        if falhas and not any(url for urls, _ in resolvidos.values() for url in urls):
+            resultados[corte.numero] = f"erro: Wikimedia indisponível: {falhas[0]}"
             continue
         for posicao, (urls, tamanhos) in resolvidos.items():
             original = momentos[posicao - 1]
@@ -399,9 +479,14 @@ def _sugerir_um(
                 elif not m.url[k - 1]:
                     motivo = "sem link de download"
                 else:
-                    def produzir(c: Path, url: str = m.url[k - 1], baixada: Path = Path(temporaria) / f"{posicao}-{k}") -> None:
+                    recorte = recorte_da_foto(m, m.candidatas[m.escolhas[k - 1] - 1])
+
+                    def produzir(
+                        c: Path, url: str = m.url[k - 1], baixada: Path = Path(temporaria) / f"{posicao}-{k}",
+                        recorte: Caixa | None = recorte,
+                    ) -> None:
                         baixar(url, baixada)
-                        preparar_foto(baixada, c)
+                        preparar_foto(baixada, c, recorte)
                     motivo = _produzir(pasta / nome, produzir, "download falhou")
                 if motivo and (reserva / nome).is_file() and not (pasta / nome).exists():
                     os.replace(reserva / nome, pasta / nome)

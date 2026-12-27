@@ -42,7 +42,10 @@ from esteira.midia import ErroMidia
 from esteira.modelos import Corte
 from esteira.montar import montar_episodio
 from esteira.musica import CLIMAS_VALIDOS
-from esteira.pedidos import ARQUIVO as PEDIDOS, Momento, _atualizar, _pessoa_citada, pessoas_do_glossario
+from esteira.pedidos import (
+    ARQUIVO as PEDIDOS, LISTAS_DA_BUSCA, RESULTADO_DA_BUSCA, Momento, _atualizar, _pessoa_citada, pede_outra_coisa,
+    pessoas_do_glossario,
+)
 from esteira.publicar.post import ErroPost, conferir_textos, interpretar_post, versao_dos_bytes
 from esteira.receita import NOME_ARQUIVO, ler_receita
 from esteira.revisao import escrever_revisao
@@ -51,7 +54,6 @@ from esteira.textos import conferir_post_do_corte
 NOME = "clipline"
 NADA_ENVIADO = "Nada foi enviado. Publicar é do dono: ele confirma no bloco Publicar do painel."
 DO_DONO = ("aprovado", "no_video")
-DA_ESTEIRA = ("candidatas", "url", "bytes", "resumidas")
 INSTRUCOES = f"""Ferramentas da esteira de cortes clipline (roteiro em docs/operacao.md, regras em CLAUDE.md).
 Nenhuma ferramenta confirma, publica, gasta dinheiro, sobrescreve trabalho pronto ou toca em credenciais: isso é do
 dono, pelo painel ou pelo terminal dele. Para regravar aprovados.json, pedidos.json ou post.md que já existem, leia
@@ -271,8 +273,14 @@ class Ferramentas(Producao):
         for i, item in enumerate(novos):
             m = Momento(**_atualizar(item))
             antigo = por_chave.get(chave_momento(m))
-            for campo in DA_ESTEIRA:
-                setattr(m, campo, list(getattr(antigo, campo)) if antigo else [])
+            buscado = antigo if antigo and not pede_outra_coisa(m, antigo) else None
+            for campo in LISTAS_DA_BUSCA:
+                setattr(m, campo, list(getattr(buscado, campo)) if buscado else [])
+            for campo, vazio in RESULTADO_DA_BUSCA.items():
+                setattr(m, campo, getattr(buscado, campo) if buscado else vazio)
+            if antigo and not buscado:
+                m.escolhas = []
+                avisos.append(f"momentos[{i}]: mudou o que a foto mostra; rode imagens buscar de novo")
             aprovado = bool(antigo and antigo.aprovado and antigo.tipo == m.tipo == "ia" and antigo.prompt == m.prompt)
             if m.aprovado and not aprovado:
                 avisos.append(f"momentos[{i}]: aprovar o prompt é do dono, no painel; ficou aprovado=false")
@@ -292,14 +300,15 @@ class Ferramentas(Producao):
         momentos: Annotated[list[dict[str, Any]], Field(description=(
             'Momentos de imagem, tempos em segundos do corte.mp4: {"inicio": 12.4, "fim": 15.8, "fala": "...", '
             '"tipo": "foto|noticia|ia", "nome": "...", "busca": "...", "titulo": "...", "veiculo": "...", '
-            '"data": "...", "prompt": "...", "escolhas": [1, 2], "descartar": false, "motivo": "..."}.'))],
+            '"data": "...", "prompt": "...", "escolhas": [1, 2], "descartar": false, "motivo": "..."}. Em foto, também '
+            '"quem" (pessoa) ou "o_que" (coisa com nome próprio), "contexto" (cargo, profissão ou lugar) e "buscas".'))],
         versao: Versao = "",
         modelo: Modelo = "",
     ) -> dict:
         """Grava o trabalho/pedidos.json de um corte pelo contrato. Recusa prompt de IA que cite pessoa real.
 
-        aprovado e no_video são do dono (painel); candidatas, url, bytes e resumidas são da esteira (imagens buscar e
-        resumo): esses campos vêm sempre do arquivo que já estava."""
+        aprovado e no_video são do dono (painel); candidatas, url, bytes, resumidas e o que a busca descobriu
+        (identidade, aviso, pendente) são da esteira: esses campos vêm sempre do arquivo que já estava."""
         pasta = self._pasta(episodio)
         _, destino = self._corte(pasta, numero)
         if not (destino / TRABALHO).is_dir():

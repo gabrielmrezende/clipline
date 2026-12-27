@@ -49,8 +49,11 @@ idioma = "auto"                    # descobre em cada episódio, ou um código (
                                    # e do filtro de pessoa real (docs/entrada-e-idiomas.md)
 
 [imagens]
-licencas = ["cc0", "dominio-publico", "cc-by", "cc-by-sa"]   # licenças aceitas nas fotos do Wikimedia
+licencas = ["cc0", "dominio-publico", "cc-by", "cc-by-sa"]   # licenças aceitas nas fotos livres
 disposicao = "cheia"               # "dividida": a foto fica em cima e quem fala continua embaixo
+# busca = "conferida"              # confirma quem é a pessoa, procura em mais fontes e olha o quadro pronto
+# recorte = "assunto"              # a foto enche a tela em volta do rosto ou do objeto
+#   sem estas duas: um termo no Wikimedia ("simples") e a foto deitada inteira sobre o desfoque ("inteira")
 
 [pastas]
 # Onde ficam as pastas do canal. A raiz é relativa a este repositório (ou absoluta); as outras, à raiz.

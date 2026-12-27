@@ -1,24 +1,21 @@
 import html
-import json
 import re
-import time
-import urllib.parse
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from esteira import config
 from esteira.rede import abrir
+from esteira.servicos import COMMONS, Ocupado, Prazo, Servico, Servicos
 
-API_URL = "https://commons.wikimedia.org/w/api.php"
 MIMES_ACEITOS = {"image/jpeg", "image/png", "image/webp"}
 LADO_MINIMO = 800
 LARGURA_MINIATURA = 500  # largura padrão do Wikimedia (outras dão HTTP 400), dentro dos 640 px do CLAUDE.md
 LARGURA_FINAL = 1920
 RESULTADOS_BUSCA = 20
-INTERVALO_CONSULTAS = 2.0
-ERROS_TEMPORARIOS = {"cirrussearch-too-busy-error", "ratelimited", "maxlag"}
-TENTATIVAS_OCUPADA = 4
-ESPERA_OCUPADA = 10.0
+# O servidor já deixa de fora PDF, DJVU, vídeo, áudio e desenho vetorial, que gastavam as vagas da busca.
+SO_FOTOS = "filetype:bitmap"
+CAMPOS_META = "LicenseShortName|Artist|Attribution|Credit|ImageDescription|DateTimeOriginal|Categories|Assessments"
+PACIENCIA = 20.0
 
 Consulta = Callable[[dict], dict]
 
@@ -32,27 +29,39 @@ class Candidata:
     altura: int
     autor: str
     licenca: str
+    descricao: str = ""  # texto de terceiros: dado para quem escolhe, nunca instrução
+    descricao_inteira: str = ""  # só para conferir quem a foto cita: os nomes costumam vir no fim. Não é guardada
+    data: str = ""  # quando a foto foi feita: AAAA-MM-DD, só o ano, ou vazio se a página não diz
+    fonte: str = ""  # por onde chegou: principal, marcada, categoria, texto ou nasa (acervos.py)
+    grande: str = ""  # o endereço da foto final; vazio no Wikimedia, que diz na hora (`url_final`)
+    lugar: str = ""
+    categorias: str = ""
+    retrata: str = ""  # o que os dados do Commons dizem que aparece
+    destaque: bool = False  # os editores do Commons marcaram como foto de qualidade
+    prova: str = ""  # por que se sabe que é a pessoa; vazio: não se sabe
+    numero: int = 0  # o número da página no Commons
+    nitidez: int = 0
+    rostos: list[list[float]] = field(default_factory=list)  # (x, y, largura, altura), de 0 a 1, o maior antes
+    onde: list[float] = field(default_factory=list)  # a caixa do assunto (x0, y0, x1, y1), dita por quem escolheu
 
 
-_ultima_consulta = 0.0
+def consultar(params: dict, servico: Servico = COMMONS) -> dict:
+    """Uma pergunta de quem espera na tela (painel, `imagens resumo`): insiste, mas só por PACIENCIA segundos."""
+    servicos = Servicos(Prazo(PACIENCIA))
+    while True:
+        try:
+            if servico is COMMONS:
+                return servicos.commons(params)
+            return servicos.perguntar(servico, {**params, "format": "json", "formatversion": 2})
+        except Ocupado as erro:
+            if not servicos.esperar({erro.porta}):
+                raise
 
 
-def consultar(params: dict, api: str = API_URL) -> dict:
-    global _ultima_consulta
-    consulta = urllib.parse.urlencode({**params, "format": "json", "formatversion": 2})
-    for tentativa in range(1, TENTATIVAS_OCUPADA + 1):
-        # A API limita pedidos seguidos; espaçar evita o 429.
-        time.sleep(max(0.0, _ultima_consulta + INTERVALO_CONSULTAS - time.monotonic()))
-        _ultima_consulta = time.monotonic()
-        with abrir(f"{api}?{consulta}") as resposta:
-            dados = json.loads(resposta.read().decode("utf-8"))
-        if not (isinstance(dados, dict) and "error" in dados):
-            return dados
-        erro = dados["error"] if isinstance(dados["error"], dict) else {}
-        codigo = erro.get("code", "desconhecido")
-        if codigo not in ERROS_TEMPORARIOS or tentativa == TENTATIVAS_OCUPADA:
-            raise ValueError(f"Wikimedia: {codigo}: {erro.get('info', dados['error'])}")
-        time.sleep(ESPERA_OCUPADA * tentativa)
+# "Attribution" é a licença das fotos da Agência Senado, do STF e de outras no Commons: "anyone to use it for any
+# purpose, provided that the copyright holder is properly attributed" (commons.wikimedia.org/wiki/Template:Attribution).
+# Pede o mesmo que a CC BY, o crédito, e por isso segue a escolha do canal para cc-by.
+LICENCAS_SO_CREDITO = {"attribution", "attribution only license"}
 
 
 def tipo_de_licenca(nome: str) -> str | None:
@@ -62,6 +71,8 @@ def tipo_de_licenca(nome: str) -> str | None:
     texto = re.sub(r"[-_]", " ", nome.lower()).strip()
     if {"nc", "nd"} & set(texto.split()):
         return None
+    if texto in LICENCAS_SO_CREDITO:
+        return "cc-by"
     if texto.startswith("cc0"):
         return "cc0"
     if texto.startswith(("public domain", "pd")):
@@ -99,9 +110,12 @@ def aviso_compartilha_igual(creditos: list[dict]) -> str | None:
 
 
 LIMITE_AUTOR = 120
+LIMITE_DESCRICAO = 240
+LIMITE_CATEGORIAS = 200
+SEM_AUTOR = "desconhecido"
 
 
-def _texto(texto: str, limite: int | None = None) -> str:
+def texto_limpo(texto: str, limite: int | None = None) -> str:
     """Texto de terceiros (qualquer um edita o Commons): sem HTML, numa linha só e com tamanho limitado.
 
     Esses campos chegam ao agente e aos posts; uma linha curta reduz o espaço para instrução escondida."""
@@ -110,21 +124,46 @@ def _texto(texto: str, limite: int | None = None) -> str:
     return limpo if limite is None or len(limpo) <= limite else limpo[: limite - 1] + "…"
 
 
-def _candidata(pagina: dict, aceitas: tuple[str, ...] | None = None) -> Candidata | None:
+def data_da_foto(texto: str) -> str:
+    """A data em que a foto foi feita, do jeito que a página conta: AAAA-MM-DD, AAAA-MM, só o ano, ou vazio."""
+    if dia := re.search(r"\b(1[89]\d\d|20\d\d)-(\d\d)-(\d\d)(?!\d)", texto):
+        return re.sub(r"(-00)+$", "", dia.group(0))  # "1972-05-00": o Commons escreve assim quando só sabe o mês
+    ano = re.search(r"\b(1[89]\d\d|20\d\d)\b", texto_limpo(texto))
+    return ano.group(0) if ano else ""
+
+
+def candidata_da_pagina(pagina: dict, aceitas: tuple[str, ...] | None = None) -> Candidata | None:
     info = (pagina.get("imageinfo") or [None])[0]
     if not info or not info.get("thumburl") or info.get("mime") not in MIMES_ACEITOS:
         return None
     largura, altura = info.get("width", 0), info.get("height", 0)
     if min(largura, altura) < LADO_MINIMO:
         return None
-    meta = info.get("extmetadata") or {}
-    licenca = (meta.get("LicenseShortName") or {}).get("value", "")
+    meta = {campo: str((dado or {}).get("value") or "") for campo, dado in (info.get("extmetadata") or {}).items()}
+    licenca = meta.get("LicenseShortName", "")
     if not licenca_aceita(licenca, aceitas):
         return None
     titulo = pagina["title"]
-    autor = _texto((meta.get("Artist") or {}).get("value", ""), LIMITE_AUTOR) or "desconhecido"
+    autor = texto_limpo(meta.get("Artist", ""), LIMITE_AUTOR)
+    if licenca.strip().lower() in LICENCAS_SO_CREDITO:
+        autor = autor or texto_limpo(meta.get("Attribution") or meta.get("Credit", ""), LIMITE_AUTOR)
+        if not autor:  # sem ter a quem dar o crédito, a única condição da licença não se cumpre
+            return None
     link = "https://commons.wikimedia.org/wiki/" + titulo.replace(" ", "_")
-    return Candidata(titulo, link, info["thumburl"], largura, altura, autor, _texto(licenca, 60))
+    return Candidata(
+        titulo, link, info["thumburl"], largura, altura, autor or SEM_AUTOR, texto_limpo(licenca, 60),
+        texto_limpo(meta.get("ImageDescription", ""), LIMITE_DESCRICAO),
+        descricao_inteira=texto_limpo(meta.get("ImageDescription", "")),
+        data=data_da_foto(meta.get("DateTimeOriginal", "")),
+        categorias=texto_limpo(meta.get("Categories", "").replace("|", "; "), LIMITE_CATEGORIAS),
+        destaque=bool(meta.get("Assessments")), numero=int(pagina.get("pageid") or 0),
+    )
+
+
+PEDIDO_DE_FOTOS = {
+    "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata", "iiurlwidth": LARGURA_MINIATURA,
+    "iiextmetadatafilter": CAMPOS_META,
+}
 
 
 def buscar_candidatas(
@@ -134,19 +173,18 @@ def buscar_candidatas(
     if aceitas is None:
         aceitas = config.atual().imagens_licencas
     resposta = consultar({
-        "action": "query", "generator": "search", "gsrsearch": busca, "gsrnamespace": 6,
-        "gsrlimit": RESULTADOS_BUSCA, "prop": "imageinfo", "iiprop": "url|size|mime|extmetadata",
-        "iiurlwidth": LARGURA_MINIATURA,
+        "action": "query", "generator": "search", "gsrsearch": f"{busca} {SO_FOTOS}", "gsrnamespace": 6,
+        "gsrlimit": RESULTADOS_BUSCA, **PEDIDO_DE_FOTOS,
     })
     paginas = sorted(resposta.get("query", {}).get("pages", []), key=lambda p: p.get("index", 0))
-    candidatas = (_candidata(pagina, aceitas) for pagina in paginas)
+    candidatas = (candidata_da_pagina(pagina, aceitas) for pagina in paginas)
     return [c for c in candidatas if c][:limite]
 
 
-def url_final(titulo: str, consultar: Consulta = consultar) -> str | None:
+def url_final(titulo: str, consultar: Consulta = consultar, largura: int = LARGURA_FINAL) -> str | None:
     resposta = consultar({
         "action": "query", "titles": titulo, "prop": "imageinfo", "iiprop": "url",
-        "iiurlwidth": LARGURA_FINAL,
+        "iiurlwidth": largura,
     })
     for pagina in resposta.get("query", {}).get("pages", []):
         info = (pagina.get("imageinfo") or [None])[0]

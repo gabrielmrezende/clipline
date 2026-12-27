@@ -110,7 +110,9 @@ def test_get_reduz_miniatura_e_acha_pessoa(ambiente):
     assert [c["miniatura"].split("/")[-1] for c in foto["candidatas"]] == [
         "500px-Foto_1.jpg", "500px-Foto_2.jpg", "500px-Foto_3.jpg",
     ]
-    assert set(foto["candidatas"][0]) == {"titulo", "miniatura", "autor", "licenca", "pagina", "largura", "altura"}
+    assert set(foto["candidatas"][0]) == {
+        "titulo", "miniatura", "autor", "licenca", "pagina", "largura", "altura", "data", "descricao", "prova",
+    }
     assert foto["pessoa_citada"] is None
     assert _momento(dados, CHAVE_IA)["pessoa_citada"] == "Lula"
     assert len(dados["versao"]) == 64

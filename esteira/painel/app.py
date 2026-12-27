@@ -189,7 +189,7 @@ CSP = "; ".join([
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://upload.wikimedia.org",
+    "img-src 'self' data: blob: https://upload.wikimedia.org https://images-assets.nasa.gov",
     "media-src 'self' blob:",
     "font-src 'self' data:",
     "connect-src 'self'",

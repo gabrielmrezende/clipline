@@ -314,3 +314,9 @@ def test_credito_da_musica_no_idioma_do_canal(tmp_path):
     assert [f.credito for f in ler_catalogo(tmp_path, "en")] == [
         "Music: A — Kevin MacLeod (incompetech.com), licensed under CC BY 4.0", "Trilha própria"]
     assert ler_catalogo(tmp_path, "pt")[0].credito == credito("A")
+
+
+def test_canal_novo_nasce_com_as_fotos_conferidas(tmp_path):
+    arquivo = tmp_path / "clipline.toml"
+    arquivo.write_text(canal.texto_do_toml(_canal(), None, [], caminhos.LOGO_PADRAO), "utf-8")
+    assert (config.ler(arquivo).imagens_busca, config.ler(arquivo).imagens_recorte) == ("conferida", "assunto")

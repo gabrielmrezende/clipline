@@ -27,6 +27,7 @@ ARQUIVO = AUTOMACAO / "clipline.toml"
 ESTILOS_LEGENDA = aparencia.LEGENDAS
 QUADROS = ("faixa", "cheio")
 DISPOSICOES = ("cheia", "dividida")
+BUSCAS, RECORTES = ("simples", "conferida"), ("inteira", "assunto")
 LICENCAS_WIKIMEDIA = ("cc0", "dominio-publico", "cc-by", "cc-by-sa")  # todas aceitas por padrão, como sempre
 
 
@@ -83,6 +84,10 @@ class Config:
     # Entrada e idiomas (docs/entrada-e-idiomas.md)
     transcricao_idioma: str = "auto"  # ou um código do Whisper; também escolhe as listas de esteira/idiomas.py (ver fala.py)
     imagens_licencas: tuple = LICENCAS_WIKIMEDIA  # licenças aceitas na busca de fotos do Wikimedia
+    # "simples": um termo no Wikimedia, como sempre. "conferida": confirma quem é a pessoa e usa várias fontes
+    imagens_busca: str = "simples"
+    # "inteira": foto deitada inteira sobre ela mesma desfocada, como sempre. "assunto": corta em volta do assunto
+    imagens_recorte: str = "inteira"
     # Automático ([automatico], docs/automatico.md): o que o dono autoriza de uma vez para o `clipline fazer`.
     # Tudo desligado sem a seção: nada é baixado nem gasto sem um clique.
     auto_canais: tuple = ()  # IDs do YouTube (UC...) de onde o `fazer` baixa sem perguntar
@@ -127,7 +132,7 @@ SECOES = {
     ("enquadramento", "quadro"): "enquadramento_quadro",
 }
 SECOES.update({("transcricao", "idioma"): "transcricao_idioma", ("imagens", "licencas"): "imagens_licencas"})
-SECOES[("imagens", "disposicao")] = "imagens_disposicao"
+SECOES.update({("imagens", "disposicao"): "imagens_disposicao", ("imagens", "busca"): "imagens_busca", ("imagens", "recorte"): "imagens_recorte"})
 SECOES.update({
     ("automatico", chave): f"auto_{chave}"
     for chave in ("canais", "fotos_livres", "imagens_ia", "teto_ia_usd", "olhar", "quadro", "motor", "modelo")
@@ -224,6 +229,10 @@ def _validar_entrada_e_idiomas(config: Config) -> None:
     if not config.imagens_licencas or any(nome not in LICENCAS_WIKIMEDIA for nome in config.imagens_licencas):
         validas = ", ".join(LICENCAS_WIKIMEDIA)
         raise ErroConfig(f"clipline.toml: [imagens] licencas deve listar uma ou mais destas: {validas}")
+    das_imagens = (("busca", config.imagens_busca, BUSCAS), ("recorte", config.imagens_recorte, RECORTES))
+    for chave, valor, validos in das_imagens:
+        if valor not in validos:
+            raise ErroConfig(f"clipline.toml: [imagens] {chave} deve ser um destes: {', '.join(validos)}")
 
 
 def _validar_automatico(config: Config) -> None:

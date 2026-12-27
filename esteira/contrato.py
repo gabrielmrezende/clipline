@@ -153,13 +153,15 @@ def conferir_pedidos(dados: object, nome: str = PEDIDOS) -> list[Problema]:
         for campo in ("inicio", "fim"):
             if campo in m and not _tipo_ok(m[campo], float):
                 problemas.append(Problema(nome, f"{base}.{campo}", "precisa ser um número (segundos no corte.mp4)"))
-        for campo in ("fala", "nome", "busca", "titulo", "veiculo", "data", "prompt"):
+        for campo in ("fala", "nome", "busca", "titulo", "veiculo", "data", "prompt", "quem", "o_que", "contexto"):
             if campo in m and not isinstance(m[campo], str):
                 problemas.append(Problema(nome, f"{base}.{campo}", "precisa ser texto"))
         if "tipo" in m and m["tipo"] not in TIPOS:
             problemas.append(Problema(nome, f"{base}.tipo", f"use um destes: {', '.join(TIPOS)}"))
         if "escolhas" in m and not (isinstance(m["escolhas"], list) and all(_tipo_ok(e, int) for e in m["escolhas"])):
             problemas.append(Problema(nome, f"{base}.escolhas", "precisa ser uma lista de números inteiros"))
+        if "buscas" in m and not (isinstance(m["buscas"], list) and all(isinstance(b, str) for b in m["buscas"])):
+            problemas.append(Problema(nome, f"{base}.buscas", "precisa ser uma lista de textos"))
     return problemas
 
 

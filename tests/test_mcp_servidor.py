@@ -174,6 +174,26 @@ def test_gravar_pedidos_campos_do_dono_e_da_esteira_vem_do_arquivo(raiz):
     assert json.loads((trabalho / "pedidos.json").read_text("utf-8"))["momentos"][0]["aprovado"] is False
 
 
+def test_trocar_a_pessoa_de_um_momento_joga_fora_a_foto_e_a_prova_da_outra(raiz):
+    _, pasta, _ = raiz
+    trabalho = _destino(pasta) / TRABALHO
+    trabalho.mkdir(parents=True)
+    um = {"inicio": 20.0, "fim": 23.0, "fala": "ele", "tipo": "foto", "nome": "Astronauta", "quem": "Kjell Lindgren",
+          "contexto": "astronauta", "escolhas": [1], "identidade": "Kjell Lindgren",
+          "candidatas": [{"titulo": "Kjell", "prova": "é a imagem principal de Kjell Lindgren"}]}
+    (trabalho / "pedidos.json").write_text(json.dumps({"momentos": [um]}), "utf-8")
+    f = _ferramentas(raiz)
+
+    def gravar(**troca):
+        f.gravar_pedidos(EP, 1, [{**um, "identidade": "inventada", **troca}], versao=f.ler_pedidos(EP, 1)["versao"])
+        return json.loads((trabalho / "pedidos.json").read_text("utf-8"))["momentos"][0]
+
+    igual = gravar()
+    assert igual["candidatas"] == um["candidatas"] and igual["identidade"] == "Kjell Lindgren"
+    outra = gravar(quem="Jonny Kim")
+    assert outra["candidatas"] == [] and outra["escolhas"] == [] and outra["identidade"] == ""
+
+
 @pytest.mark.parametrize("prompt", ["retrato de Fulano de Tal sorrindo", "o presidente discursando no palanque"])
 def test_gravar_pedidos_recusa_prompt_com_pessoa_real(raiz, prompt):
     _, pasta, _ = raiz
