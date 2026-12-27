@@ -6,7 +6,7 @@ formato, o crédito da música e os limites de cada rede não dependem de ningu�
 """
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from esteira import caminhos, config, idiomas
@@ -20,6 +20,7 @@ from esteira.painel.troca_trecho import pode_iniciar, pode_terminar
 from esteira.pedidos import MAXIMO_ESCOLHAS, Momento, validar_pedidos
 from esteira.publicar.post import LIMITE_TITULO, Textos, conferir_textos
 from esteira.receita import Musica
+from esteira.textos import fala_da_legenda, problemas_com_a_fala
 
 SKILLS = caminhos.AUTOMACAO / "skills"  # a fonte; .claude/skills e .agents/skills são cópias
 CRITERIOS = {"gancho": "gancho", "autonomia": "autonomia", "clareza": "clareza", "contexto": "risco de contexto",
@@ -31,6 +32,7 @@ PAUSA_DA_MULETA = 1.0  # "Right." no começo sai se a frase seguinte vem logo
 PALAVRAS_ANTES = 3  # até aqui, começar antes da abertura escrita é só um "e" ou "mas" que o agente pulou
 SOBREPOSICAO_MAXIMA = 0.3  # fração do corte menor
 MAXIMO_DE_MOMENTOS = 6
+GUIA_DE_TEXTOS = "textos-e-calendario/references/textos.md"  # o mesmo que a skill manda ler no caminho manual
 REDES = {"youtube", "instagram", "tiktok"}
 CABECALHO = """Você faz uma etapa do clipline, que transforma episódios em cortes verticais. Responda SOMENTE com um
 objeto JSON, sem texto antes ou depois, no formato descrito em "Resposta". O formato é o daqui, mesmo que a skill
@@ -351,14 +353,14 @@ tem {d.duracao:.1f} s). Tipo {tipos}. Em `busca`, use um termo que ache o lugar,
 Wikimedia Commons (inglês costuma render mais). {ia} Cartão de notícia não entra no automático: exige conferir a fonte.
 Se nada na fala pede imagem, devolva a lista vazia: imagem fora do assunto é pior do que nenhuma.
 
-Textos: não escreva o crédito da música nem aviso de IA (a esteira põe). Não prometa o que o corte não mostra. Nada de
-"<" ou ">". Não invente fala, dado, veículo nem data."""
+Textos: siga o guia de textos abaixo. Não escreva o crédito da música nem aviso de IA (a esteira põe). Nada de "<" ou ">".
+A esteira confere palavra por palavra: o que estiver entre aspas precisa estar na legenda, seguido e igual."""
     resposta = """{"momentos": [{"inicio": 12.4, "fim": 15.8, "fala": "trecho dito nesse momento", "tipo": "foto",
    "nome": "rótulo curto", "busca": "National Congress of Brazil building"}],
  "youtube_titulo": "...", "youtube_descricao": "...", "instagram": "...", "tiktok": "...",
  "nomes_suspeitos": ["Massa: conferir 'Felipe Massa'"]}"""
     dados = f"<legenda>\n{d.legenda.strip()}\n</legenda>"
-    return Pergunta(f"{d.numero:02d}-corte", _pedido(tarefa, resposta, ("momentos-de-imagem", "textos-e-calendario"), dados, contexto))
+    return Pergunta(f"{d.numero:02d}-corte", _pedido(tarefa, resposta, ("momentos-de-imagem", GUIA_DE_TEXTOS), dados, contexto))
 
 
 def montar_momentos(dados: dict) -> list[Momento]:
@@ -407,7 +409,7 @@ def conferir_corte(dados: dict, d: DadosDoCorte) -> list[str]:
             problemas.append(f"{nome}: nenhuma linha pode começar com título em Markdown (#)")
     if not textos.youtube_descricao.replace(d.credito, "").strip():
         problemas.append("youtube_descricao vazia")
-    return problemas
+    return problemas + problemas_com_a_fala(asdict(textos), fala_da_legenda(d.legenda), credito=d.credito)
 
 
 def texto_do_post(textos: Textos, musica: Musica | None) -> str:

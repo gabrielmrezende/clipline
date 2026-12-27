@@ -8,4 +8,4 @@
 
 ## Hashtags
 - Sempre: #NomeDoCanal
-- Até 5 por texto no TikTok, até 10 no Instagram.
+- De 3 a 5 por texto, contando a do canal. O Instagram e o TikTok aceitam até 5.

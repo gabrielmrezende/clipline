@@ -30,8 +30,9 @@ from esteira.publicar.agendar import ErroAgendar
 from esteira.publicar.credenciais import ErroConexao
 from esteira.publicar.http import ErroRede
 from esteira.publicar.post import ErroPost
-from esteira.receita import NOME_ARQUIVO
+from esteira.receita import NOME_ARQUIVO, ler_receita
 from esteira.revisao import escrever_revisao
+from esteira.textos import conferir_post_do_corte
 from esteira.transcrever import aviso_de_dispositivo, carregar_glossario, escolher_modos, ler_palavras, transcrever
 from esteira.validar import validar_trecho
 from esteira import vozes as modulo_vozes
@@ -94,6 +95,21 @@ def _positivo(texto: str) -> int:
     return valor
 
 
+def _textos_para_conferir(pasta: Path, numeros: set[int]) -> list[dict]:
+    """Cada post.md contra a fala do corte. Não muda o resultado do `validar`: quem decide o texto é o dono."""
+    achados = []
+    for corte in (c for c in ler_aprovados(pasta) if c.numero in numeros) if numeros else ():
+        destino = pasta_do_corte(pasta, corte)
+        try:
+            musica = ler_receita(destino / TRABALHO).musica
+        except (OSError, ValueError, KeyError, TypeError):
+            musica = None
+        problemas, avisos = conferir_post_do_corte(destino, musica.credito if musica else "")
+        if problemas or avisos:
+            achados.append({"numero": corte.numero, "conferir": problemas + avisos})
+    return achados
+
+
 def _validar(args) -> int:
     pasta = Path(args.pasta)
     catalogo = {f.arquivo for f in ler_catalogo(MUSICAS)} if (MUSICAS / "catalogo.json").exists() else None
@@ -109,14 +125,17 @@ def _validar(args) -> int:
             for corte in ler_aprovados(pasta):
                 achados = validar_trecho(palavras, corte, duracao)
                 trechos.append({"numero": corte.numero, "titulo": corte.titulo, "problemas": achados})
+    textos = _textos_para_conferir(pasta, {t["numero"] for t in trechos})
     if args.json:
         print(json.dumps({"ok": not problemas and not any(t["problemas"] for t in trechos),
-                          "arquivos": problemas, "cortes": trechos}, ensure_ascii=False, indent=2))
+                          "arquivos": problemas, "cortes": trechos, "textos": textos}, ensure_ascii=False, indent=2))
     else:
         for p in problemas:
             print(f"{p['arquivo']}: {p['campo'] + ': ' if p['campo'] else ''}{p['mensagem']}")
         for t in trechos:
             print(f"{t['numero']:02d} {t['titulo']}: {'; '.join(t['problemas']) or 'ok'}")
+        for t in textos:
+            print(f"{t['numero']:02d} post.md, para conferir: {'; '.join(t['conferir'])}")
     return 1 if problemas or any(t["problemas"] for t in trechos) else 0
 
 

@@ -44,6 +44,7 @@ from esteira.pedidos import ARQUIVO as PEDIDOS, Momento, _atualizar, _pessoa_cit
 from esteira.publicar.post import ErroPost, conferir_textos, interpretar_post, versao_dos_bytes
 from esteira.receita import NOME_ARQUIVO, ler_receita
 from esteira.revisao import escrever_revisao
+from esteira.textos import conferir_post_do_corte
 
 NOME = "clipline"
 AVISO_DADOS = (
@@ -371,7 +372,8 @@ class Ferramentas:
             "## Música e ## Publicação sugerida."))],
         versao: Versao = "",
     ) -> dict:
-        """Grava o post.md de um corte. Seções fora do formato: nada é gravado. Falta de crédito vem como aviso."""
+        """Grava o post.md de um corte. Seções fora do formato: nada é gravado. Falta de crédito e citação que
+        não está na fala do corte vêm como aviso: corrija e grave de novo."""
         _, destino = self._corte(self._pasta(episodio), numero)
         if not destino.is_dir():
             raise ErroFerramenta(f"a pasta do corte {numero} ainda não existe: rode preparar antes")
@@ -387,6 +389,8 @@ class Ferramentas:
             musica = None
         avisos = conferir_textos(textos, musica.credito if musica and musica.credito else None,
                                  {"youtube", "instagram", "tiktok"})
+        problemas, para_ver = conferir_post_do_corte(destino, musica.credito if musica else "", textos)
+        avisos += problemas + para_ver
         caminhos.gravar_atomico(self._escrita(arquivo), texto, newline="")
         return {"gravado": True, "versao": versao_dos_bytes(arquivo.read_bytes()), "avisos": avisos}
 

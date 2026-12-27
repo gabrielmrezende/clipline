@@ -5,11 +5,15 @@ description: Writes the title, description and captions of each clip for YouTube
 
 # Textos e calendário
 
+No automático (`fazer`), a esteira pergunta só os textos e monta o arquivo. Esta skill é para escrever ou corrigir à mão.
+
 ## post.md
 
-Um subagente por corte, em paralelo. Cada um recebe: título do corte, `trabalho/legenda.srt`, a seção do
-`candidatos.md` desse corte, `../Contexto/redes-e-publicacao.md` e o crédito da música (`credito` em
-`trabalho/montagem.json`).
+Para cada corte, leia: o título, `trabalho/legenda.srt`, a seção dele no `candidatos.md`,
+`../Contexto/redes-e-publicacao.md` e o crédito da música (`credito` em `trabalho/montagem.json`). Com muitos cortes e
+subagentes disponíveis, um por corte, em paralelo.
+
+Escreva como manda [references/textos.md](references/textos.md): é o mesmo guia do automático.
 
 Formato exato (o painel e o `publicar` leem por estas seções):
 
@@ -25,7 +29,7 @@ Descrição:
 <crédito da música, exato>
 
 ## Instagram
-<até 2.200 caracteres e até 30 hashtags; termina com o crédito da música>
+<até 2.200 caracteres e até 5 hashtags; termina com o crédito da música>
 
 ## TikTok
 <até 2.200 caracteres; termina com o crédito da música>
@@ -42,9 +46,10 @@ Crédito: <crédito exato>
   `Descrição:`, as linhas `Tags: a, b, c` (até 500 caracteres no total) e `Playlist: <ID ou link>`. Não escreva
   `Miniatura:`: a imagem é escolha do dono. Formato e limites em `docs/publicacao.md`.
 - Nenhuma linha dos textos começa com `## `.
+- O crédito da música é copiado como está em `montagem.json`. Aqui é você quem escreve; no automático, a esteira põe.
 - Sem aviso de IA e sem crédito de foto: os dois entram na publicação, a partir do vídeo aprovado. O `agendar`
   e o painel cobram o que faltar.
-- Não prometa o que o corte não mostra. Título em forma de pergunta funciona bem, mas não é regra.
+- Depois de gravar, rode `esteira validar "<pasta>"`. Ele diz o que está entre aspas e não foi dito, e o que vale rever.
 
 ## calendario.md
 

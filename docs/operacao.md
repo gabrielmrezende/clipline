@@ -309,6 +309,13 @@ A seção "Música" traz a faixa usada e o crédito exato da receita
 e nos textos de Instagram e TikTok. Não buscar música no CapCut. Corte sem
 música não leva crédito.
 
+O guia de escrita é `skills/textos-e-calendario/references/textos.md`, o mesmo
+do automático. O `validar` confere cada `post.md` com a legenda do corte: o que
+está entre aspas precisa ter sido dito com as mesmas palavras. Ele mostra o que
+achou, sem mudar o código de saída: o texto é do dono do canal. Limites de
+hashtags: 5 no Instagram e 60 no YouTube (o `agendar` recusa mais). No TikTok,
+acima de 5 é só aviso.
+
 Sempre gerar `calendario.md` na pasta do episódio, sem esperar pedido:
 - TikTok e Shorts: todos os cortes, 1 a 2 por dia.
 - Instagram: só os cortes com `instagram: true`, nos horários fixos de

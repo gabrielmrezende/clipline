@@ -1,16 +1,20 @@
 """Achar na transcrição o que um texto diz que foi dito.
 
 Uma régua só para comparar: maiúsculas, acentos, pontuação e espaços não contam; número vale como está escrito. Com
-ela o corte começa na frase que o agente copiou (`achar`), e não na frase mais próxima do segundo que ele escreveu.
+ela o corte começa na frase que o agente copiou (`achar`), e não na frase mais próxima do segundo que ele escreveu, e
+só vai entre aspas o que a pessoa disse, com as mesmas palavras e na mesma ordem (`citacoes_falsas`).
 """
 
 import re
 import unicodedata
 from difflib import SequenceMatcher
 
+from esteira import idiomas
 from esteira.modelos import Palavra
 
 APOSTROFOS = "'’‘ʼ`"
+ASPAS_DUPLAS = '"“”„‟«»＂'
+ASPAS_SIMPLES = re.compile(r"(?<!\w)['‘](?=\w)((?:[^\n'‘’]|(?<=\w)['’](?=\w))+)['’](?!\w)")
 FICHAS_COMPARADAS = 12  # as primeiras (ou últimas) palavras da frase bastam para saber onde ela está
 SEMELHANCA_MINIMA = 0.75
 FRASE_CURTA = 3  # com menos palavras do que isto, só vale igual e única por perto
@@ -49,3 +53,47 @@ def achar(palavras: list[Palavra], frase: str, perto: float, janela: float, do_f
     if not achados or (exato and len(achados) > 1):
         return None
     return min(achados)[2]
+
+
+def _entre_aspas(texto: str) -> tuple[list[tuple[str, str]], bool]:
+    """([(o que está entre aspas, o que vem antes)], sobrou aspas sem par). Cada parágrafo fecha as suas."""
+    achadas, sobrou = [], False
+    for paragrafo in re.split(r"\n\s*\n", texto):
+        abertura = None
+        for i, c in enumerate(paragrafo):
+            if c not in ASPAS_DUPLAS:
+                continue
+            if abertura is not None:
+                achadas.append((paragrafo[abertura + 1:i], paragrafo[:abertura]))
+                abertura = None
+            elif not (i and paragrafo[i - 1].isdigit()):  # 5" é medida, não aspas
+                abertura = i
+        sobrou = sobrou or abertura is not None
+        # Com aspas simples, só frase: 'n' e 'tá' são jeito de escrever, não citação.
+        achadas += [(m.group(1), paragrafo[:m.start()]) for m in ASPAS_SIMPLES.finditer(paragrafo) if len(fichas(m.group(1))) > 1]
+    return achadas, sobrou
+
+
+def _sem_hesitacao(texto: str, idioma: str) -> list[str]:
+    sons = idiomas.hesitacoes(idioma)
+    return [f for p in texto.split() if p.strip(".,!?…-").casefold() not in sons for f in fichas(p)]
+
+
+def onde(procurada: list[str], fala: list[str]) -> list[int]:
+    """Onde a sequência começa na fala. Precisa estar inteira e seguida."""
+    n = len(procurada)
+    return [i for i in range(len(fala) - n + 1) if fala[i:i + n] == procurada] if n else []
+
+
+def citacoes_falsas(texto: str, fala: str, idioma: str) -> list[str]:
+    """O que está entre aspas e a pessoa não disse assim, com o motivo. Vazio: toda citação confere."""
+    ditas, negacoes = _sem_hesitacao(fala, idioma), {f for n in idiomas.negacoes(idioma) for f in fichas(n)}
+    entre_aspas, sobrou = _entre_aspas(texto)
+    problemas = ["aspas sem par"] if sobrou else []
+    for citacao, antes in entre_aspas:
+        lugares = onde(_sem_hesitacao(citacao, idioma), ditas)
+        if not lugares:
+            problemas.append(f"a citação “{citacao.strip()}” não está na fala com essas palavras: copie da fala ou tire as aspas")
+        elif all(i and ditas[i - 1] in negacoes for i in lugares) and not set(fichas(antes)[-1:]) & negacoes:
+            problemas.append(f"a citação “{citacao.strip()}” deixou de fora a negação que vem antes e muda o sentido")
+    return problemas

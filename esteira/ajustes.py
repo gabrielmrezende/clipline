@@ -28,6 +28,7 @@ from esteira.pedidos import ARQUIVO as PEDIDOS, gravar_pedidos, ler_pedidos
 from esteira.publicar.fila import Ocupado, trava
 from esteira.publicar.post import conferir_textos, gravar_textos, ler_post, versao_dos_bytes
 from esteira.receita import VOLUME_MAXIMO, VOLUME_MINIMO, duracao_principal, ler_receita
+from esteira.textos import fala_da_legenda, problemas_com_a_fala
 from esteira.transcrever import carregar_glossario, ler_palavras
 
 CAMPOS_DE_TEXTO = ("youtube_titulo", "youtube_descricao", "instagram", "tiktok")
@@ -269,6 +270,7 @@ def _mudar_os_textos(r: Rodada, corte: Corte, ajuste: Ajuste) -> None:
     novos = {c: t if c == "youtube_titulo" else julgamento._com_credito(t, credito) for c, t in ajuste.textos.items()}
     textos = replace(ler_post(arquivo), **novos)
     problemas = conferir_textos(textos, credito or None, julgamento.REDES)
+    problemas += problemas_com_a_fala(novos, fala_da_legenda((r.destino(corte) / TRABALHO / "legenda.srt").read_text("utf-8")), credito=credito)
     if problemas:
         raise ErroAjuste("; ".join(problemas))
     gravar_textos(arquivo, textos, base=r.pasta.parent)

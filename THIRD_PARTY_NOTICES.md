@@ -8,7 +8,9 @@ as partes abaixo foram adaptadas de outros projetos abertos.
 - Source: https://github.com/blotato/contentskills, commit `59438e4`.
 - Used in: `esteira/conferencia.py` (loudness, true peak, black frame, caption-over-face and re-transcription limits,
   and the idea that every finding carries its fix, from `pipeline/qa.py` and `skills/quality-check`);
-  `skills/gancho-e-ritmo/references/ganchos.md` (hook categories and the first-words test, from `skills/viral-hooks`).
+  `skills/gancho-e-ritmo/references/ganchos.md` (hook categories and the first-words test, from `skills/viral-hooks`);
+  `skills/textos-e-calendario/references/textos.md` (hook first, first three words, one idea and one ask per post, weak asks
+  and filler to avoid, from `skills/post-writer`).
 - Changes: rewritten in Portuguese for a horizontal episode cut into a middle band with captions below; new checks for
   phrase boundaries, lost words, credits and pacing; examples rewritten.
 
@@ -41,7 +43,9 @@ SOFTWARE.
 - Source: https://github.com/Melvynx/video-agent-skills, commit `537c354`.
 - Used in: `esteira/estilo.py` and `skills/aprender-estilo` (measuring a style from the videos instead of describing it:
   scene threshold, contact sheets, each value next to its measurement, from `skills/steal`);
-  `skills/gancho-e-ritmo/references/ganchos.md` (hook formulas, from `skills/studio-script`).
+  `skills/gancho-e-ritmo/references/ganchos.md` (hook formulas, from `skills/studio-script`);
+  `skills/textos-e-calendario/references/textos.md` (what shows before "more", title lengths, few topic hashtags, every name and
+  number from the video, from `skills/publish`).
 - Changes: turned into a command that measures many videos at once and compares them; rewritten in Portuguese.
 
 ```

@@ -13,7 +13,10 @@ from esteira.receita import Musica
 LIMITE_TITULO = 100
 LIMITE_DESCRICAO = 5000
 LIMITE_LEGENDA = 2200
-LIMITE_HASHTAGS = 30
+# Por publicação. Instagram: https://help.instagram.com/351460621611097 ("up to 5 tags on a post", lida em 27/12/2026; a
+# referência da API ainda fala em 30, e vale o menor). YouTube: https://support.google.com/youtube/answer/6390658 (acima
+# de 60, ignora todas). O TikTok não tem página oficial com número: lá é só aviso, em `textos.py`.
+LIMITE_HASHTAGS = {"instagram": 5, "youtube": 60}
 OBRIGATORIAS = ("YouTube", "Instagram", "TikTok")
 AVISO_IA = "Algumas imagens utilizadas neste vídeo foram geradas por Inteligência Artificial (IA)."
 
@@ -159,6 +162,10 @@ def faltando_aviso_ia(textos: Textos, redes: set[str]) -> list[str]:
     return [f"{rede}: falta o aviso de IA" for rede, texto in corpos if rede in redes and aviso not in _sem_forma(texto)]
 
 
+def hashtags(texto: str) -> list[str]:
+    return re.findall(r"#\w+", texto)
+
+
 def conferir_textos(textos: Textos, credito: str | None, redes: set[str]) -> list[str]:
     credito = credito.rstrip(".") if credito else None
     problemas: list[str] = []
@@ -171,6 +178,8 @@ def conferir_textos(textos: Textos, credito: str | None, redes: set[str]) -> lis
             problemas.append("youtube: descrição com mais de 5000 caracteres")
         if re.search(r"[<>]", textos.youtube_titulo + textos.youtube_descricao):
             problemas.append("youtube: descrição com < ou >")
+        if len(hashtags(textos.youtube_titulo + "\n" + textos.youtube_descricao)) > LIMITE_HASHTAGS["youtube"]:
+            problemas.append(f"youtube: mais de {LIMITE_HASHTAGS['youtube']} hashtags (o YouTube ignoraria todas)")
         if credito and credito not in textos.youtube_descricao:
             problemas.append("youtube: falta o crédito da música")
     for rede, texto in (("instagram", textos.instagram), ("tiktok", textos.tiktok)):
@@ -180,8 +189,8 @@ def conferir_textos(textos: Textos, credito: str | None, redes: set[str]) -> lis
             problemas.append(f"{rede}: texto vazio")
         if len(texto) > LIMITE_LEGENDA:
             problemas.append(f"{rede}: texto com mais de 2200 caracteres")
-        if rede == "instagram" and len(re.findall(r"#\w+", texto)) > LIMITE_HASHTAGS:
-            problemas.append("instagram: mais de 30 hashtags")
+        if rede == "instagram" and len(hashtags(texto)) > LIMITE_HASHTAGS["instagram"]:
+            problemas.append(f"instagram: mais de {LIMITE_HASHTAGS['instagram']} hashtags")
         if credito and credito not in texto:
             problemas.append(f"{rede}: falta o crédito da música")
     return problemas

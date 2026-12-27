@@ -30,6 +30,7 @@ from esteira.motor import Motor, Pendente
 from esteira.pedidos import ARQUIVO as PEDIDOS, gravar_pedidos, ler_pedidos, pessoas_do_glossario
 from esteira.publicar.fila import trava
 from esteira.receita import NOME_ARQUIVO, duracao_principal, ler_receita
+from esteira.textos import conferir_post_do_corte
 from esteira.transcrever import ler_palavras
 
 ARQUIVO = "fazer.json"
@@ -495,6 +496,9 @@ def _imagens_e_textos(r: Rodada, corte: Corte) -> None:
         caminhos.gravar_atomico(caminhos.garantir_escrita(destino / "post.md", base_extra=r.pasta),
                                 julgamento.texto_do_post(textos, receita.musica), newline="\n")
         r.marcar(corte, "post.md")
+        _, conferir = conferir_post_do_corte(destino, dados_do_corte.credito, textos)
+        if conferir:
+            r.andamento.corte(corte, FAZENDO, [f"texto para conferir: {a}" for a in conferir])
     suspeitos = [" ".join(n.split()) for n in dados.get("nomes_suspeitos") or [] if isinstance(n, str) and n.strip()]
     if suspeitos:
         r.andamento.corte(corte, FAZENDO, [f"nome para conferir na legenda: {n}" for n in suspeitos])

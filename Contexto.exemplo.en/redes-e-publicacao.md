@@ -8,4 +8,4 @@
 
 ## Hashtags
 - Always: #ChannelName
-- Up to 5 per text on TikTok, up to 10 on Instagram.
+- 3 to 5 per text, counting the channel one. Instagram and TikTok take up to 5.
