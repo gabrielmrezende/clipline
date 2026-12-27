@@ -10,7 +10,7 @@ from dataclasses import replace
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from esteira import certeza, fala, pesos
+from esteira import certeza, fala, pesos, som
 from esteira.modelos import Palavra
 
 MODOS = [
@@ -187,6 +187,19 @@ def aviso_de_dispositivo(modos: list[tuple[str, str, str]]) -> str | None:
             "pode levar horas. A GPU precisa do driver e do cuBLAS do CUDA 12; o esteira doctor confere.")
 
 
+class Ouvinte:
+    """O Whisper em lotes, ouvindo o som que a esteira prepara. A segunda escuta (a dos nomes) aproveita o da primeira."""
+
+    def __init__(self, lotes) -> None:
+        self._lotes, self._som, self._de = lotes, None, ""
+        self.model = lotes.model  # quem descobre o idioma fala direto com ele
+
+    def transcribe(self, video: str, **opcoes):
+        if self._som is None or self._de != video:
+            self._som, self._de = som.ler(Path(video)), video
+        return self._lotes.transcribe(self._som, **opcoes)
+
+
 def criar_whisper(modo: tuple[str, str, str]):
     """O Whisper em lotes: cada pedaço é ouvido sozinho, sem o texto do anterior. No modo em sequência, esse texto fazia o
     modelo inventar frases na emenda (24 vezes em 58 minutos de um episódio real) e levava o triplo do tempo."""
@@ -194,8 +207,8 @@ def criar_whisper(modo: tuple[str, str, str]):
     from faster_whisper import BatchedInferencePipeline, WhisperModel
 
     nome, dispositivo, calculo = modo
-    return BatchedInferencePipeline(WhisperModel(
-        pesos.garantir(nome, pesos.progresso_na_transcricao(nome)), device=dispositivo, compute_type=calculo))
+    return Ouvinte(BatchedInferencePipeline(WhisperModel(
+        pesos.garantir(nome, pesos.progresso_na_transcricao(nome)), device=dispositivo, compute_type=calculo)))
 
 
 def _tempo(segundos: float) -> str:

@@ -11,8 +11,8 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
+from esteira import som
 from esteira.enquadrar import TrechoVoz
-from esteira.midia import executar_ffmpeg
 from esteira.transcrever import _gravar, _registrar_dlls_nvidia
 
 MODELO = "pyannote/speaker-diarization-3.1"
@@ -132,7 +132,7 @@ def separar_vozes(
     diarizar = criar()
     with tempfile.TemporaryDirectory() as temporaria:
         wav = Path(temporaria) / "audio.wav"
-        executar_ffmpeg(["-y", "-i", str(video), "-vn", "-ac", "1", "-ar", "16000", str(wav)])
+        som.gravar(video, wav)
         try:
             brutos = diarizar(wav, pessoas)
         except ErroVozes:

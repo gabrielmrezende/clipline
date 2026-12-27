@@ -153,7 +153,7 @@ def test_arquivo_fora_da_pasta_de_entrada_e_recusado(tmp_path):
 
 def test_sem_yt_dlp_explica_o_extra(monkeypatch):
     monkeypatch.setitem(sys.modules, "yt_dlp", None)
-    with pytest.raises(ErroEntrada, match=r"\[entrada\]"):
+    with pytest.raises(ErroEntrada, match="falta o yt-dlp.*esteira preparar"):
         entrada._criar_ydl({})
 
 

@@ -18,13 +18,11 @@ def _so_pyannote(monkeypatch):
 def _ffmpeg_falso(monkeypatch):
     chamadas = []
 
-    def falso(args, cwd=None):
-        chamadas.append(args)
-        # cria o WAV temporário como o ffmpeg faria
-        from pathlib import Path
-        Path(args[-1]).write_bytes(b"RIFF")
+    def falso(video, wav):
+        chamadas.append((video, wav))
+        wav.write_bytes(b"RIFF")
 
-    monkeypatch.setattr(vozes, "executar_ffmpeg", falso)
+    monkeypatch.setattr(vozes.som, "gravar", falso)
     return chamadas
 
 
@@ -45,7 +43,7 @@ def test_separar_vozes_grava_e_renomeia(tmp_path, monkeypatch):
     trechos = separar_vozes(tmp_path / "v.mp4", tmp_path, 2, criar=_criar_falso(registro))
     assert trechos == [TrechoVoz(0.0, 5.0, "V1"), TrechoVoz(5.0, 9.0, "V2"), TrechoVoz(9.0, 12.0, "V1")]
     assert registro == [("audio.wav", 2)]
-    assert "16000" in chamadas[0] and "1" in chamadas[0]
+    assert chamadas[0][0] == tmp_path / "v.mp4"
     arquivo = tmp_path / "transcricao" / "vozes.json"
     assert json.loads(arquivo.read_text("utf-8"))["trechos"][1] == {"inicio": 5.0, "fim": 9.0, "voz": "V2"}
     assert not list((tmp_path / "transcricao").glob("*.tmp"))

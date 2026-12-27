@@ -77,7 +77,7 @@ def test_valor_errado_no_toml(tmp_path, texto):
 def test_o_init_escreve_um_estilo_novo_fora_do_texto_dos_aplicativos(tmp_path):
     texto = canal.texto_do_toml(canal.Canal("Meu canal", "@meucanal", ""), None, [], "Logos/logo.png")
     dados = tomllib.loads(texto)
-    assert dados["visual"] == {"estilo": "podcast"} and dados["legenda"] == {"altura": 1240}
+    assert dados["visual"] == {"estilo": "podcast"} and dados["legenda"] == {"altura": 1240, "corrigir_nomes": True}
     v = resolver(_ler(tmp_path, texto))
     assert (v.legenda, v.altura, v.gancho) == ("caixa", 1240, True)
 

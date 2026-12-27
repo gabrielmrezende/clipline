@@ -10,17 +10,15 @@ painel, que cuida de vários ao mesmo tempo, não mistura um com o outro.
 import functools
 import inspect
 import json
-import tempfile
-import wave
 from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 
-from esteira import caminhos, config
+from esteira import caminhos, config, som
 from esteira.idiomas import PADRAO
-from esteira.midia import ErroMidia, duracao_audio, executar_ffmpeg
+from esteira.midia import ErroMidia, duracao_audio
 
 ARQUIVO = "idioma.json"
 AUTO = "auto"
@@ -78,13 +76,8 @@ def guardar(pasta: Path, codigo: str, certeza: float) -> None:
     caminhos.gravar_atomico(arquivo, json.dumps({"idioma": codigo, "certeza": round(certeza, 3)}) + "\n", newline="\n")
 
 
-def _amostra(video: Path, inicio: float, pasta: Path):
-    import numpy as np
-
-    arquivo = pasta / "amostra.wav"
-    executar_ffmpeg(["-y", "-ss", f"{inicio:.2f}", "-t", str(TRECHO), "-i", str(video), "-vn", "-ac", "1", "-ar", "16000", str(arquivo)])
-    with wave.open(str(arquivo)) as som:
-        return np.frombuffer(som.readframes(som.getnframes()), dtype=np.int16).astype(np.float32) / 32768
+def _amostra(video: Path, inicio: float):
+    return som.ler(video, inicio, TRECHO)
 
 
 def descobrir(modelo, video: Path) -> tuple[str, float]:
@@ -96,14 +89,13 @@ def descobrir(modelo, video: Path) -> tuple[str, float]:
     ouvidos = 0
     try:
         duracao = duracao_audio(video)
-        with tempfile.TemporaryDirectory(prefix="idioma-") as pasta:
-            for ponto in PONTOS:
-                audio = _amostra(video, max(0.0, duracao * ponto - TRECHO / 2), Path(pasta))
-                if len(audio) < 16000 or abs(audio).max() < 0.01:
-                    continue
-                for codigo, chance in detectar(audio=audio)[2]:
-                    pontos[codigo] += chance
-                ouvidos += 1
+        for ponto in PONTOS:
+            audio = _amostra(video, max(0.0, duracao * ponto - TRECHO / 2))
+            if len(audio) < som.TAXA or abs(audio).max() < 0.01:
+                continue
+            for codigo, chance in detectar(audio=audio)[2]:
+                pontos[codigo] += chance
+            ouvidos += 1
     except ErroMidia:
         return PADRAO, 0.0
     if not ouvidos:

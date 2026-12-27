@@ -21,7 +21,7 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
-from esteira import caminhos, certeza, conferir_quadro, config, fala, foto_em_cima, idiomas
+from esteira import caminhos, certeza, conferir_quadro, config, fala, foto_em_cima, idiomas, som
 from esteira.aparencia import resolver
 from esteira.caminhos import FONTES
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
@@ -571,7 +571,7 @@ def _ouvir(video: Path, duracao: float, com_tempos: bool = False) -> list | None
     glossario = caminhos.CONTEXTO / "glossario.md"
     with tempfile.TemporaryDirectory(prefix="ouvir-") as pasta:
         audio = Path(pasta) / "corte.wav"
-        executar_ffmpeg(["-t", f"{duracao:.3f}", "-i", str(video), "-vn", "-ac", "1", "-ar", "16000", str(audio)])
+        som.gravar(video, audio, duracao=duracao)
         nomes = carregar_glossario(glossario) if glossario.is_file() else []
         palavras = transcrever(audio, Path(pasta), nomes, _whisper, modos=list(_modos_da_escuta()),
                                idioma=fala.idioma())
