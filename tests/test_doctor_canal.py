@@ -190,3 +190,31 @@ def test_doctor_conta_as_musicas_no_disco(tmp_path):
     assert diagnostico._musicas(tmp_path)[0] == diagnostico.Item("músicas", "ok", "2 faixas no disco")
     (tmp_path / "catalogo.json").write_text("{quebrado", "utf-8")
     assert diagnostico._musicas(tmp_path)[0].estado == "falta"
+
+
+def _doctor_da_vigia(monkeypatch, tmp_path, codigo, **campos):
+    from esteira.publicar.agendador import Execucao
+
+    monkeypatch.setattr("esteira.publicar.agendador.sistema_atual", lambda: "windows")
+    monkeypatch.setattr(caminhos, "CORTES", tmp_path)
+    monkeypatch.setattr(config, "ler", lambda: config.Config(**campos))
+    return _por_nome(diagnostico._vigia(lambda comando, entrada=None: Execucao(codigo, "")))
+
+
+def test_vigia_e_aviso_desligados_nao_sao_problema(monkeypatch, tmp_path):
+    itens = _doctor_da_vigia(monkeypatch, tmp_path, 1)
+    assert list(itens) == ["vigia"] and itens["vigia"].estado == "ok" and "desligada" in itens["vigia"].detalhe
+
+
+def test_vigia_ligada_diz_quando_olhou_e_o_aviso_nao_mostra_o_topico(monkeypatch, tmp_path):
+    from esteira import vigia
+
+    canal = "UC" + "a" * 22
+    assert _doctor_da_vigia(monkeypatch, tmp_path, 0)["vigia"].estado == "aviso"  # ligada, sem canal
+    vigia.gravar(tmp_path, vigia.Estado(olhou="2026-12-27T14:17:00-03:00", mensagem="Nada novo."))
+    itens = _doctor_da_vigia(monkeypatch, tmp_path, 0, auto_canais=(canal,), aviso_ntfy="canal-da-ana")
+    assert itens["vigia"].detalhe == "ligada, olhou por último em 2026-12-27 14:17. Nada novo." and itens["vigia"].estado == "ok"
+    assert itens["aviso no celular"].estado == "ok" and "canal-da-ana" not in str(itens)
+    vigia.gravar(tmp_path, vigia.Estado(avisados=[vigia.SEM_ESPACO], mensagem="Pouco espaço no disco"))
+    itens = _doctor_da_vigia(monkeypatch, tmp_path, 0, auto_canais=(canal,), aviso_ntfy="cortes")
+    assert itens["vigia"].estado == "aviso" == itens["aviso no celular"].estado and "cortes" not in itens["aviso no celular"].detalhe
