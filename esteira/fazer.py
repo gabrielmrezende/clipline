@@ -59,6 +59,8 @@ PASSOS = {
 }
 FAZENDO, ESPERANDO, PRONTO, PARADO, ERRO = "fazendo", "esperando", "pronto", "parado", "erro"
 ERROS_DE_UM_CORTE = (ErroMidia, ErroAgente, ErroBusca, OSError, ValueError, KeyError, TypeError)
+OUTRA_JANELA = "Este vídeo já está sendo feito em outra janela. Espere terminar."
+FALTA_PREPARAR = "Falta preparar o computador"
 SEM_VOZES = "Sem separar quem fala: o enquadramento segue o rosto que aparece"
 
 
@@ -879,8 +881,7 @@ def fazer(
         faltas = deps.faltas()
         if faltas:
             resolver = "preparar" if any(diagnostico.COM_O_PREPARAR in f for f in faltas) else "doctor"
-            raise Parado("Falta preparar o computador:\n- " + "\n- ".join(faltas) + "\nPara resolver, rode: "
-                         + preparar.comando(resolver))
+            raise Parado(f"{FALTA_PREPARAR}:\n- " + "\n- ".join(faltas) + "\nPara resolver, rode: " + preparar.comando(resolver))
         _exigir_espaco(alvo, deps)
         pasta = Path(alvo)
         if e_link(alvo) or not pasta.is_dir():
@@ -929,7 +930,7 @@ def _falha(erro: Exception, pasta: Path | None) -> Resultado:
     if isinstance(erro, Parado):
         return Resultado(PARADO, str(erro), pasta)
     if isinstance(erro, Ocupado):
-        return Resultado(PARADO, "Este vídeo já está sendo feito em outra janela. Espere terminar.", None)
+        return Resultado(PARADO, OUTRA_JANELA, None)
     if isinstance(erro, motores.ErroAgente | entrada.ErroEntrada | ErroMidia | caminhos.EscritaProibida):
         return Resultado(ERRO, str(erro), pasta)
     return Resultado(ERRO, f"{type(erro).__name__}: {erro}", pasta)

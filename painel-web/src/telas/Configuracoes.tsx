@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import "./inicio.css";
 import { Link } from "react-router-dom";
-import { ConfigImagens, configuracaoDeImagens, gravarConfiguracaoDeImagens } from "../api";
+import { ConfigImagens, Vigia, configuracaoDeImagens, gravarConfiguracaoDeImagens, verVigia } from "../api";
 import { gravarAvancado, lerAvancado } from "../avancado";
 import { AlternarTema } from "../componentes/AlternarTema";
 import { mensagem } from "../componentes/imagensComum";
@@ -86,6 +86,7 @@ export function Configuracoes() {
       </p>
       <h1>{textos().marca.ajustes}</h1>
       <PreferenciasDoPainel />
+      <EpisodioNovo />
       {erro ? (
         <p role="alert" className="mensagem-erro">
           {erro}
@@ -186,6 +187,59 @@ function PreferenciasDoPainel() {
         />
         {t.avancada}
       </label>
+    </section>
+  );
+}
+
+const dataEHora = (iso: string) =>
+  new Date(iso).toLocaleString(lerIdioma() === "pt" ? "pt-BR" : "en", { dateStyle: "short", timeStyle: "short" });
+
+/** A vigia, só para ver: ligar muda o agendador do computador, e isso é no terminal. Sem resposta, a seção não aparece. */
+function EpisodioNovo() {
+  const t = textos().vigia;
+  const [vigia, setVigia] = useState<Vigia | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    verVigia()
+      .then((v) => vivo && setVigia(v))
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  if (!vigia) return null;
+  return (
+    <section aria-labelledby="titulo-vigia" className="preferencias vigia">
+      <h2 id="titulo-vigia">{t.titulo}</h2>
+      <p>{vigia.ligada === null ? t.naoSei : vigia.ligada ? t.ligada : t.desligada}</p>
+      {vigia.olhou || vigia.ligada ? (
+        <p>
+          {vigia.olhou ? t.olhou(dataEHora(vigia.olhou)) : t.nunca} {vigia.mensagem}
+        </p>
+      ) : null}
+      {vigia.na_fila ? <p>{t.fila(vigia.na_fila, vigia.por_dia)}</p> : null}
+      {vigia.videos.length ? (
+        <>
+          <h3 id="feitos-da-vigia">{t.feitos}</h3>
+          <ul aria-labelledby="feitos-da-vigia">
+            {vigia.videos.map((v) => (
+              <li key={v.quando + v.titulo}>
+                {v.pasta ? <Link to={`/episodios/${encodeURIComponent(v.pasta)}`}>{v.titulo}</Link> : v.titulo}
+                <span className="suave-bloco">
+                  {t.estados[v.estado] ?? v.estado}, {dataEHora(v.quando)}
+                </span>
+                {v.estado === "parou" ? <span className="suave-bloco">{v.motivo}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {vigia.ligada ? null : (
+        <p>
+          {vigia.canais ? null : `${t.semCanal} `}
+          {t.comando} <code>{vigia.comando}</code>
+        </p>
+      )}
     </section>
   );
 }

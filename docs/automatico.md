@@ -82,6 +82,9 @@ quadro = "Meu Podcast"              # nome do quadro quando você não diz
 
 Publicar não tem chave aqui, de propósito.
 
+Com o canal liberado, dá para nem colar o link: o `vigiar` acha o episódio novo e faz os cortes sozinho, um por dia, e pode
+avisar no celular ([como ligar](vigiar.md)).
+
 Com o canal liberado, o `fazer` também lê, a cada 3 dias, quantas visualizações os cortes já publicados tiveram, e usa isso
 como indício na próxima escolha ([como](resultados.md)).
 

@@ -4,9 +4,11 @@ import getpass
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
-from esteira import agente, canal, caminhos, config, contrato, diagnostico, entrada, falantes, preparar
+from esteira.argumentos import SemAbreviar
+from esteira import agente, canal, caminhos, config, contrato, diagnostico, entrada, falantes, preparar, vigia_comandos
 
 from esteira.aparencia import ESTILOS
 from esteira.caminhos import CONTEXTO, CORTES, MUSICAS, EscritaProibida, garantir_escrita
@@ -30,6 +32,7 @@ from esteira.pedidos import pessoas_do_glossario
 from esteira.publicar import comandos as publicar
 from esteira.publicar.agendar import ErroAgendar
 from esteira.publicar.credenciais import ErroConexao
+from esteira.publicar.fila import Ocupado
 from esteira.publicar.http import ErroRede
 from esteira.publicar.post import ErroPost
 from esteira.receita import NOME_ARQUIVO, ler_receita
@@ -446,7 +449,7 @@ def _baixar(args) -> int:
             return 0
         print(entrada.AVISO_DIREITOS)
         video, _ = entrada.baixar(args.url, forcar=args.forcar)
-    except entrada.ErroEntrada as erro:
+    except (entrada.ErroEntrada, Ocupado) as erro:
         print(f"Erro: {erro}", file=sys.stderr)
         return 1
     print(f"Baixado: {video}")
@@ -460,7 +463,7 @@ CODIGOS_DO_FAZER = {"pronto": 0, "esperando": 3}
 
 def _fazer(args) -> int:
     """Do link ao corte pronto. Não publica, não aprova e só baixa ou gasta o que o clipline.toml autorizou."""
-    from esteira import fazer, motor
+    from esteira import aviso, fazer, motor
 
     if args.fotos_livres and not args.confirmar:
         print("Baixar as fotos é decisão do dono do canal: use o botão do painel, ou rode você mesmo com --confirmar.", file=sys.stderr)
@@ -469,7 +472,9 @@ def _fazer(args) -> int:
     escolhido = motor.Motor(motor.escolher(args.motor or "", ajustes.auto_motor), args.modelo or ajustes.auto_modelo)
     opcoes = fazer.Opcoes(args.quadro or "", args.numero, args.convidado or "", args.quantos, args.pessoas, args.fotos_livres)
     avisar = (lambda texto: print(texto, file=sys.stderr, flush=True)) if args.json else (lambda texto: print(texto, flush=True))
+    comecou = time.monotonic()
     resultado = fazer.fazer(args.alvo, escolhido, opcoes, avisar=avisar)
+    aviso.do_fazer(resultado, comecou)
     if args.json:
         print(json.dumps({
             "estado": resultado.estado, "mensagem": resultado.mensagem,
@@ -746,7 +751,7 @@ def _registrar_agente(comandos) -> None:
 
 
 def criar_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="esteira")
+    parser = SemAbreviar(prog="esteira")
     comandos = parser.add_subparsers(required=True)
 
     c = comandos.add_parser("transcrever")
@@ -934,6 +939,7 @@ def criar_parser() -> argparse.ArgumentParser:
 
     publicar.registrar(comandos)
     canal.registrar(comandos)
+    vigia_comandos.registrar(comandos)
     _registrar_agente(comandos)
     return parser
 

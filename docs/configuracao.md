@@ -177,6 +177,26 @@ O que o `clipline fazer` pode fazer sem perguntar. Tudo desligado sem a seção;
 
 Chave desconhecida nesta seção é erro: uma autorização com erro de digitação não pode passar calada.
 
+### `[vigia]`
+
+O `clipline vigiar`, que acha o episódio novo e faz os cortes ([`vigiar.md`](vigiar.md)). Estas chaves não ligam nada: quem
+liga é `vigiar --ligar --confirmar`. Os canais são os de `[automatico] canais`. Chave desconhecida é erro.
+
+| Chave | Tipo | Padrão | O que faz |
+|---|---|---|---|
+| `por_dia` | inteiro | `1` | Quantos episódios por dia, de 1 a 24. Cada um gasta do limite da sua assinatura |
+| `minimo_minutos` | inteiro | `10` | Vídeo mais curto que isto não é episódio. De 1 a 600 |
+
+### `[aviso]`
+
+O aviso no celular pelo ntfy ([`vigiar.md`](vigiar.md#aviso-no-celular)). Desligado sem `ntfy`. Chave desconhecida é erro.
+
+| Chave | Tipo | Padrão | O que faz |
+|---|---|---|---|
+| `ntfy` | texto | `""` | Nome do tópico. Vale como senha: quem souber lê os avisos. `clipline aviso` sugere um. Vazio: desligado |
+| `servidor` | endereço | `"https://ntfy.sh"` | Seu servidor ntfy, se tiver um. `http` só para um computador da sua rede |
+| `mostrar_nome` | sim/não | `false` | `true`: o nome do episódio vai na mensagem |
+
 ### `[pastas]`
 
 | Chave | Tipo | Padrão | O que faz |

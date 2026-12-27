@@ -716,5 +716,7 @@ Todos a partir de `Automacao/`, com `.venv\Scripts\python.exe -m esteira`.
 | `revisao <pasta>` | Gera `revisao.md` | |
 | `cartao --manchete --veiculo --data --saida` | Gera um cartão de notícia avulso | |
 | `musicas propor\|baixar` | Biblioteca de música | `--forcar` (propor) |
+| `vigiar` | Acha o episódio novo dos canais liberados e faz os cortes ([`vigiar.md`](vigiar.md)) | `--ligar`, `--desligar`, `--confirmar` |
+| `aviso` | Aviso no celular quando os cortes ficam prontos: como ligar | `--testar` |
 | `publicar agendar <pasta> --numero N --data` | Resumo; com `--confirmar`, agenda | `--redes`, `--confirmar` |
 | `publicar fila\|rodar\|cancelar\|marcar\|conectar\|instalar-tarefa` | Fila e contas das redes | ver `operacao.md`, etapa 11 |

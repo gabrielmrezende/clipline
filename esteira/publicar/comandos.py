@@ -252,13 +252,6 @@ def desinstalar_tarefa(args) -> int:
     return 0
 
 
-class _SemAbreviar(argparse.ArgumentParser):
-    """O argparse aceita "--conf" no lugar de "--confirmar", e a trava do agente só conhece a palavra inteira."""
-
-    def __init__(self, *args, **opcoes) -> None:
-        super().__init__(*args, **{**opcoes, "allow_abbrev": False})
-
-
 def _dia(texto: str) -> date:
     try:
         return date.fromisoformat(texto)
@@ -282,7 +275,7 @@ def _lista_de_numeros(texto: str) -> set[int]:
 
 def registrar(comandos_cli) -> None:
     p = comandos_cli.add_parser("publicar")
-    acoes = p.add_subparsers(required=True, parser_class=_SemAbreviar)
+    acoes = p.add_subparsers(required=True)
 
     c = acoes.add_parser("conectar")
     c.add_argument("rede", choices=REDES)

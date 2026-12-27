@@ -42,7 +42,8 @@ def test_continua_deixando_o_trabalho_normal(comando):
 
 
 @pytest.mark.parametrize("caminho", _casos(antigas.test_nega_escrita_em_arquivo_protegido) + [
-    "clipline.toml", "C:/Canal/Automacao/.codex/hooks.json", ".codex/config.toml", ".env.local"])
+    "clipline.toml", "C:/Canal/Automacao/.codex/hooks.json", ".codex/config.toml", ".env.local",
+    "C:/Canal/2 - Cortes/vigia.json"])
 def test_edicao_direta(caminho):
     assert travas.decidir({"tool_name": "Edit", "tool_input": {"file_path": caminho}})
     patch = f"*** Begin Patch\n*** Update File: {caminho}\n@@\n-a\n+b\n*** End Patch"
@@ -72,6 +73,8 @@ def test_edicao_direta(caminho):
     "echo CHAVE=1 >> .env",
     "truncate -s 0 .codex/hooks.json",
     "tee 'x/video-final/a.mp4' < corte.mp4",
+    "echo {} > '2 - Cortes/vigia.json'",
+    "python -c \"open('../2 - Cortes/vigia.json','w').write('{}')\"",
 ])
 def test_nega_escrever_pelo_bash(comando):
     assert _shell(comando), comando
@@ -112,6 +115,21 @@ def test_nega_escrever_pelo_powershell(comando):
     "git commit -m 'explica o clipline.toml'",
 ])
 def test_ler_e_trabalhar_continua_livre(comando):
+    assert _shell(comando) is None and _shell(comando, "PowerShell") is None
+
+
+@pytest.mark.parametrize("comando", [
+    "python -m esteira vigiar --ligar",
+    "python -m esteira vigiar --ligar --confirmar",
+    ".venv\\Scripts\\clipline.exe vigiar --confirmar --desligar",
+    "clipline vigiar --desl",
+])
+def test_so_o_dono_liga_a_vigia(comando):
+    assert _shell(comando) and _shell(comando, "PowerShell")
+
+
+@pytest.mark.parametrize("comando", ["python -m esteira vigiar", "cat '2 - Cortes/vigia.json'", "python -m esteira vigiar --help"])
+def test_a_rodada_da_vigia_e_ler_o_que_ela_sabe_continuam_livres(comando):
     assert _shell(comando) is None and _shell(comando, "PowerShell") is None
 
 

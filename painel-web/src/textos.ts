@@ -231,6 +231,27 @@ const pt = {
     tema: "Tema",
     avancada: "Abrir os cortes na edição avançada",
   },
+  vigia: {
+    titulo: "Episódio novo",
+    ligada: "A vigia está ligada. De hora em hora, este computador procura episódio novo no seu canal e faz os cortes.",
+    desligada: "A vigia está desligada. Ligada, ela procura episódio novo no seu canal e faz os cortes sozinha.",
+    naoSei: "Não deu para conferir se a vigia está ligada.",
+    semCanal: "Antes, ponha o ID do seu canal em [automatico] canais, no clipline.toml.",
+    comando: "Para ligar, abra o terminal na pasta do clipline, neste computador, e rode:",
+    olhou: (quando: string) => `Olhou por último em ${quando}.`,
+    nunca: "Ainda não olhou o canal.",
+    fila: (n: number, porDia: number) =>
+      `${n === 1 ? "1 episódio espera" : `${n} episódios esperam`} a vez. O limite é de ${porDia} por dia.`,
+    feitos: "O que ela fez",
+    estados: {
+      fazendo: "Fazendo agora",
+      pronto: "Cortes prontos",
+      escolher: "Falta escolher os trechos",
+      parou: "Parou, precisa de você",
+      sumiu: "Saiu do ar antes do download",
+      seu: "Você já tinha pedido",
+    } as Record<string, string>,
+  },
 };
 
 export type Textos = typeof pt;
@@ -457,6 +478,26 @@ const en: Textos = {
     idioma: "Panel language",
     tema: "Theme",
     avancada: "Open clips in advanced editing",
+  },
+  vigia: {
+    titulo: "New episodes",
+    ligada: "The watcher is on. Every hour, this computer looks for a new episode on your channel and makes the clips.",
+    desligada: "The watcher is off. When on, it looks for new episodes on your channel and makes the clips by itself.",
+    naoSei: "Could not check whether the watcher is on.",
+    semCanal: "First, put your channel ID in [automatico] canais, in clipline.toml.",
+    comando: "To turn it on, open the terminal in the clipline folder, on this computer, and run:",
+    olhou: (quando: string) => `Last looked on ${quando}.`,
+    nunca: "It has not looked at the channel yet.",
+    fila: (n: number, porDia: number) => `${n === 1 ? "1 episode is" : `${n} episodes are`} waiting. The limit is ${porDia} per day.`,
+    feitos: "What it did",
+    estados: {
+      fazendo: "Working on it",
+      pronto: "Clips ready",
+      escolher: "Waiting for someone to pick the clips",
+      parou: "Stopped, needs you",
+      sumiu: "Taken down before the download",
+      seu: "You had already asked for it",
+    } as Record<string, string>,
   },
 };
 

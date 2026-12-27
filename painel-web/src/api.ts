@@ -349,6 +349,30 @@ export const montarCorte = (ep: string, n: number | string) =>
 export const aprovarCorte = (ep: string, n: number | string) =>
   enviarJson<Aprovacao>(`${caminhoCorte(ep, n)}/aprovar`, "POST", CONFIRMADO);
 
+export interface VideoDaVigia {
+  titulo: string;
+  estado: "fazendo" | "pronto" | "escolher" | "parou" | "sumiu" | "seu";
+  motivo: string;
+  quando: string;
+  pasta: string;
+  prontos: number;
+  precisam: number;
+}
+
+export interface Vigia {
+  /** null: não deu para perguntar ao agendador do computador. */
+  ligada: boolean | null;
+  olhou: string;
+  mensagem: string;
+  canais: number;
+  por_dia: number;
+  na_fila: number;
+  videos: VideoDaVigia[];
+  comando: string;
+}
+
+export const verVigia = () => pedir<Vigia>("/api/vigia");
+
 export const configuracaoDeImagens = () => pedir<ConfigImagens>("/api/configuracoes/imagens");
 
 export const resumoDeFotosDoEpisodio = (ep: string) => pedir<ResumoFotos>(`${caminhoEpisodio(ep)}/fotos/resumo`);

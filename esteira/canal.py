@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from esteira import caminhos, fuso
+from esteira.argumentos import SemAbreviar
 from esteira.aparencia import ALTURA_LIVRE, ESTILO_DE_CANAL_NOVO
 
 AUTOMACAO = caminhos.AUTOMACAO
@@ -436,7 +437,7 @@ def registrar(comandos) -> None:
 def principal(argv: list[str] | None = None) -> int:
     """Entrada do `python -m esteira init` sem as dependências da esteira instaladas."""
     sys.stdout.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(prog="esteira")
+    parser = SemAbreviar(prog="esteira")
     registrar(parser.add_subparsers(required=True))
     args = parser.parse_args(argv)
     return args.funcao(args)

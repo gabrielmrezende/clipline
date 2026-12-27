@@ -11,6 +11,8 @@ Este documento diz o que impede o pior e onde estão os limites.
 | Travas determinísticas | `.claude/hooks/travas.py` (hook `PreToolUse`) | Nega `--confirmar`, `--forcar`, `--religar`, `publicar conectar/marcar/cancelar`, leitura de credenciais e tokens, escrita em `1 - Programas/`, `video-final/`, fila e travas. Falha fechada. |
 | Confirmação fora do terminal | Painel: blocos **Publicar**, **Imagens**, **Aprovar** | O sim é um clique humano sobre o resumo exato que foi mostrado (a marca do resumo vai junto). |
 | Autorização permanente | `[automatico]` no `clipline.toml` | O `fazer` só baixa de canal liberado pelo ID, só baixa fotos se ligado e só gasta até o teto. O arquivo é do dono: o agente não escreve nele. |
+| Vigia | `esteira/vigia.py`, `[vigia]` no `clipline.toml` | Só olha os canais liberados pelo ID, só faz o que saiu depois de ligar e para no limite do dia. Não publica. Ligar e desligar são do dono: as travas negam ao agente, e também a escrita no `vigia.json`. |
+| Aviso no celular | `esteira/aviso.py`, `[aviso]` no `clipline.toml` | Desligado por padrão. A mensagem não leva nome de episódio, canal ou computador. O tópico, que vale como senha, não vai no endereço, no log nem em erro, e o envio não segue desvio para outro servidor. |
 | Motor do `fazer` | `esteira/motor.py` | O Claude roda com `--tools ""` e sem MCP; o Codex, em `read-only`. Os dois numa pasta vazia: leem a pergunta e devolvem JSON, que só vira arquivo depois da conferência. |
 | Autoria | `esteira/autoria.py` | O automático só refaz o que ele fez e ninguém tocou (marca de cada arquivo). |
 | Contrato dos arquivos | `esteira/contrato.py`, `docs/esquemas/` | Arquivo fora do formato é recusado com arquivo, campo e correção. |

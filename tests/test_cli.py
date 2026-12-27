@@ -245,3 +245,20 @@ def test_erro_sai_com_acento_certo_quando_nao_ha_terminal(tmp_path):
     r = subprocess.run([sys.executable, "-m", "esteira", "montar", str(tmp_path / "não é daqui")], capture_output=True,
                        env=ambiente, cwd=Path(cli.__file__).parents[1])
     assert r.returncode == 1 and "não é daqui" in r.stderr.decode("utf-8")
+
+
+def test_nenhum_comando_aceita_opcao_abreviada():
+    """"--confirma" valia como "--confirmar" e passava pela trava do agente, que só conhece a palavra inteira."""
+    import argparse
+
+    def todos(parser, nome=""):
+        yield nome, parser
+        for acao in parser._actions:
+            if isinstance(acao, argparse._SubParsersAction):
+                for filho, dele in acao.choices.items():
+                    yield from todos(dele, f"{nome} {filho}")
+
+    comandos = list(todos(cli.criar_parser()))
+    assert len(comandos) > 30 and not [nome for nome, p in comandos if p.allow_abbrev]
+    with pytest.raises(SystemExit):
+        cli.criar_parser().parse_args(["fazer", "video.mp4", "--confirma"])

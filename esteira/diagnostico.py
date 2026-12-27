@@ -368,13 +368,43 @@ def _tarefa_publicacao(executar=None) -> list[Item]:
     return [Item("tarefa de publicação", feito.estado, feito.detalhe)]
 
 
+TOPICO_CURTO = 12  # quem souber o nome do tópico lê os avisos
+
+
+def _vigia(executar=None) -> list[Item]:
+    """A vigia e o aviso no celular. Os dois são opcionais: desligado não é problema. O tópico nunca aparece."""
+    from esteira import config, vigia
+    from esteira.publicar import agendador
+    from esteira.publicar.tarefa import VIGIAR
+
+    try:
+        ajustes = config.ler()
+        onde = agendador.onde_esta(agendador.sistema_atual(), ajustes.canal, Path.home(),
+                                   executar or agendador.executar_no_sistema, VIGIAR)
+        item = Item("vigia", "ok", "desligada (opcional, ver docs/vigiar.md)")
+        if onde and not ajustes.auto_canais:
+            item = Item("vigia", "aviso", f"ligada, mas sem canal para olhar. {vigia.SEM_CANAL}")
+        elif onde:
+            estado = vigia.ler(caminhos.CORTES)
+            quando = f"olhou por último em {estado.olhou[:16].replace('T', ' ')}" if estado.olhou else "ainda não olhou"
+            item = Item("vigia", "aviso" if estado.avisados else "ok", f"ligada, {quando}. {estado.mensagem}".strip())
+    except Exception as erro:  # o doctor nunca para por causa de um item
+        return [Item("vigia", "aviso", f"não deu para conferir ({type(erro).__name__})")]
+    if not ajustes.aviso_ntfy:
+        return [item]
+    curto = len(ajustes.aviso_ntfy) < TOPICO_CURTO
+    return [item, Item("aviso no celular", "aviso" if curto else "ok",
+                       "ligado, mas o nome do tópico é curto e fácil de adivinhar. Rode clipline aviso para receber outro"
+                       if curto else "ligado")]
+
+
 def doctor(ler_credencial=None, executar_tarefa=None) -> list[Item]:
     versao = f"{sys.version_info.major}.{sys.version_info.minor}"
     testado = sys.version_info[:2] in ((3, 12), (3, 13))
     itens = [Item("Python", "ok" if testado else "aviso", f"{versao} (o projeto é testado no 3.12 e no 3.13)")]
     configuracao, ajustes = _configuracao()
     return (itens + _ffmpeg() + _gpu() + configuracao + _travas() + _pastas() + _identidade(ajustes) + _arquivos()
-            + _credenciais(ler_credencial) + _fuso(ajustes) + _tarefa_publicacao(executar_tarefa))
+            + _credenciais(ler_credencial) + _fuso(ajustes) + _tarefa_publicacao(executar_tarefa) + _vigia(executar_tarefa))
 
 
 def hash_das_regras(contexto: Path | None = None) -> str:

@@ -186,3 +186,35 @@ def test_cli_erro_do_yt_dlp_retorna_1(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(entrada, "_criar_ydl", _fabrica(erro=Exception("HTTP Error 404")))
     assert cli.principal(["baixar", "https://youtu.be/x"]) == 1
     assert "Erro: o yt-dlp falhou: HTTP Error 404" in capsys.readouterr().err
+
+
+def test_dois_nao_baixam_o_mesmo_link_ao_mesmo_tempo(tmp_path):
+    """O yt-dlp estraga o arquivo quando dois processos gravam nele."""
+    def tentar_de_novo(origem):
+        nonlocal segundo
+        if segundo is None:
+            segundo = "tentando"
+
+            class Fabrica(_fabrica()):
+                def extract_info(self, url, download=True):
+                    if download:
+                        with pytest.raises(entrada.Ocupado, match="já está sendo baixado em outra janela"):
+                            entrada.baixar(url, tmp_path, _fabrica())
+                    return super().extract_info(url, download)
+
+            entrada.baixar("https://youtu.be/abc123", tmp_path, Fabrica)
+
+    segundo = None
+    with pytest.raises(FileExistsError):  # o de fora acorda depois do outro terminar: o vídeo já está lá
+        entrada.baixar("https://youtu.be/abc123", tmp_path, _fabrica(), conferir=tentar_de_novo)
+    assert sorted(p.suffix for p in tmp_path.iterdir()) == [".json", ".mp4"]
+
+
+def test_ler_lista_muda_nao_escreve_o_erro_do_ytdlp_na_tela(capsys):
+    chamadas = []
+    with pytest.raises(ErroEntrada, match="sumiu"):
+        entrada.ler_lista("https://x", _fabrica(chamadas=chamadas, erro=Exception("sumiu")), 5, mudo=True)
+    assert chamadas[0].opcoes["playlistend"] == 5
+    for metodo in ("debug", "info", "warning", "error"):
+        getattr(chamadas[0].opcoes["logger"], metodo)("ERROR: x")
+    assert capsys.readouterr() == ("", "")

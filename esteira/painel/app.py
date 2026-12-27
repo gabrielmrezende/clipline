@@ -34,6 +34,7 @@ from esteira.painel.rotas_musica import roteador as roteador_musica
 from esteira.painel.rotas_programar import roteador as roteador_programar
 from esteira.painel.rotas_publicar import roteador as roteador_publicar
 from esteira.painel.rotas_tarefas import avisar_ao_fechar, fechar_eventos
+from esteira.painel.rotas_vigia import roteador as roteador_vigia
 from esteira.painel.rotas_tarefas import roteador as roteador_tarefas
 from esteira.painel.rotas_revisao import roteador as roteador_revisao
 from esteira.painel.troca_musica import recuperar_trocas_interrompidas, trocar_musica
@@ -164,6 +165,7 @@ def criar_app(
     app.include_router(roteador_editor)
     app.include_router(roteador_revisao)
     app.include_router(roteador_fazer)
+    app.include_router(roteador_vigia)
 
     if estatico is not None and (Path(estatico) / "index.html").is_file():
         _servir_estatico(app, Path(estatico).resolve())

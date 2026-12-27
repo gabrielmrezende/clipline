@@ -413,10 +413,8 @@ def _do_botao(botao: str, pasta: Path, corte: Corte) -> ajustes.Ajuste:
 
 
 def escolher_motor() -> motor.Motor:
-    """O agente instalado. A conversa aberta (`sessao`) não serve aqui: ninguém responderia à pergunta."""
     atual = config.atual()
-    configurado = "" if atual.auto_motor == "sessao" else atual.auto_motor
-    return motor.Motor(motor.escolher("", configurado, ambiente={}), atual.auto_modelo)
+    return motor.Motor(motor.sem_conversa(atual.auto_motor), atual.auto_modelo)
 
 
 @roteador.post("/episodios/{ep}/cortes/{n}/refazer", status_code=202)
