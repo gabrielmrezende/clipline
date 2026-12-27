@@ -1,0 +1,232 @@
+"""Quadro cheio: a disposição de cada plano, a geometria do recorte e o caminho calmo."""
+
+import dataclasses
+
+import pytest
+
+from esteira import config, quadro
+from esteira.acompanhar import Amostra, percurso_calmo, velocidade_maxima
+from esteira.dividida import intervalos_na_saida, legenda_no_meio
+from esteira.enquadrar import Cena, Rosto, TrechoVoz, enquadrar_cena
+from esteira.na_tela import janelas, onde_aparece
+from esteira.planos import Plano
+from esteira.quadro import Fonte, Olhar, disposicao, montar_quadros, mostrar_todos, seguir_na_faixa
+from esteira.render import _filtro_do_plano
+
+HD = Fonte(1280, 720)
+LEGENDA = 1250
+ANA = Rosto("P1", 0.25, 0.35, 0.09, 0.2)
+BIA = Rosto("P2", 0.75, 0.38, 0.09, 0.2)
+CLOSE = Rosto("P1", 0.5, 0.36, 0.14, 0.32)
+
+
+def quadros(cena, vozes=(), ligacao=None, olhar=None, amostras=None, fonte=HD):
+    planos, _ = enquadrar_cena(cena, list(vozes), ligacao or {}, None, 1.5, 1.5)
+    return montar_quadros(planos, [cena], amostras or {}, lambda c, r: olhar or Olhar(), fonte, LEGENDA)
+
+
+def na_tela(plano, rosto, fonte=HD):
+    visto = onde_aparece((rosto.x, rosto.y, rosto.largura, rosto.altura), janelas(plano, plano.inicio, fonte, LEGENDA))
+    assert visto is not None
+    return visto
+
+
+# --- escolha por plano ---
+
+
+def test_uma_pessoa_ocupa_a_tela_inteira():
+    (plano,) = quadros(Cena(0, 10, [CLOSE]))
+    assert disposicao(plano) == "cheio"
+    visto = na_tela(plano, CLOSE)
+    x0, y0, x1, y1 = visto.caixa
+    assert visto.fracao == pytest.approx(1)
+    assert abs((x0 + x1) / 2 - 540) < 5
+    olhos = y0 + 0.4 * (y1 - y0)
+    assert 1920 * 0.25 < olhos < 1920 * 0.42
+    assert y1 < LEGENDA  # a legenda não cobre o queixo
+    assert y0 - 0.3 * (y1 - y0) > 0  # sobra lugar para o cabelo
+    assert plano.zoom <= quadro.ZOOM_MAXIMO
+
+
+def test_duas_pessoas_sem_saber_quem_fala_saem_empilhadas():
+    (plano,) = quadros(Cena(0, 10, [ANA, BIA]))
+    assert disposicao(plano) == "dupla" and [p["pessoa"] for p in plano.divisao] == ["P1", "P2"]
+    cima, baixo = na_tela(plano, ANA), na_tela(plano, BIA)
+    assert cima.fracao == pytest.approx(1) and baixo.fracao == pytest.approx(1)
+    assert cima.caixa[3] < quadro.ALTURA_DE_CIMA - 90  # a legenda, em cima da emenda, não encosta no queixo
+    assert baixo.caixa[1] > quadro.ALTURA_DE_CIMA + 90 and baixo.caixa[3] < 1440
+
+
+def test_duas_pessoas_com_uma_falando_mostra_so_quem_fala():
+    vozes = [TrechoVoz(0, 5, "V1"), TrechoVoz(5, 10, "V2")]
+    planos = quadros(Cena(0, 10, [ANA, BIA]), vozes, {"V1": "P1", "V2": "P2"})
+    assert [disposicao(p) for p in planos] == ["cheio", "cheio"]
+    assert [p.divisao[0]["pessoa"] for p in planos] == ["P1", "P2"]
+    assert na_tela(planos[1], BIA).fracao == pytest.approx(1)
+
+
+def test_grupo_mostra_todos_sem_cortar_ninguem():
+    grupo = [Rosto(f"P{i}", 0.12 + 0.25 * i, 0.4, 0.06, 0.14) for i in range(4)]
+    (plano,) = quadros(Cena(0, 10, grupo))
+    assert disposicao(plano) == "inteiro"
+    assert all(na_tela(plano, r).fracao == pytest.approx(1) for r in grupo)
+    assert all(na_tela(plano, r).caixa[3] < LEGENDA for r in grupo)
+
+
+def test_slide_aparece_inteiro_com_fundo_limpo():
+    (plano,) = quadros(Cena(0, 10, []), olhar=Olhar(grafica=True))
+    assert disposicao(plano) == "inteiro" and plano.divisao[0]["fundo"] == "limpo"
+    (janela,) = janelas(plano, 0, HD, LEGENDA)
+    assert janela.fonte == (0.01, 0.01, 0.99, 0.99) and janela.tela[2] == 1080
+    assert janela.tela[1] + janela.tela[3] < LEGENDA
+
+
+def test_figurante_nao_conta():
+    assert quadro.principais(Cena(0, 5, [CLOSE, Rosto("P9", 0.9, 0.8, 0.04, 0.08)])) == [CLOSE]
+    assert quadro.principais(Cena(0, 5, [Rosto("P9", 0.5, 0.5, 0.03, 0.05)])) == []
+
+
+def test_quem_fala_conta_mesmo_pequeno():
+    longe = Rosto("P9", 0.9, 0.4, 0.04, 0.08)
+    assert longe in quadro.principais(Cena(0, 5, [CLOSE, longe]), [longe])
+
+
+# --- definição da fonte ---
+
+
+def test_fonte_sem_definicao_vai_para_o_meio_termo_e_depois_para_a_faixa():
+    def com_borda(borda):
+        return disposicao(quadros(Cena(0, 10, [CLOSE]), olhar=Olhar(bordas={"P1": borda}))[0])
+
+    assert com_borda(2.6) == "cheio"  # 720p de estúdio
+    assert com_borda(4.5) == "medio"
+    assert com_borda(7.0) == "faixa"
+
+
+def test_medio_deixa_o_rosto_inteiro_acima_da_legenda():
+    (plano,) = quadros(Cena(0, 10, [CLOSE]), olhar=Olhar(bordas={"P1": 4.5}))
+    assert na_tela(plano, CLOSE).fracao == pytest.approx(1) and na_tela(plano, CLOSE).caixa[3] < LEGENDA
+
+
+# --- fontes que não são o podcast horizontal ---
+
+
+@pytest.mark.parametrize("largura, altura", [(1080, 1920), (720, 1280), (1080, 1350), (960, 1280)])
+def test_video_em_pe_entra_inteiro_sem_outro_recorte(largura, altura):
+    fonte = Fonte(largura, altura)
+    cena = Cena(0, 10, [Rosto("P1", 0.5, 0.35, 0.4, 0.25)])
+    (plano,) = quadros(cena, fonte=fonte)
+    (janela,) = janelas(plano, 0, fonte, LEGENDA)
+    assert janela.fonte == (0, 0, 1, 1)
+    x, y, w, h = janela.tela
+    assert w == 1080 and w / h == pytest.approx(largura / altura, abs=0.01) and y + h <= 1920
+
+
+def test_video_em_pe_e_um_plano_so():
+    cenas = [Cena(0, 5, [ANA]), Cena(5, 10, [])]
+    planos = [Plano(0, 5, ANA.x), Plano(5, 10)]
+    prontos = montar_quadros(planos, cenas, {}, lambda c, r: Olhar(), Fonte(1080, 1920), LEGENDA)
+    assert [(p.inicio, p.fim) for p in prontos] == [(0, 10)]
+
+
+@pytest.mark.parametrize("largura, altura", [(1080, 1080), (1440, 1080), (640, 480), (1920, 1080), (2560, 1080)])
+def test_outras_proporcoes_mostram_o_rosto_inteiro_e_sem_deformar(largura, altura):
+    fonte = Fonte(largura, altura)
+    rosto = Rosto("P1", 0.45, 0.35, 0.3 * 0.7 / fonte.proporcao, 0.3)
+    (plano,) = quadros(Cena(0, 10, [rosto]), fonte=fonte)
+    assert na_tela(plano, rosto, fonte).fracao == pytest.approx(1)
+    (janela,) = janelas(plano, 0, fonte, LEGENDA)
+    recorte = (janela.fonte[2] - janela.fonte[0]) * largura / ((janela.fonte[3] - janela.fonte[1]) * altura)
+    assert recorte == pytest.approx(janela.tela[2] / janela.tela[3], rel=0.01)
+
+
+# --- movimento ---
+
+
+def _caminho(posicao, inicio=0.0, fim=20.0):
+    janela = quadro.tamanho_do_recorte(1.1, HD, 1080, 1920)
+    amostras = [Amostra(i * 0.5, posicao(i * 0.5), 0.36, 0.3) for i in range(int(fim * 2) + 1)]
+    folga = (0.13 * janela.largura, 0.08 * janela.altura)
+    limite = (0.24 * janela.largura, 0.14 * janela.altura)
+    x, _, trajeto = percurso_calmo(amostras, inicio, fim, janela, folga, limite, (0.5, 0.5), (0, 0.1), quadro._preso)
+    return x, trajeto, janela
+
+
+def test_quem_balanca_na_cadeira_nao_mexe_o_recorte():
+    x, trajeto, _ = _caminho(lambda t: 0.5 + (0.02 if int(t * 2) % 2 else -0.02))
+    assert trajeto is None and x == pytest.approx(0.5, abs=0.025)
+
+
+def test_quem_muda_de_lugar_e_seguido_uma_vez_e_devagar():
+    _, trajeto, janela = _caminho(lambda t: 0.3 if t < 10 else 0.6)
+    xs = [x for _, x, _ in trajeto]
+    assert xs[0] == pytest.approx(0.3, abs=0.01) and xs[-1] == pytest.approx(0.6, abs=0.01)
+    assert xs == sorted(xs)  # sem ir e voltar
+    assert velocidade_maxima(trajeto, janela) <= 0.5
+    andando = [(a[0], b[0]) for a, b in zip(trajeto, trajeto[1:]) if b[1] != a[1]]
+    assert 9 > andando[0][0] > 6 and andando[-1][1] < 14
+
+
+def test_na_faixa_o_recorte_segue_quem_fala_e_nao_amplia_demais():
+    longe = Rosto("P1", 0.4, 0.3, 0.05, 0.12)
+    cena = Cena(0, 20, [longe, Rosto("P2", 0.8, 0.3, 0.05, 0.12)])
+    planos, _ = enquadrar_cena(cena, [TrechoVoz(0, 20, "P1")], {"P1": "P1"})
+    amostras = {"P1": [Amostra(i * 0.5, 0.25 if i < 20 else 0.55, 0.3, 0.12) for i in range(41)]}
+    assert planos[0].zoom == 2.0
+    (plano,) = seguir_na_faixa(planos, [cena], amostras, HD)
+    assert plano.trajeto and quadro.ampliacao(plano.zoom, HD, 1080, 1036) <= 2.51
+    for tempo, x in ((1, 0.25), (19, 0.55)):
+        visto = onde_aparece((x, 0.3, 0.05, 0.12), janelas(plano, tempo, HD, LEGENDA))
+        assert visto is not None and visto.fracao == pytest.approx(1)
+
+
+def test_na_faixa_sem_saber_quem_fala_aparecem_todos():
+    tres = [Rosto(f"P{i}", x, 0.2, 0.05, 0.12) for i, x in enumerate((0.17, 0.5, 0.82))]
+    (plano,) = mostrar_todos([Plano(0, 10, 0.5)], [Cena(0, 10, tres)], {}, HD)
+    assert all(na_tela(plano, r).fracao == pytest.approx(1) for r in tres)
+    juntos = [Rosto("P1", 0.4, 0.3, 0.1, 0.2), Rosto("P2", 0.6, 0.3, 0.1, 0.2)]
+    assert mostrar_todos([Plano(0, 10, 0.5)], [Cena(0, 10, juntos)], {}, HD) == [Plano(0, 10, 0.5)]  # já cabem na faixa
+
+
+# --- a legenda na emenda ---
+
+
+def test_legenda_da_dupla_fica_na_emenda_dela():
+    (dupla,) = quadros(Cena(0, 10, [ANA, BIA]))
+    antiga = Plano(10, 20, divisao=[{"x": 0.2, "y": 0.5, "zoom": 1.0}, {"x": 0.8, "y": 0.5, "zoom": 1.0}])
+    trechos = intervalos_na_saida([(0, 10, dupla), (10, 20, antiga)])
+    assert [(tuple(i), i.y) for i in trechos] == [((0, 10), quadro.ALTURA_DE_CIMA), ((10, 20), 960)]
+    evento = r"Dialogue: 0,0:00:0{}.00,0:00:0{}.00,Bloco,,0,0,0,,{{\an8\pos(540,1250)}}oi"
+    assert rf"\pos(540,{quadro.ALTURA_DE_CIMA})" in legenda_no_meio(evento.format(1, 2), trechos)
+
+
+# --- quem já usa: nada muda ---
+
+DE_SEMPRE = {
+    "aberto": (Plano(10, 20), "[t0]crop=1124:1080:398:0,split=2[v0a][v0b];[v0a]scale=-2:1920,crop=1080:1920,gblur=sigma=40"
+               "[v0f];[v0b]scale=1080:1036[v0c];[v0f][v0c]overlay=0:442,fps=30,setsar=1,format=yuv420p[v0]"),
+    "segue": (Plano(10, 20, 0.3, 0.4, 1.35, [[10, 0.3, 0.4], [12, 0.4, 0.4], [20, 0.4, 0.42]]),
+              "[t0]crop=832:800:'256+96*clip((t-0.000)/1.000,0,1)':'32+19*clip((t-1.000)/7.000,0,1)',split=2[v0a][v0b];"
+              "[v0a]scale=-2:1920,crop=1080:1920,gblur=sigma=40[v0f];[v0b]scale=1080:1036[v0c];"
+              "[v0f][v0c]overlay=0:442,fps=30,setsar=1,format=yuv420p[v0]"),
+}
+
+
+@pytest.mark.parametrize("caso", DE_SEMPRE)
+def test_sem_a_chave_o_filtro_e_o_mesmo_de_sempre(caso, monkeypatch):
+    monkeypatch.setattr(config, "atual", lambda: config.Config())
+    plano, esperado = DE_SEMPRE[caso]
+    assert _filtro_do_plano("t0", "v0", plano, 1920, 1080, 11, 19) == esperado
+
+
+def test_sem_a_chave_nem_o_video_em_pe_muda(monkeypatch):
+    monkeypatch.setattr(config, "atual", lambda: config.Config())
+    assert _filtro_do_plano("t0", "v0", Plano(10, 20), 720, 1280, 11, 19).startswith("[t0]crop=720:1280:0:0,split=2")
+    ligada = dataclasses.replace(config.Config(), enquadramento_achar_quem_fala=True)
+    monkeypatch.setattr(config, "atual", lambda: ligada)
+    assert "scale=1080:1036[" not in _filtro_do_plano("t0", "v0", Plano(10, 20), 720, 1280, 11, 19)
+
+
+def test_quadro_desconhecido_no_enquadramento_e_erro_claro():
+    with pytest.raises(ValueError, match="quadro 'torto' não existe"):
+        disposicao(Plano(0, 1, divisao=[{"quadro": "torto"}]))

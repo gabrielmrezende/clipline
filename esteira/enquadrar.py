@@ -70,11 +70,11 @@ def _mmss(segundos: float) -> str:
     return f"{total // 60:02d}:{total % 60:02d}"
 
 
-def _turnos_da_cena(cena: Cena, vozes: list[TrechoVoz]) -> list[TrechoVoz]:
+def _turnos_da_cena(cena: Cena, vozes: list[TrechoVoz], minimo: float) -> list[TrechoVoz]:
     turnos = []
     for trecho in vozes:
         inicio, fim = max(trecho.inicio, cena.inicio), min(trecho.fim, cena.fim)
-        if fim - inicio >= TURNO_MINIMO - _EPSILON:
+        if fim - inicio >= minimo - _EPSILON:
             turnos.append(TrechoVoz(inicio, fim, trecho.voz))
     return turnos
 
@@ -129,10 +129,10 @@ def _fundir_iguais(trechos: list[list]) -> list[list]:
     return fundidos
 
 
-def _juntar_curtos(trechos: list[list]) -> list[list]:
+def _juntar_curtos(trechos: list[list], minimo: float) -> list[list]:
     while len(trechos) > 1:
         curto = next(
-            (k for k, t in enumerate(trechos) if t[1] - t[0] < TRECHO_MINIMO - _EPSILON), None
+            (k for k, t in enumerate(trechos) if t[1] - t[0] < minimo - _EPSILON), None
         )
         if curto is None:
             break
@@ -165,13 +165,14 @@ def _enquadrar_voz(
 
 
 def enquadrar_cena(
-    cena: Cena, vozes: list[TrechoVoz], ligacao: dict[str, str], convidado: str | None = None
+    cena: Cena, vozes: list[TrechoVoz], ligacao: dict[str, str], convidado: str | None = None,
+    turno_minimo: float = TURNO_MINIMO, trecho_minimo: float = TRECHO_MINIMO,
 ) -> tuple[list[Plano], list[str]]:
     alertas: list[str] = []
     if not cena.rostos:
         alertas.append(f"{_mmss(0)} sem rosto")
-    turnos = _turnos_da_cena(cena, vozes)
-    trechos = _juntar_curtos(_rotular(cena, turnos, alertas))
+    turnos = _turnos_da_cena(cena, vozes, turno_minimo)
+    trechos = _juntar_curtos(_rotular(cena, turnos, alertas), trecho_minimo)
 
     planos: list[Plano] = []
     sem_pessoa: set[str] = set()

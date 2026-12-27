@@ -14,6 +14,7 @@ from dataclasses import replace
 from esteira.enquadrar import TRECHO_MINIMO, Cena, Rosto, TrechoVoz, nivel_zoom
 from esteira.modelos import Cue
 from esteira.planos import Plano
+from esteira.quadro import emenda
 
 TURNO_IGNORADO = 0.6  # s; "é", "uhum": fala mais curta que isso não conta como turno
 PAUSA_QUEBRA = 1.5  # s; a mesma voz depois de pausa menor é o mesmo turno; pausa maior quebra a sequência
@@ -24,8 +25,8 @@ DIVIDIDA_MINIMA = 4.0  # s; tela dividida mais curta que isso não entra
 SOLO_MINIMO = 3.0  # s; tela cheia mais curta que isso, entre divididas ou na borda da cena, vira dividida
 OLHOS_EM_CIMA = 0.36  # altura dos olhos na metade de cima (fração da metade)
 OLHOS_EMBAIXO = 0.42  # na metade de baixo, mais para baixo: a legenda fica na emenda
+POSICAO_LEGENDA = r"\an5\pos(540,960)"  # na emenda das duas metades (no quadro cheio, a emenda é outra: `Emenda.y`)
 LEGENDA_PICADA = 0.2  # s; pedaço de legenda mais curto que isso na troca de layout some
-POSICAO_LEGENDA = r"\an5\pos(540,960)"  # na emenda das duas metades
 _EPSILON = 1e-9
 
 
@@ -200,18 +201,29 @@ def dividir_planos(
 # Na montagem: a legenda dos trechos de tela dividida vai para a emenda das duas metades.
 
 
-def intervalos_na_saida(segmentos: list[tuple[float, float, Plano]]) -> list[tuple[float, float]]:
-    """Trechos de tela dividida no tempo do corte montado (os segmentos são emendados um atrás do outro)."""
-    intervalos: list[list[float]] = []
+class Emenda(tuple):
+    """(início, fim) de um trecho de duas metades no tempo do corte. `y`: a altura da emenda, onde fica a legenda."""
+
+    def __new__(cls, inicio: float, fim: float, y: int = 960):
+        novo = super().__new__(cls, (inicio, fim))
+        novo.y = y
+        return novo
+
+
+def intervalos_na_saida(segmentos: list[tuple[float, float, Plano]]) -> list[Emenda]:
+    """Trechos de duas metades no tempo do corte montado (os segmentos são emendados um atrás do outro)."""
+    intervalos: list[Emenda] = []
     tempo = 0.0
     for de, ate, plano in segmentos:
-        if plano.divisao:
-            if intervalos and abs(intervalos[-1][1] - tempo) < _EPSILON:
-                intervalos[-1][1] = tempo + ate - de
+        y = emenda(plano)
+        if y is not None:
+            anterior = intervalos[-1] if intervalos else None
+            if anterior is not None and anterior.y == y and abs(anterior[1] - tempo) < _EPSILON:
+                intervalos[-1] = Emenda(anterior[0], tempo + ate - de, y)
             else:
-                intervalos.append([tempo, tempo + ate - de])
+                intervalos.append(Emenda(tempo, tempo + ate - de, y))
         tempo += ate - de
-    return [(a, b) for a, b in intervalos]
+    return intervalos
 
 
 def partir_legenda(cues: list[Cue], intervalos: list[tuple[float, float]]) -> list[Cue]:
@@ -236,13 +248,15 @@ def _segundos_ass(texto: str) -> float:
 
 
 def legenda_no_meio(texto_ass: str, intervalos: list[tuple[float, float]]) -> str:
-    """Muda a posição dos eventos do .ass que caem num trecho de tela dividida para POSICAO_LEGENDA."""
+    """Muda a posição dos eventos do .ass que caem num trecho de duas metades para cima da emenda."""
     linhas = []
     for linha in texto_ass.split("\n"):
         if linha.startswith("Dialogue:"):
             campos = linha.split(",", 3)
             meio = (_segundos_ass(campos[1]) + _segundos_ass(campos[2])) / 2
-            if any(a <= meio < b for a, b in intervalos):
-                linha = re.sub(r"\\an\d\\pos\([^)]*\)", lambda _: POSICAO_LEGENDA, linha, count=1)
+            dentro = next((i for i in intervalos if i[0] <= meio < i[1]), None)
+            if dentro is not None:
+                posicao = POSICAO_LEGENDA.replace("960", str(getattr(dentro, "y", 960)))
+                linha = re.sub(r"\\an\d\\pos\([^)]*\)", lambda _: posicao, linha, count=1)
         linhas.append(linha)
     return "\n".join(linhas)

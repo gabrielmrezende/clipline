@@ -9,6 +9,7 @@ from esteira.dividida import intervalos_na_saida, legenda_no_meio, partir_legend
 from esteira.legenda import escrever_ass, ocultar_durante
 from esteira.midia import ErroMidia, executar_ffmpeg, pico_de_audio, sondar, versao_ffmpeg
 from esteira.planos import PROPORCAO_PAINEL, Plano, dividir_em_segmentos, paineis, recorte_no_tempo
+from esteira.quadro_filtros import filtro_do_quadro, so_no_quadro
 from esteira.receita import ImagemNoVideo, Musica, Receita, duracao_principal
 
 ZOOM_IMAGEM = 1.08
@@ -54,6 +55,9 @@ def filtro_dividido(
 
 
 def _filtro_do_plano(entrada: str, saida: str, plano: Plano, largura: int, altura: int, de: float, ate: float) -> str:
+    ajustes = config.atual()
+    if so_no_quadro(plano, largura, altura, ajustes.acha_quem_fala):
+        return filtro_do_quadro(entrada, saida, plano, largura, altura, de, ate, ajustes.legenda_altura)
     if plano.divisao:
         cima, baixo = (recorte_no_tempo(p, largura, altura, de, ate, PROPORCAO_PAINEL) for p in paineis(plano))
         return filtro_dividido(entrada, saida, cima, baixo)
