@@ -181,7 +181,7 @@ O que o `clipline fazer` pode fazer sem perguntar. Tudo desligado sem a seção;
 | Chave | Tipo | Padrão | O que faz |
 |---|---|---|---|
 | `canais` | lista | `[]` | IDs de canais do YouTube (`UC` + 22 caracteres) de onde pode baixar. Nome e arroba são recusados |
-| `fotos_livres` | sim/não | `false` | `true`: baixa sem pausa as fotos do Wikimedia (e da NASA, na busca conferida) com licença aceita |
+| `fotos_livres` | sim/não | `false` | `true`: baixa sem pausa as fotos do Wikimedia (e da NASA, na busca conferida) com licença aceita, e elas entram no vídeo com o crédito no post. O `init` pergunta isso uma vez para um canal novo |
 | `imagens_ia` | sim/não | `false` | `true`: gera imagem de IA sem aprovar cada prompt. Exige `teto_ia_usd` e `[ia] classificador = true` |
 | `teto_ia_usd` | número | `0` | Máximo por episódio, em dólares, contando as imagens que ele já tem |
 | `olhar` | sim/não | `true` | O agente olha cada corte pronto e tira a imagem que não combina com a fala. `false`: ninguém olha antes de você |

@@ -52,6 +52,8 @@ origem, tamanho e licença. Sem terminal ele não baixa: mostre a lista, peça o
 - Baixar e instalar programa pede o sim da pessoa. `-Sim` e `--sim` são para depois dele.
 - Nunca peça, leia ou digite chave, senha ou token.
 - `esteira init` cria o `clipline.toml` de um canal novo. Com um já existente, quem muda é o dono.
+- Canal novo: pergunte uma vez se as fotos de licença livre podem entrar nos cortes sozinhas, com o crédito no post. Com o
+  sim, mostre `fotos_livres = true`, em `[automatico]`, para a pessoa pôr no `clipline.toml`. Nunca escreva por ela.
 
 Terminou quando o `esteira doctor --so-faltas` não mostra nada. Diga em uma frase o que ficou opcional e siga para o que a
 pessoa pediu.

@@ -25,7 +25,8 @@ O script:
    ou mais novo; sem ele, oferece instalar (winget ou Homebrew) ou segue sem o painel;
 3. cria o `.venv` e instala o pacote com os extras `painel` e `entrada` (o `baixar` por link);
 4. cria `1 - Programas/`, `2 - Cortes/`, `3 - Identidade/` e `Contexto/` ao lado do repositório se faltarem, com o
-   `esteira init --sem-perguntas`, que também grava um `clipline.toml` para o canal novo. Com um `clipline.toml` ou a
+   `esteira init --sem-perguntas`, que também grava um `clipline.toml` para o canal novo. Antes, pergunta uma vez se as
+   fotos de licença livre podem entrar nos cortes sozinhas (com `-Sim` ou sem ninguém no terminal, fica não). Com um `clipline.toml` ou a
    variável `CLIPLINE_RAIZ`, as pastas são as da configuração e o script não mexe nelas; com as pastas já no lugar e sem
    `clipline.toml`, também não (nenhum `clipline.toml` aparece onde hoje não há);
 5. roda o `esteira preparar`, que baixa o resto (veja abaixo);

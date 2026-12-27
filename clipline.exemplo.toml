@@ -95,7 +95,7 @@ tela_dividida = false              # true: diálogo rápido entre duas pessoas n
 
 [automatico]                       # o que `clipline fazer` pode fazer sem perguntar; ver docs/automatico.md
 canais = []                        # IDs dos seus canais no YouTube (UC...): baixa os vídeos deles sem perguntar
-fotos_livres = false               # true: baixa as fotos do Wikimedia com licença aceita
+fotos_livres = false               # true: as fotos de licença livre entram no vídeo sozinhas, com o crédito no post
 imagens_ia = false                 # true: gera imagem de IA sem você ler cada prompt (exige o teto e o classificador)
 teto_ia_usd = 0                    # máximo gasto com imagem de IA por episódio, em dólares
 olhar = true                       # o agente olha cada corte pronto e tira a imagem que não combina com a fala

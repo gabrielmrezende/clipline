@@ -259,6 +259,14 @@ else
   ARGS=(init "$RAIZ" --sem-perguntas)
   [ -z "$CANAL" ] || ARGS+=(--canal "$CANAL")
   [ -z "$IDIOMA" ] || ARGS+=(--idioma "$IDIOMA")
+  # Quem libera as fotos é o dono: com --sim ou sem ninguém no terminal, elas ficam esperando o ok dele.
+  if [ "$SIM" = 0 ] && [ -t 0 ] && [ -t 1 ]; then
+    echo "Fotos: a esteira ilustra a fala com fotos do Wikimedia Commons e da NASA. São grátis e de licença livre, que deixa usar"
+    echo "em vídeo, também com anúncio, desde que o autor receba o crédito. O crédito vai sozinho no texto do post."
+    RESPOSTA=""
+    read -r -p "Posso pôr essas fotos nos seus cortes sem perguntar a cada vez? [s/N] " RESPOSTA || true
+    case "$RESPOSTA" in [sS] | [sS][iI][mM] | [yY] | [yY][eE][sS]) ARGS+=(--fotos-livres --confirmar) ;; esac
+  fi
   SAIDA="$("$VENV_PY" -m esteira "${ARGS[@]}" 2>&1)" || erro "falhou o esteira init: $SAIDA"
   echo "1 - Programas, 2 - Cortes, 3 - Identidade e Contexto prontas em $RAIZ. As escolhas do canal ficam em clipline.toml."
 fi
