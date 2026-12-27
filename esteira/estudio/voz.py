@@ -208,6 +208,12 @@ def comando_de_baixar() -> str:
     return f"{comando()}.estudio.voz baixar"  # python -m esteira.estudio.voz baixar
 
 
+def _calma(dito: str) -> float:
+    """O modelo atropela a frase curta e engole o fim ("Empieza hoy" saía "Empieza"). Até 20 letras, um quarto mais
+    devagar; de 40 em diante, o ritmo normal."""
+    return min(1.0, 0.75 + 0.25 * max(0, len(dito) - 20) / 20)
+
+
 def criar_sintetizador(voz: str | Voz, velocidade: float = 1.0) -> Sintetizar:
     """Abre o modelo. Quem chama solta a memória (uns 300 MB) ao largar o que recebeu."""
     voz = achar(voz)
@@ -228,7 +234,7 @@ def criar_sintetizador(voz: str | Voz, velocidade: float = 1.0) -> Sintetizar:
 
     def sintetizar(dito: str) -> tuple[np.ndarray, int]:
         pedido = s.GenerationConfig()
-        pedido.sid, pedido.num_steps, pedido.speed = voz.numero, PASSOS, RITMO * velocidade
+        pedido.sid, pedido.num_steps, pedido.speed = voz.numero, PASSOS, RITMO * velocidade * _calma(dito)
         # O dicionário inteiro de uma vez: `extra["lang"] = ...` muda uma cópia, e o modelo lê tudo com sotaque inglês.
         pedido.extra = {"lang": voz.idioma, "seed": str(SEMENTE)}
         som = modelo.generate(dito, pedido)
