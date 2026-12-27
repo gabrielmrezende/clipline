@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Cor, Deslizante, Escolha, Escrita, Icone, SimNao } from "./campos";
+import { doServidor } from "./frases";
 import { Achado, caixaDe, campo, espaco, fimDe, presoNaTrilha, tempo, nomeDaTrilha } from "./linha";
 import { textosDoEstudio } from "./textos";
 import type { Campos, Decisao, Linha, Opcoes } from "./tipos";
@@ -53,7 +54,7 @@ export function Motivo({ decisao }: { decisao: Decisao }) {
   const semMotivo = decisao.quem === "pessoa" && decisao.motivo === "mudado por você";
   return (
     <div className="motivo">
-      <p>{semMotivo ? `${t.suas}.` : maiuscula(decisao.motivo)}</p>
+      <p>{semMotivo ? `${t.suas}.` : maiuscula(doServidor(decisao.motivo))}</p>
       {decisao.origem?.trecho ? <blockquote>{decisao.origem.trecho}</blockquote> : null}
     </div>
   );

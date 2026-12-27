@@ -2,6 +2,7 @@ import "./fita.css";
 import { KeyboardEvent, PointerEvent as Ponteiro, RefObject, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { BotoesDaTrilha } from "./BotoesDaTrilha";
 import { Icone } from "./campos";
+import { doServidor } from "./frases";
 import {
   Achado, achar, campo, doControle, encostar, escalaInteira, esticar, fimDe, mover, naOrdemDaTela, nomeDaTrilha, noQuadro, paraControle,
   podeDividir, pontas, presoNaTrilha, regua, rolagemDepoisDoZoom, tempo, tirar,
@@ -21,7 +22,7 @@ export function nomeDoItem(trilha: Trilha, item: ItemCru): string {
   const trecho = (item.prova as { trecho?: string } | undefined)?.trecho;
   if (trecho) return trecho;
   // O motivo diz mais que o nome do arquivo: "mostra quanto falta", e não "cor".
-  if (typeof item.motivo === "string" && item.motivo) return item.motivo;
+  if (typeof item.motivo === "string" && item.motivo) return doServidor(item.motivo);
   const arquivo = campo<string>(trilha.tipo, item, "arquivo");
   if (arquivo) return arquivo.replace(/^.*\//, "").replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
   return trilha.tipo === "som" ? t.som : t.cor;

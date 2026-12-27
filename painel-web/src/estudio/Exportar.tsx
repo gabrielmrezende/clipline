@@ -6,6 +6,7 @@ import * as api from "./api";
 import { Andamento } from "./Andamento";
 import { Escolha } from "./campos";
 import { Creditos } from "./Escolhas";
+import { doServidor } from "./frases";
 import { proporcao } from "./MeusVideos";
 import { textosDoEstudio } from "./textos";
 import { andando, Estado } from "./useProjeto";
@@ -72,7 +73,7 @@ export function Exportar({ estado, aoAjustar, aoAproveitar }: Props) {
               <h3>{t.exportar.problemas}</h3>
               <ul>
                 {erros.map((e) => (
-                  <li key={e.mensagem}>{e.mensagem}</li>
+                  <li key={e.mensagem}>{doServidor(e.mensagem)}</li>
                 ))}
               </ul>
               <button type="button" onClick={aoAjustar}>
@@ -86,7 +87,7 @@ export function Exportar({ estado, aoAjustar, aoAproveitar }: Props) {
                 <ul className="achados">
                   {pronto.achados.map((a) => (
                     <li key={a.mensagem} data-nivel={a.nivel}>
-                      {a.mensagem}
+                      {doServidor(a.mensagem)}
                       {video && typeof a.segundo === "number" ? (
                         <button type="button" className="ligacao" onClick={() => ver(a.segundo!)}>
                           {t.exportar.verEm(relogio(a.segundo))}

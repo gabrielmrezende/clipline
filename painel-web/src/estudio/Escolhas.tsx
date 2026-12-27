@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { copiarTexto } from "../copiar";
 import { Motivo } from "./CamposDoItem";
+import { doServidor } from "./frases";
 import { tempo } from "./linha";
 import { textosDoEstudio } from "./textos";
 import type { Projeto } from "./tipos";
@@ -36,7 +37,7 @@ export function Escolhas({ projeto, agente, aoIr }: Props) {
           <h3>{t.escolhas.avisos}</h3>
           <ul>
             {avisos.map((a) => (
-              <li key={a}>{a}</li>
+              <li key={a}>{doServidor(a)}</li>
             ))}
           </ul>
         </section>
@@ -46,7 +47,7 @@ export function Escolhas({ projeto, agente, aoIr }: Props) {
           <h3>{t.escolhas.perdidas}</h3>
           <ul>
             {perdidas.map((p) => (
-              <li key={p}>{p}</li>
+              <li key={p}>{doServidor(p)}</li>
             ))}
           </ul>
         </section>
@@ -55,7 +56,7 @@ export function Escolhas({ projeto, agente, aoIr }: Props) {
       <ol className="decisoes">
         {vistas.map((d) => (
           <li key={d.id}>
-            <button type="button" onClick={() => aoIr(d.id)} aria-label={`${t.escolhas.ir(tempo(d.de, t.geral.virgula))}: ${d.motivo}`}>
+            <button type="button" onClick={() => aoIr(d.id)} aria-label={`${t.escolhas.ir(tempo(d.de, t.geral.virgula))}: ${doServidor(d.motivo)}`}>
               <span className="decisao-tempo">{tempo(d.de, t.geral.virgula)}</span>
               <span className="decisao-tipo">{t.fita.trilhas[d.tipo] ?? d.tipo}</span>
               <Motivo decisao={d} />
