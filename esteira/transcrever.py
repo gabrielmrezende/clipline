@@ -3,12 +3,13 @@ import json
 import os
 import re
 import sys
+import sysconfig
 from collections.abc import Callable
 from dataclasses import asdict, replace
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from esteira import fala
+from esteira import fala, pesos
 from esteira.modelos import Palavra
 
 MODOS = [
@@ -91,8 +92,22 @@ def carregar_glossario(caminho: Path) -> list[str]:
     return [n for n in nomes if n not in NOMES_DE_EXEMPLO]
 
 
+def _carregar_libs_nvidia_no_linux(raiz: Path) -> None:
+    """No Linux, o que o pip instala também fica fora do caminho de busca. Já carregada, a biblioteca é achada pelo nome."""
+    import ctypes
+
+    for arquivo in ("cublas/lib/libcublasLt.so.12", "cublas/lib/libcublas.so.12", "cudnn/lib/libcudnn.so.9"):
+        try:
+            ctypes.CDLL(str(raiz / "nvidia" / arquivo), mode=ctypes.RTLD_GLOBAL)
+        except OSError:  # não instalada pelo pip: vale a do sistema, se houver
+            continue
+
+
 def _registrar_dlls_nvidia() -> None:
-    """Só no Windows: lá as DLLs do CUDA instaladas pelo pip não entram sozinhas no caminho de busca."""
+    """As bibliotecas do CUDA instaladas pelo pip (extra "gpu") não entram sozinhas no caminho de busca."""
+    if sys.platform.startswith("linux"):
+        _carregar_libs_nvidia_no_linux(Path(sysconfig.get_path("purelib")))
+        return
     if not hasattr(os, "add_dll_directory"):
         return
     raiz = Path(sys.prefix) / "Lib" / "site-packages"
@@ -156,7 +171,8 @@ def criar_whisper(modo: tuple[str, str, str]):
     from faster_whisper import BatchedInferencePipeline, WhisperModel
 
     nome, dispositivo, calculo = modo
-    return BatchedInferencePipeline(WhisperModel(nome, device=dispositivo, compute_type=calculo))
+    return BatchedInferencePipeline(WhisperModel(
+        pesos.garantir(nome, pesos.progresso_na_transcricao(nome)), device=dispositivo, compute_type=calculo))
 
 
 def _tempo(segundos: float) -> str:
@@ -236,8 +252,8 @@ def transcrever(
             cpu = next((i for i in range(indice + 1, len(modos)) if modos[i][1] == "cpu"), None)
             if modo[1] == "cuda" and cpu is not None and any(m in mensagem for m in FALTA_DE_BIBLIOTECA):
                 print(f"Aviso: a GPU não pôde ser usada ({str(erro).strip()[:120]}). Seguindo na CPU, bem mais "
-                      "lenta; para usar a GPU, instale as bibliotecas do CUDA 12 (nvidia-cublas-cu12 e "
-                      "nvidia-cudnn-cu12).", file=sys.stderr)
+                      "lenta; para usar a GPU, instale as bibliotecas do CUDA 12 com clipline preparar (ou "
+                      "pip install -e \".[gpu]\").", file=sys.stderr)
                 indice = cpu
                 continue
             if not _falta_memoria(erro) or indice == len(modos) - 1:

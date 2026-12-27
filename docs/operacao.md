@@ -15,7 +15,7 @@ Comandos que ajudam em qualquer etapa:
 - `esteira trecho "<pasta do episódio>" --de S --ate S`: palavras, tempos e quem fala de um intervalo
   (no lugar de abrir o `palavras.json` inteiro).
 - `esteira validar "<pasta do episódio>" --json`: confere todos os arquivos que você grava.
-- `esteira doctor`: confere o ambiente.
+- `esteira doctor`: confere o ambiente. `esteira preparar`, sem pasta, lista e baixa o que falta, com o sim do dono.
 Nunca alterar pastas de episódios (`1 - Programas/`). A saída vai para
 `2 - Cortes/<Quadro NN - Convidado>/`.
 

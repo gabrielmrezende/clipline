@@ -157,9 +157,9 @@ def _criar_ydl(opcoes: dict):
     try:
         from yt_dlp import YoutubeDL
     except ImportError:
-        raise ErroEntrada(
-            'baixar precisa do yt-dlp: rode .venv\\Scripts\\python.exe -m pip install -e ".[entrada]"'
-        ) from None
+        from esteira.preparar import comando
+
+        raise ErroEntrada(f"falta o yt-dlp, que pega o vídeo pelo link. Para baixar, rode: {comando('preparar')}") from None
     return YoutubeDL(opcoes)
 
 

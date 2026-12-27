@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from esteira import agente, canal, caminhos, config, contrato, diagnostico, entrada, falantes
+from esteira import agente, canal, caminhos, config, contrato, diagnostico, entrada, falantes, preparar
 
 from esteira.caminhos import CONTEXTO, CORTES, MUSICAS, EscritaProibida, garantir_escrita
 from esteira.cartao import gerar_cartao
@@ -21,7 +21,8 @@ from esteira.imagens_ia.provedor import ErroImagem
 from esteira.midia import ErroMidia
 from esteira.montar import montar_episodio
 from esteira.musica import (
-    atualizar_musica, baixar_catalogo, baixar_musicas, baixar_url, escrever_proposta, ler_catalogo, propor,
+    atualizar_musica, baixar_catalogo, baixar_musicas, baixar_url, escrever_proposta, ler_catalogo, motivo_sem_musica,
+    propor,
 )
 from esteira.painel.acesso import CofreKeyring, gerar_codigo
 from esteira.pedidos import pessoas_do_glossario
@@ -177,12 +178,18 @@ def _aprendizado(args) -> int:
 
 def _doctor(args) -> int:
     itens = diagnostico.doctor()
+    if args.so_faltas:
+        itens = [i for i in itens if i.estado == "falta"]
+        if not itens and not args.json:
+            print("Nada falta para fazer cortes.")
     if args.json:
         print(json.dumps([i.como_dict() for i in itens], ensure_ascii=False, indent=2))
     else:
         simbolo = {"ok": "ok   ", "aviso": "aviso", "falta": "FALTA"}
         for i in itens:
             print(f"{simbolo[i.estado]}  {i.nome}: {i.detalhe}")
+        if any(diagnostico.COM_O_PREPARAR in i.detalhe for i in itens):
+            print(f"\nPara baixar o que falta de uma vez, rode: {preparar.comando('preparar')}")
     return 1 if any(i.estado == "falta" for i in itens) else 0
 
 
@@ -193,6 +200,13 @@ def _imprimir(resultados: dict[int, str]) -> int:
 
 
 def _preparar(args) -> int:
+    """Com uma pasta de episódio, prepara os cortes; sem ela, prepara o computador."""
+    if args.pasta is None and args.faltas:
+        falta = preparar.o_que_falta()
+        print(falta or "Nada falta baixar.")
+        return 1 if falta else 0
+    if args.pasta is None:
+        return preparar.executar(args.sim, args.essencial)
     pasta = garantir_escrita(Path(args.pasta))
     numeros = set(args.numero) if args.numero else None
     return _imprimir(preparar_episodio(pasta, numeros, args.forcar))
@@ -201,7 +215,7 @@ def _preparar(args) -> int:
 def _montar(args) -> int:
     pasta = garantir_escrita(Path(args.pasta))
     numeros = set(args.numero) if args.numero else None
-    return _imprimir(montar_episodio(pasta, numeros, args.forcar, sem_imagens=args.sem_imagens))
+    return _imprimir(montar_episodio(pasta, numeros, args.forcar, sem_imagens=args.sem_imagens, aceita_sem_musica=True))
 
 
 def _imagens_conectar(provedor: str) -> int:
@@ -268,7 +282,7 @@ def _musica(args) -> int:
             falhas += 1
             print(f"{corte.numero:02d}: erro: {erro}")
             continue
-        print(f"{corte.numero:02d}: {titulo or f'sem música para o clima {corte.clima}'}")
+        print(f"{corte.numero:02d}: {titulo or motivo_sem_musica(corte.clima, MUSICAS)}")
     return 1 if falhas else 0
 
 
@@ -695,12 +709,17 @@ def criar_parser() -> argparse.ArgumentParser:
 
     c = comandos.add_parser("doctor", help="confere ffmpeg, GPU, modelos, chaves, pastas e build do painel")
     c.add_argument("--json", action="store_true")
+    c.add_argument("--so-faltas", action="store_true", help="só o que impede de fazer cortes, sem avisos nem opcionais")
     c.set_defaults(funcao=_doctor)
 
-    c = comandos.add_parser("preparar")
-    c.add_argument("pasta")
+    c = comandos.add_parser("preparar", help="sem pasta: baixa o que falta no computador; com a pasta de um episódio: "
+                            "enquadra, tira as pausas e legenda os cortes")
+    c.add_argument("pasta", nargs="?", help="pasta do episódio (sem ela, prepara o computador)")
     c.add_argument("--numero", type=int, action="append")
     c.add_argument("--forcar", action="store_true")
+    c.add_argument("--sim", action="store_true", help="computador: baixa sem perguntar")
+    c.add_argument("--essencial", action="store_true", help="computador: sem as músicas e sem as bibliotecas da placa")
+    c.add_argument("--faltas", action="store_true", help="computador: só diz, numa frase, o que ainda falta baixar")
     c.set_defaults(funcao=_preparar)
 
     c = comandos.add_parser("imagens")
@@ -810,9 +829,11 @@ def criar_parser() -> argparse.ArgumentParser:
 
 
 def principal(argv: list[str] | None = None) -> int:
-    sys.stdout.reconfigure(encoding="utf-8")
+    for saida in (sys.stdout, sys.stderr):  # os erros também: quem lê é um agente, o painel ou o instalador
+        saida.reconfigure(encoding="utf-8")
     args = criar_parser().parse_args(argv)
-    erro_config = None if args.funcao in (_doctor, canal.executar) else _erro_de_configuracao()
+    do_computador = args.funcao in (_doctor, canal.executar) or (args.funcao is _preparar and args.pasta is None)
+    erro_config = None if do_computador else _erro_de_configuracao()
     if erro_config:  # doctor mostra o erro; init cria as pastas mesmo assim
         print(f"Erro: {erro_config}. Corrija o clipline.toml (clipline doctor mostra o que está em uso).",
               file=sys.stderr)

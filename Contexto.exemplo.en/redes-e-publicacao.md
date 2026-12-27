@@ -7,5 +7,5 @@
 - 1 or 2 clips a day.
 
 ## Hashtags
-- Always: #ChannelName
+- Always: the channel name as one word.
 - Up to 5 per text on TikTok, up to 10 on Instagram.

@@ -233,10 +233,18 @@ def escolher_musica(
     return min(livres, key=lambda f: (f.duracao < duracao, ultimo_uso.get(f.arquivo, -1)), default=None)
 
 
+def motivo_sem_musica(clima: str, pasta_musicas: Path = MUSICAS) -> str:
+    """O alerta do corte que ficou sem faixa: o catálogo não tem o clima, ou tem e os .mp3 não foram baixados."""
+    if any(f.clima == clima for f in ler_catalogo(pasta_musicas)):
+        return f"sem música: as faixas do clima {clima} não estão neste computador (rode clipline preparar)"
+    return f"sem música para o clima {clima}"
+
+
 def atualizar_musica(pasta_corte: Path, corte: Corte, chave: str, pasta_musicas: Path = MUSICAS) -> str | None:
     receita = ler_receita(pasta_corte)
     uso = ler_uso(pasta_musicas)
-    faixa = escolher_musica(corte.clima, ler_catalogo(pasta_musicas), uso, duracao_principal(receita), chave)
+    no_disco = [f for f in ler_catalogo(pasta_musicas) if (pasta_musicas / f.arquivo).is_file()]
+    faixa = escolher_musica(corte.clima, no_disco, uso, duracao_principal(receita), chave)
     receita.musica = Musica(str(pasta_musicas / faixa.arquivo), VOLUME_PADRAO, faixa.titulo, faixa.credito) if faixa else None
     gravar_receita(pasta_corte, receita)
     if faixa:

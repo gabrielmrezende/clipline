@@ -1,4 +1,8 @@
 import json
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -79,6 +83,8 @@ def test_cli_musica(tmp_path, monkeypatch, capsys):
     pasta, _ = preparar_episodio_teste(tmp_path, [BOM, {**OUTRO, "clima": "tenso"}, novo])
     preparar_teste(pasta, {1, 2})
     gravar_catalogo(tmp_path / "musicas", [Faixa("Alegre", "leve", 200.0, "leve/Alegre.mp3", credito("Alegre"))])
+    (tmp_path / "musicas" / "leve").mkdir()
+    (tmp_path / "musicas" / "leve" / "Alegre.mp3").write_bytes(b"")
     assert cli.principal(["musica", str(pasta)]) == 1
     saida = capsys.readouterr().out
     assert "01: Alegre" in saida
@@ -223,11 +229,19 @@ def test_cli_montar_sem_imagens_repassa(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cli, "garantir_escrita", lambda caminho: caminho)
     chamadas = []
 
-    def falso(pasta, numeros, forcar, sem_imagens=False):
+    def falso(pasta, numeros, forcar, sem_imagens=False, aceita_sem_musica=False):
         chamadas.append((numeros, forcar, sem_imagens))
+        assert aceita_sem_musica
         return {1: "ok"}
 
     monkeypatch.setattr(cli, "montar_episodio", falso)
     assert cli.principal(["montar", str(tmp_path), "--numero", "1", "--forcar", "--sem-imagens"]) == 0
     assert cli.principal(["montar", str(tmp_path)]) == 0
     assert chamadas == [({1}, True, True), (None, False, False)]
+
+
+def test_erro_sai_com_acento_certo_quando_nao_ha_terminal(tmp_path):
+    ambiente = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
+    r = subprocess.run([sys.executable, "-m", "esteira", "montar", str(tmp_path / "não é daqui")], capture_output=True,
+                       env=ambiente, cwd=Path(cli.__file__).parents[1])
+    assert r.returncode == 1 and "não é daqui" in r.stderr.decode("utf-8")

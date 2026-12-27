@@ -13,7 +13,7 @@ from esteira.legenda import corrigir_palavras, escrever_srt, montar_cues
 from esteira.limpeza import TemSom, planejar_limpeza, remapear, tem_som_pelos_silencios
 from esteira.midia import ErroMidia, silencios, versao_ffmpeg
 from esteira.modelos import Corte, Edicao, Palavra
-from esteira.musica import atualizar_musica
+from esteira.musica import atualizar_musica, motivo_sem_musica
 from esteira.planos import ler_planos
 from esteira.receita import NOME_ARQUIVO, Receita, gravar_receita, ler_receita
 from esteira.transcrever import carregar_glossario, ler_palavras
@@ -202,7 +202,7 @@ def preparar_episodio(
                 alertas.append(SEM_ENQUADRAMENTO)
             try:
                 if atualizar_musica(pasta_de_trabalho(destino), corte, f"{pasta.name}/{destino.name}", pasta_musicas) is None:
-                    alertas.append(f"sem música para o clima {corte.clima}")
+                    alertas.append(motivo_sem_musica(corte.clima, pasta_musicas))
             except (OSError, ValueError, KeyError, TypeError) as erro:
                 alertas.append(f"música: erro {erro}")
             resultado = f"ok com alertas: {'; '.join(alertas)}" if alertas else "ok"

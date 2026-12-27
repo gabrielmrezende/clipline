@@ -13,34 +13,45 @@ O clipline fica **dentro da pasta do canal**: as pastas `1 - Programas`, `2 - Co
 git clone https://github.com/gabrielmrezende/clipline "<pasta do canal>\Automacao"
 ```
 
-Depois, dentro de `Automacao`:
+**Antes de rodar, uma mensagem só, com as duas perguntas:**
+
+1. Qual idioma se fala nos vídeos? (`pt`, `en`, `es`...)
+2. Posso baixar o que falta e pôr um atalho na área de trabalho? Diga o que vem: Python e pacotes, ffmpeg, modelos de
+   rosto (39 MB), modelo de transcrição (3,1 GB com placa NVIDIA, 1,5 GB sem), bibliotecas da placa (1,3 GB, só com
+   NVIDIA) e 40 músicas livres (320 MB). Tudo de endereço oficial.
+
+Com o sim, dentro de `Automacao`, em segundo plano (leva de 5 a 30 minutos, conforme a internet):
 
 | Sistema | Comando |
 |---|---|
-| Windows | `powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1` |
-| Linux e macOS | `scripts/instalar.sh` |
+| Windows | `powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1 -Sim -Idioma pt` |
+| macOS e Linux | `bash scripts/instalar.sh --sim --idioma pt` |
 
-O script cria o `.venv`, o painel e as pastas, e termina com o `doctor`. Rodar de novo não estraga nada.
+Sem o sim, rode sem `-Sim`: ele instala os pacotes e mostra a lista do resto, sem baixar. No fim, diga à pessoa a linha
+"Próximo passo" que o instalador escreveu. Caiu no meio? Rode o mesmo comando: continua de onde parou.
 
 ## Consertar
 
-Rode `esteira doctor` e resolva **só o que ele apontar**, de cima para baixo. Rode de novo até ficar limpo.
+`esteira doctor --so-faltas` diz só o que impede de trabalhar. `esteira preparar` lista tudo o que falta baixar, com
+origem, tamanho e licença. Sem terminal ele não baixa: mostre a lista, peça o sim e rode `esteira preparar --sim`.
 
 | Falta | Conserto |
 |---|---|
-| ffmpeg | Windows: `winget install Gyan.FFmpeg`. macOS: `brew install ffmpeg`. Linux: pacote `ffmpeg` da distribuição |
-| Python 3.12 ou 3.13 | Windows: `winget install Python.Python.3.13` |
-| Modelos de rosto | `modelos/LEIA.md`: diga nome, origem e tamanho (38 MB) e peça o sim antes de baixar |
-| GPU não reconhecida | Tudo funciona na CPU, só mais devagar. Não pare por isso |
-| Músicas | `esteira musicas baixar` traz a biblioteca livre (CC BY 4.0) |
+| ffmpeg, legenda (libass), modelos, yt-dlp, músicas, placa NVIDIA | `esteira preparar` |
+| ffmpeg no macOS | O `preparar` usa o Homebrew e a fórmula `ffmpeg-full`: a `ffmpeg` vem sem legenda. Sem o Homebrew, a pessoa instala pelo brew.sh |
+| ffmpeg no Linux | O `sudo` pede a senha: mostre o comando e a pessoa roda no terminal dela |
+| Python 3.12 ou 3.13 | O instalador traz um só para o clipline, em `bin/`. O do computador não muda |
+| Painel sem build | Rode o instalador de novo. Sem Node.js 22.12, use o zip de uma versão, que já traz o painel |
+| Placa NVIDIA não reconhecida | Tudo funciona no processador, só mais devagar. Não pare por isso |
+| Pouco disco ou internet curta | `esteira preparar --essencial` deixa de fora as músicas e as bibliotecas da placa |
 | Token do pyannote | Opcional, separa quem fala. A pessoa cria a conta e põe em `HF_TOKEN`; você nunca vê o valor |
 | Travas do agente diferentes | Só a pessoa atualiza: mostre o comando de `travas/LEIA.md` |
 
 ## Limites
 
-- Diga antes o que vai instalar e quanto baixa. O modelo de transcrição tem cerca de 3 GB na GPU e 1,5 GB na CPU, só na
-  primeira vez.
+- Baixar e instalar programa pede o sim da pessoa. `-Sim` e `--sim` são para depois dele.
 - Nunca peça, leia ou digite chave, senha ou token.
 - `esteira init` cria o `clipline.toml` de um canal novo. Com um já existente, quem muda é o dono.
 
-Terminou quando o `doctor` não mostra falha. Diga em uma frase o que ficou opcional e siga para o que a pessoa pediu.
+Terminou quando o `esteira doctor --so-faltas` não mostra nada. Diga em uma frase o que ficou opcional e siga para o que a
+pessoa pediu.

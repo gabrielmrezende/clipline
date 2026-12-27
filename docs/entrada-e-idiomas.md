@@ -58,7 +58,8 @@ transcrição publicada foi editada por alguém (sem repetições e muletas), po
 .venv\Scripts\python.exe -m esteira vozes "<video>" "<pasta do episódio>" --dispositivo cpu
 ```
 
-O `doctor` já mostra a GPU como aviso, não como falta.
+O `doctor` já mostra a GPU como aviso, não como falta. Com uma placa NVIDIA sem as bibliotecas do CUDA (extra `gpu`), ele
+diz como instalar: `clipline preparar`.
 
 ## Idioma do canal
 
@@ -105,7 +106,7 @@ Conferido e ajustado:
 
 ## Entrada por link
 
-Precisa do extra opcional: `.venv\Scripts\python.exe -m pip install -e ".[entrada]"` (instala o yt-dlp).
+Precisa do yt-dlp (extra `entrada`), que o instalador já põe. Se faltar: `.venv\Scripts\python.exe -m esteira preparar`.
 
 ```bash
 .venv\Scripts\python.exe -m esteira baixar "https://www.youtube.com/watch?v=..."              # só mostra o resumo

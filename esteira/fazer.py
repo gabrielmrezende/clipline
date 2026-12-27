@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from esteira import autoria, caminhos, config, diagnostico, entrada, fala, julgamento, motor as motores
+from esteira import autoria, caminhos, config, diagnostico, entrada, fala, julgamento, motor as motores, preparar
 from esteira.agente import ErroAgente
 from esteira.conferencia import Relatorio
 from esteira.consertos import conferir_e_consertar
@@ -83,9 +83,25 @@ class Resultado:
 # --- o que toca em rede, modelo e ffmpeg (os testes trocam por falsos) ------------------------------------------
 
 
-def _faltas() -> list[str]:
+def _o_que_impede() -> list[str]:
     essenciais = ("ffmpeg", "ffprobe", "faster-whisper", "modelos/", "pasta de contexto", "clipline.toml")
     return [f"{i.nome}: {i.detalhe}" for i in diagnostico.doctor() if i.estado == "falta" and i.nome.startswith(essenciais)]
+
+
+def _faltas() -> list[str]:
+    """O que impede qualquer episódio. Num terminal, oferece baixar ali mesmo antes de desistir."""
+    faltas = _o_que_impede()
+    if any(diagnostico.COM_O_PREPARAR in f for f in faltas) and preparar.oferecer():
+        faltas = _o_que_impede()
+    return faltas
+
+
+def _exigir_espaco(alvo: str, deps: "Dependencias") -> None:
+    """O disco aguenta? Só olha: descobrir no meio da transcrição ou da montagem custa horas."""
+    baixa = e_link(alvo) and entrada.ja_baixado(alvo.strip(), deps.pasta_entrada) is None
+    transcrito = (Path(alvo) / "transcricao" / "palavras.json").is_file() if not e_link(alvo) else False
+    if problema := preparar.falta_espaco_para(deps.pasta_entrada if baixa else deps.pasta_cortes, baixa, not transcrito):
+        raise Parado(problema)
 
 
 def _criar(video: Path, quadro: str, numero: int, convidado: str) -> Path:
@@ -125,7 +141,7 @@ def _preparar(pasta: Path, numero: int) -> str:
 def _montar(pasta: Path, numero: int) -> str:
     from esteira.montar import montar_episodio
 
-    return montar_episodio(pasta, {numero}).get(numero, "erro: corte não montado")
+    return montar_episodio(pasta, {numero}, aceita_sem_musica=True).get(numero, "erro: corte não montado")
 
 
 def _refazer_video(pasta: Path, numero: int) -> str:
@@ -135,7 +151,14 @@ def _refazer_video(pasta: Path, numero: int) -> str:
     return montar_episodio(pasta, {numero}, forcar=True).get(numero, "erro: corte não montado")
 
 
-def _remontar(pasta: Path, numero: int, montar: Callable[[Path, int], str] = _refazer_video) -> str:
+def _montar_por_cima(pasta: Path, numero: int) -> str:
+    """Como `_refazer_video`, mas sem trocar a música: se o arquivo dela sumiu, o corte sai sem."""
+    from esteira.montar import montar_episodio
+
+    return montar_episodio(pasta, {numero}, forcar=True, aceita_sem_musica=True).get(numero, "erro: corte não montado")
+
+
+def _remontar(pasta: Path, numero: int, montar: Callable[[Path, int], str] = _montar_por_cima) -> str:
     """Monta de novo, com o corte de antes guardado até dar certo."""
     from esteira.painel.troca_musica import remontar
 
@@ -317,11 +340,12 @@ def e_link(alvo: str) -> bool:
 
 def _sem_autorizacao(origem: entrada.Origem) -> str:
     linhas = [f"O vídeo é de um canal que você ainda não liberou: {origem.canal or 'canal desconhecido'}.",
-              entrada.AVISO_DIREITOS]
+              entrada.AVISO_DIREITOS,
+              "Se o canal é seu, ou se você tem autorização, faça pelo painel: cole o link e clique em \"Sim, fazer os "
+              f"cortes\". Para abrir o painel, rode: {preparar.comando('painel')}"]
     if origem.site.casefold() == "youtube" and origem.canal_id:
-        linhas += ["Se o canal é seu, libere uma vez só: ponha estas linhas no clipline.toml e rode de novo.", "",
-                   "[automatico]", f'canais = ["{origem.canal_id}"]  # {origem.canal}', ""]
-    linhas.append(f"Para baixar só este vídeo, rode você mesmo: clipline baixar \"{origem.url}\" --confirmar")
+        linhas += ["", "Para não perguntar mais deste canal, ponha estas linhas no clipline.toml:", "",
+                   "[automatico]", f'canais = ["{origem.canal_id}"]  # {origem.canal}']
     return "\n".join(linhas)
 
 
@@ -746,7 +770,10 @@ def fazer(
     try:
         faltas = deps.faltas()
         if faltas:
-            raise Parado("Falta preparar o computador:\n- " + "\n- ".join(faltas) + "\nRode clipline doctor para conferir.")
+            resolver = "preparar" if any(diagnostico.COM_O_PREPARAR in f for f in faltas) else "doctor"
+            raise Parado("Falta preparar o computador:\n- " + "\n- ".join(faltas) + "\nPara resolver, rode: "
+                         + preparar.comando(resolver))
+        _exigir_espaco(alvo, deps)
         pasta = Path(alvo)
         if e_link(alvo) or not pasta.is_dir():
             andamento.passo("video")
@@ -764,6 +791,8 @@ def fazer(
             andamento.abrir(pasta)
             for motivo in json.loads((pasta / "episodio.json").read_text("utf-8")).get("ajustes_da_fonte") or []:
                 andamento.dizer(f"Usei uma cópia ajustada do arquivo: {motivo}")
+            if sem_musicas := preparar.aviso_de_musicas(deps.pasta_musicas):
+                andamento.aviso(sem_musicas)
             opcoes.quantos = andamento.dados["opcoes"].get("quantos")  # rodar de novo sem a opção não muda a pergunta
             rodada = Rodada(pasta, video, motor, deps, andamento, opcoes, pedidos)
             resultado = _concluir(rodada)

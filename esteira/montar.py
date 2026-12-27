@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from dataclasses import asdict, replace
 from pathlib import Path
 
-from esteira import caminhos, config, fala
+from esteira import autoria, caminhos, config, fala
 from esteira.cartao import gerar_sobreposicao
 from esteira.cortar import (
     CORTE_MP4,
@@ -18,7 +18,8 @@ from esteira.cortar import (
 from esteira.imagens_no_video import imagens_do_corte
 from esteira.midia import ErroMidia
 from esteira.planos import Plano, ler_planos
-from esteira.receita import NOME_ARQUIVO, ImagemNoVideo, Receita, ler_receita, validar_receita
+from esteira.publicar.post import ErroPost, tirar_credito
+from esteira.receita import NOME_ARQUIVO, ImagemNoVideo, Musica, Receita, gravar_receita, ler_receita, validar_receita
 from esteira.render import renderizar_final
 
 ERROS_DA_RECEITA = (ErroMidia, OSError, ValueError, KeyError, TypeError)
@@ -77,6 +78,29 @@ def _alertas_gravados(destino: Path) -> tuple[list[str], list[str] | None]:
         return [], None
 
 
+def _musica_que_falta(receita: Receita) -> Musica | None:
+    """A música da receita, quando o arquivo dela não está mais no disco."""
+    return receita.musica if receita.musica and not Path(receita.musica.arquivo).is_file() else None
+
+
+def _assumir_sem_musica(destino: Path, musica: Musica) -> list[str]:
+    """O vídeo saiu sem a música: a receita e o texto das redes passam a dizer o mesmo. Devolve os alertas."""
+    titulo = musica.titulo or Path(musica.arquivo).name
+    alertas = [f"sem música: o arquivo de {titulo} não está neste computador (rode clipline preparar e escolha a música "
+               "no painel)"]
+    post = destino / "post.md"
+    nossos = [nome for nome in (f"{TRABALHO}/{NOME_ARQUIVO}", "post.md") if autoria.e_nosso(destino, nome)]
+    gravar_receita(destino / TRABALHO, replace(ler_receita(destino / TRABALHO), musica=None))
+    if post.is_file():
+        try:
+            tirar_credito(post, musica, base=destino)
+        except (ErroPost, OSError, ValueError) as erro:
+            alertas.append(f"tire do post.md o crédito de {titulo}, que não toca no vídeo ({erro})")
+    if nossos:  # continua sendo trabalho da esteira, e o próximo `fazer` pode refazer
+        autoria.registrar(destino, *nossos, base=destino)
+    return alertas
+
+
 @fala.no_idioma_do_episodio
 def montar_episodio(
     pasta: Path,
@@ -84,8 +108,11 @@ def montar_episodio(
     forcar: bool = False,
     cartao: Path | None = None,
     sem_imagens: bool = False,
+    aceita_sem_musica: bool = False,
 ) -> dict[int, str]:
-    """Monta o corte.mp4 de cada corte, com as imagens prontas de cada momento (nenhuma com `sem_imagens`)."""
+    """Monta o corte.mp4 de cada corte, com as imagens prontas de cada momento (nenhuma com `sem_imagens`).
+    `aceita_sem_musica`: se o arquivo da música sumiu, monta sem ela e avisa. Sem isso é erro, que é o que a troca de
+    música do painel precisa para voltar atrás."""
     pasta = Path(pasta)
     video = Path(json.loads((pasta / "episodio.json").read_text("utf-8"))["video"])
     resultados: dict[int, str] = {}
@@ -109,9 +136,14 @@ def montar_episodio(
             receita = ler_receita(destino / TRABALHO)
             faixas = receita.faixas
             receita.planos = _planos_do_corte(destino, receita)
+            perdida = _musica_que_falta(receita) if aceita_sem_musica else None
+            if perdida:
+                receita.musica = None
             escolhidas, das_imagens = ([], []) if sem_imagens else imagens_do_corte(destino)
             do_render = _renderizar(receita, destino, video, corte.numero, cartao, escolhidas)
-            if any(a.startswith("sem música") for a in anteriores):
+            if perdida:
+                do_render = _assumir_sem_musica(destino, perdida) + [a for a in do_render if a != "sem música"]
+            elif any(a.startswith("sem música") for a in anteriores):
                 do_render = [a for a in do_render if not a.startswith("sem música")]
             alertas = anteriores + [a for a in do_render + das_imagens if a not in anteriores]
             imagens = escolhidas

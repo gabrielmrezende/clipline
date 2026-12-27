@@ -14,11 +14,11 @@ Obrigado pelo interesse. O projeto é em português: código, comentários, mens
 mkdir "Canal de teste" && cd "Canal de teste"
 git clone https://github.com/gabrielmrezende/clipline.git Automacao
 cd Automacao
-./scripts/instalar.sh            # Windows: powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1
+./scripts/instalar.sh --dev      # Windows: powershell -ExecutionPolicy Bypass -File scripts\instalar.ps1 -Dev
 pre-commit install               # opcional: ruff antes de cada commit
 ```
 
-O script cria o `.venv`, instala `.[painel,dev]`, gera o build do painel, cria as pastas do canal ao redor do clone
+O script cria o `.venv`, instala `.[painel,entrada,dev]`, gera o build do painel, cria as pastas do canal ao redor do clone
 (`python -m esteira init`) e roda o `doctor`. Passo a passo manual em [`docs/instalacao.md`](docs/instalacao.md).
 O ffmpeg vem de `bin/` (Windows) ou do `PATH`; Python 3.12 ou 3.13 e Node 22.12 ou mais novo.
 

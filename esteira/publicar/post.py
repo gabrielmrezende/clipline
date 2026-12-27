@@ -453,3 +453,44 @@ def trocar_credito(caminho: Path, antiga: Musica | None, nova: Musica, base: Pat
     _conferir_antes_de_gravar(texto, esperado, somente_leitura_do_texto(bruto), livres=("Música",))
     _gravar_atomico(caminho, texto.encode("utf-8"))
     return avisos
+
+
+def _tirar_das_linhas(linhas: list[list[str]], inicio: int, fim: int, credito: str) -> bool:
+    """Tira o crédito de [inicio, fim) e a linha em branco que o separava. True se havia algum."""
+    com_credito = [i for i in range(inicio, fim) if credito in linhas[i][0]]
+    for i in reversed(com_credito):
+        linhas[i][0] = re.sub(re.escape(credito) + r"\.?\s*", "", linhas[i][0]).rstrip()
+        if not linhas[i][0]:
+            vizinha_vazia = i > inicio and not linhas[i - 1][0].strip()
+            del linhas[i - 1 if vizinha_vazia else i:i + 1]
+    return bool(com_credito)
+
+
+def tirar_credito(caminho: Path, musica: Musica, base: Path | None = None) -> bool:
+    """O corte ficou sem esta música: tira o crédito dos textos e a seção Música passa a dizer "Sem música.".
+
+    O resto fica igual byte a byte. False: não havia crédito nem seção para mudar, e nada foi gravado."""
+    caminho = Path(caminho)
+    garantir_escrita(caminho, base_extra=base)
+    bruto = caminho.read_bytes().decode("utf-8")
+    atual = interpretar_post(bruto)
+    repetidas = _repetidas(bruto)
+    if repetidas:
+        raise ErroPost(f"post.md com a seção ## {repetidas[0]} repetida")
+    linhas = _linhas(bruto)
+    credito = musica.credito.strip().rstrip(".")
+    if credito:
+        for nome in OBRIGATORIAS:
+            _tirar_das_linhas(linhas, *_linhas_do_campo(linhas, nome), credito)
+    with contextlib.suppress(ErroPost):  # sem a seção Música não há o que mudar nela
+        _trocar_faixa(linhas, *_limites_secao(linhas, "Música"), "Sem música.", _fim_predominante(linhas))
+    texto = "".join(conteudo + fim for conteudo, fim in linhas)
+    if texto == bruto:
+        return False
+    relido = interpretar_post(texto)
+    if relido.youtube_titulo != atual.youtube_titulo or credito and any(
+            credito in campo for campo in (relido.youtube_descricao, relido.instagram, relido.tiktok)):
+        raise ErroPost("post.md não gravado: o crédito da música não saiu por inteiro. Tire à mão")
+    _conferir_antes_de_gravar(texto, relido, somente_leitura_do_texto(bruto), livres=("Música",))
+    _gravar_atomico(caminho, texto.encode("utf-8"))
+    return True

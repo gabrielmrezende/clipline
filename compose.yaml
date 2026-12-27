@@ -36,11 +36,10 @@ services:
       - type: bind
         source: ./musicas
         target: /canal/Automacao/musicas
-      # modelos de rosto (.onnx; ver modelos/LEIA.md)
+      # modelos de rosto (.onnx; ver modelos/LEIA.md), com gravação para o esteira preparar baixar
       - type: bind
         source: ./modelos
         target: /canal/Automacao/modelos
-        read_only: true
       # modelos do Whisper e outros downloads, para não baixar de novo a cada contêiner
       - type: volume
         source: cache

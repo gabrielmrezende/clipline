@@ -182,7 +182,8 @@ def test_doctor_conta_as_musicas_no_disco(tmp_path):
     assert diagnostico._musicas(tmp_path)[0].estado == "aviso"  # sem catálogo
     gravar_catalogo(tmp_path, [Faixa(t, "leve", 60.0, f"leve/{t}.mp3", credito(t)) for t in ("Um", "Dois")])
     sem_nenhuma = diagnostico._musicas(tmp_path)[0]
-    assert sem_nenhuma.estado == "falta" and "2 de 2" in sem_nenhuma.detalhe and "musicas baixar" in sem_nenhuma.detalhe
+    # Aviso, e não falta: sem os .mp3 os cortes saem do mesmo jeito, só que sem música.
+    assert sem_nenhuma.estado == "aviso" and "2 de 2" in sem_nenhuma.detalhe and "clipline preparar" in sem_nenhuma.detalhe
     (tmp_path / "leve").mkdir()
     (tmp_path / "leve" / "Um.mp3").write_bytes(b"")
     assert diagnostico._musicas(tmp_path)[0].estado == "aviso"
