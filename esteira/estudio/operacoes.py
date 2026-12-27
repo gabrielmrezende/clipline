@@ -11,13 +11,13 @@ from pathlib import Path
 
 from esteira.caminhos import gravar_atomico
 from esteira.estudio.linha import (
-    TIPOS, ErroLinha, Item, Linha, Som, Texto, Trilha, Visual, como_dict, montar_item)
+    MARCAS_DA_TRILHA, TIPOS, ErroLinha, Item, Linha, Som, Texto, Trilha, Visual, como_dict, montar_item)
 from esteira.estudio.movimento import caixa_no_quadro
 
 ARQUIVO = "mudancas.json"
 MINIMO_DE_QUADROS = 3
-FAZEM = ("mudar", "por", "tirar", "dividir", "tirar_trecho", "video")
-DO_VIDEO = ("fundo", "lufs")  # o que vale para o vídeo inteiro e pode mudar por operação
+FAZEM = ("mudar", "por", "tirar", "dividir", "tirar_trecho", "video", "trilha")
+DO_VIDEO = ("fundo", "lufs", "fonte")  # o que vale para o vídeo inteiro e pode mudar por operação
 
 
 class ErroMudanca(ValueError):
@@ -271,8 +271,33 @@ def _palavras_do_texto_novo(item: Texto, texto: str) -> list[dict]:
     return saida
 
 
+def _dona(linha: Linha, mudanca: Mudanca) -> Trilha | None:
+    if mudanca.faz == "por":
+        return next((t for t in linha.trilhas if t.id == mudanca.trilha), None)
+    achado = linha.achar(mudanca.id) if mudanca.faz in ("mudar", "tirar", "dividir") else None
+    return achado[0] if achado else None
+
+
+def _na_trilha(linha: Linha, mudanca: Mudanca) -> Linha:
+    """Calar, esconder ou trancar uma trilha inteira."""
+    trilha = next((t for t in linha.trilhas if t.id == mudanca.trilha), None)
+    if trilha is None:
+        raise ErroMudanca(f"a trilha {mudanca.trilha} não existe mais")
+    if not mudanca.campos or set(mudanca.campos) - set(MARCAS_DA_TRILHA) or not all(isinstance(v, bool) for v in mudanca.campos.values()):
+        raise ErroMudanca(f"numa trilha dá para mudar, com true ou false: {', '.join(MARCAS_DA_TRILHA)}")
+    if mudanca.campos.get("calada") and trilha.tipo == "texto":
+        raise ErroMudanca("uma trilha de texto não tem som para calar")
+    if mudanca.campos.get("escondida") and trilha.tipo == "som":
+        raise ErroMudanca("uma trilha de som não aparece: use calada")
+    return linha.com_trilha(replace(trilha, **mudanca.campos))
+
+
 def aplicar(linha: Linha, mudanca: Mudanca) -> Linha:
     """A linha com a mudança. Levanta ErroMudanca se ela não couber."""
+    if mudanca.faz == "trilha":
+        return _na_trilha(linha, mudanca)
+    if (dona := _dona(linha, mudanca)) and dona.trancada:
+        raise ErroMudanca(f"a trilha {dona.nome or dona.id} está trancada: destranque antes de mudar")
     if mudanca.faz == "mudar":
         return _mudar(linha, mudanca)
     if mudanca.faz == "tirar":

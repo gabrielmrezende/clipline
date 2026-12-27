@@ -8,7 +8,7 @@ nome = { pt = "Vitrine de produto", en = "Product showcase" }
 descricao = { pt = "O produto grande, os detalhes de perto, um destaque por vez e o preço no fim. O fundo sai da própria foto.", en = "The product big, close-ups of the details, one highlight at a time and the price at the end. The backdrop comes from the photo itself." }
 resultado = { pt = "Uma peça de 8 a 30 segundos, sem locução, pronta para anunciar.", en = "An 8 to 30 second piece, with no voice-over, ready to advertise." }
 regras = "Uma vitrine de produto. O produto é a estrela: uma ideia por tela, e nada escrito que a pessoa não tenha informado."
-comuns = ["duracao_maxima", "cor", "musica", "volume_da_musica", "efeitos"]
+comuns = ["fonte", "duracao_maxima", "cor", "musica", "volume_da_musica", "efeitos"]
 
 [[entradas]]
 papel = "produto"

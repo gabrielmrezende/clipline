@@ -13,6 +13,7 @@ import json
 import os
 import re
 import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -333,17 +334,27 @@ class Andamento:
         self._avisar, self._agora = avisar, agora
         self._vez = threading.RLock()  # vários cortes avisam ao mesmo tempo, e o arquivo é um só
         self.pasta: Path | None = None
+        self._passo: tuple[str, float] | None = None
         self.dados: dict = {"versao": 1, "passo": "", "estado": FAZENDO, "mensagem": "", "opcoes": {}, "avisos": [], "cortes": {}}
 
     def abrir(self, pasta: Path) -> None:
         self.pasta = pasta
         anteriores = ler_andamento(pasta) or {}
         self.dados["opcoes"] = {**anteriores.get("opcoes", {}), **self.dados["opcoes"]}
+        self.dados["tempos"] = dict(anteriores.get("tempos") or {})
         self.dados["avisos"] = []
         self.dados["pedido"] = os.environ.get(PEDIDO_DO_PAINEL, "")
         self.gravar()
 
+    def _contar_o_tempo(self, chave: str) -> None:
+        """Quanto cada passo levou, somado: mostra onde o tempo foi gasto. Quem retoma continua a conta."""
+        antes, self._passo = self._passo, (chave, time.monotonic())
+        if antes and self.pasta:
+            tempos = self.dados.setdefault("tempos", {})
+            tempos[antes[0]] = round(tempos.get(antes[0], 0.0) + self._passo[1] - antes[1], 1)
+
     def passo(self, chave: str, detalhe: str = "") -> None:
+        self._contar_o_tempo(chave)
         self.dados.update(passo=chave, estado=FAZENDO, mensagem=PASSOS[chave] + (f": {detalhe}" if detalhe else ""))
         self._avisar(self.dados["mensagem"])
         self.gravar()
@@ -387,6 +398,8 @@ class Andamento:
         self.gravar()
 
     def fim(self, estado: str, mensagem: str) -> None:
+        self._contar_o_tempo("")
+        self._passo = None
         self.dados.update(estado=estado, mensagem=mensagem)
         self.gravar()
 

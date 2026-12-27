@@ -198,6 +198,12 @@ class Trilha:
     papel: str
     itens: tuple[Item, ...] = ()
     nome: str = ""
+    calada: bool = False  # o som dela não entra na mistura
+    escondida: bool = False  # a imagem e o texto dela não aparecem
+    trancada: bool = False  # nada nela muda até a pessoa destrancar
+
+
+MARCAS_DA_TRILHA = ("calada", "escondida", "trancada")
 
 
 @dataclass(frozen=True)
@@ -207,6 +213,7 @@ class Linha:
     fps: int = 30
     duracao: int = 0  # quadros
     fundo: str = "#0f1014"
+    fonte: str = ""  # a letra do vídeo inteiro (meus.py); vazio: a de cada estilo
     trilhas: tuple[Trilha, ...] = ()  # de baixo para cima
     skill: str = ""
     preset: str = ""
@@ -223,6 +230,23 @@ class Linha:
                 for item in trilha.itens:
                     yield trilha, item
 
+    def como_aparece(self) -> "Linha":
+        """A linha sem o que está calado ou escondido: é ela que vira vídeo."""
+        if not any(t.calada or t.escondida for t in self.trilhas):
+            return self
+        trilhas = []
+        for t in self.trilhas:
+            if t.escondida and t.tipo != "som":  # quem esconde a imagem ainda ouve o som dela, se não a calou
+                if t.tipo == "visual" and not t.calada and (sons := _so_o_som(t)):
+                    trilhas.append(Trilha(f"som-de-{t.id}", "som", "voz", sons))
+                continue
+            if t.calada and t.tipo == "som":
+                continue
+            if t.calada and t.tipo == "visual":
+                t = replace(t, itens=tuple(replace(i, volume_db=None) for i in t.itens))
+            trilhas.append(t)
+        return replace(self, trilhas=tuple(trilhas))
+
     def achar(self, identificador: str) -> tuple[Trilha, Item] | None:
         return next(((t, i) for t, i in self.itens() if i.id == identificador), None)
 
@@ -231,6 +255,12 @@ class Linha:
         if any(t.id == trilha.id for t in self.trilhas):
             return replace(self, trilhas=tuple(trilha if t.id == trilha.id else t for t in self.trilhas))
         return replace(self, trilhas=(*self.trilhas, trilha))
+
+
+def _so_o_som(trilha: Trilha) -> tuple[Item, ...]:
+    return tuple(Som(f"som-{i.id}", i.inicio, i.duracao, arquivo=i.arquivo, entrada_us=i.entrada_us, velocidade=i.velocidade,
+                     volume_db=i.volume_db)
+                 for i in trilha.itens if isinstance(i, Visual) and i.arquivo and i.volume_db is not None)
 
 
 def quadros(segundos: float, fps: int) -> int:
@@ -403,12 +433,13 @@ def de_dict(dados: Mapping) -> Linha:
         tipo = _um_de(bruta.get("tipo"), TIPOS, f"{onde}.tipo")
         papel = _um_de(bruta.get("papel"), PAPEIS[tipo], f"{onde}.papel")
         itens = tuple(montar_item(tipo, item, f"{onde}.itens[{k}]") for k, item in enumerate(bruta.get("itens", [])))
-        trilhas.append(Trilha(str(bruta.get("id") or f"{papel}-{i}"), tipo, papel, itens, str(bruta.get("nome") or "")))
+        marcas = {nome: _sim_nao(bruta.get(nome, False), f"{onde}.{nome}") for nome in MARCAS_DA_TRILHA}
+        trilhas.append(Trilha(str(bruta.get("id") or f"{papel}-{i}"), tipo, papel, itens, str(bruta.get("nome") or ""), **marcas))
     linha = Linha(
         largura=_numero(dados.get("largura", 1080), "largura", True, 16, 3840),
         altura=_numero(dados.get("altura", 1920), "altura", True, 16, 3840),
         fps=_numero(dados.get("fps", 30), "fps", True), duracao=_numero(dados.get("duracao", 0), "duracao", True, 0),
-        fundo=str(dados.get("fundo", Linha.fundo)), trilhas=tuple(trilhas), skill=str(dados.get("skill", "")),
+        fundo=str(dados.get("fundo", Linha.fundo)), fonte=str(dados.get("fonte", "")), trilhas=tuple(trilhas), skill=str(dados.get("skill", "")),
         preset=str(dados.get("preset", "")), lufs=_numero(dados.get("lufs", -14.0), "lufs", False, -40, -5),
         notas=tuple(str(n) for n in dados.get("notas", [])),
     )
@@ -424,11 +455,18 @@ def de_dict(dados: Mapping) -> Linha:
     return linha
 
 
+def _sim_nao(valor, onde: str) -> bool:
+    if not isinstance(valor, bool):
+        raise ErroLinha(f"{onde}: precisa ser true ou false")
+    return valor
+
+
 def impressao(linha: Linha) -> str:
     """A digital da edição: só muda quando o vídeo muda. Motivo, prova e avisos ficam de fora."""
     dados = como_dict(linha)
     dados.pop("notas", None)
     for trilha in dados.get("trilhas", []):
+        trilha.pop("trancada", None)
         for item in trilha.get("itens", []):
             for campo in ("motivo", "prova", "quem", "trava"):
                 item.pop(campo, None)

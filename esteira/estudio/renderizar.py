@@ -21,6 +21,7 @@ import numpy as np
 from esteira.estudio import som as mistura
 from esteira.estudio.conferir_linha import conferir, erros
 from esteira.estudio.linha import Item, Linha, Texto, Visual, como_dict
+from esteira.estudio.meus import arquivo_da_fonte
 from esteira.midia import ErroMidia, binario
 
 DESENHAM = ("compor.py", "cor.py", "letreiro.py", "movimento.py", "quadros.py", "renderizar.py", "som.py")
@@ -111,6 +112,11 @@ def assinatura(linha: Linha, de: int, ate: int, pasta: Path, qualidade: Qualidad
             if isinstance(item, Visual) and item.arquivo:
                 dados["arquivo"] = _marca(pasta, item.arquivo)
             itens.append(dados)
+    letra = arquivo_da_fonte(linha.fonte)
+    if letra and linha.fonte in letra:  # a da pessoa: outro arquivo com o mesmo nome é outra letra
+        itens.append(["letra", linha.fonte, Path(letra).stat().st_mtime_ns])
+    elif letra:
+        itens.append(["letra", letra])
     tudo = [_motor(), linha.fundo, *_tamanho(linha, qualidade), linha.fps, ate - de, qualidade.nome, qualidade.crf, idioma, itens]
     return hashlib.sha256(json.dumps(tudo, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:32]
 
@@ -180,15 +186,17 @@ class _Imagens:
 
 
 def _letreiros(linha: Linha, largura: int, altura: int, idioma: str) -> dict:
-    from esteira.estudio.letreiro import Letreiro
+    from esteira.estudio.letreiro import Letreiro, com_letra
 
-    return {item.id: Letreiro(item, largura, altura, linha.fps, idioma) for _, item in linha.itens("texto") if isinstance(item, Texto)}
+    with com_letra(arquivo_da_fonte(linha.fonte)):
+        return {item.id: Letreiro(item, largura, altura, linha.fps, idioma) for _, item in linha.itens("texto") if isinstance(item, Texto)}
 
 
 def desenhar(linha: Linha, pasta: Path, numero: int, largura: int = 0, altura: int = 0, idioma: str = "pt") -> np.ndarray:
     """Um quadro só, em BGR: serve à miniatura, à capa e à conferência."""
     from esteira.estudio import compor
 
+    linha = linha.como_aparece()
     largura, altura = largura or linha.largura, altura or linha.altura
     parte = _no_pedaco(linha, numero, numero + 1)
     imagens = _Imagens(parte, Path(pasta), numero, numero + 1, largura, altura, Path(pasta) / PASTA_DOS_PEDACOS / "cores", solto=True)
@@ -353,7 +361,7 @@ def montar(
     """Monta a timeline em `saida`. O arquivo só aparece quando está inteiro e com a duração certa."""
     from esteira.estudio.quadros import medir
 
-    comeco = time.monotonic()
+    comeco, linha = time.monotonic(), linha.como_aparece()
     pasta, saida = Path(pasta).resolve(), Path(saida).resolve()
     duracoes = {}
     for _, item in linha.itens():

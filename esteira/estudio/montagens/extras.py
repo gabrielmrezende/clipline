@@ -1,4 +1,5 @@
-"""O que vale para qualquer Skill com fala e entra depois da montagem: emoji acima da legenda e a voz sem a música de fundo."""
+"""O que vale para qualquer Skill com fala e entra depois da montagem: a legenda longe do texto que já está na
+imagem, o emoji acima dela e a voz sem a música de fundo."""
 
 import shutil
 from collections.abc import Sequence
@@ -6,6 +7,7 @@ from dataclasses import replace
 
 from esteira import emojis
 from esteira.estudio.linha import Caixa, Som, Texto, Trilha, Visual
+from esteira.estudio.montagens.desvio import desviar
 from esteira.midia import ErroMidia
 from esteira.vozes import ErroVozes
 
@@ -16,6 +18,8 @@ LADO = 0.14  # do menor lado da tela
 
 def aplicar(c, trilhas: Sequence[Trilha]) -> list[Trilha]:
     trilhas = [t for t in trilhas if t is not None and t.itens]
+    if c.ajustes.get("desvia_de_texto"):
+        trilhas = desviar(c, trilhas)  # antes do emoji, que segue a altura da legenda
     if c.ajustes.get("tirar_musica"):
         trilhas = _sem_a_musica(c, trilhas)
     if c.ajustes.get("emoji"):

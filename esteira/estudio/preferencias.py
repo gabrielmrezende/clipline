@@ -2,6 +2,7 @@
 
 import json
 from collections import Counter
+from datetime import date
 from pathlib import Path
 
 from esteira import caminhos
@@ -11,6 +12,7 @@ from esteira.estudio.registro import ErroSkill, achar
 ARQUIVO = "preferencias.json"
 LEMBRA = 12  # vídeos por Skill
 FIRME = 2  # um ajuste só vira costume quando se repete
+DESLIGADO = "desligado"  # a chave que diz que a pessoa não quer que aprenda
 DE_CADA_VIDEO = {"gancho", "chamada", "titulo", "beneficios", "preco", "nome_do_produto", "tema",
                   "rotulo_antes", "rotulo_depois", "resultado", "episodio", "continua", "sobre", "convidado"}  # não são gosto: são daquele vídeo
 
@@ -22,13 +24,28 @@ def _arquivo(onde: Path | None) -> Path:
 def ler(onde: Path | None = None) -> dict[str, list[dict]]:
     try:
         dados = json.loads(_arquivo(onde).read_text("utf-8"))
-        return {str(k): [v for v in lista if isinstance(v, dict)] for k, lista in dados.items()}
+        return {str(k): [v for v in lista if isinstance(v, dict)] for k, lista in dados.items() if isinstance(lista, list)}
     except (OSError, ValueError, AttributeError, TypeError):
         return {}
 
 
-def _gravar(dados: dict, onde: Path | None) -> None:
+def ligado(onde: Path | None = None) -> bool:
+    """Aprende com o que a pessoa exporta, até ela dizer que não quer."""
+    try:
+        return json.loads(_arquivo(onde).read_text("utf-8")).get(DESLIGADO) is not True
+    except (OSError, ValueError, AttributeError):
+        return True
+
+
+def ligar(sim: bool, onde: Path | None = None) -> None:
+    """Desligar não apaga: o que já foi aprendido volta a valer se ela ligar de novo. Para apagar, `esquecer`."""
+    _gravar(ler(onde), onde, sim)
+
+
+def _gravar(dados: dict, onde: Path | None, sim: bool | None = None) -> None:
     arquivo = _arquivo(onde)
+    if not (ligado(onde) if sim is None else sim):
+        dados = {DESLIGADO: True, **dados}
     caminhos.garantir_escrita(arquivo, base_extra=arquivo.parent)
     arquivo.parent.mkdir(parents=True, exist_ok=True)
     caminhos.gravar_atomico(arquivo, json.dumps(dados, ensure_ascii=False, indent=1) + "\n", newline="\n")
@@ -36,10 +53,12 @@ def _gravar(dados: dict, onde: Path | None) -> None:
 
 def lembrar(projeto: projetos.Projeto, onde: Path | None = None) -> None:
     """Chamado quando a versão final fica pronta. O mesmo projeto exportado de novo substitui o que havia dele."""
+    if not ligado(onde):
+        return
     dados = ler(onde)
     gosto = {k: v for k, v in projeto.ajustes.items() if k not in DE_CADA_VIDEO}
     lista = [v for v in dados.get(projeto.skill, []) if v.get("projeto") != projeto.id]
-    lista.append({"projeto": projeto.id, "preset": projeto.preset, "formato": projeto.formato, "ajustes": gosto})
+    lista.append({"projeto": projeto.id, "preset": projeto.preset, "formato": projeto.formato, "ajustes": gosto, "dia": date.today().isoformat()})
     dados[projeto.skill] = lista[-LEMBRA:]
     _gravar(dados, onde)
 
@@ -47,7 +66,7 @@ def lembrar(projeto: projetos.Projeto, onde: Path | None = None) -> None:
 def costume(skill: str, onde: Path | None = None) -> dict:
     """{"preset", "formato", "ajustes", "videos"}: o que se repetiu nos últimos vídeos desta Skill. Vazio: nada ainda."""
     lista = ler(onde).get(skill, [])
-    if len(lista) < FIRME:
+    if len(lista) < FIRME or not ligado(onde):
         return {}
     declarada = achar(skill)
     saida: dict = {"videos": len(lista), "ajustes": {}}

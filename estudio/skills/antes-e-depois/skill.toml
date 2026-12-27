@@ -8,7 +8,7 @@ nome = { pt = "Antes e depois", en = "Before and after" }
 descricao = { pt = "As duas imagens alinhadas, a revelação no ponto certo da música e, no fim, as duas lado a lado.", en = "Both images aligned, the reveal on the right beat and, at the end, the two side by side." }
 resultado = { pt = "Uma peça de 6 a 40 segundos, com 1 a 6 comparações.", en = "A 6 to 40 second piece, with 1 to 6 comparisons." }
 regras = "Um antes e depois honesto: as imagens são as da pessoa, sem retoque, e nada escrito que ela não tenha informado."
-comuns = ["movimento", "cor", "cor_de_destaque", "titulo", "musica", "volume_da_musica", "efeitos", "barra"]
+comuns = ["fonte", "movimento", "cor", "cor_de_destaque", "titulo", "musica", "volume_da_musica", "efeitos", "barra"]
 
 [[entradas]]
 papel = "antes"

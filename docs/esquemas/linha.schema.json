@@ -40,6 +40,9 @@
     "fundo": {
       "type": "string"
     },
+    "fonte": {
+      "type": "string"
+    },
     "skill": {
       "type": "string"
     },
@@ -92,6 +95,15 @@
                 "items": {
                   "$ref": "#/$defs/visual"
                 }
+              },
+              "calada": {
+                "type": "boolean"
+              },
+              "escondida": {
+                "type": "boolean"
+              },
+              "trancada": {
+                "type": "boolean"
               }
             }
           },
@@ -124,6 +136,15 @@
                 "items": {
                   "$ref": "#/$defs/texto"
                 }
+              },
+              "calada": {
+                "type": "boolean"
+              },
+              "escondida": {
+                "type": "boolean"
+              },
+              "trancada": {
+                "type": "boolean"
               }
             }
           },
@@ -156,6 +177,15 @@
                 "items": {
                   "$ref": "#/$defs/som"
                 }
+              },
+              "calada": {
+                "type": "boolean"
+              },
+              "escondida": {
+                "type": "boolean"
+              },
+              "trancada": {
+                "type": "boolean"
               }
             }
           }
@@ -404,6 +434,13 @@
         "caixa": {
           "$ref": "#/$defs/caixa"
         },
+        "vem_de": {
+          "$ref": "#/$defs/caixa"
+        },
+        "vem_em": {
+          "type": "integer",
+          "minimum": 0
+        },
         "encaixe": {
           "enum": [
             "cobrir",
@@ -587,6 +624,8 @@
             "mola",
             "digitar",
             "revelar",
+            "surgir",
+            "crescer",
             "carimbo",
             "desfoque"
           ]
@@ -600,6 +639,8 @@
             "mola",
             "digitar",
             "revelar",
+            "surgir",
+            "crescer",
             "carimbo",
             "desfoque"
           ]
@@ -608,6 +649,20 @@
           "type": "number",
           "minimum": -360,
           "maximum": 360
+        },
+        "esticada": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 4
+        },
+        "vazado": {
+          "type": "string"
+        },
+        "movimento": {
+          "$ref": "#/$defs/movimento"
+        },
+        "ancora": {
+          "type": "string"
         }
       },
       "required": [

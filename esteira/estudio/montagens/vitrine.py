@@ -464,7 +464,7 @@ def _numa_linha(texto: str, estilo: str, tamanho: float, caixa: Caixa, tela: tup
     comprido demais para isso fica com o corpo menor e quebra."""
     from esteira.estudio import letreiro
 
-    e = letreiro.ESTILOS[estilo]
+    e = letreiro.estilo_de(estilo)
     escrito = texto.upper() if e.maiusculas else texto
     palavras = escrito.split()
     largo = sum(letreiro._medir(p, e.fonte, 400, e.entre_letras) for p in palavras) / 400 + e.entre_palavras * (len(palavras) - 1)

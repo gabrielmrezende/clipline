@@ -15,6 +15,7 @@ from esteira import config
 ESPERANDO = 3
 ETAPAS = {
     "fala": "ouvindo", "silencios": "achando as pausas", "cenas": "achando as trocas de cena", "rostos": "procurando rostos",
+    "textos": "procurando textos na imagem", "copia": "fazendo a cópia menor",
     "ritmo": "medindo a batida", "volume": "medindo o volume", "proposta": "montando a proposta", "imagem": "desenhando",
     "som": "misturando o som", "juntar": "juntando", "conferir": "conferindo o vídeo pronto",
 }
@@ -84,8 +85,32 @@ def como_dict(skill) -> dict:
 
 
 def skills(args) -> int:
-    from esteira.estudio import registro
+    from esteira.estudio import meus, preferencias, registro
 
+    if args.aprender:
+        if args.aprender == "apagar":
+            preferencias.esquecer(args.skill or "")
+            print("Apaguei o que tinha sido aprendido" + (f" sobre {args.skill}." if args.skill else "."))
+        else:
+            preferencias.ligar(args.aprender == "sim")
+            print("Os próximos vídeos " + ("voltam a ensinar o seu gosto." if args.aprender == "sim" else "não ensinam mais nada."))
+        return 0
+    try:
+        if args.nova:
+            arquivo = meus.nova_skill(args.nova, registro.achar(args.de or "fala-com-legenda"))
+            print(f"Skill criada: {arquivo}\nEdite o arquivo e confira com: clipline skills {arquivo.parent.name}")
+            return 0
+        if args.tirar_preset:
+            if not args.skill:
+                raise meus.ErroMeu("diga de que Skill: clipline skills <nome> --tirar-preset <estilo>")
+            meus.tirar_estilo(args.skill, args.tirar_preset)
+            print(f"O estilo {args.tirar_preset} saiu de {args.skill}.")
+            return 0
+        if args.skill:
+            registro.achar(args.skill)
+    except (meus.ErroMeu, registro.ErroSkill) as erro:
+        print(f"Erro: {erro}", file=sys.stderr)
+        return 1
     if args.skill:
         escolhida = registro.achar(args.skill)
         if args.json:
@@ -109,6 +134,8 @@ def skills(args) -> int:
         return 0
     for s in todas:
         print(f"{s.id:22} {s.nome['pt']}: {s.descricao['pt']}")
+    for nome, erro in registro.ERROS.items():
+        print(f"{nome:22} não abriu: {erro}", file=sys.stderr)
     print("\nPara ver uma por dentro: clipline skills <nome>. Para usar: clipline criar <nome> <arquivos>")
     return 0
 
@@ -199,7 +226,7 @@ def _pelos_cortes(args, skill) -> int:
 
 
 def criar(args) -> int:
-    from esteira.estudio import entrega, operacoes, projeto as projetos, proposta, registro
+    from esteira.estudio import entrega, meus, operacoes, projeto as projetos, proposta, registro
     from esteira.motor import Pendente
 
     if args.skill and not args.projeto:
@@ -237,6 +264,10 @@ def criar(args) -> int:
                  "avisos": plano.get("avisos", []), "creditos": plano.get("creditos", [])}
         for aviso in comum["avisos"]:
             print(f"  aviso: {aviso}", file=para)
+        if args.guardar_preset:
+            identificador = projetos.guardar_estilo(p, args.guardar_preset)
+            print(f"Estilo guardado. Para usar: clipline criar {p.skill} <arquivos> --preset {identificador}", file=para)
+            return responder("preset", 0, **comum, preset=identificador)
         if args.versoes:
             feitas = entrega.versoes(p, tuple(args.versao or ()), args.versoes, avisar)
             for v in feitas:
@@ -255,28 +286,34 @@ def criar(args) -> int:
                 print(f"  {a}", file=para)
             print("Letreiros, cor, movimento e transições não vão nesse formato.", file=para)
             return responder("otio", 0, **comum, arquivos=[str(a) for a in arquivos])
-        e = entrega.previa(p, avisar) if args.previa else entrega.exportar(p, avisar, qualidade=args.qualidade)
+        e = entrega.previa(p, avisar) if args.previa else entrega.exportar(p, avisar, qualidade=args.qualidade, ate_mb=args.ate_mb or 0)
     except Pendente as pendente:
         print(f"Há uma pergunta para você:\n  {pendente.pedido}\nGrave só o JSON pedido em {pendente.resposta} e rode:\n"
               f'  clipline criar --projeto "{p.id}" --motor sessao', file=para)
         return responder("esperando", ESPERANDO, projeto=p.id, pasta=str(p.pasta),
                          perguntas=[{"pedido": str(pendente.pedido), "resposta": str(pendente.resposta)}])
-    except (projetos.ErroProjeto, registro.ErroSkill, operacoes.ErroMudanca, argparse.ArgumentTypeError) as erro:
+    except (projetos.ErroProjeto, registro.ErroSkill, operacoes.ErroMudanca, meus.ErroMeu, argparse.ArgumentTypeError) as erro:
         print(f"Erro: {erro}", file=sys.stderr)
         return responder("erro", 1, projeto=p.id if p else None, mensagem=str(erro))
     for a in e.achados:
         print(f"  {a.nivel}: {a.mensagem}", file=para)
+    if e.copia:
+        print(f"  cópia de {e.copia.stat().st_size / 1e6:.1f} MB: {e.copia}", file=para)
     o_que = "Prévia pronta" if args.previa else "Vídeo pronto" if e.certo else "O vídeo saiu com erro"
     print(f"{o_que}: {e.arquivo} ({e.segundos:.1f} s, em {time.monotonic() - comecou:.0f} s)", file=para)
     if not args.previa and e.certo:
         print("Nada foi publicado.", file=para)
     return responder("previa" if args.previa else "pronto" if e.certo else "erro", 0 if e.certo else 1, **comum, arquivo=str(e.arquivo),
-                     achados=[{"nivel": a.nivel, "mensagem": a.mensagem} for a in e.achados])
+                     copia=str(e.copia) if e.copia else None, achados=[{"nivel": a.nivel, "mensagem": a.mensagem, "segundo": a.segundo} for a in e.achados])
 
 
 def registrar(comandos) -> None:
     c = comandos.add_parser("skills", help="os tipos de vídeo que o Clipline Estúdio faz")
     c.add_argument("skill", nargs="?", help="mostra o que ela recebe, os presets e os ajustes")
+    c.add_argument("--nova", metavar="NOME", help="cria uma Skill sua, num arquivo de texto que você edita")
+    c.add_argument("--de", metavar="SKILL", help="com --nova: a Skill que serve de base (padrão: fala-com-legenda)")
+    c.add_argument("--tirar-preset", metavar="ESTILO", help="tira um estilo que você guardou nesta Skill")
+    c.add_argument("--aprender", choices=["sim", "nao", "apagar"], help="se o Estúdio aprende o seu gosto com os vídeos exportados")
     c.add_argument("--json", action="store_true")
     c.set_defaults(funcao=skills)
 
@@ -303,8 +340,10 @@ def registrar(comandos) -> None:
     qual.add_argument("--so-proposta", action="store_true", help="mostra as decisões e para, sem montar o vídeo")
     qual.add_argument("--previa", action="store_true", help="monta só a prévia leve")
     qual.add_argument("--versoes", type=int, choices=[2, 3], help="prévias em presets diferentes, para comparar")
+    qual.add_argument("--guardar-preset", metavar="NOME", help="guarda o estilo e os ajustes deste projeto para usar nos próximos vídeos")
     qual.add_argument("--otio", action="store_true", help="grava a edição para abrir em outro editor (OpenTimelineIO) e a legenda em .srt")
     c.add_argument("--qualidade", choices=["leve", "normal", "maxima"], default="normal", help="do vídeo final: leve ocupa menos, maxima guarda mais")
+    c.add_argument("--ate-mb", type=float, metavar="MB", help="faz também uma cópia que cabe neste tamanho: 16 para o WhatsApp, 10 para o Discord")
     c.add_argument("--versao", action="append", metavar="PRESET", help="com --versoes: quais presets")
     c.add_argument("--motor", choices=["claude", "codex", "sessao", "nenhum"], help="quem decide o que é de gosto (padrão: o que houver)")
     c.add_argument("--modelo", help="modelo do motor")

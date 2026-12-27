@@ -539,6 +539,18 @@ def _separar(args) -> int:
     return separar.do_terminal(args)
 
 
+def _exemplo(args) -> int:
+    from esteira import exemplo
+
+    return exemplo.do_terminal(args)
+
+
+def _limpar(args) -> int:
+    from esteira import espaco
+
+    return espaco.do_terminal(args)
+
+
 def _sons(args) -> int:
     from esteira import eventos
 
@@ -1023,6 +1035,16 @@ def criar_parser() -> argparse.ArgumentParser:
     c.add_argument("--para", help="em que pasta gravar; sem isto, em sons-separados, dentro da pasta do Estúdio")
     c.add_argument("--json", action="store_true")
     c.set_defaults(funcao=_separar)
+
+    c = comandos.add_parser("exemplo", help="faz um vídeo curto sem precisar de arquivo nenhum: é o jeito de ver o Clipline funcionando")
+    c.add_argument("--idioma", choices=["pt", "en"], default="pt")
+    c.add_argument("--json", action="store_true")
+    c.set_defaults(funcao=_exemplo)
+
+    c = comandos.add_parser("limpar", help="quanto espaço os arquivos que nascem de novo ocupam, e como liberar")
+    c.add_argument("--confirmar", action="store_true", help="apaga; sem isto, só mostra")
+    c.add_argument("--json", action="store_true")
+    c.set_defaults(funcao=_limpar)
 
     c = comandos.add_parser("sons", help="onde há risada, aplauso, grito e música num vídeo ou som")
     c.add_argument("arquivo")

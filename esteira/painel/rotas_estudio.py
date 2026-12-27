@@ -19,7 +19,7 @@ from starlette.concurrency import run_in_threadpool
 from esteira import caminhos, config, motor
 from esteira.agente import ErroAgente
 from esteira.aparencia import ESTILOS
-from esteira.estudio import conferir_linha, cor, entrega, letreiro, linha as modelo, operacoes, preferencias
+from esteira.estudio import conferir_linha, cor, entrega, letreiro, linha as modelo, meus, operacoes, preferencias
 from esteira.estudio import projeto as projetos, proposta, registro, renderizar, voz
 from esteira.estudio.linha import ErroLinha, como_dict
 from esteira.estudio_comandos import como_dict as skill_em_dict
@@ -31,7 +31,7 @@ roteador = APIRouter(prefix="/api/estudio")
 LIXEIRA = ".lixeira"
 RECEBENDO = ".recebendo"
 FOLGA_NO_DISCO = 2 * 1024**3
-SERVIDOS = re.compile(r"midias/[^/\\]+|versoes/[a-z0-9_-]+\.mp4|previa\.mp4|video\.mp4|capa\.jpg|creditos\.txt")
+SERVIDOS = re.compile(r"midias/[^/\\]+|versoes/[a-z0-9_-]+\.mp4|previa\.mp4|video\.mp4|video-menor\.mp4|capa\.jpg|creditos\.txt")
 MAIOR_QUADRO = 1080
 AMOSTRA = ".amostra.jpg"
 VOZES = ".vozes"  # a frase curta de cada voz, guardada depois da primeira vez que alguém a ouve
@@ -90,7 +90,7 @@ def opcoes() -> dict:
         "cores": [{"id": t.nome, "descricao": t.descricao} for t in cor.TRATAMENTOS.values()],
         "movimentos": list(modelo.MOVIMENTOS), "encaixes": list(modelo.ENCAIXES), "modos": list(modelo.MODOS_DO_TEXTO),
         "animacoes": list(modelo.ANIMACOES_DO_TEXTO), "transicoes": list(modelo.TRANSICOES),
-        "areas_livres": conferir_linha.AREAS_LIVRES, "versoes": entrega.MAXIMO_DE_VERSOES}
+        "areas_livres": conferir_linha.AREAS_LIVRES, "aprende": preferencias.ligado(), "versoes": entrega.MAXIMO_DE_VERSOES}
 
 
 # --- Skills ---------------------------------------------------------------------------------------------------------------
@@ -109,16 +109,36 @@ def _estilos_dos_cortes(skill: registro.Skill) -> dict[str, str]:
 
 
 def _miniatura(skill: str) -> Path | None:
-    arquivo = registro.PASTA / skill / "miniatura.webp"
+    achada = next((s for s in registro.todas() if s.id == skill), None)
+    if achada is None:
+        return None
+    arquivo = achada.pasta / "miniatura.webp"
     return arquivo if arquivo.is_file() else None
 
 
 @roteador.get("/skills/{skill}/miniatura.webp")
 def miniatura(skill: str) -> FileResponse:
-    achada = _miniatura(skill) if any(s.id == skill for s in registro.todas()) else None
+    achada = _miniatura(skill)
     if achada is None:
         raise HTTPException(404, "Esta Skill não tem miniatura.")
     return FileResponse(achada, media_type="image/webp", headers={"Cache-Control": "max-age=3600"})
+
+
+@roteador.delete("/skills/{skill}/estilos/{estilo}", status_code=204)
+def tirar_estilo(skill: str, estilo: str) -> None:
+    try:
+        meus.tirar_estilo(skill, estilo)
+    except meus.ErroMeu as erro:
+        raise _recusar(erro) from None
+
+
+class Aprender(BaseModel):
+    ligado: bool
+
+
+@roteador.put("/aprender", status_code=204)
+def aprender(pedido: Aprender) -> None:
+    preferencias.ligar(pedido.ligado)
 
 
 @roteador.delete("/skills/{skill}/costume", status_code=204)
@@ -202,6 +222,13 @@ class Arrumado(BaseModel):
 class Pedido(BaseModel):
     faz: Literal["proposta", "outra", "previa", "video", "versoes"]
     presets: list[str] = Field([], max_length=entrega.MAXIMO_DE_VERSOES)
+    qualidade: Literal["leve", "normal", "maxima"] = "normal"
+    ate_mb: float = Field(0, ge=0, le=4000)  # só com "video": faz também a cópia que cabe nisto
+
+
+class EstiloNovo(BaseModel):
+    nome: str = Field(min_length=1, max_length=60)
+
 
 
 class Mudancas(BaseModel):
@@ -535,7 +562,18 @@ def fazer(requisicao: Request, id: str, pedido: Pedido) -> dict:
     opcoes = tuple(parte for x in pedido.presets for parte in ("--versao", x)) if pedido.faz == "versoes" else ()
     if pedido.faz == "versoes" and pedido.presets:
         opcoes = (*opcoes, "--versoes", str(max(2, len(pedido.presets))))
+    if pedido.faz == "video":
+        opcoes = ("--qualidade", pedido.qualidade, *(("--ate-mb", f"{pedido.ate_mb:g}") if pedido.ate_mb else ()))
     return _pedir(requisicao, p, pedido.faz, opcoes)
+
+
+@roteador.post("/projetos/{id}/estilo/guardar", status_code=201)
+def guardar_estilo(id: str, novo: EstiloNovo) -> dict:
+    """O estilo e os ajustes deste vídeo, guardados com um nome para os próximos."""
+    try:
+        return {"id": projetos.guardar_estilo(_projeto(id), novo.nome)}
+    except (meus.ErroMeu, registro.ErroSkill) as erro:
+        raise _recusar(erro) from None
 
 
 @roteador.post("/projetos/{id}/escolher/{preset}", status_code=202)

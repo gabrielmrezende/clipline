@@ -12,6 +12,9 @@ import subprocess
 import sys
 import tempfile
 import unicodedata
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
@@ -85,6 +88,25 @@ ESTILOS: dict[str, Estilo] = {
     "espacado": Estilo("Inter-SemiBold.ttf", 0.030, 1.55, 0.16, 0.55, True, linhas=2,
                        descricao="maiúsculas pequenas e espaçadas: nome, assinatura, chamada discreta"),
 }
+
+
+# A letra que a pessoa escolheu para o vídeo inteiro: o arquivo dela, ou vazio para a de cada estilo.
+_LETRA: ContextVar[str] = ContextVar("letra", default="")
+
+
+@contextmanager
+def com_letra(arquivo: str) -> Iterator[None]:
+    """Enquanto dura, todo estilo é medido e desenhado com esta letra. O tamanho e a cor continuam os do estilo."""
+    antes = _LETRA.set(arquivo)
+    try:
+        yield
+    finally:
+        _LETRA.reset(antes)
+
+
+def estilo_de(nome: str) -> Estilo:
+    letra = _LETRA.get()
+    return replace(ESTILOS[nome], fonte=letra) if letra else ESTILOS[nome]
 
 
 def _luz(cor: str) -> tuple[int, int, int]:
@@ -244,10 +266,14 @@ class Tamanho:
     desce: float  # e até o mais baixo
 
 
-@lru_cache(maxsize=4096)
 def medir_linha(texto: str, estilo: str, maiusculas: bool | None = None) -> Tamanho:
     """Para quem monta uma composição com letras de tamanhos diferentes: o tamanho que faz a linha caber num espaço."""
-    e, corpo = ESTILOS[estilo], 400
+    return _medir_linha(texto, estilo_de(estilo), maiusculas)
+
+
+@lru_cache(maxsize=4096)
+def _medir_linha(texto: str, e: Estilo, maiusculas: bool | None) -> Tamanho:
+    corpo = 400
     if e.maiusculas if maiusculas is None else maiusculas:
         texto = texto.upper()
     palavras = [p for paragrafo in _palavras_do_texto(texto) for p in paragrafo]
@@ -260,7 +286,7 @@ def medir_linha(texto: str, estilo: str, maiusculas: bool | None = None) -> Tama
 
 
 def altura_da_maiuscula(estilo: str) -> float:
-    return _altura_da_maiuscula(ESTILOS[estilo].fonte, 400) / 400
+    return _altura_da_maiuscula(estilo_de(estilo).fonte, 400) / 400
 
 
 def _quebrar(larguras: list[float], espaco: float, limite: float, q: Quebra | None, desde: int) -> list[tuple[int, int]] | None:
@@ -301,7 +327,7 @@ def _quebrar(larguras: list[float], espaco: float, limite: float, q: Quebra | No
 
 def dispor(item: Texto, largura: int, altura: int, idioma: str = "pt") -> Disposicao:
     """Mede e distribui as palavras na caixa. Se não cabem, a letra diminui até caber (ou até 45% do tamanho)."""
-    estilo = ESTILOS[item.estilo]
+    estilo = estilo_de(item.estilo)
     x, y, w, h = item.caixa.pixels(largura, altura)
     maiusculas = estilo.maiusculas if item.maiusculas is None else item.maiusculas
     texto = item.texto.upper() if maiusculas else item.texto
@@ -533,7 +559,7 @@ def _entrada(tipo: str, t: float, corpo: int) -> Estado:
 
 def estados(item: Texto, disposicao: Disposicao, quadro: int, fps: int) -> list[Estado]:
     """O estado de cada palavra da disposição no quadro `quadro` do item."""
-    estilo = ESTILOS[item.estilo]
+    estilo = estilo_de(item.estilo)
     corpo = disposicao.corpo
     saida_dura = max(1, round((SAIDA_POR_CIMA_S if item.saida == "surgir" else SAIDA_S) * fps))
     resto = item.duracao - 1 - quadro
@@ -665,7 +691,7 @@ class Letreiro:
 
     def __init__(self, item: Texto, largura: int, altura: int, fps: int, idioma: str = "pt"):
         self.item, self.fps = item, fps
-        self.estilo = ESTILOS[item.estilo]
+        self.estilo = estilo_de(item.estilo)
         self.disposicao = dispor(item, largura, altura, idioma)
         self.cor = item.cor or self.estilo.cor
         self.destaque = item.cor_de_destaque or self.estilo.destaque

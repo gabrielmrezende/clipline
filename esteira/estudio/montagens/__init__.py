@@ -82,6 +82,7 @@ class Contexto:
         largura, altura = self.tamanho
         return Linha(
             largura=largura, altura=altura, fps=self.fps, duracao=duracao, fundo=fundo or Linha.fundo,
+            fonte=str(self.ajustes.get("fonte") or ""),
             trilhas=tuple(trilhas), skill=self.skill.id, preset=self.projeto.preset,
             notas=tuple(dict.fromkeys([*self.avisos, *self.creditos])))
 

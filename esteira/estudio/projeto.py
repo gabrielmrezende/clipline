@@ -333,6 +333,15 @@ def achar(identificador: str, onde: Path | None = None) -> Projeto:
     return ler(Path(onde or base()) / identificador)
 
 
+def guardar_estilo(projeto: Projeto, nome: str) -> str:
+    """O preset e os ajustes deste projeto viram um estilo da pessoa. O que é só daquele vídeo (título, preço) não vai."""
+    from esteira.estudio import meus
+    from esteira.estudio.preferencias import DE_CADA_VIDEO
+
+    valores = registro.achar(projeto.skill).ajustes(projeto.preset, projeto.ajustes)
+    return meus.guardar_preset(projeto.skill, nome, {k: v for k, v in valores.items() if k not in DE_CADA_VIDEO})
+
+
 def todos(onde: Path | None = None) -> list[Projeto]:
     """Do mais novo para o mais antigo. Uma pasta estragada não esconde as outras."""
     raiz = Path(onde or base())

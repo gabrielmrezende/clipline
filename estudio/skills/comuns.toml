@@ -24,6 +24,17 @@ opcoes = [
   { id = "nenhuma", nome = { pt = "Sem legenda", en = "No captions" } },
 ]
 
+[parametros.fonte]
+tipo = "escolha"
+padrao = ""
+opcoes_de = "fontes"
+grupo = "texto"
+nome = { pt = "Letra do vídeo", en = "Typeface" }
+ajuda = { pt = "Vale para todos os textos. Para usar a da sua marca, ponha o arquivo .ttf ou .otf na pasta fontes, dentro da pasta do Estúdio.", en = "Used for every text. To use your brand's own, put the .ttf or .otf file in the fontes folder, inside the Studio folder." }
+opcoes = [
+  { id = "", nome = { pt = "A de cada estilo", en = "Each style's own" } },
+]
+
 [parametros.legenda_modo]
 tipo = "escolha"
 padrao = "acesa"
@@ -56,6 +67,13 @@ opcoes = [
   { id = "baixo", nome = { pt = "Embaixo", en = "Bottom" } },
   { id = "meio", nome = { pt = "No meio", en = "Middle" } },
 ]
+
+[parametros.desvia_de_texto]
+tipo = "sim_nao"
+padrao = true
+grupo = "texto"
+nome = { pt = "Desviar do texto que já está na imagem", en = "Avoid text already in the picture" }
+ajuda = { pt = "Se a gravação já tem legenda, nome na tela ou slide, a legenda nova muda de altura para não cobrir.", en = "If the recording already has captions, a name strip or a slide, the new captions move so they do not cover it." }
 
 [parametros.emoji]
 tipo = "sim_nao"

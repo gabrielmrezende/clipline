@@ -1,22 +1,25 @@
 """As Skills do Estúdio, declaradas em arquivo: `estudio/skills/<nome>/skill.toml`. Skill nova é uma pasta nova.
 
 O arquivo diz o que a Skill precisa receber, o que dá para ajustar, os presets e as regras para o agente. A montagem
-(`montagens/`) transforma isso numa timeline; várias Skills podem usar a mesma."""
+(`montagens/`) transforma isso numa timeline; várias Skills podem usar a mesma.
+
+As Skills e os estilos que a pessoa criou (`meus.py`) entram na mesma lista, depois das que vêm com o programa."""
 
 import re
 import tomllib
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from pathlib import Path
 
 from esteira.caminhos import AUTOMACAO
+from esteira.estudio import meus
 
 PASTA = AUTOMACAO / "estudio" / "skills"
 COMUNS = "comuns.toml"
 TIPOS_DE_ENTRADA = ("video", "imagem", "audio", "texto")
 PORTAS = ("", "cortes")
-MEDIDAS = ("fala", "silencios", "cenas", "rostos", "ritmo", "volume")
+MEDIDAS = ("fala", "silencios", "cenas", "rostos", "textos", "ritmo", "volume")
 TIPOS_DE_PARAMETRO = ("numero", "escolha", "sim_nao", "texto", "cor", "lista")
 IDIOMAS = ("pt", "en")
 CATEGORIAS = ("conversa", "venda", "cinema", "narracao", "texto", "comparacao")
@@ -142,6 +145,8 @@ class Skill:
 
 def _dois_idiomas(dados: Mapping, campo: str, onde: str, obrigatorio: bool = True) -> dict[str, str]:
     valor = dados.get(campo)
+    if isinstance(valor, str) and valor.strip():  # numa Skill da pessoa, um texto só serve aos dois
+        return dict.fromkeys(IDIOMAS, valor.strip())
     if valor is None and not obrigatorio:
         return dict.fromkeys(IDIOMAS, "")
     if not isinstance(valor, Mapping) or not all(isinstance(valor.get(i), str) and valor[i].strip() for i in IDIOMAS):
@@ -168,6 +173,8 @@ def _parametro(identificador: str, dados: Mapping, onde: str) -> Parametro:
     opcoes = tuple((o["id"], _dois_idiomas(o, "nome", f"{onde}.opcoes")) for o in dados.get("opcoes", []))
     if dados.get("opcoes_de") == "vozes":  # as da narração, que mudam com o motor instalado
         opcoes += tuple(_vozes())
+    if dados.get("opcoes_de") == "fontes":  # as do programa e as da pasta da pessoa
+        opcoes += tuple(meus.fontes())
     if tipo == "escolha" and len(opcoes) < 2:
         raise ErroSkill(f"{onde}.opcoes: uma escolha precisa de pelo menos duas opções")
     parametro = Parametro(
@@ -187,10 +194,30 @@ def _ler_toml(arquivo: Path) -> dict:
         raise ErroSkill(f"{arquivo.parent.name}/{arquivo.name} ilegível: {erro}") from None
 
 
+def _em_cima_de(base: str, dados: dict) -> dict:
+    """A Skill `base`, do programa, com o que `dados` muda. Dos ajustes, só os campos escritos."""
+    if not _ID.fullmatch(base) or not (PASTA / base / "skill.toml").is_file():
+        raise ErroSkill(f"{dados.get('id', '')}.base: não existe a Skill {base!r}")
+    de_baixo = _ler_toml(PASTA / base / "skill.toml")
+    parametros = {nome: dict(valor) for nome, valor in de_baixo.get("parametros", {}).items()}
+    for nome, valor in dados.get("parametros", {}).items():
+        parametros[nome] = {**parametros.get(nome, {}), **valor}
+    presets = dados.get("presets") or de_baixo.get("presets", {})
+    if not dados.get("presets"):
+        # O padrão que a pessoa escreveu vale também no primeiro estilo, que é o de quem não escolhe nenhum.
+        primeiro = next(iter(presets), "")
+        escritos = {n for n, v in dados.get("parametros", {}).items() if "padrao" in v}
+        presets = {n: ({**p, "valores": {k: v for k, v in p.get("valores", {}).items() if k not in escritos}} if n == primeiro else p)
+                   for n, p in presets.items()}
+    return {**de_baixo, **dados, "parametros": parametros, "presets": presets}
+
+
 def ler_skill(pasta: Path) -> Skill:
     """Lê e confere tudo: um erro no arquivo aparece aqui, com o campo, e não no meio de uma montagem."""
     pasta = Path(pasta)
     dados = _ler_toml(pasta / "skill.toml")
+    if base := dados.pop("base", ""):
+        dados = _em_cima_de(str(base), dados)
     onde = pasta.name
     identificador = str(dados.get("id", ""))
     if not _ID.fullmatch(identificador) or identificador != pasta.name:
@@ -224,7 +251,10 @@ def ler_skill(pasta: Path) -> Skill:
                                 _dois_idiomas(e, "ajuda", lugar, False), medir))
     if not entradas or len({e.papel for e in entradas}) != len(entradas) or not all(e.papel for e in entradas):
         raise ErroSkill(f"{onde}.entradas: cada entrada precisa de um papel diferente")
-    comuns = _ler_toml(pasta.parent / COMUNS).get("parametros", {}) if dados.get("comuns") else {}
+    comuns = {}
+    if dados.get("comuns"):
+        do_lado = pasta.parent / COMUNS
+        comuns = _ler_toml(do_lado if do_lado.is_file() else PASTA / COMUNS).get("parametros", {})
     brutos = {}
     for nome in dados.get("comuns", []):
         if nome not in comuns:
@@ -252,17 +282,55 @@ def ler_skill(pasta: Path) -> Skill:
         tuple(dados.get("precisa", ())), str(dados.get("porta", "")), pasta)
 
 
+GUARDADO = {"pt": "Guardado por você.", "en": "Saved by you."}
+
+
+def _com_os_guardados(skill: Skill) -> Skill:
+    """Os estilos que a pessoa guardou, depois dos que vêm prontos. O valor que não serve mais volta para o padrão."""
+    novos = []
+    for guardado in meus.presets(skill.id):
+        valores = {}
+        for nome, valor in guardado["valores"].items():
+            try:
+                valores[nome] = skill.parametro(nome).conferir(valor)
+            except ErroSkill:
+                continue
+        if guardado["id"] not in {p.id for p in skill.presets}:
+            novos.append(Preset(guardado["id"], dict.fromkeys(IDIOMAS, str(guardado.get("nome") or guardado["id"])), GUARDADO, valores))
+    return replace(skill, presets=(*skill.presets, *novos)) if novos else skill
+
+
+ERROS: dict[str, str] = {}  # Skill da pessoa que não abriu: o motivo. As outras continuam na lista
+
+
 @lru_cache(maxsize=4)
-def _todas(pasta: Path) -> tuple[Skill, ...]:
-    return tuple(ler_skill(p) for p in sorted(pasta.iterdir()) if (p / "skill.toml").is_file()) if pasta.is_dir() else ()
+def _todas(pasta: Path, marca: tuple = ()) -> tuple[Skill, ...]:
+    prontas = [ler_skill(p) for p in sorted(pasta.iterdir()) if (p / "skill.toml").is_file()] if pasta.is_dir() else []
+    if pasta != PASTA:
+        return tuple(prontas)
+    ERROS.clear()
+    dela, nomes = meus.base() / meus.SKILLS, {s.id for s in prontas}
+    for p in sorted(dela.iterdir()) if dela.is_dir() else ():
+        if not (p / "skill.toml").is_file():
+            continue
+        try:
+            if p.name in nomes:
+                raise ErroSkill(f"{p.name}: já existe uma Skill do programa com este nome; mude o da sua")
+            prontas.append(ler_skill(p))
+        except (ErroSkill, TypeError, ValueError, KeyError, AttributeError) as erro:
+            ERROS[p.name] = str(erro)
+    return tuple(_com_os_guardados(s) for s in prontas)
 
 
 def todas(pasta: Path = PASTA) -> tuple[Skill, ...]:
-    return _todas(Path(pasta))
+    pasta = Path(pasta)
+    return _todas(pasta, meus.marca() if pasta == PASTA else ())
 
 
 def achar(identificador: str, pasta: Path = PASTA) -> Skill:
     for skill in todas(pasta):
         if skill.id == identificador:
             return skill
+    if pasta == PASTA and identificador in ERROS:
+        raise ErroSkill(f"a sua Skill não abriu: {ERROS[identificador]}")
     raise ErroSkill(f"não existe a Skill {identificador!r}; há: {', '.join(s.id for s in todas(pasta)) or 'nenhuma'}")

@@ -67,7 +67,8 @@ def esquema() -> dict:
     trilhas = [{
         "type": "object", "required": ["tipo", "papel"], "additionalProperties": False, "properties": {
             "id": {"type": "string"}, "nome": {"type": "string"}, "tipo": {"const": tipo}, "papel": {"enum": list(l.PAPEIS[tipo])},
-            "itens": {"type": "array", "items": {"$ref": f"#/$defs/{tipo}"}}},
+            "itens": {"type": "array", "items": {"$ref": f"#/$defs/{tipo}"}},
+            **{nome: {"type": "boolean"} for nome in l.MARCAS_DA_TRILHA}},
     } for tipo in l.TIPOS]
     lado = {"type": "integer", "minimum": 16, "maximum": 3840, "multipleOf": 2}
     return {
@@ -80,7 +81,7 @@ def esquema() -> dict:
         "type": "object", "required": ["versao"], "additionalProperties": False,
         "properties": {
             "versao": {"const": l.VERSAO}, "largura": lado, "altura": lado, "fps": {"enum": list(l.QUADROS_POR_SEGUNDO)}, "duracao": QUADRO,
-            "fundo": {"type": "string"}, "skill": {"type": "string"}, "preset": {"type": "string"},
+            "fundo": {"type": "string"}, "fonte": {"type": "string"}, "skill": {"type": "string"}, "preset": {"type": "string"},
             "lufs": {"type": "number", "minimum": -40, "maximum": -5}, "notas": {"type": "array", "items": {"type": "string"}},
             "trilhas": {"type": "array", "description": "De baixo para cima.", "items": {"oneOf": trilhas}},
         },

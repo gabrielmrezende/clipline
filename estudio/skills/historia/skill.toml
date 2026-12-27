@@ -9,7 +9,7 @@ nome = { pt = "História com virada", en = "Story with a twist" }
 descricao = { pt = "A sua história contada com tensão: o ritmo aperta, a música para, vem o silêncio e então a revelação.", en = "Your story told with tension: the pace tightens, the music stops, silence falls, and then the reveal." }
 resultado = { pt = "Um episódio do tamanho da sua história, com uma voz para cada personagem, se você marcar.", en = "An episode as long as your story, with a voice for each character if you mark them." }
 regras = "Uma história curta. O texto é da pessoa e não muda uma palavra. Se fala de gente real, nada de imagem, fala ou fato que ela não tenha dado."
-comuns = ["fotos_livres", "videos_livres", "voz", "le_personagens", "voz_dos_personagens", "velocidade_da_voz", "avisa_da_voz", "pausas", "corta_pausas", "troca_de_cena", "movimento", "cor", "cor_do_fundo", "fundo_dos_cartoes", "estilo_do_cartao", "entrada_do_cartao", "titulo", "sugere_titulo", "legenda", "tamanho_da_legenda", "emoji", "legenda_modo", "palavras_por_tela", "cor_de_destaque", "musica", "volume_da_musica", "efeitos", "barra"]
+comuns = ["fonte", "fotos_livres", "videos_livres", "voz", "le_personagens", "voz_dos_personagens", "velocidade_da_voz", "avisa_da_voz", "pausas", "corta_pausas", "troca_de_cena", "movimento", "cor", "cor_do_fundo", "fundo_dos_cartoes", "estilo_do_cartao", "entrada_do_cartao", "titulo", "sugere_titulo", "legenda", "tamanho_da_legenda", "emoji", "legenda_modo", "palavras_por_tela", "cor_de_destaque", "musica", "volume_da_musica", "efeitos", "barra"]
 
 [[entradas]]
 papel = "narracao"

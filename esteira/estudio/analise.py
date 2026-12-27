@@ -21,7 +21,8 @@ from esteira.modelos import Palavra
 PASTA = "analise"
 VERSAO = 1
 
-SEM_MODELO = {"rostos": "O modelo que acha rostos não está neste computador: a câmera fica no centro. Rode `clipline preparar`."}
+SEM_MODELO = {"rostos": "O modelo que acha rostos não está neste computador: a câmera fica no centro. Rode `clipline preparar`.",
+              "textos": "O modelo que acha textos na imagem não está neste computador: a legenda pode cair em cima deles. Rode `clipline preparar`."}
 
 POR_SEGUNDO = 15  # quadros olhados por segundo na busca de trocas de cena
 LADO = 96  # pontos: bastam para comparar um quadro com o seguinte
@@ -56,6 +57,7 @@ class Analise:
     cenas: tuple[float, ...] = ()  # segundos em que a cena troca
     trechos: tuple[Trecho, ...] = ()
     rostos: tuple[RostoVisto, ...] = ()
+    textos: tuple[tuple[float, float, float, float, float, float], ...] = ()  # letras na imagem: de, até (s), x0, y0, x1, y1
     andamento: float = 0.0
     batidas: tuple[float, ...] = ()
     fortes: tuple[float, ...] = ()
@@ -186,6 +188,19 @@ def _rostos(arquivo: Path, progresso: Callable[[float], None]) -> dict:
     return {"rostos": [_rosto(d) for d in achados]}
 
 
+def _textos(arquivo: Path) -> dict:
+    """Legenda queimada, tarja e logotipo. Num vídeo longo, olha mais espaçado."""
+    from esteira import texto_na_imagem as letras
+    from esteira.rostos import MODELOS
+
+    if not letras.ha_modelo():
+        raise FileNotFoundError(2, "falta o modelo", str(MODELOS / letras.MODELO))
+    duracao = medir(arquivo).duracao
+    passo = max(letras.PASSO, duracao / 300)
+    achadas = letras.areas(letras.olhar(arquivo, 0.0, duracao, passo=passo), passo)
+    return {"textos": [[round(v, 4) for v in (a.inicio, a.fim, a.x0, a.y0, a.x1, a.y1)] for a in achadas]}
+
+
 def _rosto(d) -> dict:
     return {"tempo": round(d.tempo, 3), "x": round(d.x, 4), "y": round(d.y, 4),
             "largura": round(d.largura, 4), "altura": round(d.altura, 4)}
@@ -252,7 +267,7 @@ def como_analise(medidas: dict) -> Analise:
         idioma=juntas.get("idioma", ""), palavras=tuple(Palavra(**p) for p in juntas.get("palavras", [])),
         silencios=tuple((a, b) for a, b in juntas.get("silencios", [])), cenas=tuple(juntas.get("cenas", [])),
         trechos=tuple(Trecho(**t) for t in juntas.get("trechos", [])), rostos=tuple(RostoVisto(**r) for r in juntas.get("rostos", [])),
-        andamento=juntas.get("andamento", 0.0), batidas=tuple(juntas.get("batidas", [])), fortes=tuple(juntas.get("fortes", [])),
+        textos=tuple(tuple(t) for t in juntas.get("textos", [])), andamento=juntas.get("andamento", 0.0), batidas=tuple(juntas.get("batidas", [])), fortes=tuple(juntas.get("fortes", [])),
         lufs=juntas.get("lufs"),
         feitas=tuple(medidas), avisos=tuple(v["aviso"] for v in medidas.values() if v.get("aviso")))
 
@@ -271,6 +286,7 @@ def analisar(
         "silencios": lambda p: {"silencios": [list(s) for s in silencios(arquivo, 0, dele.duracao)]} if dele.tem_som else {},
         "cenas": lambda p: _cenas(arquivo, p) if dele.largura and not dele.parada else {},
         "rostos": lambda p: _rostos(arquivo, p) if dele.largura else {},
+        "textos": lambda p: _textos(arquivo) if dele.largura and not dele.parada else {},
         "ritmo": lambda p: _ritmo(arquivo) if dele.tem_som else {},
         "volume": lambda p: medir_volume(arquivo) if dele.tem_som else {},
     }

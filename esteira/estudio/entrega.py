@@ -3,19 +3,23 @@
 import json
 import re
 import subprocess
+import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 
 from esteira import caminhos
-from esteira.estudio import preferencias, projeto as projetos, proposta, registro, renderizar
-from esteira.estudio.linha import Linha, impressao
+from esteira.estudio import copia, preferencias, projeto as projetos, proposta, registro, renderizar
+from esteira.estudio.linha import Linha, Visual, impressao
 from esteira.midia import ErroMidia, binario, ler_faixas, saida_ffmpeg
+from esteira.parecidas import VIDEOS
 
 RELATORIO = "video.json"
 CAPA = "capa.jpg"
 CREDITOS = "creditos.txt"
+COPIA = "video-menor.mp4"  # a que cabe num limite de tamanho
+PARADA = 2.5  # segundos de imagem igual, num vídeo que devia andar
 VERSOES = "versoes"
 DIGITAL_DA_PREVIA = ".previa"  # de que edição é a prévia
 MAXIMO_DE_VERSOES = 3
@@ -28,6 +32,7 @@ Avisar = Callable[[str, float], None]
 class Achado:
     nivel: str  # "erro" ou "aviso"
     mensagem: str
+    segundo: float | None = None  # onde, no vídeo pronto; None quando vale para ele todo
 
 
 @dataclass(frozen=True)
@@ -39,6 +44,7 @@ class Entrega:
     montados: int = 0
     guardados: int = 0
     tempo: float = 0.0
+    copia: Path | None = None
 
     @property
     def certo(self) -> bool:
@@ -70,8 +76,8 @@ def previa_em_dia(p: projetos.Projeto, linha: Linha) -> bool:
 
 
 def conferir(arquivo: Path, linha: Linha) -> list[Achado]:
-    """Abre o vídeo pronto e mede: tamanho, duração, som, volume e tela preta. É o arquivo que fala, e não o pedido."""
-    achados = []
+    """Abre o vídeo pronto e mede: tamanho, duração, som, volume, tela preta e imagem parada. É o arquivo que fala, e não o pedido."""
+    achados, linha = [], linha.como_aparece()
     try:
         dados = ler_faixas(arquivo)
     except ErroMidia as erro:
@@ -94,6 +100,7 @@ def conferir(arquivo: Path, linha: Linha) -> list[Achado]:
                 achados.append(Achado("erro", "o som e a imagem terminam em momentos diferentes"))
             achados += _volume(arquivo, linha)
     achados += _telas_pretas(arquivo, linha)
+    achados += _paradas(arquivo, linha)
     return achados
 
 
@@ -125,7 +132,20 @@ def _telas_pretas(arquivo: Path, linha: Linha) -> list[Achado]:
             return any(de <= meio < ate for de, ate in faixas)
 
         trechos = [(a, b) for a, b in trechos if tem(imagens, (a + b) / 2) or not tem(textos, (a + b) / 2)]
-    return [Achado("aviso", f"a tela fica preta de {a:.1f} a {b:.1f} s") for a, b in trechos[:5]]
+    return [Achado("aviso", f"a tela fica preta de {a:.1f} a {b:.1f} s", a) for a, b in trechos[:5]]
+
+
+def _paradas(arquivo: Path, linha: Linha) -> list[Achado]:
+    """Um vídeo que congela no meio: gravação com defeito, ou trecho que acabou antes da hora. Foto e cor lisa param mesmo."""
+    videos = [(i.inicio / linha.fps, i.fim / linha.fps) for t, i in linha.itens("visual")
+              if t.papel == "principal" and isinstance(i, Visual) and Path(i.arquivo).suffix.lower() in VIDEOS]
+    if not videos:
+        return []
+    texto = saida_ffmpeg(["-i", str(arquivo), "-an", "-vf", f"scale=320:-2,freezedetect=n=0.0008:d={PARADA}", "-f", "null", "-"])
+    comecos = [float(x) for x in re.findall(r"freeze_start: ([\d.]+)", texto)]
+    fins = [float(x) for x in re.findall(r"freeze_end: ([\d.]+)", texto)] + [linha.segundos]
+    return [Achado("aviso", f"a imagem fica parada de {a:.1f} a {b:.1f} s", a) for a, b in zip(comecos, fins)
+            if any(de <= (a + b) / 2 < ate for de, ate in videos)][:5]
 
 
 def _escura(cor: str) -> bool:
@@ -145,9 +165,34 @@ def capa(p: projetos.Projeto, linha: Linha, segundo: float = 1.0) -> Path:
     return arquivo
 
 
+class _Relogio:
+    """Quanto cada etapa levou: vai para o relatório, e mostra onde o tempo foi gasto."""
+
+    def __init__(self, avisar: Avisar) -> None:
+        self._avisar, self._etapa, self._desde = avisar, "preparar", time.monotonic()
+        self._somas: dict[str, float] = {}
+
+    def avisar(self, etapa: str, quanto: float) -> None:
+        if etapa != self._etapa:
+            self._fechar(etapa)
+        self._avisar(etapa, quanto)
+
+    def _fechar(self, proxima: str) -> None:
+        agora = time.monotonic()
+        self._somas[self._etapa] = self._somas.get(self._etapa, 0.0) + agora - self._desde
+        self._etapa, self._desde = proxima, agora
+
+    def tempos(self) -> dict[str, float]:
+        self._fechar(self._etapa)
+        return {etapa: round(s, 2) for etapa, s in self._somas.items() if s >= 0.05}
+
+
 def exportar(p: projetos.Projeto, avisar: Avisar = _nada, parar: Callable[[], bool] = lambda: False, onde: Path | None = None,
-             qualidade: str = "normal") -> Entrega:
-    """O vídeo final. Só depois de conferido ele conta como pronto. Nada é publicado."""
+             qualidade: str = "normal", ate_mb: float = 0) -> Entrega:
+    """O vídeo final. Só depois de conferido ele conta como pronto. `ate_mb`: faz também uma cópia que cabe nesse tamanho.
+    Nada é publicado."""
+    relogio = _Relogio(avisar)
+    avisar = relogio.avisar
     linha, _ = proposta.atual(p)
     if ruins := [x for x in proposta.problemas(linha, p.pasta) if x.nivel == "erro"]:
         raise projetos.ErroProjeto("a edição tem um problema: " + "; ".join(str(x) for x in ruins[:3]))
@@ -155,19 +200,30 @@ def exportar(p: projetos.Projeto, avisar: Avisar = _nada, parar: Callable[[], bo
     avisar("conferir", 0.0)
     achados = conferir(r.arquivo, linha)
     capa(p, linha)
+    menor = caminhos.garantir_escrita(p.pasta / COPIA, base_extra=p.pasta)
+    menor.unlink(missing_ok=True)  # a de uma edição anterior enganaria
+    feita = None
+    if ate_mb:
+        avisar("copia", 0.0)
+        try:
+            feita = copia.fazer(r.arquivo, menor, ate_mb, r.segundos, min(linha.largura, linha.altura), parar)
+        except ErroMidia as erro:
+            achados.append(Achado("aviso", str(erro)))
     creditos = proposta.ler_plano(p).get("creditos") or []
     arquivo_dos_creditos = caminhos.garantir_escrita(p.pasta / CREDITOS, base_extra=p.pasta)
     if creditos:
         caminhos.gravar_atomico(arquivo_dos_creditos, "\n".join(creditos) + "\n", newline="\n")
     else:
         arquivo_dos_creditos.unlink(missing_ok=True)
-    entrega = Entrega(r.arquivo, r.segundos, r.volume.lufs, tuple(achados), r.montados, r.guardados, r.tempo)
+    entrega = Entrega(r.arquivo, r.segundos, r.volume.lufs, tuple(achados), r.montados, r.guardados, r.tempo, feita)
     relatorio = {
         "feito": datetime.now().astimezone().isoformat(timespec="seconds"), "skill": p.skill, "preset": p.preset, "formato": p.formato,
         "largura": linha.largura, "altura": linha.altura, "fps": linha.fps, "segundos": round(r.segundos, 3), "lufs": r.volume.lufs,
         "pico": r.volume.pico, "certo": entrega.certo, "achados": [asdict(a) for a in achados], "creditos": creditos,
         "qualidade": qualidade, "montagem_s": round(r.tempo, 1), "pedacos": {"montados": r.montados, "aproveitados": r.guardados},
-        "bytes": r.arquivo.stat().st_size, "edicao": impressao(linha)}
+        "bytes": r.arquivo.stat().st_size, "edicao": impressao(linha),
+        "copia": {"arquivo": COPIA, "bytes": feita.stat().st_size, "ate_mb": ate_mb} if feita else None,
+        "tempos": relogio.tempos()}
     caminhos.gravar_atomico(caminhos.garantir_escrita(p.pasta / RELATORIO, base_extra=p.pasta),
                             json.dumps(relatorio, ensure_ascii=False, indent=2) + "\n", newline="\n")
     if entrega.certo:

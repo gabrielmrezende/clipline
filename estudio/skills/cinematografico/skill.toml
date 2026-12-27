@@ -9,7 +9,7 @@ nome = { pt = "Montagem de cinema", en = "Cinematic edit" }
 descricao = { pt = "Os melhores trechos dos seus vídeos e fotos, numa ordem com intenção, cortados na batida e com cor de filme.", en = "The best moments of your videos and photos, ordered with intent, cut on the beat and graded like film." }
 resultado = { pt = "Uma peça de 10 a 90 segundos, sem locução, para viagem, evento, imóvel ou marca.", en = "A 10 to 90 second piece with no voice-over, for travel, events, homes or brands." }
 regras = "Uma montagem de cinema, sem fala. A imagem conta: do largo ao perto, do calmo ao intenso, e um respiro no fim."
-comuns = ["duracao_maxima", "movimento", "cor", "musica", "volume_da_musica", "efeitos", "titulo"]
+comuns = ["fonte", "duracao_maxima", "movimento", "cor", "musica", "volume_da_musica", "efeitos", "titulo"]
 
 [[entradas]]
 papel = "principal"

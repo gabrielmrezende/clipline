@@ -9,14 +9,14 @@ nome = { pt = "Anúncio de criador", en = "Creator ad" }
 descricao = { pt = "Gancho, problema, solução, prova e chamada, só com frases que a pessoa disse. As imagens de apoio cobrem a frase que fala delas.", en = "Hook, problem, solution, proof and call to action, using only sentences the person said. Supporting images cover the sentence that talks about them." }
 resultado = { pt = "Um anúncio de 15 a 60 segundos, com cara de vídeo de criador.", en = "A 15 to 60 second ad that feels like a creator video." }
 regras = "Um anúncio feito do depoimento de alguém. Vale o que a pessoa disse, no sentido em que disse: nenhuma promessa, nenhum número e nenhum elogio a mais."
-comuns = ["duracao_maxima", "legenda", "tamanho_da_legenda", "emoji", "tirar_musica", "lugar_da_legenda", "legenda_modo", "palavras_por_tela", "cor_de_destaque", "cor", "musica", "volume_da_musica", "efeitos", "barra"]
+comuns = ["fonte", "duracao_maxima", "legenda", "tamanho_da_legenda", "emoji", "desvia_de_texto", "tirar_musica", "lugar_da_legenda", "legenda_modo", "palavras_por_tela", "cor_de_destaque", "cor", "musica", "volume_da_musica", "efeitos", "barra"]
 
 [[entradas]]
 papel = "principal"
 tipos = ["video"]
 minimo = 1
 maximo = 4
-medir = ["fala", "silencios", "rostos", "volume"]
+medir = ["fala", "silencios", "rostos", "textos", "volume"]
 nome = { pt = "Vídeos com a fala", en = "Videos with speech" }
 ajuda = { pt = "De 1 a 4 gravações de alguém falando do produto ou da ideia. Pode ter erro e pausa: só entram as melhores frases.", en = "From 1 to 4 recordings of someone talking about the product or idea. Mistakes and pauses are fine: only the best sentences are used." }
 

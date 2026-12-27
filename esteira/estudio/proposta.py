@@ -13,7 +13,9 @@ from esteira.agente import ErroAgente
 from esteira.estudio import montagens, operacoes, projeto as projetos, quadros, registro
 from esteira.estudio.analise import Analise, analisar
 from esteira.estudio.conferir_linha import Problema, conferir, erros
+from esteira.estudio.letreiro import com_letra
 from esteira.estudio.linha import Item, Linha, gravar as gravar_linha, ler as ler_linha
+from esteira.estudio.meus import arquivo_da_fonte
 from esteira.estudio.montagens import Contexto, Visto
 from esteira.motor import Motor, Pergunta
 
@@ -93,7 +95,10 @@ def _avisar_da_qualidade(c: Contexto) -> None:
 
 def _pedido(projeto: projetos.Projeto) -> str:
     """A digital do que foi pedido. Se ela mudou, a proposta guardada é de outro pedido."""
-    dados = asdict(projeto) | {"pasta": "", "nome": "", "criado": "", "ajustes": dict(projeto.ajustes), "skill": registro.achar(projeto.skill)}
+    skill = registro.achar(projeto.skill)
+    # Um estilo guardado ou uma letra nova na pasta não muda este vídeo: da Skill, conta só o que ele usa.
+    skill = replace(skill, presets=(skill.preset(projeto.preset),), parametros=tuple(replace(x, opcoes=()) for x in skill.parametros))
+    dados = asdict(projeto) | {"pasta": "", "nome": "", "criado": "", "ajustes": dict(projeto.ajustes), "skill": skill}
     return hashlib.sha256(json.dumps(dados, sort_keys=True, ensure_ascii=False, default=repr).encode("utf-8")).hexdigest()[:16]
 
 
@@ -170,7 +175,7 @@ def duracoes(linha: Linha, pasta: Path) -> dict[str, float]:
 
 
 def problemas(linha: Linha, pasta: Path) -> list[Problema]:
-    return conferir(linha, pasta, duracoes(linha, pasta))
+    return conferir(linha.como_aparece(), pasta, duracoes(linha, pasta))
 
 
 def com_o_mesmo_plano(projeto: projetos.Projeto, avisar: Avisar = _nada, parar: Parar = lambda: False) -> Linha:
@@ -180,7 +185,8 @@ def com_o_mesmo_plano(projeto: projetos.Projeto, avisar: Avisar = _nada, parar: 
     plano = ler_plano(projeto).get("plano")
     if not isinstance(plano, dict) or (montagem.perguntar(c) and montagem.conferir(plano, c)):
         plano = montagem.sem_agente(c)
-    linha = montagem.montar(c, plano)
+    with com_letra(arquivo_da_fonte(str(c.ajustes.get("fonte") or ""))):
+        linha = montagem.montar(c, plano)
     if ruins := erros(problemas(linha, projeto.pasta)):
         raise projetos.ErroProjeto("esta versão saiu com problema: " + "; ".join(str(p) for p in ruins[:3]))
     return linha
@@ -201,7 +207,8 @@ def propor(
     else:
         plano, origem = _decidir(c, montagem, motor, recusadas)
     antiga = _atual_ou_nada(projeto)
-    nova = _com_os_travados(montagem.montar(c, plano), antiga)
+    with com_letra(arquivo_da_fonte(str(c.ajustes.get("fonte") or ""))):
+        nova = _com_os_travados(montagem.montar(c, plano), antiga)
     if ruins := erros(problemas(nova, projeto.pasta)):
         raise projetos.ErroProjeto("a proposta saiu com problema: " + "; ".join(str(p) for p in ruins[:3]))
     texto = json.dumps({

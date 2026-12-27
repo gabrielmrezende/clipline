@@ -8,7 +8,7 @@ nome = { pt = "Tipografia animada", en = "Kinetic typography" }
 descricao = { pt = "As palavras são o vídeo: enormes, no tempo da fala ou da música, com a cor que vira junto com a ideia.", en = "The words are the video: huge, in time with the speech or the music, with a color that turns when the idea turns." }
 resultado = { pt = "Um vídeo só de texto, com o seu texto exato, pronto para postar.", en = "A text-only video with your exact words, ready to post." }
 regras = "O texto é da pessoa: nenhuma palavra muda. Pense em cartaz, e não em slide: uma ideia por tela, contraste de tamanho e silêncio antes do que importa."
-comuns = ["duracao_maxima", "palavras_por_tela", "cor_de_destaque", "cor", "musica", "volume_da_musica", "efeitos"]
+comuns = ["fonte", "duracao_maxima", "palavras_por_tela", "cor_de_destaque", "cor", "musica", "volume_da_musica", "efeitos"]
 
 [[entradas]]
 papel = "roteiro"
