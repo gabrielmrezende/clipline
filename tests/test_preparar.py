@@ -302,7 +302,8 @@ def test_transcrever_mostra_o_progresso_do_modelo(tmp_path, monkeypatch, capsys)
 
     criados = []
     monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(
-        WhisperModel=lambda nome, **opcoes: criados.append(nome), BatchedInferencePipeline=lambda modelo: modelo))
+        WhisperModel=lambda nome, **opcoes: criados.append(nome),
+        BatchedInferencePipeline=lambda modelo: types.SimpleNamespace(model=modelo)))
     monkeypatch.setattr(transcrever, "_registrar_dlls_nvidia", lambda: None)
 
     def baixar(arquivo, avisar):

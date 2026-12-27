@@ -1,6 +1,7 @@
 """Quadro cheio: a disposição de cada plano, a geometria do recorte e o caminho calmo."""
 
 import dataclasses
+import re
 
 import pytest
 
@@ -219,9 +220,11 @@ def test_sem_a_chave_o_filtro_e_o_mesmo_de_sempre(caso, monkeypatch):
     assert _filtro_do_plano("t0", "v0", plano, 1920, 1080, 11, 19) == esperado
 
 
-def test_sem_a_chave_nem_o_video_em_pe_muda(monkeypatch):
+def test_video_em_pe_ocupa_a_tela_sem_ser_achatado(monkeypatch):
     monkeypatch.setattr(config, "atual", lambda: config.Config())
-    assert _filtro_do_plano("t0", "v0", Plano(10, 20), 720, 1280, 11, 19).startswith("[t0]crop=720:1280:0:0,split=2")
+    filtro = _filtro_do_plano("t0", "v0", Plano(10, 20), 720, 1280, 11, 19)
+    largura, altura = map(int, re.match(r"\[t0\]crop=(\d+):(\d+):\d+:\d+,scale=1080:1920", filtro).groups())
+    assert largura / altura == pytest.approx(1080 / 1920, abs=0.002)
     ligada = dataclasses.replace(config.Config(), enquadramento_achar_quem_fala=True)
     monkeypatch.setattr(config, "atual", lambda: ligada)
     assert "scale=1080:1036[" not in _filtro_do_plano("t0", "v0", Plano(10, 20), 720, 1280, 11, 19)
