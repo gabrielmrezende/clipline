@@ -183,7 +183,8 @@ def escrever_legenda(
     if divididos:
         legenda = partir_legenda(legenda, divididos)
     if visual.nova:
-        legenda_animada.escrever(legenda, ass, visual, [(a, b, ALTURA_PAINEL) for a, b in divididos], fotos)
+        emendas = [(d[0], d[1], getattr(d, "y", ALTURA_PAINEL)) for d in divididos]
+        legenda_animada.escrever(legenda, ass, visual, emendas, fotos)
         return
     escrever_ass(legenda, ass, visual.legenda, visual.cor_ass, visual.altura, visual.tamanho)
     if divididos:
