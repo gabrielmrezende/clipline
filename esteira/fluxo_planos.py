@@ -28,10 +28,11 @@ from esteira.nitidez import olhar_cena
 from esteira.pessoas import folha_pessoas, gravar_pessoas, ler_pessoas, ligar
 from esteira.planos import Plano, gerar_folha, gravar_planos, ler_planos, limites_de_cena
 from esteira.quadro import (
-    DIVIDIDA, FAIXA, INTEIRO, UM_QUADRO, Fonte, alternar_zoom, caixa_na_folha, disposicao, montar_quadros, mostrar_todos,
+    CARTAO, CONTEUDO, DIVIDIDA, FAIXA, INTEIRO, UM_QUADRO, Fonte, caixa_na_folha, disposicao, montar_quadros, mostrar_todos,
     plano_em_pe, seguir_na_faixa,
 )
 from esteira.quem_fala import NAO_SEI, Fala, como_vozes, juntar_trocas_rapidas
+from esteira.ritmo import alternar_zoom, fins_de_frase, pausas, planos_em_pe
 from esteira.transcrever import ler_palavras
 from esteira.vozes import ErroVozes, ler_vozes
 
@@ -40,7 +41,8 @@ TROCA_MINIMA = 1.5  # s; com quem fala achado pela boca, uma vez de falar mais c
 MANTIDO = "mantido (já existe)"
 PALAVRAS_NO_ROTULO = 6
 ERROS = (ErroMidia, OSError, ValueError)
-UM_QUADRO_NA_FOLHA = (*UM_QUADRO, INTEIRO)
+UM_QUADRO_NA_FOLHA = (*UM_QUADRO, INTEIRO, CARTAO, CONTEUDO)
+SEM_PESSOA_NO_ROTULO = (INTEIRO, CARTAO)
 
 
 def _tempo_de_fala(vozes: list[TrechoVoz], cortes: list[Corte]) -> dict[str, float]:
@@ -102,10 +104,10 @@ def _rotulo(
     quem = nomes.get(pessoa) or pessoa or voz or "sem voz"
     quadro = disposicao(plano)
     if plano.divisao and quadro not in UM_QUADRO:
-        pessoas = [p.get("pessoa") if isinstance(p, dict) else None for p in plano.divisao]
+        pessoas = [p.get("pessoa") for p in plano.divisao if isinstance(p, dict) and p.get("quadro") != CONTEUDO]
         quem = " + ".join(nomes.get(p) or p or "?" for p in pessoas)
     if quadro not in (FAIXA, DIVIDIDA):
-        quem = quadro.upper() if quadro == INTEIRO else f"{quadro.upper()} {quem}"
+        quem = quadro.upper() if quadro in SEM_PESSOA_NO_ROTULO else f"{quadro.upper()} {quem}"
         if plano.trajeto or any(p.get("trajeto") for p in plano.divisao):
             quem += " (segue)"
     texto = [p.texto for p in palavras if plano.inicio <= p.inicio < plano.fim][:PALAVRAS_NO_ROTULO]
@@ -198,14 +200,6 @@ def enquadramento_dinamico(
     if ajustes.enquadramento_suave:
         planos = acompanhar_planos(planos, cenas, amostras, fonte.proporcao)
     return planos
-
-
-def _fins_de_frase(palavras: list[Palavra]) -> list[float]:
-    """O meio do silêncio depois de cada frase."""
-    return [
-        (p.fim + max(p.fim, seguinte.inicio)) / 2 for p, seguinte in zip(palavras, palavras[1:])
-        if p.texto.rstrip("\"'”’)»").endswith((".", "?", "!", "…"))
-    ]
 
 
 def _vozes_nos_cortes(vozes: list[TrechoVoz], cortes: list[Corte]) -> list[TrechoVoz]:
@@ -343,6 +337,7 @@ def planejar_episodio(
         resultados[0] = f"ok com alertas: {'; '.join(globais)}"
 
     fonte = Fonte(*tamanho)
+    frases, silencios = fins_de_frase(palavras), pausas(palavras)
     for leitura, quem in zip(leituras, donos):
         corte = leitura.corte
         if not pedido(corte):
@@ -355,21 +350,25 @@ def planejar_episodio(
                 planos = ler_planos(destino / TRABALHO)
                 resultado = MANTIDO
             else:
-                if pela_boca:
-                    planos, alertas = _enquadrar_quem_fala(corte, cenas, falas[corte.numero])
-                else:
-                    planos, alertas = _enquadrar_corte(corte, cenas, vozes, ligacao)
-                if dinamico:
-                    planos = enquadramento_dinamico(
-                        planos, cenas, trechos, pessoas, amostras_por_corte[corte.numero], fonte, ajustes, video
-                    )
-                if cheio:
-                    planos = alternar_zoom(planos, amostras_por_corte[corte.numero], _fins_de_frase(palavras), fonte, resolver(ajustes).altura)
-                if pela_boca and fonte.em_pe:
-                    planos = [plano_em_pe(corte.inicio, corte.fim)]
-                elif pela_boca and not cheio:
-                    planos = mostrar_todos(planos, cenas, amostras_por_corte[corte.numero], fonte)
-                    planos = seguir_na_faixa(planos, cenas, amostras_por_corte[corte.numero], fonte)
+                planos, alertas = None, []
+                if planos is None:
+                    if pela_boca:
+                        planos, alertas = _enquadrar_quem_fala(corte, cenas, falas[corte.numero])
+                    else:
+                        planos, alertas = _enquadrar_corte(corte, cenas, vozes, ligacao)
+                    vistos, legenda = amostras_por_corte[corte.numero], resolver(ajustes).altura
+                    if cheio and fonte.em_pe:
+                        olhar = partial(olhar_cena, video, vistos)
+                        planos = planos_em_pe(planos, cenas, vistos, olhar, fonte, legenda, frases, silencios)
+                    elif dinamico:
+                        planos = enquadramento_dinamico(planos, cenas, trechos, pessoas, vistos, fonte, ajustes, video)
+                    if cheio:
+                        planos = alternar_zoom(planos, vistos, frases, fonte, legenda, silencios)
+                    elif pela_boca and fonte.em_pe:
+                        planos = [plano_em_pe(corte.inicio, corte.fim)]
+                    elif pela_boca:
+                        planos = mostrar_todos(planos, cenas, vistos, fonte)
+                        planos = seguir_na_faixa(planos, cenas, vistos, fonte)
                 trabalho = pasta_de_trabalho(destino)
                 gravar_planos(trabalho, planos)
                 if pela_boca:

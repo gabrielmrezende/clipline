@@ -7,14 +7,17 @@ conferência mede a mesma coisa no corte pronto.
 """
 
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from esteira.acompanhar import Amostra
 from esteira.enquadrar import Cena, Rosto
 from esteira.midia import ErroMidia, executar_ffmpeg
+from esteira.moldura import INTEIRA, LARGURA_DE_OLHAR, PARADA, Area, Parte, area_util, parte_que_muda, reduzir, separar_quadrinhos
 from esteira.quadro import Olhar
 
 QUADROS_POR_CENA = 2
+ABERTOS_JUNTOS = 4
 VOLTA_DO_ROSTO = 0.2  # quanto do entorno do rosto entra na medida (cabelo e contorno), em larguras de rosto
 INCLINACAO_MINIMA = 4.0  # níveis de cinza por pixel; menos que isso é pele lisa ou ruído, não borda
 ALCANCE_DA_BORDA = 12  # px de cada lado
@@ -23,6 +26,9 @@ TRACOS_DO_DESENHO = 0.02  # ...e há mais que isso de traços fortes (câmera em
 TRACO_FORTE = 60  # diferença de cinza entre vizinhos
 MARGEM_DA_AREA = 0.03
 MOMENTOS_DA_AREA = (0.15, 0.5, 0.75, 0.95)  # fração da cena de desenho ou slide
+MOMENTOS_DA_MOLDURA = (0.2, 0.5, 0.8)  # fração da cena; o miolo dela, longe das trocas de câmera
+OLHADAS_NO_CORTE = 6
+QUASE_TODAS, BOCA_VIVA = 0.8, 0.04  # medido: numa foto, 80% das medidas da boca ficam abaixo de 0,01; em gente falando, passam de 0,07
 AREA_MINIMA = 0.55  # o recorte do conteúdo não aproxima mais que isso: cartão pequeno no meio da tela ficaria enorme
 
 
@@ -137,34 +143,49 @@ def _rosto_em(rosto: Rosto, tempo: float, amostras: dict[str, list[Amostra]]) ->
     return rosto if perto is None else Rosto(rosto.pessoa, perto.x, perto.y, rosto.largura, rosto.altura)
 
 
-def _abrir_quadros(video: Path, tempos: list[float]) -> list:
-    """[(tempo, imagem em RGB)] no tamanho original, sem os que não abriram."""
+def _abrir_quadros(video: Path, tempos: list[float], largura: int = 0) -> list:
+    """[(tempo, imagem em RGB)] no tamanho original ou com até `largura` pixels de lado a lado, sem os que não abriram."""
     from PIL import Image
 
-    abertas = []
+    reduzir_a = ["-vf", f"scale='min(iw,{largura})':-2:flags=area"] if largura else []
     with tempfile.TemporaryDirectory(prefix="quadro-") as pasta:
-        for i, tempo in enumerate(tempos):
+        def abrir(item: tuple[int, float]):
+            i, tempo = item
             arquivo = Path(pasta) / f"{i}.png"
             try:
-                executar_ffmpeg(["-ss", f"{tempo:.3f}", "-i", str(video), "-frames:v", "1", str(arquivo)])
+                executar_ffmpeg(["-ss", f"{tempo:.3f}", "-i", str(video), "-frames:v", "1", *reduzir_a,
+                                 "-compression_level", "1", str(arquivo)])
                 with Image.open(arquivo) as imagem:
-                    abertas.append((tempo, imagem.convert("RGB")))
+                    return tempo, imagem.convert("RGB")
             except (ErroMidia, OSError):
-                continue
-    return abertas
+                return None
+
+        with ThreadPoolExecutor(max_workers=ABERTOS_JUNTOS) as grupo:
+            return [aberta for aberta in grupo.map(abrir, enumerate(tempos)) if aberta is not None]
+
+
+def _recortada(imagem, area):
+    x0, y0, x1, y1 = area
+    return imagem if area == INTEIRA else imagem.crop(
+        (round(x0 * imagem.width), round(y0 * imagem.height), round(x1 * imagem.width), round(y1 * imagem.height)))
 
 
 def olhar_cena(video: Path, amostras: dict[str, list[Amostra]], cena: Cena, rostos: list[Rosto]) -> Olhar:
-    """Abre QUADROS_POR_CENA quadros da cena no tamanho original. Sem conseguir abrir, devolve o que não atrapalha."""
+    """Abre alguns quadros da cena no tamanho original. Sem conseguir abrir, devolve o que não atrapalha."""
     import numpy as np
 
-    quadros = _abrir_quadros(video, _tempos(cena, rostos, amostras))
-    grafica = e_grafica([cores_e_tracos(imagem) for _, imagem in quadros])
-    if grafica or not rostos:
+    quadros, duracao = _abrir_quadros(video, _tempos(cena, rostos, amostras)), cena.fim - cena.inicio
+    pequenos = [reduzir(imagem) for _, imagem in
+                _abrir_quadros(video, [cena.inicio + duracao * f for f in MOMENTOS_DA_MOLDURA], LARGURA_DE_OLHAR)]
+    util = area_util(pequenos)
+    quadrinhos, conteudo = separar_quadrinhos(pequenos, rostos, util)
+    grafica = e_grafica([cores_e_tracos(_recortada(imagem, util)) for _, imagem in quadros])
+    if not quadrinhos and (grafica or not rostos):
         # o desenho cresce e o slide ganha itens: a área é a de tudo o que aparece até o fim da cena
-        duracao = cena.fim - cena.inicio
         quadros += _abrir_quadros(video, [cena.inicio + duracao * f for f in MOMENTOS_DA_AREA]) if grafica else []
-        return Olhar(grafica, area_com_conteudo([np.asarray(imagem.convert("L")) for _, imagem in quadros]))
+        area = area_com_conteudo([np.asarray(_recortada(imagem, util).convert("L")) for _, imagem in quadros])
+        parada = len(pequenos) > 1 and parte_que_muda(pequenos) <= PARADA
+        return Olhar(grafica, Parte(util, 1, 1).area_de_volta(area) if area else None, util=util, parada=parada)
     bordas: dict[str, float] = {}
     for tempo, imagem in quadros:
         cinza = np.asarray(imagem.convert("L"))
@@ -172,13 +193,28 @@ def olhar_cena(video: Path, amostras: dict[str, list[Amostra]], cena: Cena, rost
             medida = borda_do_rosto(cinza, _rosto_em(rosto, tempo, amostras))
             if medida is not None:  # o quadro mais nítido: o outro pode ter pego a pessoa em movimento
                 bordas[rosto.pessoa] = min(medida, bordas.get(rosto.pessoa, medida))
-    return Olhar(False, None, bordas)
+    return Olhar(False, None, bordas, util, quadrinhos, conteudo)
+
+
+def corte_parado(video: Path, inicio: float, fim: float, bocas: list) -> Area | None:
+    """A parte com imagem, se o corte inteiro é uma imagem parada (a capa de um programa em áudio, com ou sem uma onda
+    pequena desenhada nela). None: há alguém falando ou alguma coisa acontecendo. `bocas`: o do `rostos.json`."""
+    mexidas = sorted(valor for _, _, valor in bocas)
+    if mexidas and mexidas[int(QUASE_TODAS * (len(mexidas) - 1))] >= BOCA_VIVA:
+        return None
+    momentos = [inicio + (fim - inicio) * (i + 0.5) / OLHADAS_NO_CORTE for i in range(OLHADAS_NO_CORTE)]
+    quadros = [reduzir(imagem) for _, imagem in _abrir_quadros(video, momentos, LARGURA_DE_OLHAR)]
+    if len(quadros) < OLHADAS_NO_CORTE - 1 or parte_que_muda(quadros) > PARADA:
+        return None
+    return area_util(quadros)
 
 
 QUADROS_POR_SEGUNDO = 5
 MINIATURA = (64, 36)
 TROCA_DE_CAMERA = 45.0  # diferença média (de 255) entre a imagem e a de 1 s depois; câmera parada dá 2 a 15
-DISTANCIA_DOS_LIMITES = 0.6  # s
+DISTANCIA_DOS_LIMITES = 0.8  # s
+DEGRAU_DA_IMAGEM = 20.0  # a imagem de antes e a de depois...
+DEGRAU_SOBRE_O_MOVIMENTO = 5.0  # ...diferem isto vezes mais do que cada uma muda sozinha em 1 s
 
 
 def achar_transicoes(diferencas: list[float], inicio: float) -> list[float]:
@@ -203,6 +239,35 @@ def achar_transicoes(diferencas: list[float], inicio: float) -> list[float]:
     return tempos
 
 
+def achar_degraus(quadros: list, inicio: float) -> list[float]:
+    """As trocas suaves entre imagens parecidas, que não chegam a TROCA_DE_CAMERA: uma foto que vira outra devagar. A
+    imagem está quase parada antes e depois, e as duas são diferentes; numa câmera andando, ela nunca está parada."""
+    import numpy as np
+
+    meio = longe = 3  # quadros: uma câmera que aparece por 1,3 s entre duas fotos ainda tem as duas trocas
+    lado = MINIATURA[0] // 16  # bem borrada: um tranco da câmera na mão não muda as manchas grandes
+    manchas = [q[:q.shape[0] // lado * lado, :q.shape[1] // lado * lado].reshape(
+        q.shape[0] // lado, lado, q.shape[1] // lado, lado, -1).mean(axis=(1, 3)) for q in quadros]
+
+    def entre(i: int, j: int) -> float:
+        return float(np.abs(manchas[i] - manchas[j]).mean())
+
+    saltos = []
+    for i in range(meio + longe, len(quadros) - meio - longe):  # nas pontas não dá para ver se a imagem estava parada
+        salto = entre(i - meio, i + meio)
+        sozinhas = max(entre(i - meio, i - meio - longe), entre(i + meio, i + meio + longe), 1.0)
+        saltos.append((i, salto if salto >= max(DEGRAU_DA_IMAGEM, DEGRAU_SOBRE_O_MOVIMENTO * sozinhas) else 0.0))
+    tempos: list[float] = []
+    grupo: list[tuple[int, float]] = []
+    for item in [*saltos, (len(quadros), 0.0)]:
+        if item[1]:
+            grupo.append(item)
+        elif grupo:
+            tempos.append(inicio + max(grupo, key=lambda g: g[1])[0] / QUADROS_POR_SEGUNDO)
+            grupo = []
+    return tempos
+
+
 def transicoes(video: Path, inicio: float, fim: float) -> list[float]:
     """As trocas de câmera por fusão ou desfoque entre `inicio` e `fim`, que o detector de cortes secos não vê."""
     import numpy as np
@@ -219,10 +284,14 @@ def transicoes(video: Path, inicio: float, fim: float) -> list[float]:
             with Image.open(arquivo) as imagem:
                 quadros.append(np.asarray(imagem.convert("RGB")).astype(np.float32))
     n = QUADROS_POR_SEGUNDO
-    return achar_transicoes([float(np.abs(b - a).mean()) for a, b in zip(quadros, quadros[n:])], inicio)
+    trocas = achar_transicoes([float(np.abs(b - a).mean()) for a, b in zip(quadros, quadros[n:])], inicio)
+    return com_transicoes(trocas, achar_degraus(quadros, inicio))
 
 
 def com_transicoes(limites: list[float], trocas: list[float]) -> list[float]:
     """Os limites de cena mais as trocas que não estão coladas em nenhum deles."""
-    novas = [t for t in trocas if all(abs(t - limite) >= DISTANCIA_DOS_LIMITES for limite in limites)]
-    return sorted([*limites, *novas])
+    juntos = list(limites)
+    for troca in trocas:
+        if all(abs(troca - limite) >= DISTANCIA_DOS_LIMITES for limite in juntos):
+            juntos.append(troca)
+    return sorted(juntos)

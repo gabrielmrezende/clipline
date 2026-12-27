@@ -22,7 +22,7 @@ from esteira.imagens_no_video import imagens_do_corte
 from esteira.legenda import lembrar_originais
 from esteira.midia import ErroMidia
 from esteira.modelos import Cue
-from esteira.planos import Plano, ler_planos
+from esteira.planos import Plano, ler_planos, zoom_maximo
 from esteira.publicar.post import ErroPost, tirar_credito
 from esteira.receita import NOME_ARQUIVO, ImagemNoVideo, Musica, Receita, gravar_receita, ler_receita, validar_receita
 from esteira.render import renderizar_final
@@ -31,15 +31,14 @@ from esteira.vozes import ErroVozes, ler_vozes
 
 ERROS_DA_RECEITA = (ErroMidia, OSError, ValueError, KeyError, TypeError)
 ZOOM_MINIMO = 1.0
-ZOOM_MAXIMO = 2.0
 
 
 def _planos_do_corte(destino: Path, receita: Receita) -> list[Plano]:
     """O enquadramento.json manda quando existe: editá-lo depois do preparar vale no montar."""
     planos = ler_planos(destino / TRABALHO) if (destino / TRABALHO / "enquadramento.json").exists() else receita.planos
     for numero, plano in enumerate(planos, 1):
-        if not ZOOM_MINIMO <= plano.zoom <= ZOOM_MAXIMO:
-            raise ErroMidia(f"enquadramento.json: zoom fora de 1,0 a 2,0 no plano {numero}")
+        if not ZOOM_MINIMO <= plano.zoom <= zoom_maximo(plano):
+            raise ErroMidia(f"enquadramento.json: zoom fora de 1,0 a {zoom_maximo(plano):.0f},0 no plano {numero}")
     return planos
 
 
