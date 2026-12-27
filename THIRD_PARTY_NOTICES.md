@@ -72,8 +72,12 @@ SOFTWARE.
 
 - Source: https://github.com/nateherkai/herk-edit-kit, commit `10511e5`.
 - Used in: `skills/gancho-e-ritmo/references/ritmo.md` (which mistakes to look for in a talking-head cut: stutter,
-  retake, false start, from `skills/cut-mistakes`). No brand asset, HyperFrames code or sample media was copied.
-- Changes: rewritten in Portuguese for interviews, where a retake is usually another person's answer.
+  retake, false start, from `skills/cut-mistakes`); `esteira/legenda_animada.py` and `esteira/quebra.py` (the spoken
+  word that grows and settles, one to three words at a time, a new group at each pause, from
+  `video-projects/may-shorts-19/compositions/captions.html` and `docs/EDITING-PLAYBOOK.md`). No brand asset or sample
+  media was copied.
+- Changes: rewritten in Portuguese for interviews, where a retake is usually another person's answer; the captions
+  were written again as libass events, with each word at a measured position and a split that looks at the whole speech.
 
 ```
 MIT License
@@ -103,7 +107,9 @@ SOFTWARE.
 
 - **rea-video** (Apache-2.0, Copyright 2026 JuneYaooo), https://github.com/JuneYaooo/rea-video, commit `ca688a7`: optional,
   installed by the owner in its own environment and called from the command line. Its BandIt v2 weights are CC BY-SA 4.0.
-- **Montserrat** (SIL Open Font License 1.1): caption font in `assets/fonts/`.
+- **Montserrat** (Bold and ExtraBold), **Anton** and **Inter** (SemiBold): caption fonts in `assets/fonts/`, under the
+  SIL Open Font License 1.1 (`assets/fonts/OFL.txt`). Montserrat ExtraBold and Inter SemiBold are fixed-weight
+  instances made from the variable fonts with fontTools; the letter shapes were not changed.
 
 ## Read for ideas only / Só lidos
 
