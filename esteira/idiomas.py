@@ -44,6 +44,7 @@ class ListaDeQuebra:
     pares: frozenset[tuple[str, str]]  # duas palavras que se leem como uma
     particulas: frozenset[str]  # o "de" de "Ana de Souza"
     interjeicoes: frozenset[str]  # o que quem ouve diz por cima da fala do outro
+    retomam: frozenset[str] = frozenset()  # "e", "mas", "então": começam outra ideia mesmo sem vírgula antes
 
     @property
     def conjuncoes(self) -> frozenset[str]:
@@ -68,14 +69,18 @@ QUEBRA: dict[str, ListaDeQuebra] = {
                   "nenhum nenhuma dois duas três"),
         penduradas=_p("e ou mas que se porque quando como enquanto onde quem qual nem eu tu ele ela nós eles elas você "
                       "vocês gente me te lhe não já foi é são era ser está estava estou tem tinha tenho vai vou vão "
-                      "pode deve sou somos muito mais tão bem esse essa este esta aquele aquela"),
-        abrem=_p("e ou mas que se porque quando como enquanto onde nem então por para pra com sem sobre entre até "
-                 "desde de do da em no na pelo pela"),
+                      "pode deve sou somos muito mais tão bem esse essa este esta aquele aquela sendo estão estar será seria "
+                      "foram eram têm havia há tinham seja sejam podem devem podia quer quero querem vamos estamos "
+                      "tenha tivesse outro outra outros outras mesmo mesma primeiro primeira último última próprio "
+                      "própria grande grandes melhor pior qualquer quais quanto quanta aqueles aquelas esses essas ficou ficaram fica ficam"),
+        abrem=_p("e ou mas que se porque quando como enquanto onde nem qual quais quem então por para pra com sem sobre entre até "
+                 "desde em no na pelo pela"),
         pares=_pares("a+gente por+exemplo um+pouco um+pouquinho ou+seja quer+dizer tipo+assim de+novo por+isso sei+lá "
                      "o+que é+que cada+vez vez+mais mais+que para+mim pra+mim ao+redor às+vezes coisa+de deu+certo "
                      "não+é na+verdade com+certeza"),
         particulas=_p("de da do dos das e van von del"),
         interjeicoes=_p("uhum aham ahã hum é tá sim isso certo ok claro exato exatamente né ah oh"),
+        retomam=_p("e mas porque então portanto aí só"),
     ),
     "en": ListaDeQuebra(
         presas=_p("a an the my your his her its our their of in on at to for from with by about into over under between "
@@ -86,14 +91,16 @@ QUEBRA: dict[str, ListaDeQuebra] = {
                       "must not don't didn't doesn't can't couldn't won't wouldn't isn't aren't wasn't weren't haven't "
                       "hasn't shouldn't i'd i've we've you've i'm you're he's she's it's we're they're that's there's "
                       "i'll we'll "
-                      "very really just too more most like this or there"),
-        abrem=_p("and or but so because if when while as than that who which where to of in on at for from with by "
+                      "very really just too more most like this or there being having may let let's you'll they'll "
+                      "they've it'll another other same first last next own such many much few good great big new"),
+        abrem=_p("and or but so because if when while as than that who which where to in on at for from with by "
                  "about into over under between through during without until"),
         pares=_pares("you+know i+mean kind+of sort+of lot+of of+course each+other oh+no right+away as+well a+lot "
                      "have+to got+to going+to want+to used+to at+all make+sure a+little a+couple out+of all+of "
                      "each+one one+of bit+of just+like"),
         particulas=_p("of de van von der la del"),
         interjeicoes=_p("yeah yes yep right okay ok mm-hmm mmhmm mhm uh-huh hmm hm oh wow sure exactly"),
+        retomam=_p("and but because so then"),
     ),
     "es": ListaDeQuebra(
         presas=_p("el la los las un una unos unas lo de del a al en con por para sin sobre entre hasta desde contra "
@@ -101,19 +108,76 @@ QUEBRA: dict[str, ListaDeQuebra] = {
                   "alguna algunos algunas ningún ninguna dos tres"),
         penduradas=_p("y e o u ni pero que si porque cuando como mientras donde quien cual yo tú él ella nosotros "
                       "ellos ellas usted ustedes me te se nos le les no ya es son era fue ser está estaba ha han he "
-                      "hay va voy van puede debe muy más tan este esta ese esa aquel aquella"),
+                      "hay va voy van puede debe muy más tan este esta ese esa aquel aquella siendo están estar será sería "
+                      "fueron eran tengo tiene tienen tienes tenía había sea sean pueden deben quiero quiere quieren "
+                      "vamos estamos otro otra otros otras mismo misma primer primera último última gran grandes mejor "
+                      "peor cualquier cuál qué cuánto estos estas esos esas"),
         abrem=_p("y e o u pero que si porque cuando como mientras donde entonces por para con sin sobre entre hasta "
-                 "desde de del en al"),
+                 "desde en al"),
         pares=_pares("o+sea por+ejemplo es+decir un+poco de+nuevo lo+que por+eso a+veces sin+embargo para+mí "
                      "tal+vez en+realidad por+supuesto"),
         particulas=_p("de del la los y van von"),
         interjeicoes=_p("ajá sí claro ya ok vale exacto hum oh ah bueno"),
+        retomam=_p("y pero porque entonces además pues"),
+    ),
+    "fr": ListaDeQuebra(
+        presas=_p("le la les l' un une des du de d' au aux à en dans sur sous avec sans pour par chez vers entre contre "
+                  "depuis pendant avant après mon ma mes ton ta tes son sa ses notre nos votre vos leur leurs ce cet cette "
+                  "ces chaque tout toute toutes quelque quelques aucun aucune plusieurs deux trois quatre ne n' j' m' t' s' "
+                  "c' qu' jusqu' lorsqu'"),
+        penduradas=_p("et ou mais que qui si car parce quand comme où dont lorsque puisque donc je tu il elle on nous vous "
+                      "ils elles me te se lui y est sont était étaient été être a ai as avons avez ont avait avaient "
+                      "avoir va vont peut peuvent doit doivent fait très plus trop si bien aussi pas c'est j'ai j'étais "
+                      "c'était qu'il qu'elle qu'on n'est n'a il faut premier première dernier dernière autre autres même "
+                      "grand grande petit petite nouveau nouvelle bon bonne quel quelle"),
+        abrem=_p("et ou mais que qui si car parce quand comme où dont lorsque puisque donc à en dans sur sous avec sans pour "
+                 "par chez vers entre contre depuis pendant avant après"),
+        pares=_pares("parce+que est+ce ce+que ce+qui tout+le par+exemple un+peu tout+à d'abord+on peut+être il+y y+a y+avait "
+                     "c'est+à à+dire bien+sûr en+fait du+coup tout+de quand+même des+fois ne+pas"),
+        particulas=_p("de du des d' la le van von"),
+        interjeicoes=_p("oui ouais ok d'accord voilà hum euh ah oh exactement"),
+        retomam=_p("et mais parce donc alors puis"),
+    ),
+    "it": ListaDeQuebra(
+        presas=_p("il lo la i gli le l' un uno una un' di del dello della dei degli delle dell' a ad al allo alla ai agli alle "
+                  "all' da dal dallo dalla dai dagli dalle dall' in nel nello nella nei negli nelle nell' su sul sullo sulla "
+                  "sui sugli sulle sull' con per tra fra senza verso contro dopo prima mio mia miei mie tuo tua tuoi tue suo "
+                  "sua suoi sue nostro nostra nostri nostre vostro vostra ogni tutto tutta tutti tutte qualche nessun nessuna "
+                  "due tre quattro"),
+        penduradas=_p("e ed o ma che se perché quando come mentre dove chi quale né io tu lui lei noi voi loro mi ti si ci vi "
+                      "ne non già è sono sei siamo era erano stato essere sta sto stanno ho hai ha abbiamo hanno avevo aveva "
+                      "avere va vado vanno può possono deve devono molto più tanto così questo questa questi queste quello "
+                      "quella quei quelle altro altra altri altre stesso stessa primo prima ultimo ultima grande nuovo nuova"),
+        abrem=_p("e ed o ma che se perché quando come mentre dove quindi in con per su tra fra senza verso contro dopo da a"),
+        pares=_pares("un+po' per+esempio cioè+che a+volte in+realtà per+forza di+nuovo quello+che per+questo d'accordo+con "
+                     "va+bene al+massimo"),
+        particulas=_p("di de del della da d' van von"),
+        interjeicoes=_p("sì ok certo ecco esatto già ah eh oh mh"),
+        retomam=_p("e ed ma perché quindi allora poi"),
+    ),
+    "de": ListaDeQuebra(
+        presas=_p("der die das den dem des ein eine einen einem einer eines kein keine keinen in im ins an am ans auf aus bei "
+                  "beim mit nach von vom vor zu zum zur über unter durch für gegen ohne um seit bis zwischen hinter neben mein "
+                  "meine meinen meinem meiner dein deine sein seine seinen ihr ihre ihren unser unsere euer jeder jede jedes "
+                  "alle viele einige zwei drei vier dieser diese dieses diesen diesem"),
+        penduradas=_p("und oder aber denn dass weil wenn als ob wie wo wer was sondern damit während obwohl ich du er sie es "
+                      "wir man mich dich sich mir dir uns euch ihm ihn ihnen nicht auch noch schon ist sind war waren bin bist "
+                      "sein gewesen wird werden wurde wurden worden hat habe haben hatte hatten kann können konnte muss müssen "
+                      "soll sollen will wollen darf sehr mehr so ganz nur andere anderen erste ersten letzte letzten große "
+                      "großen neue neuen gute guten"),
+        abrem=_p("und oder aber denn dass weil wenn als ob wie wo sondern damit während obwohl in im an am auf aus bei mit nach "
+                 "vor zu zum zur über unter durch für gegen ohne um seit bis zwischen"),
+        pares=_pares("zum+beispiel ein+bisschen ein+paar das+heißt gar+nicht nicht+mehr immer+noch noch+nicht auf+jeden "
+                     "jeden+fall vor+allem"),
+        particulas=_p("von der den zu zur van de"),
+        interjeicoes=_p("ja genau ok okay klar aha hm ah oh stimmt"),
+        retomam=_p("und aber denn weil dann also"),
     ),
 }
 
 
 def quebra(idioma: str) -> ListaDeQuebra:
-    """Idioma sem lista: só a pontuação, as pausas, os nomes e o tamanho decidem."""
+    """Idioma sem lista: a pontuação, as pausas, os nomes e o tamanho decidem (quebra.py ainda segura a palavra curta)."""
     vazio: frozenset = frozenset()
     return QUEBRA.get(idioma) or ListaDeQuebra(vazio, vazio, vazio, vazio, vazio, vazio)
 # Palavras que, sozinhas numa frase ("Right.", "É."), são só quem ouve acompanhando: um corte não começa nem termina
