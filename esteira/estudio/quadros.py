@@ -146,22 +146,26 @@ def ler_video(
         processo.wait()
 
 
-@lru_cache(maxsize=32)
-def _guardado(arquivo: str, _marca: tuple[int, int], entrada_us: int, fps: int, tamanho: tuple[int, int], repetir: bool) -> np.ndarray:
+@lru_cache(maxsize=8)
+def _lido(arquivo: str, _marca: tuple[int, int], entrada_us: int, fps: int, tamanho: tuple[int, int], repetir: bool) -> np.ndarray:
     with closing(ler_video(Path(arquivo), entrada_us, 1, fps, tamanho, repetir=repetir)) as fluxo:
         return next(fluxo)
+
+
+@lru_cache(maxsize=8)
+def _com_cor(tratamento: str, forca: float, *onde) -> np.ndarray:
+    rgb = _lido(*onde)[..., ::-1].astype(np.float32) / 255
+    return np.ascontiguousarray((cor.tratar(rgb, tratamento, forca)[..., ::-1] * 255 + 0.5).astype(np.uint8))
 
 
 def um_quadro(
     arquivo: Path, entrada_us: int, fps: int, tamanho: tuple[int, int], tratamento: str = "", forca: float = 1.0, repetir: bool = False,
 ) -> np.ndarray:
-    """Um quadro solto, em BGR. A leitura fica guardada sem a cor: mudar um texto, a cor ou o lugar não abre o vídeo de novo."""
+    """Um quadro solto, em BGR. A leitura e a cor ficam guardadas, cada uma por si: mudar um texto ou o lugar não abre o
+    vídeo de novo, e trocar a cor só refaz a cor."""
     dados = Path(arquivo).stat()
-    lido = _guardado(str(arquivo), (dados.st_mtime_ns, dados.st_size), entrada_us, fps, tamanho, repetir)
-    if not tratamento or forca <= 0:
-        return lido
-    rgb = lido[..., ::-1].astype(np.float32) / 255
-    return np.ascontiguousarray(np.round(cor.tratar(rgb, tratamento, forca) * 255).clip(0, 255).astype(np.uint8)[..., ::-1])
+    onde = (str(arquivo), (dados.st_mtime_ns, dados.st_size), entrada_us, fps, tamanho, repetir)
+    return _com_cor(tratamento, forca, *onde) if tratamento and forca > 0 else _lido(*onde)
 
 
 def ler_imagem(arquivo: Path, maior_lado: int, tratamento: str = "", forca: float = 1.0) -> np.ndarray:
