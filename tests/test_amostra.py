@@ -53,3 +53,9 @@ def test_pasta_sem_corte_preparado(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(cli, "garantir_escrita", lambda p, **k: p)
     assert cli.principal(["estilos", "--amostra", str(tmp_path)]) == 1
     assert "não há cortes" in capsys.readouterr().err
+
+
+def test_o_quadro_da_folha_cai_no_meio_de_uma_palavra():
+    cue = Cue(1.0, 2.2, ["um crescente"], palavras=[[1.0, 1.62], [1.62, 2.2]])
+    assert amostra._quadro_da_folha([cue]) == 1.31  # em 1,6 o destaque estaria trocando de palavra
+    assert amostra._quadro_da_folha([Cue(0.0, 2.0, ["sem tempos"])]) == amostra.QUADRO
