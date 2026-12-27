@@ -30,7 +30,10 @@ idioma = "pt"                      # código do Whisper ("pt", "en", "es"...); e
                                    # e do filtro de pessoa real (docs/entrada-e-idiomas.md)
 
 [imagens]
-licencas = ["cc0", "dominio-publico", "cc-by", "cc-by-sa"]   # licenças aceitas nas fotos do Wikimedia
+licencas = ["cc0", "dominio-publico", "cc-by", "cc-by-sa"]   # licenças aceitas nas fotos livres
+# busca = "conferida"              # confirma quem é a pessoa, procura em mais fontes e olha o quadro pronto
+# recorte = "assunto"              # a foto enche a tela em volta do rosto ou do objeto
+#   sem as duas chaves: um termo no Wikimedia ("simples") e a foto deitada inteira sobre o desfoque ("inteira")
 
 [pastas]
 # Onde ficam as pastas do canal. A raiz é relativa a este repositório (ou absoluta); as outras, à raiz.

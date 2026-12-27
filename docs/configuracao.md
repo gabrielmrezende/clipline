@@ -98,6 +98,17 @@ encerramentos, em ordem de nome, e a logo de `Logos/` entra em `logo`.
 | `categoria` | texto | `"22"` | Categoria do vídeo no YouTube |
 | `limite_shorts` | número | `180` | Segundos. O `publicar agendar` recusa mandar para o YouTube um corte mais longo |
 
+### `[imagens]`
+
+| Chave | Tipo | Padrão | O que faz |
+|---|---|---|---|
+| `licencas` | lista | as quatro | Licenças aceitas nas fotos: `cc0`, `dominio-publico`, `cc-by`, `cc-by-sa` ([mais](entrada-e-idiomas.md)) |
+| `busca` | texto | `"simples"` | `"simples"`: um termo no Wikimedia Commons. `"conferida"`: confirma quem é a pessoa antes de usar foto dela, procura em mais fontes e pede um último olhar no quadro pronto ([como funciona](operacao.md#busca-conferida)) |
+| `recorte` | texto | `"inteira"` | `"inteira"`: foto deitada aparece inteira sobre ela mesma desfocada. `"assunto"`: a foto enche a tela em volta do rosto ou do objeto; se ele não cabe inteiro, fica como na `"inteira"` |
+
+O `init` cria o canal novo com `"conferida"` e `"assunto"`. Quem já usava o Clipline continua com a busca e o quadro de
+antes até escrever as duas chaves no `clipline.toml`.
+
 ### `[automatico]`
 
 O que o `clipline fazer` pode fazer sem perguntar. Tudo desligado sem a seção; só o dono escreve aqui. Explicação em
@@ -106,7 +117,7 @@ O que o `clipline fazer` pode fazer sem perguntar. Tudo desligado sem a seção;
 | Chave | Tipo | Padrão | O que faz |
 |---|---|---|---|
 | `canais` | lista | `[]` | IDs de canais do YouTube (`UC` + 22 caracteres) de onde pode baixar. Nome e arroba são recusados |
-| `fotos_livres` | sim/não | `false` | `true`: baixa sem pausa as fotos do Wikimedia com licença aceita |
+| `fotos_livres` | sim/não | `false` | `true`: baixa sem pausa as fotos do Wikimedia (e da NASA, na busca conferida) com licença aceita |
 | `imagens_ia` | sim/não | `false` | `true`: gera imagem de IA sem aprovar cada prompt. Exige `teto_ia_usd` e `[ia] classificador = true` |
 | `teto_ia_usd` | número | `0` | Máximo por episódio, em dólares, contando as imagens que ele já tem |
 | `quadro` | texto | `"Episódio"` | Nome do quadro quando o comando não diz |

@@ -5,7 +5,7 @@ from PIL import Image
 
 import pytest
 
-from esteira.folhas import ALTURA_CABECALHO, ALTURA_FOLHA, CELULA, LARGURA_FOLHA, LEGENDA, _legenda, montar_folha
+from esteira.folhas import ALTURA_CABECALHO, ALTURA_FOLHA, CELULA, LARGURA_FOLHA, LEGENDA, _legenda, montar_folha, montar_quadros
 from esteira.wikimedia import Candidata
 
 
@@ -76,3 +76,20 @@ def test_folha_mostra_a_data_e_a_descricao(tmp_path):
         with Image.open(folha) as img:
             claros.append(sum(img.convert("L").crop(area).histogram()[121:]))
     assert claros[0] > 500 and claros[1] == 0
+
+
+def test_folha_cresce_para_nove(tmp_path):
+    nove = montar_folha("x", [cand(i) for i in range(9)], [mini(tmp_path, i) for i in range(9)], tmp_path / "f.jpg")
+    with Image.open(nove) as img:
+        assert img.width == LARGURA_FOLHA and img.height > ALTURA_FOLHA
+
+
+def test_quadros_prontos_lado_a_lado_e_em_ordem(tmp_path):
+    cores = [(200, 30, 30), (30, 200, 30)]
+    for i, cor in enumerate(cores):
+        Image.new("RGB", (1080, 1920), cor).save(tmp_path / f"q{i}.jpg")
+    saida = montar_quadros("Corte 01", [tmp_path / "q0.jpg", tmp_path / "q1.jpg"], tmp_path / "f.jpg")
+    with Image.open(saida) as img:
+        for i, cor in enumerate(cores):
+            pixel = img.getpixel((i * CELULA + CELULA // 2, ALTURA_CABECALHO + CELULA))
+            assert max(abs(a - b) for a, b in zip(pixel, cor)) < 12

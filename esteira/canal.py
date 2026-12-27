@@ -151,6 +151,10 @@ maxima = {_numero(canal.duracao_maxima)}
 [transcricao]
 idioma = {_texto(canal.idioma)}                      # o que se fala nos vídeos; os textos dos posts saem nele também
 
+[imagens]
+busca = "conferida"                # só usa foto de pessoa com a identidade confirmada, e procura em mais lugares
+recorte = "assunto"                # a foto enche a tela em volta do rosto ou do objeto, quando ele cabe inteiro
+
 [pastas]
 # A raiz é relativa ao repositório; as outras, à raiz (caminho absoluto também vale).
 {linha_raiz}

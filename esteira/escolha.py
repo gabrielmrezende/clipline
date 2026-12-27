@@ -37,6 +37,17 @@ Em cada foto, diga o que ela precisa mostrar:
 - `buscas`: até {MAXIMO_DE_BUSCAS} termos, do mais exato para o mais amplo, no idioma que acha mais (lugar e fato do
   Brasil, em português; o resto, em inglês). Descreva a cena da foto, não a ideia. Para pessoa pode ficar vazia.
 Preencha `quem` ou `o_que` ou, se for uma cena sem nome próprio, só `buscas`. {ia}
+
+Pede imagem:
+- "metade disso sai pelo porto de Santos": o_que "Porto de Santos", na hora em que o nome é dito.
+- "quando a senadora Fulana assumiu": quem, com o contexto "senadora", só na primeira vez que ela aparece.
+- "the rig burned for two days": buscas ["Deepwater Horizon fire", "oil rig fire"], se a conversa diz qual foi.
+Fica no rosto de quem fala:
+- "eu achei que ia morrer ali", "and I just started crying": a emoção é a cena.
+- "a economia anda complicada", "it was a huge opportunity": ideia não tem foto; gráfico qualquer não explica nada.
+- "meu tio João", "my old boss": gente que não é pública, ninguém confirma quem é.
+- "e foi aí que tudo mudou", "and that's the whole point": frase de efeito.
+
 Cartão de notícia não entra no automático: exige conferir a fonte."""
 
 

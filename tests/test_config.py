@@ -72,3 +72,14 @@ def test_enquadramento_com_tipo_errado(tmp_path):
     arquivo.write_text('[enquadramento]\nsuave = "sim"\n', "utf-8")
     with pytest.raises(config.ErroConfig, match="enquadramento_suave"):
         config.ler(arquivo)
+
+
+def test_busca_e_recorte_das_fotos_desligados_quando_a_chave_falta(tmp_path):
+    arquivo = tmp_path / "clipline.toml"
+    arquivo.write_text("", "utf-8")
+    assert (config.ler(arquivo).imagens_busca, config.ler(arquivo).imagens_recorte) == ("simples", "inteira")
+    arquivo.write_text('[imagens]\nbusca = "conferida"\nrecorte = "assunto"\n', "utf-8")
+    assert (config.ler(arquivo).imagens_busca, config.ler(arquivo).imagens_recorte) == ("conferida", "assunto")
+    arquivo.write_text('[imagens]\nbusca = "melhor"\n', "utf-8")
+    with pytest.raises(config.ErroConfig, match="busca deve ser um destes: simples, conferida"):
+        config.ler(arquivo)

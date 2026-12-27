@@ -130,7 +130,7 @@ Conferido em 15/11/2026 nas documentações oficiais:
 A documentação da OpenAI não traz preço por imagem para tamanhos livres (o custo é por token). Com menos pixels
 que o 1024x1536, o custo não deve passar do tabelado, mas isso não foi medido.
 
-## Licenças das fotos do Wikimedia
+## Licenças das fotos
 
 ```toml
 [imagens]
@@ -138,7 +138,12 @@ licencas = ["cc0", "dominio-publico", "cc-by"]   # sem CC BY-SA
 ```
 
 Valores: `cc0`, `dominio-publico`, `cc-by`, `cc-by-sa`. O padrão são os quatro, como sempre. Licenças com NC
-(não comercial) ou ND (sem derivações) nunca entram.
+(não comercial) ou ND (sem derivações) nunca entram. Duas marcas entram por estas classes:
+
+- "Attribution", a das fotos da Agência Senado e do STF no Commons, vale como `cc-by`: o uso é livre com crédito. Sem
+  autor na página, a foto não entra.
+- Foto do acervo da NASA (só na busca conferida) vale como `dominio-publico`, com crédito à NASA. Foto de terceiros que
+  está no acervo dela fica de fora.
 
 Foto com **CC BY-SA** (CompartilhaIgual) pede, além do crédito, que a obra adaptada siga a mesma licença. No vídeo a
 foto é recortada e ganha fundo desfocado. Por isso, quando há foto CC BY-SA, o `guia.md` e o resumo da publicação

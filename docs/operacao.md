@@ -260,9 +260,36 @@ Use `--numero N` em qualquer passo para um corte só. Para trocar uma escolha,
 mudar o `pedidos.json`, rodar `resumo`, pedir a confirmação e rodar `sugerir`
 de novo.
 
+#### Busca conferida
+
+Com `[imagens] busca = "conferida"` no `clipline.toml` (o `init` já escreve isso no canal novo), cada momento de foto diz
+o que precisa aparecer, e a esteira confere:
+
+| Campo do momento | Para quê |
+|---|---|
+| `quem` | Pessoa, pelo nome completo |
+| `o_que` | Coisa com nome próprio: lugar, instituição, objeto, acontecimento |
+| `contexto` | Cargo, profissão ou lugar, em poucas palavras. Obrigatório com `quem`: é o que separa dois xarás |
+| `buscas` | Até 3 termos, do mais exato ao mais amplo |
+
+1. **Quem é.** O nome vira um item do Wikidata só quando o contexto combina com o cargo, a profissão ou o lugar de lá.
+   Se duas pessoas servem, ou nenhuma, o momento fica sem foto e o `motivo` diz por quê. Nome que a transcrição errou é
+   corrigido e vira um aviso.
+2. **A prova.** Foto de pessoa só entra se a fonte diz que é ela: imagem principal do Wikidata, marca "retrata" ou
+   categoria do Commons junto com o nome, ou legenda da NASA. Foto de grupo, ou que cita outra pessoa, fica de fora.
+   Ninguém é reconhecido pela aparência.
+3. **De onde vem.** Wikimedia Commons (imagem principal, marcas, categorias e texto) e o acervo da NASA quando o assunto
+   é espaço. Se a busca em texto está ocupada, as outras continuam.
+4. **A escolha.** Quem escolhe vê data, descrição, lugar e prova de cada foto, e escreve o que vê e por que combina. Nada
+   serviu: uma segunda procura com termos novos, e depois sem imagem.
+5. **O último olhar.** As fotos escolhidas voltam montadas como vão aparecer na tela. Dá para aceitar, trocar por outra
+   escolhida ou tirar.
+
 Preparo das fotos: vertical (pelo menos 1,5 vez mais alta que larga) em tela
 cheia; horizontal ou quadrada inteira na faixa central, sobre a própria
-imagem ampliada e desfocada. Foto que falhar no download vira bloco com
+imagem ampliada e desfocada. Com `[imagens] recorte = "assunto"`, a foto enche a
+tela em volta do rosto ou do objeto, sem cortar cabeça; o que não cabe segue
+inteiro na faixa central. Foto que falhar no download vira bloco com
 "Sem imagem: motivo" no `guia.md`.
 
 O `guia.md` traz o segundo exato de cada imagem, a fala, os arquivos e os

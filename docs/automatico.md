@@ -69,14 +69,15 @@ Codex; depois o que estiver instalado.
 
 O comando para com código 3 e lista perguntas em `<episódio>/agente/`. Para cada uma, o agente lê `<nome>.pedido.md`,
 grava **só o JSON pedido** em `<nome>.resposta.json` e roda o `fazer` de novo. São três paradas: os cortes, as imagens
-e textos de cada corte, e as fotos (olhando as folhas de miniaturas). Resposta que não passa na conferência volta com o
-motivo no fim do pedido.
+e textos de cada corte, e as fotos (olhando as folhas de miniaturas). Com `[imagens] busca = "conferida"` há mais uma,
+o último olhar nas fotos já montadas (`NN-quadros`), e outra quando nenhuma foto serviu na primeira procura
+(`NN-fotos-2`). Resposta que não passa na conferência volta com o motivo no fim do pedido.
 
 Códigos de saída: `0` pronto, `3` esperando respostas, `1` parado ou com erro (a mensagem diz o que fazer).
 
 ## Quando um serviço de fotos está ocupado
 
-O Wikimedia às vezes responde que a busca está ocupada. A procura das fotos de um corte dura no máximo 60 segundos, com
+O Wikimedia às vezes responde que a busca está ocupada. A procura das fotos de um corte dura no máximo 60 segundos (120 na busca conferida), com
 as esperas. O momento que não teve resposta fica marcado como `pendente` no `pedidos.json`; os outros seguem com as fotos
 deles, e o corte sai pronto sem a que faltou. O aviso diz quantas ficaram para depois e por quê (`fotos_para_depois`, no
 `fazer.json`).
