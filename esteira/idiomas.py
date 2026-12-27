@@ -142,12 +142,13 @@ def cargos(idioma: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(cargo for grupo in grupos for cargo in grupo))
 
 
-# Textos fixos que a esteira escreve na imagem: a linha da fonte do cartão de notícia e o convite do encerramento.
+# Textos fixos que a esteira escreve: a linha da fonte do cartão de notícia, o convite do encerramento e o crédito das
+# fotos nos textos das redes.
 # Idioma sem tradução usa o português, como antes.
 TEXTOS_FIXOS: dict[str, dict[str, str]] = {
-    "pt": {"fonte": "Fonte", "siga": "SIGA"},
-    "en": {"fonte": "Source", "siga": "FOLLOW"},
-    "es": {"fonte": "Fuente", "siga": "SIGUE"},
+    "pt": {"fonte": "Fonte", "siga": "SIGA", "foto": "Foto", "autor_desconhecido": "autor desconhecido"},
+    "en": {"fonte": "Source", "siga": "FOLLOW", "foto": "Photo", "autor_desconhecido": "unknown author"},
+    "es": {"fonte": "Fuente", "siga": "SIGUE", "foto": "Foto", "autor_desconhecido": "autor desconocido"},
 }
 
 

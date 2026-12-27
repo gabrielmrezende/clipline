@@ -8,6 +8,7 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from esteira import autoria
 from esteira.caminhos import garantir_escrita
 from esteira.cortar import TRABALHO, ler_aprovados, pasta_do_corte
 from esteira.musica import MUSICAS, Faixa, registrar_uso
@@ -135,7 +136,7 @@ def trocar_musica(
         avisos.append("post.md não encontrado: crédito não atualizado")
     else:
         try:
-            with trava if trava is not None else nullcontext():
+            with trava if trava is not None else nullcontext(), autoria.mantendo(pasta_corte, "post.md", base):
                 avisos += trocar_credito(post, anterior, nova, base=base)
         except Exception as erro:
             avisos.append(f"crédito não atualizado: {erro}")

@@ -25,8 +25,9 @@ from esteira.conferencia import Relatorio
 from esteira.consertos import conferir_e_consertar
 from esteira.contrato import LIMITE_DO_GANCHO
 from esteira.cortar import CORTE_MP4, IMAGENS_SUGERIDAS, TRABALHO, ler_aprovados, pasta_do_corte
+from esteira.creditos import atualizar as atualizar_creditos
 from esteira.fluxo_imagens import ErroBusca, _ler_sugeridas, chave_momento, ler_creditos
-from esteira.imagens_no_video import fotos_prontas, montagem_desatualizada
+from esteira.imagens_no_video import fotos_prontas, montagem_desatualizada, no_corte
 from esteira.midia import ErroMidia
 from esteira.modelos import Corte
 from esteira.motor import Motor, Pendente
@@ -580,9 +581,10 @@ def _imagens_e_textos(r: Rodada, corte: Corte) -> None:
         caminhos.gravar_atomico(caminhos.garantir_escrita(destino / "post.md", base_extra=r.pasta),
                                 julgamento.texto_do_post(textos, receita.musica), newline="\n")
         r.marcar(corte, "post.md")
-        _, conferir = conferir_post_do_corte(destino, dados_do_corte.credito, textos)
-        if conferir:
-            r.andamento.corte(corte, FAZENDO, [f"texto para conferir: {a}" for a in conferir])
+        avisos = atualizar_creditos(destino, corte.numero, no_corte(destino), r.pasta)  # o vídeo pode já estar montado
+        _, conferir = conferir_post_do_corte(destino, dados_do_corte.credito)
+        if avisos or conferir:
+            r.andamento.corte(corte, FAZENDO, avisos + [f"texto para conferir: {a}" for a in conferir])
 
 
 def _buscar_fotos(r: Rodada, corte: Corte) -> None:

@@ -10,6 +10,8 @@ from pathlib import Path
 
 from esteira import config, idiomas
 from esteira.citacoes import citacoes_falsas, fichas, onde
+from esteira.creditos import para_colar, sem_creditos
+from esteira.imagens_no_video import no_corte
 from esteira.publicar.post import ErroPost, Textos, hashtags, ler_post
 
 # Números de quem publica todo dia, não limites oficiais: as redes cortam o texto em pontos diferentes em cada tela.
@@ -43,7 +45,7 @@ def _numeros(texto: str) -> set[str]:
 
 def _sem_credito(texto: str, credito: str) -> str:
     credito = credito.strip().rstrip(".")
-    return texto.replace(credito, "") if credito else texto
+    return sem_creditos(texto.replace(credito, "") if credito else texto)
 
 
 def _primeira_linha(texto: str) -> str:
@@ -92,10 +94,13 @@ def avisos_com_a_fala(campos: dict[str, str], fala: str, idioma: str | None = No
 
 
 def conferir_post_do_corte(pasta_corte: Path, credito: str = "", textos: Textos | None = None) -> tuple[list[str], list[str]]:
-    """(problemas, avisos) do post.md, ou de `textos`, contra a legenda do corte. Sem post ou sem legenda, nada."""
+    """(problemas, avisos) do post.md, ou de `textos`, contra a legenda e as fotos do corte. Sem post ou sem legenda, nada."""
     try:
         fala = fala_da_legenda((Path(pasta_corte) / "trabalho" / "legenda.srt").read_text("utf-8"))
-        campos = asdict(textos or ler_post(Path(pasta_corte) / "post.md"))
+        textos = textos or ler_post(Path(pasta_corte) / "post.md")
     except (OSError, UnicodeDecodeError, ErroPost):
         return [], []
-    return problemas_com_a_fala(campos, fala, credito=credito), avisos_com_a_fala(campos, fala, credito=credito)
+    campos = asdict(textos)
+    avisos = avisos_com_a_fala(campos, fala, credito=credito)
+    avisos += para_colar(pasta_corte, no_corte(pasta_corte), textos)
+    return problemas_com_a_fala(campos, fala, credito=credito), avisos

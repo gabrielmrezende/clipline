@@ -15,6 +15,7 @@ from esteira.cortar import (
     pasta_do_corte,
     registrar,
 )
+from esteira.creditos import atualizar as atualizar_creditos
 from esteira.imagens_no_video import imagens_do_corte
 from esteira.midia import ErroMidia
 from esteira.planos import Plano, ler_planos
@@ -123,5 +124,8 @@ def montar_episodio(
             destino, video, corte, faixas, resultado, alertas, alertas_preparar=do_preparar,
             imagens=[asdict(i) for i in imagens] if imagens is not None and resultado.startswith("ok") else None,
         )
+        if resultado.startswith("ok"):  # fora do registro.json: o aviso some quando a pessoa põe o crédito
+            alertas = alertas + atualizar_creditos(destino, corte.numero, [asdict(i) for i in imagens or []], pasta)
+            resultado = f"ok com alertas: {'; '.join(alertas)}" if alertas else "ok"
         resultados[corte.numero] = resultado
     return resultados

@@ -47,8 +47,9 @@ Crédito: <crédito exato>
   `Miniatura:`: a imagem é escolha do dono. Formato e limites em `docs/publicacao.md`.
 - Nenhuma linha dos textos começa com `## `.
 - O crédito da música é copiado como está em `montagem.json`. Aqui é você quem escreve; no automático, a esteira põe.
-- Sem aviso de IA e sem crédito de foto: os dois entram na publicação, a partir do vídeo aprovado. O `agendar`
-  e o painel cobram o que faltar.
+- Sem aviso de IA: ele entra na publicação, a partir do vídeo aprovado. O `agendar` e o painel cobram.
+- Crédito de foto: a esteira põe sozinha no `post.md` do automático. No que você escreve, rode `esteira validar` depois
+  de montar e copie a linha que ele pedir (autor, licença e link) no fim dos três textos.
 - Depois de gravar, rode `esteira validar "<pasta>"`. Ele diz o que está entre aspas e não foi dito, e o que vale rever.
 
 ## calendario.md

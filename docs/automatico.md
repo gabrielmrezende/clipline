@@ -21,7 +21,7 @@ O alvo pode ser um link, um arquivo de vídeo ou a pasta de um episódio já com
 | Escolher os momentos de imagem, as fotos (olhando cada uma) e escrever os textos | Claude ou Codex |
 | Corrigir [nome próprio que a transcrição errou](#nomes-que-a-transcrição-errou), se você ligou | esteira |
 | Conferir limites das redes, crédito da música, formato | esteira |
-| Montar | esteira |
+| Montar e pôr o crédito das fotos do vídeo no fim dos três textos | esteira |
 | [Conferir cada corte](conferencia.md) e consertar o que der, no máximo duas vezes | esteira |
 
 - **Rodar de novo continua de onde parou.** Cada passo olha o que já está pronto.

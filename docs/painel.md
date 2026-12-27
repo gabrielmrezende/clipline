@@ -97,6 +97,9 @@ Na tela do corte, o bloco **Música** mostra a música de agora e deixa trocar:
    CapCut). Enquanto isso, o corte fica com o selo `vídeo final desatualizado`.
 4. O crédito da música no `post.md` é atualizado sozinho. Se não der, o painel
    avisa e o editor do post mostra o aviso de crédito.
+5. O crédito das fotos segue o vídeo: ao montar, entra no fim dos três textos o das
+   fotos que estão nele e sai o das que saíram. Se você já editou os textos, eles
+   ficam como estão e o painel avisa o que falta.
 
 Se a montagem falhar, o corte volta ao que era antes.
 

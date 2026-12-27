@@ -5,6 +5,7 @@ import json
 import pytest
 
 from esteira import ajustes, autoria
+from esteira.midia import executar_ffmpeg
 from esteira.motor import Motor
 from esteira.musica import Faixa, credito, gravar_catalogo
 from esteira.publicar.post import ler_post
@@ -92,6 +93,29 @@ def test_trocar_foto_busca_escolhe_e_baixa_de_novo(pronto):
     assert r.estado == "pronto", r.mensagem
     momento = json.loads((pronto.destino / "trabalho" / "pedidos.json").read_text("utf-8"))["momentos"][0]
     assert momento["busca"] == "Brasília" and momento["escolhas"] == [1] and pronto.chamadas.count("fotos 1") == pedidas + 1
+
+
+def test_credito_da_foto_acompanha_o_video_nos_tres_textos(pronto):
+    """Com a montagem de verdade: trocar a foto, a música e o texto não perde nem repete o crédito."""
+    pronto.montador = pronto.montar_de_verdade
+    for faixa in pronto.musicas.glob("*/*.mp3"):  # as do `pronto` são de mentira, e o ffmpeg precisa abrir
+        executar_ffmpeg(["-y", "-f", "lavfi", "-i", "sine=frequency=220:duration=5", str(faixa)])
+
+    def creditos():
+        t = ler_post(pronto.destino / "post.md")
+        return [[l for l in corpo.splitlines() if l.startswith("Foto: ")] for corpo in (t.youtube_descricao, t.instagram, t.tiktok)]
+
+    r = pronto.aplicar(ajustes.Ajuste(trocar_fotos={CHAVE: "Brasília"}), {"escolhas": {"1": [1]}})
+    assert r.estado == "pronto", r.mensagem
+    primeiro = creditos()
+    foto = json.loads((pronto.destino / "trabalho" / "registro.json").read_text("utf-8"))["imagens"][0]["credito"]
+    assert primeiro == [[f"Foto: {foto['autor']}, {foto['licenca']}, {foto['pagina']}"]] * 3
+    for ajuste in (ajustes.Ajuste(clima="tenso"), ajustes.Ajuste(textos={"tiktok": "Texto novo."})):
+        r = pronto.aplicar(ajuste)
+        assert r.estado == "pronto" and not any("crédito" in a for a in r.avisos), r
+        assert creditos() == primeiro
+    assert ler_post(pronto.destino / "post.md").tiktok.startswith("Texto novo.")
+    assert pronto.aplicar(ajustes.Ajuste(sem_imagens=True)).estado == "pronto" and creditos() == [[], [], []]
 
 
 def test_textos_sem_montar_de_novo(pronto):

@@ -15,9 +15,11 @@ from pathlib import Path
 from esteira import autoria, caminhos, config, julgamento
 from esteira.agente import ErroAgente
 from esteira.cortar import CORTE_MP4, TRABALHO, ler_aprovados, pasta_do_corte
+from esteira.creditos import atualizar as atualizar_creditos
 from esteira.falantes import palavras_do_intervalo
 from esteira.fazer import ENQUADRAMENTO, IDADE_DA_TRAVA, TRAVA, Andamento, Dependencias, Opcoes, Rodada, completar_imagens
 from esteira.fluxo_imagens import chave_momento
+from esteira.imagens_no_video import no_corte
 from esteira.midia import ErroMidia
 from esteira.modelos import Corte
 from esteira.motor import Motor, Pendente, Pergunta
@@ -263,7 +265,7 @@ def _mudar_as_imagens(r: Rodada, corte: Corte, ajuste: Ajuste) -> None:
         completar_imagens(r, corte)
 
 
-def _mudar_os_textos(r: Rodada, corte: Corte, ajuste: Ajuste) -> None:
+def _mudar_os_textos(r: Rodada, corte: Corte, ajuste: Ajuste) -> list[str]:
     arquivo = r.destino(corte) / "post.md"
     musica = ler_receita(r.destino(corte) / TRABALHO).musica
     credito = musica.credito if musica else ""
@@ -273,7 +275,9 @@ def _mudar_os_textos(r: Rodada, corte: Corte, ajuste: Ajuste) -> None:
     problemas += problemas_com_a_fala(novos, fala_da_legenda((r.destino(corte) / TRABALHO / "legenda.srt").read_text("utf-8")), credito=credito)
     if problemas:
         raise ErroAjuste("; ".join(problemas))
-    gravar_textos(arquivo, textos, base=r.pasta.parent)
+    with autoria.mantendo(r.destino(corte), "post.md", r.pasta):
+        gravar_textos(arquivo, textos, base=r.pasta.parent)
+    return atualizar_creditos(r.destino(corte), corte.numero, no_corte(r.destino(corte)), r.pasta)
 
 
 def aplicar(
@@ -326,7 +330,7 @@ def _aplicar(r: Rodada, corte: Corte, ajuste: Ajuste, pasta_musicas: Path, avisa
     avisos: list[str] = []
     if ajuste.textos:
         avisar("Mudando os textos")
-        _mudar_os_textos(r, corte, ajuste)
+        avisos += _mudar_os_textos(r, corte, ajuste)
     if ajuste.sem_imagens or ajuste.tirar_imagens or ajuste.trocar_fotos:
         avisar("Mudando as imagens")
         _mudar_as_imagens(r, corte, ajuste)

@@ -300,9 +300,14 @@ pelo `trabalho/aprovado.json`). Nunca apaga nem altera um vídeo do dono, nem co
 ## 9. Textos e calendário
 
 Escrever `post.md` com título e descrição do YouTube, textos de Instagram e
-TikTok e a seção "Publicação sugerida". O `post.md` sai sem o aviso de IA e
-sem os créditos das fotos: os dois são decididos na publicação, a partir do
-vídeo final em `video-final/`.
+TikTok e a seção "Publicação sugerida". O `post.md` sai sem o aviso de IA, que é
+decidido na publicação, a partir do vídeo final em `video-final/`.
+
+O crédito das fotos (autor, licença e link) quem põe é a esteira, no fim dos três
+textos, toda vez que monta o corte: só o das fotos que estão no vídeo. Ela só mexe
+no `post.md` que ela mesma escreveu e que ninguém mudou. No que você escreveu à mão
+ou o dono editou, o `montar` e o `validar` dizem a linha que falta. Se não couber no
+limite da rede, o link sai e ficam o autor e a licença.
 
 A seção "Música" traz a faixa usada e o crédito exato da receita
 (`credito` no `montagem.json`). O mesmo crédito entra na descrição do YouTube

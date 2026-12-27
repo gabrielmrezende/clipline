@@ -403,7 +403,7 @@ Nomes: se a legenda escreveu errado um nome próprio (pessoa, lugar, empresa), a
 legenda, `certo` com a grafia certa só desse pedaço e `completo` com o nome inteiro. A esteira confirma a grafia em outra
 fonte antes de trocar e recusa qualquer palavra que não seja nome. Sem saber a grafia certa, use `nomes_suspeitos`.
 
-Textos: siga o guia de textos abaixo. Não escreva o crédito da música nem aviso de IA (a esteira põe). Nada de "<" ou ">".
+Textos: siga o guia de textos abaixo. Não escreva crédito de música ou de foto nem aviso de IA (a esteira põe). Nada de "<" ou ">".
 A esteira confere palavra por palavra: o que estiver entre aspas precisa estar na legenda, seguido e igual."""
     resposta = """{"momentos": [{"inicio": 12.4, "fim": 15.8, "fala": "trecho dito nesse momento", "tipo": "foto",
    "nome": "rótulo curto", "busca": "National Congress of Brazil building"}],

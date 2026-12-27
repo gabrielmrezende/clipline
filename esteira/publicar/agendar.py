@@ -5,6 +5,7 @@ from pathlib import Path
 from esteira import config
 from esteira.aprovacao import imagens_aprovadas
 from esteira.cortar import TRABALHO, ler_aprovados, pasta_do_corte
+from esteira.creditos import faltando_credito_das_fotos
 from esteira.fluxo_imagens import ler_creditos, ler_ia
 from esteira.midia import ErroMidia, sondar
 from esteira.publicar.envio import assinatura, enviar
@@ -64,38 +65,6 @@ class Pedido:
         if self.imagens_no_video is not None:
             return any(i.get("tipo") == "ia" for i in self.imagens_no_video)
         return self.imagens_ia > 0
-
-
-def _normalizar(texto: str) -> str:
-    import unicodedata
-
-    sem_acento = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
-    return " ".join(sem_acento.lower().split())
-
-
-def faltando_credito_das_fotos(pasta_corte: Path, imagens: list[dict], textos: Textos, redes: list[str]) -> list[str]:
-    """Cada foto livre que está no vídeo precisa de crédito (o autor ou o link) em cada texto publicado.
-
-    As licenças CC BY pedem atribuição onde a obra é usada; o post é esse lugar."""
-    creditos = ler_creditos(pasta_corte / TRABALHO)
-    corpos = {"youtube": textos.youtube_descricao, "instagram": textos.instagram, "tiktok": textos.tiktok}
-    problemas = []
-    for imagem in imagens:
-        if imagem.get("tipo") != "foto":
-            continue
-        nome = Path(str(imagem.get("arquivo", ""))).name
-        c = imagem.get("credito") if isinstance(imagem.get("credito"), dict) else creditos.get(nome)
-        if not isinstance(c, dict):
-            continue  # sem procedência conhecida: o resumo já pede para conferir o guia.md
-        autor = str(c.get("autor") or "").strip()
-        marcas = [m for m in (autor if autor.lower() != "desconhecido" else "", str(c.get("pagina") or "")) if m]
-        if not marcas:
-            continue
-        for rede in redes:
-            texto = _normalizar(corpos[rede])
-            if not any(_normalizar(m) in texto for m in marcas):
-                problemas.append(f"{rede}: falta o crédito da foto {nome} ({autor or c.get('pagina')})")
-    return problemas
 
 
 def ler_data(texto: str, agora: datetime) -> datetime:
