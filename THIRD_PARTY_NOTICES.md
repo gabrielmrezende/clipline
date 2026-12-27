@@ -122,7 +122,8 @@ SOFTWARE.
 ## Speaker models / Modelos de voz
 
 Downloaded on first use from the sherpa-onnx releases, never stored in this repository: **pyannote segmentation 3.0**
-(MIT, Copyright 2022 CNRS) and **3D-Speaker CAM++ zh-en** (Apache License 2.0). They run on **sherpa-onnx** (Apache
+(MIT, Copyright 2022 CNRS), **3D-Speaker CAM++ zh-en** (Apache License 2.0) and **DPDFNet 48 kHz**, which lowers
+background noise (Ceva, https://github.com/ceva-ip/DPDFNet, Apache License 2.0). They run on **sherpa-onnx** (Apache
 License 2.0), the optional extra `vozes-locais`.
 
 ## Tools called, not copied / Ferramentas chamadas, não copiadas

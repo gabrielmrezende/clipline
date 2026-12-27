@@ -154,6 +154,7 @@ cartão desce para o peito, acima da legenda; se nem ali couber, o corte sai sem
 | `lufs` | número | `-14.0` | Alvo de volume integrado quando `normalizar = true` |
 | `juntar_lados` | sim/não | `false` | `true`: quando cada pessoa foi gravada num canal, ou um canal está mudo ou invertido, a voz sai dos dois lados. Medido em cada corte; estéreo de verdade não muda. Ligada no canal criado pelo `init` |
 | `por_pessoa` | sim/não | `false` | `true`: quem fala mais baixo sobe, no máximo 12 dB, até o volume de quem fala mais alto. Precisa do `vozes.json` (comando `vozes`); sem ele, nada muda. Ligada no canal criado pelo `init` |
+| `limpar_ruido` | sim/não | `false` | `true`: rua, ar-condicionado e chiado ficam 14 dB mais baixos, com um modelo que roda no computador. Cada corte é medido antes: com a fala 15 dB ou mais acima do barulho, ou com música de fundo, o som não muda. Pede o extra `vozes-locais`; o modelo (10 MB) vem no primeiro uso. Ligada no canal criado pelo `init` |
 
 ### `[youtube]`
 

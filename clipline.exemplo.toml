@@ -41,6 +41,7 @@ normalizar = false                 # true: a voz de todos os cortes fica no mesm
 lufs = -14.0                       # alvo de volume integrado
 juntar_lados = false               # true: voz gravada num canal só (um microfone em cada lado) sai dos dois lados
 por_pessoa = false                 # true: quem fala mais baixo sobe até o volume de quem fala mais alto (usa o vozes.json)
+limpar_ruido = false               # true: rua, ar-condicionado e chiado baixam, só quando atrapalham a fala
 
 [youtube]
 categoria = "22"

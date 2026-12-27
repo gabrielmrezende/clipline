@@ -39,6 +39,7 @@ TAMANHO_FFMPEG_WINDOWS = 264_000_000
 TAMANHO_YTDLP = 3_000_000
 TAMANHO_VOZES = 20_000_000  # o sherpa-onnx; os modelos somam mais 35 MB
 TAMANHO_MODELOS_DE_VOZ = 35_000_000
+TAMANHO_RUIDO = 10_600_000
 TAMANHO_GPU = 1_280_000_000
 TAMANHO_POR_MUSICA = 8_000_000
 # O incompetech.com entrega uns 130 KB por segundo em cada conexão: uma música por vez, a biblioteca leva 45 minutos.
@@ -100,9 +101,23 @@ class Computador:
     rostos: tuple = ROSTOS
     vozes_faltando: Callable[[], list[str]] = vozes_locais.faltando
     baixar_vozes: Callable[..., object] = vozes_locais.garantir_modelos
+    ruido_falta: Callable[[], bool] = lambda: _ruido_falta()
+    baixar_ruido: Callable[[], object] = lambda: _baixar_ruido()
     raiz: bool = field(default_factory=lambda: hasattr(os, "geteuid") and os.geteuid() == 0)
     terminal: bool = field(default_factory=num_terminal)
     dizer: Callable[[str], None] = lambda texto: print(texto, flush=True)
+
+
+def _ruido_falta() -> bool:
+    from esteira import ruido
+
+    return not (ruido.MODELOS / ruido.MODELO).is_file()
+
+
+def _baixar_ruido() -> object:
+    from esteira import ruido
+
+    return ruido.garantir_modelo()
 
 
 def _cuda() -> bool:
@@ -209,6 +224,22 @@ def _vozes(c: Computador) -> list[Tarefa]:
 
     return [Tarefa("separação de vozes", "sabe quem está falando, para mostrar a pessoa certa", "pypi.org e github.com/k2-fsa/sherpa-onnx",
                    "Apache 2.0 e MIT", TAMANHO_VOZES * sem_pacote + TAMANHO_MODELOS_DE_VOZ * faltam, Path(sys.prefix), fazer)]
+
+
+def _barulho(c: Computador) -> list[Tarefa]:
+    if not c.ruido_falta():
+        return []
+
+    def fazer() -> None:
+        if not c.tem_modulo("sherpa_onnx"):  # a separação de vozes, que vem antes, costuma já ter instalado
+            _pip(c, "vozes-locais")
+        try:
+            c.baixar_ruido()
+        except ErroVozes as erro:
+            raise ErroMidia(str(erro)) from None
+
+    return [Tarefa("limpeza de barulho", "baixa a rua e o ar-condicionado quando atrapalham a fala", "github.com/k2-fsa/sherpa-onnx",
+                   "Apache 2.0", TAMANHO_RUIDO, vozes_locais.MODELOS, fazer, essencial=False)]
 
 
 def _gpu(c: Computador) -> list[Tarefa]:
@@ -332,7 +363,7 @@ def _musicas(c: Computador) -> list[Tarefa]:
 def planejar(c: Computador, so_essencial: bool = False) -> list[Tarefa]:
     """Só o que falta, na ordem em que precisa ser feito (a música usa o ffmpeg; o modelo depende da placa)."""
     placa = _gpu(c) if not so_essencial else []
-    tarefas = [*_ffmpeg(c), *_rostos(c), *_ytdlp(c), *_vozes(c), *placa, *_pesos(c, bool(placa) or c.tem_cuda()), *_musicas(c)]
+    tarefas = [*_ffmpeg(c), *_rostos(c), *_ytdlp(c), *_vozes(c), *_barulho(c), *placa, *_pesos(c, bool(placa) or c.tem_cuda()), *_musicas(c)]
     return [t for t in tarefas if t.essencial or not so_essencial]
 
 

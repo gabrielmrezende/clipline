@@ -109,16 +109,17 @@ def _falas_seguidas(segmentos: Sequence[tuple[float, float, Plano | None]]) -> l
 
 
 def _filtro_das_falas(
-    segmentos: Sequence[tuple[float, float, Plano | None]], deslocamento: float, saida: str, lados: str = ""
+    segmentos: Sequence[tuple[float, float, Plano | None]], deslocamento: float, saida: str, lados: str = "",
+    som: str = "0:a",
 ) -> list[str]:
     """O som dos segmentos emendado em [saida], com o tamanho exato dos quadros e sem estalo onde o tempo pula.
-    `lados`: o filtro de microfones.py, quando a voz está num lado só."""
+    `lados`: o filtro de microfones.py, quando a voz está num lado só. `som`: de que entrada ele vem."""
     partes: list[str] = []
     rotulos = ""
     for i, (de, ate, n) in enumerate(_falas_seguidas(segmentos)):
         amostras = n * TAXA_DO_SOM // QUADROS
         partes.append(
-            f"[0:a]atrim=start={de - deslocamento:.3f}:end={ate - deslocamento + FOLGA_DO_TRECHO:.3f},"
+            f"[{som}]atrim=start={de - deslocamento:.3f}:end={ate - deslocamento + FOLGA_DO_TRECHO:.3f},"
             f"asetpts=PTS-STARTPTS,aresample={TAXA_DO_SOM},aformat=channel_layouts=stereo,"
             f"{lados}{',' if lados else ''}apad=whole_len={amostras},atrim=end_sample={amostras},afade=t=in:d={FADE_EMENDA},"
             f"afade=t=out:st={amostras / TAXA_DO_SOM - FADE_EMENDA:.6f}:d={FADE_EMENDA}[a{i}]"
@@ -130,7 +131,7 @@ def _filtro_das_falas(
 
 def _filtro_segmentos(
     segmentos: list[tuple[float, float, Plano]], largura: int, altura: int, deslocamento: float, lados: str = "",
-    segurar: bool = False,
+    segurar: bool = False, som: str = "0:a",
 ) -> list[str]:
     """Os segmentos emendados: a imagem em [vprin] e o som em [abruto], os dois com a mesma conta de quadros.
     `segurar`: o vídeo tem buracos sem quadro novo, e cada quadro fica na tela até o próximo."""
@@ -150,7 +151,7 @@ def _filtro_segmentos(
         partes.append(_filtro_do_plano(f"t{i}", f"v{i}", plano, largura, altura, de, ate))
         imagens += f"[v{i}]"
     partes.append(f"{imagens}concat=n={imagens.count('[')}:v=1:a=0[vprin]")
-    return partes + _filtro_das_falas(segmentos, deslocamento, "abruto", lados)
+    return partes + _filtro_das_falas(segmentos, deslocamento, "abruto", lados, som)
 
 
 def filtro_voz_normalizada(entrada: str, saida: str, lufs: float) -> str:
@@ -279,6 +280,18 @@ def _cartao_do_gancho(
         texto, visual, fala.idioma(), rostos, dividida, duracao, temporaria / "gancho.png")
 
 
+def _sem_barulho(video: Path, inicio: float, fim: float, pasta: Path, lados: str) -> tuple[Path | None, str]:
+    """(o som limpo, o que avisar). O corte sai mesmo quando a limpeza não dá certo, com o som original."""
+    from esteira import ruido  # o modelo e o numpy só entram quando a chave está ligada
+    from esteira.vozes import ErroVozes
+
+    try:
+        limpo = ruido.limpar(video, inicio, fim, pasta, lados)
+    except (ErroVozes, ErroMidia) as erro:
+        return None, f"barulho de fundo não foi medido: {erro}"
+    return (limpo.arquivo if limpo else None), ""
+
+
 def renderizar_final(
     receita: Receita,
     video: Path,
@@ -310,7 +323,16 @@ def renderizar_final(
     ajustes = config.atual()
     visual = resolver(ajustes, receita.visual)
     lados = juntar_lados(video, faixas) if ajustes.voz_juntar_lados and origem.tem_audio else ""
-    partes = _filtro_segmentos(segmentos, origem.largura, origem.altura, deslocamento, lados, parado is not None)
+    alertas: list[str] = []
+    limpo = None
+    if ajustes.voz_limpar_ruido and origem.tem_audio:
+        limpo, alerta = _sem_barulho(video, deslocamento, faixas[-1][1] + FOLGA_BUSCA, Path(pasta), lados)
+        alertas += [alerta] if alerta else []
+    if limpo:
+        entradas.append(["-i", str(limpo.resolve())])
+    partes = _filtro_segmentos(
+        segmentos, origem.largura, origem.altura, deslocamento, "" if limpo else lados, parado is not None,
+        "1:a" if limpo else "0:a")
     lufs = receita.lufs if receita.lufs is not None else ajustes.voz_lufs if ajustes.normalizar_voz else None
     curva = nivelar(video, faixas, vozes, lados)
     if curva:
@@ -323,6 +345,7 @@ def renderizar_final(
     else:
         partes.append(f"[{voz}]anull[aprin]")
 
+    entrada_do_quadro = [arg for entrada in entradas for arg in entrada]
     quadro = list(partes)  # só o vídeo enquadrado, sem legenda nem imagem: é onde o cartão do gancho procura os rostos
     temporaria = saida.parent / ".legenda_tmp"
     rotulo_video = "vprin"
@@ -349,10 +372,9 @@ def renderizar_final(
     if visual.sobre_imagens:
         partes.append(FILTRO_DA_LEGENDA.format(entrada=rotulo_video))
         rotulo_video = "vass"
-    alertas: list[str] = []
     texto_do_gancho = gancho_do_corte(receita, visual)
     if texto_do_gancho:
-        feito = _cartao_do_gancho(texto_do_gancho, visual, segmentos, quadro, entradas[0], temporaria)
+        feito = _cartao_do_gancho(texto_do_gancho, visual, segmentos, quadro, entrada_do_quadro, temporaria)
         if feito:
             entradas.append(["-loop", "1", "-framerate", "30", "-t", f"{feito.duracao:.3f}", "-i", str(feito.arquivo)])
             partes += gancho.filtros(len(entradas) - 1, rotulo_video, "vgancho", feito)

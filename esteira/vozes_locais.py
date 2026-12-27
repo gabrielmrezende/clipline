@@ -67,7 +67,7 @@ def _sha256(arquivo: Path) -> str:
         return hashlib.file_digest(aberto, "sha256").hexdigest()
 
 
-def _baixar_conferido(url: str, destino: Path, sha: str, baixar: Callable[[str, Path], None]) -> None:
+def baixar_conferido(url: str, destino: Path, sha: str, baixar: Callable[[str, Path], None] = baixar_url) -> None:
     baixar(url, destino)
     if _sha256(destino) != sha:
         raise ErroVozes(f"o arquivo baixado de {url} não é o esperado (SHA-256 diferente): nada foi usado")
@@ -93,14 +93,14 @@ def garantir_modelos(
     pacote, solto = (pasta / f"vozes-{os.getpid()}-{parte}.tmp" for parte in ("pacote", "modelo"))
     try:
         if MODELO_SEGMENTACAO in ausentes:
-            _baixar_conferido(URL_SEGMENTACAO, pacote, SHA_PACOTE, baixar)
+            baixar_conferido(URL_SEGMENTACAO, pacote, SHA_PACOTE, baixar)
             with tarfile.open(pacote, "r:bz2") as aberto:  # só o arquivo que interessa, com nome nosso
                 solto.write_bytes(aberto.extractfile(f"{PASTA_SEGMENTACAO}/model.onnx").read())
             if _sha256(solto) != SHA_SEGMENTACAO:
                 raise ErroVozes(f"{MODELO_SEGMENTACAO}: SHA-256 diferente do esperado")
             solto.replace(segmentacao)
         if MODELO_ASSINATURA in ausentes:
-            _baixar_conferido(URL_ASSINATURA, solto, SHA_ASSINATURA, baixar)
+            baixar_conferido(URL_ASSINATURA, solto, SHA_ASSINATURA, baixar)
             solto.replace(assinatura)
     except OSError as erro:
         raise ErroVozes(f"não consegui baixar os modelos de separação de vozes: {erro}") from None

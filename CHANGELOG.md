@@ -66,6 +66,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 ### Som
 - `[voz] normalizar`: todos os cortes saem no mesmo volume. `por_pessoa`: aproxima o volume de quem fala baixo.
   `juntar_lados`: um microfone gravado só de um lado toca nos dois. Ligados em canal novo.
+- `[voz] limpar_ruido`: rua, ar-condicionado e chiado ficam 14 dB mais baixos, com um modelo de 11 MB que roda no próprio
+  computador. Cada corte é medido antes, e o som limpo ou com música de fundo não muda. Ligado em canal novo.
 - A imagem e o som não se afastam mais da legenda em cortes com muitas emendas (a diferença passava de 0,3 s com 45
   emendas; agora fica abaixo de 0,02 s), e a emenda não estala.
 - O corte sai a 30 quadros por segundo constantes, também de gravação de tela e de celular.

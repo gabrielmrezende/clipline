@@ -66,6 +66,7 @@ class Config:
     voz_lufs: float = -14.0
     voz_juntar_lados: bool = False  # voz num canal só vai para os dois lados (microfones.py)
     voz_por_pessoa: bool = False  # quem fala mais baixo sobe até o volume de quem fala mais alto (volume.py)
+    voz_limpar_ruido: bool = False  # rua, ar-condicionado e chiado baixam quando atrapalham a fala (ruido.py)
     # YouTube
     youtube_categoria: str = "22"
     limite_shorts: float = 180.0
@@ -128,6 +129,7 @@ SECOES = {
     ("visual", "estilo"): "visual_estilo", ("gancho", "ligado"): "gancho_ligado", ("gancho", "cartao"): "gancho_cartao",
     ("voz", "normalizar"): "normalizar_voz", ("voz", "lufs"): "voz_lufs",
     ("voz", "por_pessoa"): "voz_por_pessoa", ("voz", "juntar_lados"): "voz_juntar_lados",
+    ("voz", "limpar_ruido"): "voz_limpar_ruido",
     ("youtube", "categoria"): "youtube_categoria", ("youtube", "limite_shorts"): "limite_shorts",
     ("credenciais", "prefixo"): "credenciais_prefixo",
     ("enquadramento", "suave"): "enquadramento_suave",
