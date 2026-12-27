@@ -64,6 +64,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `[automatico] olhar`: o agente olha doze quadros do corte pronto e tira a imagem que não combina com a fala.
 
 ### Som
+- O crédito da música sai no idioma do vídeo, também quando a esteira ou você muda só o volume, e a conferência aceita o
+  mesmo crédito em qualquer idioma: título, autor e licença.
 - `[voz] normalizar`: todos os cortes saem no mesmo volume. `por_pessoa`: aproxima o volume de quem fala baixo.
   `juntar_lados`: um microfone gravado só de um lado toca nos dois. Ligados em canal novo.
 - A imagem e o som não se afastam mais da legenda em cortes com muitas emendas (a diferença passava de 0,3 s com 45

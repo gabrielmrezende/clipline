@@ -31,6 +31,7 @@ from esteira.legenda import _chave
 from esteira.leitura import QuemOnde, falas_do_corte, tamanho_do_video
 from esteira.midia import ErroMidia, executar_ffmpeg, saida_ffmpeg, sondar
 from esteira.modelos import Corte, Cue, Palavra
+from esteira.musica import creditada
 from esteira.na_tela import janelas, onde_aparece
 from esteira.planos import Plano, dividir_em_segmentos
 from esteira.quadro import FAIXA, Fonte, disposicao
@@ -523,6 +524,18 @@ def julgar_ritmo(receita: Receita, imagens: list[tuple[float, float]], sem_mudan
 # --- créditos ---------------------------------------------------------------------------------------------------
 
 
+def _sem_a_musica(post: str, credito: str) -> str:
+    """Em que textos falta creditar a música ("do TikTok"); vazio: todos creditam. O idioma do crédito não importa."""
+    from esteira.publicar.post import ErroPost, interpretar_post
+
+    try:
+        textos = interpretar_post(post)
+    except ErroPost:
+        return "" if creditada(post, credito) else "do post"
+    redes = (("do YouTube", textos.youtube_descricao), ("do Instagram", textos.instagram), ("do TikTok", textos.tiktok))
+    return ", ".join(nome for nome, texto in redes if texto.strip() and not creditada(texto, credito))
+
+
 def julgar_creditos(imagens: list[dict], post: str, credito_da_musica: str) -> list[Item]:
     itens = []
     for imagem in imagens:
@@ -532,8 +545,8 @@ def julgar_creditos(imagens: list[dict], post: str, credito_da_musica: str) -> l
         if not credito.get("licenca") or not (credito.get("pagina") or credito.get("url")):
             itens.append(Item("creditos", FALHA, f"a foto {Path(str(imagem.get('arquivo', ''))).name} está sem origem ou licença",
                               "tire a foto em Refazer, ou escolha outra", imagem.get("inicio")))
-    if credito_da_musica and credito_da_musica.rstrip(".") not in post:
-        itens.append(Item("creditos", FALHA, "o texto do post está sem o crédito da música", "peça \"pôr o crédito da música\" em Refazer"))
+    if credito_da_musica and (faltam := _sem_a_musica(post, credito_da_musica)):
+        itens.append(Item("creditos", FALHA, f"o texto {faltam} está sem o crédito da música", "peça \"pôr o crédito da música\" em Refazer"))
     fotos = sum(i.get("tipo") == "foto" for i in imagens)
     return itens or [Item("creditos", OK, f"{fotos} foto(s) com origem e licença" + ("; música creditada" if credito_da_musica else ""))]
 

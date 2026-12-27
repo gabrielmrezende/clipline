@@ -26,7 +26,7 @@ folha com 8 quadros, `trabalho/conferencia.jpg`, com os pontos ruins marcados em
 | Palavras | três ou mais palavras seguidas da legenda não se ouvem; mais de 15% diferente | mais de 8% diferente |
 | Começo | | fala depois de 0,6 s, menos de 5 palavras em 3 s, abre com muleta ("então", "bom") |
 | Ritmo | pausa acima de 2,5 s | pausa acima de 1,5 s, mais de 25 s sem trocar de plano nem mostrar imagem |
-| Créditos | foto sem origem ou licença, post sem o crédito da música | |
+| Créditos | foto sem origem ou licença, texto de uma rede sem o crédito da música (título, autor e licença, em qualquer idioma) | |
 
 "Contraste" procura cada tela de legenda nos quadros do vídeo pronto e compara a cor da letra com a dos pixels em volta
 dela, então acusa também a legenda que não foi desenhada. Interjeição que a legenda pula ("hum") não conta como fala.

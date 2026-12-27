@@ -13,6 +13,7 @@ from esteira.citacoes import citacoes_falsas, fichas, onde
 from esteira.creditos import para_colar, sem_creditos
 from esteira.fala import idioma as idioma_do_episodio
 from esteira.imagens_no_video import no_corte
+from esteira.musica import sem_credito
 from esteira.publicar.post import ErroPost, Textos, hashtags, ler_post
 
 # Números de quem publica todo dia, não limites oficiais: as redes cortam o texto em pontos diferentes em cada tela.
@@ -45,8 +46,7 @@ def _numeros(texto: str) -> set[str]:
 
 
 def _sem_credito(texto: str, credito: str) -> str:
-    credito = credito.strip().rstrip(".")
-    return sem_creditos(texto.replace(credito, "") if credito else texto)
+    return sem_creditos(sem_credito(texto, credito))
 
 
 def _primeira_linha(texto: str) -> str:

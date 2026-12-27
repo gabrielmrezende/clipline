@@ -112,3 +112,11 @@ def test_o_automatico_leva_o_mesmo_guia_da_skill(tmp_path, monkeypatch):
     guia = julgamento.ler_skill(julgamento.GUIA_DE_TEXTOS)
     assert guia and guia in texto and "references/textos.md" in julgamento.ler_skill("textos-e-calendario")
     assert "termina com o crédito da música" not in texto and "subagente" not in texto
+
+
+def test_credito_em_outro_idioma_nao_vira_numero_fora_da_fala():
+    """A receita de um corte antigo pode ter o crédito em português, com o post em inglês."""
+    from esteira.musica import credito
+
+    texto = {"tiktok": f"Nigeria trains new editors.\n\n{credito('Rains Will Fall', 'en')}"}
+    assert avisos_com_a_fala(texto, "Nigeria trains new editors", "en", credito("Rains Will Fall")) == []

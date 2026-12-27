@@ -25,7 +25,7 @@ from esteira.imagens_no_video import no_corte
 from esteira.midia import ErroMidia
 from esteira.modelos import Corte
 from esteira.motor import Motor, Pendente, Pergunta
-from esteira.musica import CLIMAS_VALIDOS, MUSICAS, Faixa, escolher_musica, ler_catalogo, ler_uso
+from esteira.musica import CLIMAS_VALIDOS, MUSICAS, Faixa, escolher_musica, ler_catalogo, ler_uso, no_idioma
 from esteira.painel.troca_musica import trocar_musica
 from esteira.painel.troca_trecho import trocar_trecho
 from esteira.pedidos import ARQUIVO as PEDIDOS, gravar_pedidos, ler_pedidos, nova_busca
@@ -266,6 +266,8 @@ def _trocar_a_musica(r: Rodada, corte: Corte, ajuste: Ajuste, pasta_musicas: Pat
     if ajuste.clima:
         chave = f"{r.pasta.name}/{destino.name}"
         faixa = _outra_faixa(corte, ajuste.clima, musica.arquivo if musica else "", chave, duracao_principal(receita), pasta_musicas)
+    elif Path(musica.arquivo).is_file():  # só o volume: a faixa e o crédito são os da receita, mesmo fora do catálogo
+        faixa = Faixa(musica.titulo, corte.clima, 0.0, musica.arquivo, musica.credito)
     else:
         nome = Path(musica.arquivo).name
         faixa = next((f for f in ler_catalogo(pasta_musicas) if Path(f.arquivo).name == nome), None)
@@ -302,7 +304,7 @@ def _mudar_as_imagens(r: Rodada, corte: Corte, ajuste: Ajuste) -> None:
 def _mudar_os_textos(r: Rodada, corte: Corte, ajuste: Ajuste) -> list[str]:
     arquivo = r.destino(corte) / "post.md"
     musica = ler_receita(r.destino(corte) / TRABALHO).musica
-    credito = musica.credito if musica else ""
+    credito = no_idioma(musica.credito, fala.idioma()) if musica else ""
     novos = {c: t if c == "youtube_titulo" else julgamento._com_credito(t, credito) for c, t in ajuste.textos.items()}
     textos = replace(ler_post(arquivo), **novos)
     problemas = conferir_textos(textos, credito or None, julgamento.REDES)

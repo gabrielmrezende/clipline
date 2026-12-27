@@ -14,8 +14,9 @@ pessoa pode pedir em Refazer.
 
 from collections.abc import Callable, Collection
 from dataclasses import replace
+from pathlib import Path
 
-from esteira import autoria, conferir_quadro, config, versao_anterior
+from esteira import autoria, conferir_quadro, config, fala, versao_anterior
 from esteira.conferencia import (
     AVISO, CALADO_MAXIMO, FALHA, PASSO_DE_QUEM_FALA, PULADO, QUEM_FALA_NA_TELA, Relatorio, _fonte_do_episodio, ler_relatorio,
     marca_do_video,
@@ -197,7 +198,8 @@ def _refazer_quadros(r, corte: Corte, relatorio: Relatorio) -> None:
     gravar_receita(trabalho, replace(receita, planos=novos))
 
 
-def _consertar(r, corte: Corte, acao: str, relatorio: Relatorio) -> list[str]:
+@fala.no_idioma_do_episodio
+def _consertar(pasta: Path, r, corte: Corte, acao: str, relatorio: Relatorio) -> list[str]:
     """Muda o que a ação manda e monta de novo. Devolve os alertas da montagem."""
     from esteira.ajustes import Ajuste, _aplicar
     from esteira.fazer import _alertas, _exigir_montagem
@@ -231,7 +233,7 @@ def conferir_e_consertar(r, corte: Corte, rodadas: int = RODADAS) -> Relatorio:
         r.andamento.passo("conferir", f"consertando o corte {corte.numero}, rodada {len(feitas)} de {rodadas}")
         nivelou = any(i.acao == "voz" for i in relatorio.itens)
         try:
-            relatorio, _ = tentar(r, corte, relatorio, lambda: _consertar(r, corte, acao, relatorio),
+            relatorio, _ = tentar(r, corte, relatorio, lambda: _consertar(r.pasta, r, corte, acao, relatorio),
                                   SOM if acao == "quadro" and not nivelou else ())
         except NadaAMudar:
             continue

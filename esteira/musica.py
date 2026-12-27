@@ -1,4 +1,5 @@
 import json
+import re
 import urllib.parse
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
@@ -114,6 +115,49 @@ def credito(titulo: str, idioma: str = "pt") -> str:
     if idioma == "es":
         return f"Música: {titulo} — Kevin MacLeod (incompetech.com), licencia CC BY 4.0"
     return f"Music: {titulo} — Kevin MacLeod (incompetech.com), licensed under CC BY 4.0"
+
+
+_DA_ESTEIRA = re.compile(r"(?:Música|Music): (?P<titulo>.+) — Kevin MacLeod \(incompetech\.com\), (?:licença|licencia|licensed under) "
+                         r"CC BY 4\.0\.?")
+
+
+def _titulo(texto: str) -> str:
+    """O título da faixa num crédito escrito pela esteira, em qualquer idioma; vazio num crédito escrito à mão."""
+    achado = _DA_ESTEIRA.fullmatch(texto.strip())
+    return achado["titulo"] if achado else ""
+
+
+def no_idioma(texto: str, idioma: str) -> str:
+    """O mesmo crédito em outro idioma. Um escrito à mão fica como está."""
+    titulo = _titulo(texto)
+    return credito(titulo, idioma) if titulo else texto
+
+
+def versoes(texto: str) -> list[str]:
+    """O crédito como está na receita e nos outros idiomas em que a esteira o escreve, sem o ponto final."""
+    titulo, como_esta = _titulo(texto), texto.strip().rstrip(".")
+    outras = [credito(titulo, i) for i in ("pt", "es", "en")] if titulo else []
+    return list(dict.fromkeys(v for v in (como_esta, *outras) if v))
+
+
+def _solto(texto: str) -> str:
+    return " ".join(re.sub(r"[—–-]", " ", texto).casefold().split())
+
+
+def creditada(texto: str, credito_da_faixa: str) -> bool:
+    """O texto credita a faixa? Vale em qualquer idioma: numa mesma linha, o título, o autor e a licença. Um crédito
+    escrito à mão precisa estar como foi escrito."""
+    titulo = _titulo(credito_da_faixa)
+    if not titulo:
+        return _solto(credito_da_faixa.strip().rstrip(".")) in _solto(texto)
+    partes = [_solto(p) for p in (titulo, "Kevin MacLeod", "CC BY 4.0")]
+    return any(all(p in linha for p in partes) for linha in map(_solto, texto.splitlines()))
+
+
+def sem_credito(texto: str, credito_da_faixa: str) -> str:
+    for versao in versoes(credito_da_faixa):
+        texto = texto.replace(versao, "")
+    return texto
 
 
 def ler_catalogo(pasta: Path, idioma: str | None = None) -> list[Faixa]:

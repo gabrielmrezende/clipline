@@ -234,6 +234,20 @@ def test_creditos(corte):
     assert [i.estado for i in itens] == [FALHA] and "a.jpg" in itens[0].mensagem
 
 
+def test_credito_da_musica_no_post_vale_no_idioma_do_post():
+    """O defeito real: a receita dizia "Música: ..., licença" e o post, em inglês, "Music: ..., licensed under"."""
+    from esteira.musica import credito
+
+    da_receita, no_post = credito("Rains Will Fall"), credito("Rains Will Fall", "en")
+    post = f"## YouTube\nTítulo: T\n\nDescrição:\nd\n\n{no_post}\n\n## Instagram\ni\n\n{no_post}\n\n## TikTok\nt\n\n{no_post}\n"
+    assert conferencia.julgar_creditos([], post, da_receita)[0].estado == OK
+    so_na_secao = f"## YouTube\nTítulo: T\n\nDescrição:\nd\n\n## Instagram\ni\n\n## TikTok\nt\n\n## Música\nCrédito: {no_post}\n"
+    item = conferencia.julgar_creditos([], so_na_secao, da_receita)[0]  # a seção Música não é publicada
+    assert item.estado == FALHA and "crédito da música" in item.mensagem
+    sem_no_tiktok = post.replace(f"t\n\n{no_post}", "t")
+    assert "TikTok" in conferencia.julgar_creditos([], sem_no_tiktok, da_receita)[0].mensagem
+
+
 def test_o_que_nao_foi_medido_nunca_sai_como_aprovado_calado(corte):
     def quebra(*_):
         raise RuntimeError("sem memória")
